@@ -215,6 +215,35 @@ test_that("a release-only count, number or column opengwasr doesn't know is pars
   expect_identical(rows$notes, c("7", NA))
 })
 
+test_that("effect_consistency and its measurements are typed when a Store Release has them, and absent when it hasn't", {
+  base <- data.frame(analysis_index = c("0", "1"), analysis_id = c("a", "b"), stringsAsFactors = FALSE)
+  # An older Store Release has none of the five columns: none appear, and nothing errors.
+  old <- finish_analyses(local_analysis_rows(base, "s", "r"), c("s:a", "s:b"))
+  expect_false(any(grepl("^effect_consistency", names(old))))
+  # A newer one: a pass carries its medians and row count, a skip its reason and blanks (spec 7a).
+  new <- base
+  new$effect_consistency <- c("passed", "skipped")
+  new$effect_consistency_reason <- c("", "too_few_rows")
+  new$effect_consistency_median_abs_delta <- c("0.25", "")
+  new$effect_consistency_median_delta <- c("-0.1", "")
+  new$effect_consistency_n <- c("120", "")
+  rows <- finish_analyses(local_analysis_rows(new, "s", "r"), c("s:a", "s:b"))
+  expect_identical(rows$effect_consistency, c("passed", "skipped"))
+  expect_identical(rows$effect_consistency_reason, c(NA, "too_few_rows"))
+  expect_identical(rows$effect_consistency_median_abs_delta, c(0.25, NA))
+  expect_identical(rows$effect_consistency_median_delta, c(-0.1, NA))
+  expect_identical(rows$effect_consistency_n, c(120L, NA))
+  # Both kinds of Store Release bind, the older one's rows NA in the new columns and typed alike.
+  both <- finish_analyses(bind_frames(list(local_analysis_rows(base, "s", "r"), local_analysis_rows(new, "t", "r"))),
+                          c("s:a", "s:b", "t:a", "t:b"))
+  expect_identical(both$effect_consistency_n, c(NA, NA, 120L, NA))
+  expect_identical(both$effect_consistency_median_delta, c(NA, NA, -0.1, NA))
+  # A count that isn't one is refused like any other.
+  new$effect_consistency_n <- c("1.5", "")
+  e <- expect_error(local_analysis_rows(new, "s", "r"), class = "opengwasr_invalid_analyses")
+  expect_equal(e$column, "effect_consistency_n")
+})
+
 test_that("an Analysis a Local Source doesn't hold gets the API Source's class", {
   skip_if_no_local()
   e <- expect_error(og_analyses(local_source_of(), c("s:bmi_irn", "s:absent", "OGS-00011:GCST003116")),

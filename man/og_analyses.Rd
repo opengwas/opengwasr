@@ -58,8 +58,16 @@ The other columns of \code{analyses.tsv} follow, of the types opengwasdb gives t
 \code{completion_n_missing_total}, \code{n_missing_se_out_of_range}, \code{eaf_orientation_n}, \code{n_loci_5e8},
 \code{n_unclumped_5e8}) integer; \code{completion_median_pearson_r}, \code{eaf_orientation_r} and
 \code{original_sd_dispersion} double, as is each \verb{ancestry_prop_<population>} (a proportion, from 0
-to 1); \code{eaf_scope}, \code{completed_against} and \code{eaf_orientation} text. A
-blank is NA of its column's type, and a column opengwasr doesn't know is text. A value of
+to 1); \code{eaf_scope}, \code{completed_against} and \code{eaf_orientation} text.
+
+\code{effect_consistency} is the build's check of each stored z against its source's p-value:
+\code{"passed"} or \code{"skipped"}. A skip says why in \code{effect_consistency_reason} (\code{"no_source_p_value"},
+\code{"all_se_from_p_value"}, \code{"too_few_rows"} or \code{"joint_test_p_value"}; NA on a pass); a pass carries
+\code{effect_consistency_median_abs_delta} and \code{effect_consistency_median_delta} (double) and
+\code{effect_consistency_n} (integer, the source rows compared), which are NA on a skip. A Store Release
+built before the check has none of these five columns, and they are NA for it.
+
+A blank is NA of its column's type, and a column opengwasr doesn't know is text. A value of
 \code{analyses.tsv} the catalogue would refuse (a sample size that isn't a whole number, say), or
 that isn't of its column's type (a count of \code{1.5}), raises \code{opengwasr_invalid_analyses}, naming
 the Store Release, the column (\code{column}) and the values (\code{values}).

@@ -39,8 +39,16 @@
 #' `completion_n_missing_total`, `n_missing_se_out_of_range`, `eaf_orientation_n`, `n_loci_5e8`,
 #' `n_unclumped_5e8`) integer; `completion_median_pearson_r`, `eaf_orientation_r` and
 #' `original_sd_dispersion` double, as is each `ancestry_prop_<population>` (a proportion, from 0
-#' to 1); `eaf_scope`, `completed_against` and `eaf_orientation` text. A
-#' blank is NA of its column's type, and a column opengwasr doesn't know is text. A value of
+#' to 1); `eaf_scope`, `completed_against` and `eaf_orientation` text.
+#'
+#' `effect_consistency` is the build's check of each stored z against its source's p-value:
+#' `"passed"` or `"skipped"`. A skip says why in `effect_consistency_reason` (`"no_source_p_value"`,
+#' `"all_se_from_p_value"`, `"too_few_rows"` or `"joint_test_p_value"`; NA on a pass); a pass carries
+#' `effect_consistency_median_abs_delta` and `effect_consistency_median_delta` (double) and
+#' `effect_consistency_n` (integer, the source rows compared), which are NA on a skip. A Store Release
+#' built before the check has none of these five columns, and they are NA for it.
+#'
+#' A blank is NA of its column's type, and a column opengwasr doesn't know is text. A value of
 #' `analyses.tsv` the catalogue would refuse (a sample size that isn't a whole number, say), or
 #' that isn't of its column's type (a count of `1.5`), raises `opengwasr_invalid_analyses`, naming
 #' the Store Release, the column (`column`) and the values (`values`).
@@ -398,7 +406,10 @@ release_analysis_columns <- c(
   completion_n_missing_total = "count", n_missing_se_out_of_range = "count",
   eaf_orientation = "text", eaf_orientation_r = "real", eaf_orientation_n = "count",
   n_hits_5e8 = "count", n_hits_5e6 = "count", n_hits_5e4 = "count",
-  n_loci_5e8 = "count", n_unclumped_5e8 = "count"
+  n_loci_5e8 = "count", n_unclumped_5e8 = "count",
+  effect_consistency = "text", effect_consistency_reason = "text",
+  effect_consistency_median_abs_delta = "real", effect_consistency_median_delta = "real",
+  effect_consistency_n = "count"
 )
 
 # The release-only columns named by a prefix, and their type: `ancestry_prop_<population>`, one per

@@ -1001,7 +1001,7 @@ og_provenance(top)
     ## • Store Releases: OGS-00011/OGS-00011-completed
     ## • Jobs: 60057995
     ## • Rows: 3 returned of 3 matching (truncated)
-    ## • Retrieved: 2026-11-26 13:18:22 UTC
+    ## • Retrieved: 2026-11-29 06:57:17 UTC
 
 Record the Store Releases alongside your analysis. They identify exactly
 which data answered.

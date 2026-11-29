@@ -172,7 +172,7 @@ og_local_check(file.path(stores, c("dense", "ragged")))
     ## <og_local_check>
     ## Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)
     ## reticulate: 1.47.0
-    ## ogquery:    0.4.0, reads format 0.3.x
+    ## ogquery:    0.8.1, reads format 0.3.x
     ## 
     ## Store Releases:
     ##   /home/runner/work/_temp/Library/opengwasr/stores/dense
@@ -365,7 +365,7 @@ og_provenance(top)
     ## • Store Releases: s/r
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-11-26 13:18:09 UTC
+    ## • Retrieved: 2026-11-29 06:57:08 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.

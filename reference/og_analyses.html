@@ -109,8 +109,14 @@ The other columns of <code>analyses.tsv</code> follow, of the types opengwasdb g
 <code>completion_n_missing_total</code>, <code>n_missing_se_out_of_range</code>, <code>eaf_orientation_n</code>, <code>n_loci_5e8</code>,
 <code>n_unclumped_5e8</code>) integer; <code>completion_median_pearson_r</code>, <code>eaf_orientation_r</code> and
 <code>original_sd_dispersion</code> double, as is each <code>ancestry_prop_&lt;population&gt;</code> (a proportion, from 0
-to 1); <code>eaf_scope</code>, <code>completed_against</code> and <code>eaf_orientation</code> text. A
-blank is NA of its column's type, and a column opengwasr doesn't know is text. A value of
+to 1); <code>eaf_scope</code>, <code>completed_against</code> and <code>eaf_orientation</code> text.</p>
+<p><code>effect_consistency</code> is the build's check of each stored z against its source's p-value:
+<code>"passed"</code> or <code>"skipped"</code>. A skip says why in <code>effect_consistency_reason</code> (<code>"no_source_p_value"</code>,
+<code>"all_se_from_p_value"</code>, <code>"too_few_rows"</code> or <code>"joint_test_p_value"</code>; NA on a pass); a pass carries
+<code>effect_consistency_median_abs_delta</code> and <code>effect_consistency_median_delta</code> (double) and
+<code>effect_consistency_n</code> (integer, the source rows compared), which are NA on a skip. A Store Release
+built before the check has none of these five columns, and they are NA for it.</p>
+<p>A blank is NA of its column's type, and a column opengwasr doesn't know is text. A value of
 <code>analyses.tsv</code> the catalogue would refuse (a sample size that isn't a whole number, say), or
 that isn't of its column's type (a count of <code>1.5</code>), raises <code>opengwasr_invalid_analyses</code>, naming
 the Store Release, the column (<code>column</code>) and the values (<code>values</code>).</p>

@@ -82,7 +82,7 @@ og_local_check(file.path(stores, c("dense", "hyb")))
 #> <og_local_check>
 #> Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)
 #> reticulate: 1.47.0
-#> ogquery:    0.4.0, reads format 0.3.x
+#> ogquery:    0.8.1, reads format 0.3.x
 #> 
 #> Store Releases:
 #>   /home/runner/work/_temp/Library/opengwasr/stores/dense

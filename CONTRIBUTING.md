@@ -6,6 +6,35 @@
 - **Find or open an issue.** For anything larger than a small fix, discuss it in an issue first.
 - **Read** [GLOSSARY.md](GLOSSARY.md) and [docs/adr/](docs/adr/). Use the glossary's terms in code, documentation and issues. One principle matters above all: opengwasr never silently returns a different scientific answer from the one asked for. An option is either honoured or refused with a clear error.
 
+## opengwasr is thin
+
+opengwasr is the R face of machinery that lives elsewhere: the OpenGWAS Data API, and ogquery, the Store Reader (ADR 0003). Each piece of behaviour has one owner, and opengwasr owns very little of it.
+
+| opengwasr owns | upstream owns |
+|---|---|
+| Building Sources, and dispatching each verb on its Source (ADR 0002) | What a query means: thresholds, ranking, limits, row order |
+| Calling the API or ogquery, and splitting work into Jobs | Statistics, completion, `r2_pred`, Effective N |
+| Shaping rows into one schema, with upstream column names unchanged | Variant identity: normalising, aligning and validating CPRAs (ogquery) |
+| Classed conditions that pass upstream refusals on, and name the user's alternative | LD: clumping, matrices, proxies, limits (ogquery and the API) |
+| Provenance | Checking what the API or ogquery already checks |
+| Calling PLINK for a user's PLINK Reference, the one LD path computed outside ogquery | |
+
+**An upstream gap is reported, not filled.** When a change needs behaviour that neither the API nor ogquery provides, stop and say so on the issue, naming the upstream function or endpoint that is missing. The fix belongs upstream, and the opengwasr issue waits on it. This applies even when a few lines of R would appear to do it: a second implementation drifts from the first, and the API and local answers then disagree.
+
+The Local Source currently ports some of the API's query semantics into R, such as top-hit ranking, PheWAS cuts and row order, so that it agrees with the API. That port is frozen: it changes only to follow an upstream change, until the semantics move into ogquery and the port is deleted.
+
+## Interface conventions
+
+opengwasr is the first contact most users have with the OpenGWAS architecture, so every verb should behave like its neighbours.
+
+- **Names.** Every export is `og_<noun>()`, with the noun taken from [GLOSSARY.md](GLOSSARY.md). An argument has one name and one meaning everywhere (`threshold`, `limit`, `r2`, `kb`, `observed_only`, `releases`, `analyses`, `variants`).
+- **Argument order.** A verb takes the Source first (`src`), then what it asks about (Analyses, variants or data), then options with defaults. A utility that isn't a Source verb takes `data` first.
+- **Columns.** Both Sources return one row schema. Columns keep the names upstream gives them, and a column means one thing on every row: it is `NA` where it doesn't apply, and never changes meaning between rows.
+- **Conditions.** Every error, warning and message is classed `opengwasr_<subject>[_<problem>]`, and tests assert on the class. A refusal names what the user can do instead: a function, an argument or a value. A warning about many rows counts them by reason, once per call, rather than once per row.
+- **Attachments.** Anything a result carries beyond its rows, such as provenance or Variant Misses, is an attribute read through an `og_*()` accessor (`og_provenance()`, `og_misses()`).
+- **Defaults** are upstream's own (an LD resource's `t_far`, a Store Release's recorded Clumping Configuration). opengwasr never invents a default upstream would refuse.
+- **The vignettes list the interface.** An exported function, argument, column or condition class appears in a reviewed vignette before it appears in code. A review treats anything new in the interface that no vignette shows as a must-fix.
+
 ## How work proceeds: tutorial-driven development
 
 opengwasr is built tutorial-first (ADR 0005). The vignettes say how the package is used. The code is built to make them true, never the other way round.

@@ -7,22 +7,23 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-Every variant in OpenGWAS is named by its **CPRA**, `chromosome:position:REF:ALT` on GRCh38, and every effect is for ALT (see [CPRA](opengwasr.html#cpra)). Your own summary statistics usually name a variant by its chromosome, position, effect allele and other allele, and their effect is for whichever allele the study reported. To join them to OpenGWAS data you need two steps, each its own function:
+Every variant in OpenGWAS is named by its **CPRA**, `chromosome:position:REF:ALT` on GRCh38, and every effect is for ALT (see [CPRA](opengwasr.html#cpra)). Your own summary statistics usually name a variant by its chromosome, position, effect allele and other allele, and their effect is for the effect allele their source reported, which may be REF or ALT. To join them to OpenGWAS data you need two steps, each its own function:
 
 1. **`og_cpra()`** finds each row's CPRA, against the GRCh38 reference genome, and says whether your effect allele is ALT. It leaves your statistics alone.
 2. **`og_flip()`** re-signs the statistics of the rows whose effect allele isn't ALT.
 
 Neither is a query on a Source: they work on your table, and the rows of a Store Release are already CPRAs. This vignette follows one journey: align a table through the API, work offline with a Byte Genome, re-sign the effects, and join the result to a GWAS Store.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`recordings`, `library`, `end-recordings`). The offline chunks read the Byte Genome of opengwasdb's 0.4.0 contract bundle, which comes with the package: a small synthetic genome, so the offline example's positions are made up. The API chunk replays a recording made once the Data API serves `/align` (ogdb-api#217).
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run. The offline chunks read the Byte Genome of opengwasdb's 0.4.0 contract bundle, which comes with the package: a small synthetic genome, so the offline example's positions are made up. The API chunk replays a recording made once the Data API serves `/align` (ogdb-api#217).
 >
 > | Ticket | Chunks |
 > |---|---|
 > | #64, `og_cpra()` offline, and `og_flip()` | `cpra-offline`, `cpra-flip`, `cpra-join` |
 > | #65, `og_cpra()` through the API | `cpra-api`, `cpra-api-ref` |
 > | #70, `og_byte_genome()` | `byte-genome` |
+> | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
-> `byte-genome` stays `eval = FALSE`: it reads a full GRCh38 FASTA, which the package doesn't carry.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: `byte-genome` (#70) reads the table `cpra-offline` (#64) makes. It builds a Byte Genome from `inst/genome/mini.fa`, which #70 bundles: the example Byte Genome's sequence as a FASTA, so the chunk evaluates.
 
 ```{r recordings, include = FALSE}
 source("recordings.R")
@@ -101,7 +102,7 @@ aligned[3:4, c("a1", "a2", "cpra", "effect_is_alt", "status")]
 4     G GGGGCC 1:827587:GGGGCC:G          TRUE     ok
 ```
 
-The API aligns up to its stated limit of rows in one request; a larger table is sent in several, in order, and put back together. If any request fails, the call fails, with the API's error, and returns nothing: never part of a table. The reference genome the rows were aligned against is recorded by its sequence digest, in `og_provenance(aligned)$sequence_digest`.
+The API aligns up to the limits it states for one request, a number of rows and a size in bytes; a larger table is sent in several, in order, and put back together. If any request fails, the call fails, with the API's error, and returns nothing: never part of a table. The reference genome the rows were aligned against is recorded by its sequence digest, in `og_provenance(aligned)$sequence_digest`.
 
 ## Working offline, with a Byte Genome {#cpra-offline}
 
@@ -113,10 +114,10 @@ opengwasr comes with a small synthetic Byte Genome, the one the example Store Re
 genome <- system.file("genome", "grch38.bytes", package = "opengwasr")
 example <- data.frame(
   chr  = c("1", "chr1", "1", "1", "1", "1", "1", "1", "GL000220.1", "1"),
-  pos  = c(619020, 621022, 664065, 690591, 690591, 619020, 664065, 999999999, 5, 621022),
-  a1   = c("G", "a", "T", "C", "C", "T", "C", "A", "A", "G"),
-  a2   = c("A", "g", "C", "CATG", "CATG", "C", "T", "G", "G", "N"),
-  ref_allele = c(NA, NA, NA, "CATG", NA, NA, "C", NA, NA, NA),
+  pos  = c(619020, 621022, 664065, 690590, 690590, 619020, 664065, 999999999, 5, 621022),
+  a1   = c("G", "a", "T", "GC", "GC", "T", "C", "A", "A", "G"),
+  a2   = c("A", "g", "C", "GCATG", "GCATG", "C", "T", "G", "G", "N"),
+  ref_allele = c(NA, NA, NA, "GCATG", NA, NA, "C", NA, NA, NA),
   beta = c(0.45, -0.19, -0.12, 0.002, 0.002, 0.1, 0.1, 0.1, 0.1, 0.1),
   eaf  = c(0.66, 0.82, 0.86, 0.28, 0.28, 0.5, 0.5, 0.5, 0.5, 0.5)
 )
@@ -130,21 +131,21 @@ og_provenance(aligned)$sequence_digest
 Warning message:
 In `og_cpra()`: 6 of 10 rows weren't aligned: 1 `ref_mismatch`, 1 `allele_not_reference`, 1 `indel_unresolved`, 1 `off_sequence`, 1 `contig_not_primary`, 1 `invalid_allele`.
 ℹ Their `cpra`, `ref`, `alt` and `effect_is_alt` are `NA`; `status` says why.
-          chr       pos a1   a2            cpra effect_is_alt               status
-1           1    619020  G    A    1:619020:A:G          TRUE                   ok
-2        chr1    621022  a    g    1:621022:G:A          TRUE                   ok
-3           1    664065  T    C    1:664065:T:C         FALSE                   ok
-4           1    690591  C CATG 1:690591:CATG:C          TRUE                   ok
-5           1    690591  C CATG            <NA>            NA     indel_unresolved
-6           1    619020  T    C            <NA>            NA allele_not_reference
-7           1    664065  C    T            <NA>            NA         ref_mismatch
-8           1 999999999  A    G            <NA>            NA         off_sequence
-9  GL000220.1         5  A    G            <NA>            NA   contig_not_primary
-10          1    621022  G    N            <NA>            NA       invalid_allele
+          chr       pos a1    a2            cpra effect_is_alt               status
+1           1    619020  G     A    1:619020:A:G          TRUE                   ok
+2        chr1    621022  a     g    1:621022:G:A          TRUE                   ok
+3           1    664065  T     C    1:664065:T:C         FALSE                   ok
+4           1    690590 GC GCATG 1:690591:CATG:C          TRUE                   ok
+5           1    690590 GC GCATG            <NA>            NA     indel_unresolved
+6           1    619020  T     C            <NA>            NA allele_not_reference
+7           1    664065  C     T            <NA>            NA         ref_mismatch
+8           1 999999999  A     G            <NA>            NA         off_sequence
+9  GL000220.1         5  A     G            <NA>            NA   contig_not_primary
+10          1    621022  G     N            <NA>            NA       invalid_allele
 [1] "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
 ```
 
-The answers are the same as through the API, for the same reference genome: both call the Store Reader's alignment. Row 4 is a deletion whose REF, `CATG`, is declared; row 5 is the same deletion undeclared. The digest names the Byte Genome the rows were aligned against. A Store Release records the digest of the one it was built with, so the two can be compared.
+The answers are the same as through the API, for the same reference genome: both call the Store Reader's alignment. Row 4 is a deletion whose REF, `GCATG` at position 690,590, is declared. Its two alleles share their first base, `G`, which the normal form trims, so its CPRA starts one base later, at 690,591, with alleles `CATG` and `C`: its position and both alleles changed. Row 5 is the same deletion undeclared. The digest names the Byte Genome the rows were aligned against. A Store Release records the digest of the one it was built with, so the two can be compared.
 
 ## Re-signing for ALT {#cpra-flip}
 
@@ -152,22 +153,22 @@ The answers are the same as through the API, for the same reference genome: both
 
 ```{r cpra-flip, eval = FALSE}
 for_alt <- og_flip(aligned, flip = !aligned$effect_is_alt)
-for_alt[1:5, c("cpra", "a1", "a2", "beta", "eaf", "effect_is_alt")]
+for_alt[1:5, c("cpra", "a1", "a2", "beta", "eaf")]
 ```
 
 ```text
 # illustrative
-             cpra a1   a2   beta   eaf effect_is_alt
-1    1:619020:A:G  G    A  0.450 0.660          TRUE
-2    1:621022:G:A  a    g -0.190 0.820          TRUE
-3    1:664065:T:C  C    T  0.120 0.140         FALSE
-4 1:690591:CATG:C  C CATG  0.002 0.280          TRUE
-5            <NA>  C CATG  0.002 0.280            NA
+             cpra a1    a2   beta   eaf
+1    1:619020:A:G  G     A  0.450 0.660
+2    1:621022:G:A  a     g -0.190 0.820
+3    1:664065:T:C  C     T  0.120 0.140
+4 1:690591:CATG:C GC GCATG  0.002 0.280
+5            <NA> GC GCATG  0.002 0.280
 ```
 
 Row 3's effect allele `T` was REF, so its `beta` and `eaf` are now for `C`, its ALT, and `a1` is `C`. Row 5 wasn't aligned, so `flip` is `NA` and it is left as it was. Flipping the same rows twice gives back your table. `og_flip()` knows nothing about CPRA: it serves any flip you need when harmonising.
 
-`effect_is_alt` still describes the table `og_cpra()` returned. After the flip, `a1` is ALT on every aligned row.
+`og_flip()` leaves `effect_is_alt` alone, so it still describes each row as `og_cpra()` found it, before the flip: row 3's is still `FALSE`, though its `a1` is now ALT. After the flip, `a1` is ALT on every aligned row, which is why the print leaves `effect_is_alt` out.
 
 ## Joining to OpenGWAS data {#cpra-join}
 
@@ -195,20 +196,32 @@ TwoSampleMR users: TwoSampleMR 0.8.0's `align_data()` does both steps for exposu
 
 ## A Byte Genome from your own FASTA {#byte-genome}
 
-OpenGWAS may publish a Byte Genome for download; until then, build one from your own GRCh38 FASTA, plain or bgzipped, once. `og_byte_genome(fasta, path)` writes it to `path`, and returns `path`, invisibly, with its sequence digest:
+OpenGWAS may publish a Byte Genome for download; until then, build one from your own GRCh38 FASTA, plain or bgzipped, once, such as `og_byte_genome("/data/ref/GRCh38.primary_assembly.fa.gz", "/data/ref/grch38.bytes")`. `og_byte_genome(fasta, path)` writes it to `path`, and returns `path`, invisibly, with its sequence digest. Here, the small synthetic genome above, which comes with opengwasr as a FASTA too, becomes a Byte Genome with the same digest, and aligns the example table as before:
 
 ```{r byte-genome, eval = FALSE}
-genome <- og_byte_genome("/data/ref/GRCh38.primary_assembly.fa.gz", "/data/ref/grch38.bytes")
+fasta <- system.file("genome", "mini.fa", package = "opengwasr")
+genome <- og_byte_genome(fasta, tempfile(fileext = ".bytes"))
 og_provenance(genome)$sequence_digest
-aligned <- og_cpra(my_gwas, genome = genome)
+aligned <- og_cpra(example, ref = "ref_allele", genome = genome)
+table(aligned$status)
 ```
 
-A FASTA that isn't GRCh38, or lacks any of its 25 primary contigs, is refused, with the Store Reader's reason, and nothing is written:
+```text
+# illustrative
+[1] "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
+
+ allele_not_reference   contig_not_primary     indel_unresolved       invalid_allele 
+                    1                    1                    1                    1 
+         off_sequence                   ok         ref_mismatch 
+                    1                    4                    1 
+```
+
+A FASTA that lacks any of GRCh38's 25 primary contigs is refused, with the Store Reader's reason, and nothing is written:
 
 ```text
 # illustrative
 Error in `og_byte_genome()`:
-! /data/ref/hg19.fa isn't GRCh38: contig 1 is 249,250,621 bases long, not 248,956,422.
+! /data/ref/chr1.fa lacks 24 of GRCh38's 25 primary contigs: 2, 3, 4, 5, 6, 7, 8, 9, 10, …, MT.
 ```
 
 That error has class `opengwasr_byte_genome_refused`, with the reason in `e$reason`. Building a Byte Genome reads the whole FASTA, and takes a few minutes; aligning against it afterwards is fast.

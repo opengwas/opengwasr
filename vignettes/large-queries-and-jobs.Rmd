@@ -9,12 +9,13 @@ vignette: >
 
 The OpenGWAS API answers every data query as a **Job**: it queues the query fairly between users, runs it, and keeps the answer for you to collect in pages. opengwasr's query functions hide this. They submit, wait and collect, and return a data frame. This vignette is for when you want to know what happens underneath, or to take control of it: big queries, many queries at once, long waits, interruptions, and queries too large for the API.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on, replaying recordings that #66 re-records once the Data API serves CPRA (ogdb-api#221). Only the setup chunks run (`recordings`, `setup`, `end-recordings`). Output blocks are hand-written and marked `# illustrative`; besides the ones the tickets replace, some can never be produced on demand, and say why: the interactive progress display, the timeout and interrupt errors, a busy API, an expired result, and a query that is too large.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on, replaying recordings that #66 re-records once the Data API serves CPRA (ogdb-api#221). Only the setup chunks run. Output blocks are hand-written and marked `# illustrative`; besides the ones the tickets replace, some can never be produced on demand, and say why: the interactive progress display, the timeout and interrupt errors, a busy API, an expired result, and a query that is too large.
 >
 > | Ticket | Chunks |
 > |---|---|
 > | #55, CPRA rows | `splitting`, `waiting`, `job-functions-submit`, `job-functions-collect`, `interrupting`, `cancelling`, `too-large` |
 > | #63, `og_variant_subset()` | `variant-subsets` |
+> | Setup, always evaluated | `recordings`, `setup`, `end-recordings` |
 >
 > `too-large` stays `eval = FALSE`: the API's cost refusal can't be provoked on the development Data API.
 >
@@ -186,18 +187,18 @@ LD score regression and similar methods need an Analysis's Associations at a sta
 
 ```{r variant-subsets, eval = FALSE}
 hm3 <- og_variant_subset(src, "OGS-00013:GCST90475090", subset = "hm3")
-head(hm3[, c("cpra", "rsid", "beta", "se", "r2_pred", "effective_n", "association_status")], 3)
+head(hm3[, c("cpra", "rsid", "beta", "se", "association_status")], 3)
 ```
 
 ```text
 # illustrative
-           cpra       rsid         beta          se   r2_pred effective_n association_status
-1 1:752566:G:A  rs3094315  0.004503129 0.009920193        NA          NA           observed
-2 1:779322:A:G  rs4040617 -0.002140881 0.010311402 0.8840722     8221.87           imputed
-3 1:785989:T:C  rs2980300  0.003866011 0.009877031        NA          NA           observed
+          cpra      rsid         beta          se association_status
+1 1:752566:G:A rs3094315  0.004503129 0.009920193           observed
+2 1:779322:A:G rs4040617 -0.002140881 0.010311402            imputed
+3 1:785989:T:C rs2980300  0.003866011 0.009877031           observed
 ```
 
-- It returns the same columns as `og_associations()` ([What the columns mean](opengwasr.html#columns)), one row per variant of the subset the Analysis holds, and takes `observed_only`, `original_units` and `releases` as the other query functions do. It works the same on a Local Source, with the same rows.
+- It returns the same columns as `og_associations()` ([What the columns mean](opengwasr.html#columns)), one row per variant of the subset the Analysis holds, Imputed Associations with their `r2_pred` and `effective_n` included, and takes `observed_only`, `original_units` and `releases` as the other query functions do. It works the same on a Local Source, with the same rows.
 - Each Analysis is fetched as one Job, so several Analyses run as several Jobs, a few at a time.
 - The subset's name is recorded in `og_provenance()`.
 - A subset the Store Release doesn't index is refused, with class `opengwasr_indexed_subset_unavailable`, a kind of `opengwasr_refusal`, naming the subsets it does index in `e$indexed_subsets`.

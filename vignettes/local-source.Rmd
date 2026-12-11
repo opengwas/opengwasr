@@ -232,7 +232,7 @@ og_associations(local, c("rs5000", "1:690591:CATG:C"), c("contract:a", "contract
 
 ### Variant Misses {#local-misses}
 
-Variant Misses come from the Store Reader, so a Local Source gives the same ones as the API Source ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `rs30002` is an rsID it doesn't hold, `1:799999:C:T` is a CPRA in its normal form that it doesn't hold, and `rs90001` has been merged into `rs10030`:
+Variant Misses come from the Store Reader, so a Local Source gives the same ones as the API Source ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `rs30002` is an rsID it doesn't hold, and `rs90001` has been merged into `rs10030`. `1:799999:C:T` is a CPRA in its normal form that it doesn't hold, in either spelling: that plain absence gives no row and no Variant Miss, as on the API Source, until the Store Reader records it:
 
 ```{r local-misses, eval = FALSE}
 found <- og_associations(local, c("1:619020:G:A", "1:700000:A:AT", "rs30002", "1:799999:C:T", "rs90001"),
@@ -245,15 +245,14 @@ og_misses(found)
 # illustrative
 rs90001 was merged into rs10030, and is answered by it.
 Warning message:
-In `og_associations()`: 4 identifiers named no variant: 1 `swapped_alleles`, 1 `indel_absent`, 1 `rsid_absent`, 1 with no reason given.
+In `og_associations()`: 3 identifiers named no variant: 1 `swapped_alleles`, 1 `indel_absent`, 1 `rsid_absent`.
 ℹ `og_misses()` lists them.
           cpra    rsid
 1 1:629030:G:T rs10030
-     identifier          reason
-1  1:619020:G:A swapped_alleles
-2 1:700000:A:AT    indel_absent
-3       rs30002     rsid_absent
-4  1:799999:C:T            <NA>
+     identifier          reason store_id      release_id
+1  1:619020:G:A swapped_alleles contract dense_completed
+2 1:700000:A:AT    indel_absent contract dense_completed
+3       rs30002     rsid_absent contract dense_completed
 ```
 
 `1:619020:G:A` is not answered as `1:619020:A:G`: its effect would be for the other allele.

@@ -307,13 +307,13 @@ There is no LD-proxy option. Reference-Completed Store Releases already hold an 
 
 ### Variants that match nothing: Variant Misses {#variant-misses}
 
-An identifier that names no variant in a Store Release is a **Variant Miss**. opengwasr never retries it in another spelling, and never makes it a row, because a missing variant isn't a Missing Association. Each Variant Miss has a reason from the Store Reader:
+An identifier that names no variant in a Store Release is a **Variant Miss**. opengwasr never retries it in another spelling, and never makes it a row, because a missing variant isn't a Missing Association. Each Variant Miss has a reason from the Store Reader, one of these:
 
 - `swapped_alleles`: a CPRA written with REF and ALT the wrong way round, such as `16:53767042:C:T`, as identifiers saved by opengwasr before 0.4.0 often are ([Migrating](migrating-from-ieugwasr.html#notes-0-3)). Retrying it as `16:53767042:T:C` would flip the sign of its effect, so opengwasr doesn't.
 - `indel_absent`: an indel the Store Release doesn't hold, often because it isn't left-aligned.
 - `rsid_absent`: an rsID the Store Release doesn't hold.
 
-A CPRA in its normal form that the Store Release simply doesn't hold is a Variant Miss too, with no reason given (`reason` is `NA`): nothing more is known about it than that it isn't there.
+A CPRA in its normal form that the Store Release simply doesn't hold, and whose swapped spelling it doesn't hold either, gives no row and no Variant Miss: the Store Reader doesn't record plain absence today. This may change when it does.
 
 One warning counts the Variant Misses of a call by reason:
 
@@ -325,11 +325,11 @@ assoc <- og_associations(src, c("16:53767042:C:T", "rs1421085", "rs999999999", "
 ```text
 # illustrative
 Warning message:
-In `og_associations()`: 3 identifiers named no variant: 1 `swapped_alleles`, 1 `rsid_absent`, 1 with no reason given.
+In `og_associations()`: 2 identifiers named no variant: 1 `swapped_alleles`, 1 `rsid_absent`.
 ℹ `og_misses()` lists them.
 ```
 
-The warning has class `opengwasr_variant_misses`, with the counts, named by reason, in `w$counts`; the misses with no reason are counted as `none`. `og_misses()` reads the full list from the result, one row per Variant Miss in each Store Release:
+The warning has class `opengwasr_variant_misses`, with the counts, named by reason, in `w$counts`. `og_misses()` reads the full list from the result, one row per Variant Miss in each Store Release:
 
 ```{r og-misses, eval = FALSE}
 og_misses(assoc)
@@ -337,13 +337,12 @@ og_misses(assoc)
 
 ```text
 # illustrative
-       identifier          reason
-1 16:53767042:C:T swapped_alleles
-2     rs999999999     rsid_absent
-3 16:53767042:T:G            <NA>
+       identifier          reason  store_id          release_id
+1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed
+2     rs999999999     rsid_absent OGS-00011 OGS-00011-completed
 ```
 
-It has the `identifier` you gave and its `reason`, in the order you asked. `og_misses()` gives a data frame with no rows when a call had none. Like `og_provenance()`, it describes the rows a query function returned, so read it before you combine data frames.
+It has the `identifier` you gave, its `reason`, and the `store_id` and `release_id` of the Store Release that missed it, in the order you asked. `16:53767042:T:G` isn't listed: it is plain absent, as above. `og_misses()` gives a data frame with no rows when a call had none. Like `og_provenance()`, it describes the rows a query function returned, so read it before you combine data frames.
 
 An rsID that dbSNP has merged into another is answered through the current one, with a message saying so. The row's `rsid` is the current rsID:
 
@@ -584,6 +583,7 @@ Elsewhere opengwasr writes its own message only where the API can't speak:
 | `opengwasr_auth` | No key, or no API URL, is set |
 | `opengwasr_argument` | An argument is the wrong kind, such as `analyses` that aren't character |
 | `opengwasr_original_units_unavailable` | `original_units = TRUE` can't be honoured. Also `opengwasr_refusal` |
+| `opengwasr_cpra_column_clash` | The table given to `og_cpra()` already has a column it adds ([Your own data](own-data.html#cpra-offline)) |
 | `opengwasr_ld_unmatched`, `opengwasr_ld_resource_required` | No LD resource can be chosen without guessing, or a Local Source has none for what you asked ([LD operations](ld.html)). Also `opengwasr_refusal` |
 | `opengwasr_timeout`, `opengwasr_job_failed`, `opengwasr_interrupted` | A Job didn't finish in time, failed (with the API's reason as the message), or you interrupted the wait ([Large queries and Jobs](large-queries-and-jobs.html)) |
 | `opengwasr_unreachable` | The API couldn't be reached |

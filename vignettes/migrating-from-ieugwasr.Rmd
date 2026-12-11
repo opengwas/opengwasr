@@ -78,7 +78,7 @@ Every ieugwasr function that TwoSampleMR calls:
 | `tophits(id, pval, clump, r2, kb, force_server)` | `extract_instruments()` | `og_tophits(src, analyses, threshold = 5e-8, limit = 1000, clump = TRUE, r2 = NULL, kb = NULL)` | Still clumped by default, now from the Store Release's stored Clumps, made with each ancestry's default LD resource. r² 0.001 within 10,000 kb is refused. `threshold` can be at most 5e-4. `force_server` is gone. |
 | `associations(variants, id, proxies, r2, align_alleles, palindromes, maf_threshold)` | `extract_outcome_data()`, `ldsc_rg()` | `og_associations(src, variants, analyses, observed_only = FALSE)` | No LD proxies: Imputed Associations are included and labelled instead, so `proxies`, `r2`, `align_alleles`, `palindromes` and `maf_threshold` have no equivalent. Variants are CPRAs or rsIDs. Large queries are split automatically. |
 | `ld_clump(dat, clump_kb, clump_r2, clump_p, pop, bfile, plink_bin)` | `clump_data()` | `og_clump(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE)` | Ranks by \|z\|, not p. `pop` becomes the Source's LD resource, `og_api(ld = "EUR")`, or `og_api(inherit = src, ld = "EUR")` from a Source you have. `clump_r2`/`clump_kb` become `r2`/`kb`, defaulting to the LD resource's own. `bfile` and `plink_bin` become a Local Source's LD resource: `og_clump(og_local(bfile = bfile, plink = plink_bin), data, r2 = , kb = )`. For `clump_p`, filter `data` before clumping. |
-| `ld_matrix(variants, with_alleles, pop)` | `ld_matrix()` | `og_ld_matrix(src, variants, fill_below_t_far = FALSE)` | `pop` becomes the Source's LD resource. Named by CPRA, which carries the alleles, so `with_alleles` is gone; r is for ALT, and rows and columns keep your order. Pairs the LD resource doesn't hold are `NA`, not 0 ([missing pairs](ld.html#ld-matrix-fill)). |
+| `ld_matrix(variants, with_alleles, pop)` | `ld_matrix()` | `og_ld_matrix(src, variants, fill = NULL)` | `pop` becomes the Source's LD resource. Named by CPRA, which carries the alleles, so `with_alleles` is gone; r is for ALT, and rows and columns keep your order. Pairs the LD resource doesn't hold are `NA`, not 0 ([missing pairs](ld.html#ld-matrix-fill)). |
 | `ld_reflookup(rsid, pop)` | the help for `clump_data()` and `ld_matrix()` | `og_ld_reflookup(src, variants)` | One row per CPRA asked, or per CPRA an rsID names, with `present`. |
 | `fill_n(d)` | `ldsc_h2()`, `ldsc_rg()` | none needed | Every Association already has `n`, `ncase` and `ncontrol`, with `sample_size_kind`, and Imputed ones an `effective_n`. |
 | `afl2_list()`, `infer_ancestry()` | `ldsc_h2()`, `ldsc_rg()` | none | The new API holds no allele-frequency reference data. To choose LD, the Analysis's Assigned Ancestry replaces inferring it. For LD score regression, `og_variant_subset()` reads HapMap3 Associations. |
@@ -149,9 +149,9 @@ og_misses(old)
 Warning message:
 In `og_associations()`: 2 identifiers named no variant: 2 `swapped_alleles`.
 ℹ `og_misses()` lists them.
-       identifier          reason
-1 16:53767042:C:T swapped_alleles
-2 18:60161902:C:T swapped_alleles
+       identifier          reason  store_id          release_id
+1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed
+2 18:60161902:C:T swapped_alleles OGS-00011 OGS-00011-completed
 ```
 
 To bring a saved table keyed by ALID to CPRA, split each ALID into its parts and align them with `og_cpra()`, then re-sign the effects with `og_flip()`. An ALID's `A1` is its effect allele, and an indel's ALID puts REF first, so `A1` is REF for an indel:

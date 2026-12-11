@@ -21,7 +21,7 @@ opengwasr is the R face of machinery that lives elsewhere: the OpenGWAS Data API
 
 **An upstream gap is reported, not filled.** When a change needs behaviour that neither the API nor ogquery provides, stop and say so on the issue, naming the upstream function or endpoint that is missing. The fix belongs upstream, and the opengwasr issue waits on it. This applies even when a few lines of R would appear to do it: a second implementation drifts from the first, and the API and local answers then disagree.
 
-The Local Source currently ports some of the API's query semantics into R, such as top-hit ranking, PheWAS cuts and row order, so that it agrees with the API. That port is frozen: it changes only to follow an upstream change, until the semantics move into ogquery and the port is deleted.
+The Local Source used to port some of the API's query semantics into R, such as top-hit ranking, PheWAS cuts and row order, so that it agreed with the API. From ogquery 0.15 those semantics are ogquery's (ogquery#59): the API and the Local Source both call them, and the R port is deleted (#55). Until then it is frozen, and changes only to follow an upstream change.
 
 ## Interface conventions
 

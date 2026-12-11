@@ -47,7 +47,9 @@ The API's LD resources are listed in the **LD Resource Registry**. Each has an `
 
 ```{r listing-ld-stores, eval = FALSE}
 src <- og_api()
-og_ld_stores(src)
+stores <- og_ld_stores(src)
+stores[, names(stores) != "t_far_by_chromosome"]
+str(stores[4, ])
 ```
 
 ```text
@@ -59,23 +61,41 @@ og_ld_stores(src)
 4 OGL-00004 hgdp1kgp-v2-EUR genotype_store      EUR 0.03186544      0.01 3000000 10000000          0.3.0   FALSE
 5 OGL-00005 hgdp1kgp-v2-SAS genotype_store      SAS 0.03401205      0.01 3000000 10000000          0.3.0    TRUE
 6 OGL-00006      panukb-EUR       ld_store      EUR 0.01601123      0.01 3000000 10000000          0.3.0    TRUE
+'data.frame':	1 obs. of  11 variables:
+ $ ld_id              : chr "OGL-00004"
+ $ label              : chr "hgdp1kgp-v2-EUR"
+ $ kind               : chr "genotype_store"
+ $ ancestry           : chr "EUR"
+ $ t_far              : num 0.0319
+ $ t_far_by_chromosome:List of 1
+  ..$ : Named num  0.0319 0.0319 0.0319 0.0319 0.0319 ...
+  .. ..- attr(*, "names")= chr [1:24] "1" "2" "3" "4" ...
+ $ t_partner          : num 0.01
+ $ near_bp            : num 3e+06
+ $ far_bp             : num 1e+07
+ $ format_version     : chr "0.3.0"
+ $ default            : logi FALSE
 ```
+
+The registry has one more column, `t_far_by_chromosome`, a list column, so the first print leaves it out and `str()` shows one row whole.
 
 - `ld_id` is the LD resource's id, and `label` its name in the registry, the name the LD resource records for its panel of people. `kind` is `"ld_store"` or `"genotype_store"`.
 - An LD resource doesn't hold every pair of variants. Within `near_bp` (3 Mb) of each other, it holds every pair's r. From `near_bp` to `far_bp` (10 Mb), it holds r only for pairs whose r² reaches its **Far Threshold**, `t_far`; for the rest it knows only that r² is below `t_far`. Beyond `far_bp`, and across chromosomes, it holds nothing. `t_partner` is the smallest r² it holds at all.
 - `default` marks each ancestry's default LD resource today: the one used for an Analysis of that ancestry when you don't choose and LD is computed. A Store Release's stored Clumps are a different thing: they record the LD resource they were made with, which may have been an earlier default ([Stored Clumps](#stored-clumps)).
 - A variant the LD resource doesn't cover is **absent** from it. Every LD operation tells you how many variants were absent.
 
-A Genotype Store's Far Threshold differs by chromosome, because each chromosome's depends on how many people it holds (X, Y and MT differ). The registry's `t_far` is the autosomes' value. The LD resource a Source carries gives each chromosome's, in `og_ld_resource()` ([below](#ld-resource)), the same way on either Source:
+A Genotype Store's Far Threshold differs by chromosome, because each chromosome's depends on how many people it holds (X, Y and MT differ). The registry's `t_far` is the autosomes' value, and `t_far_by_chromosome` holds each chromosome's, named by chromosome. The LD resource a Source carries gives the same in `og_ld_resource()` ([below](#ld-resource)), the same way on either Source:
 
 ```{r ld-stores-t-far, eval = FALSE}
-og_ld_resource(og_api(ld = "OGL-00004"))$t_far_by_chromosome
+stores$t_far_by_chromosome[[4]]
+identical(stores$t_far_by_chromosome[[4]], og_ld_resource(og_api(ld = "OGL-00004"))$t_far_by_chromosome)
 ```
 
 ```text
 # illustrative
          1          2  ...         22          X         MT
 0.03186544 0.03186544  ... 0.03186544 0.04102771 0.13986577
+[1] TRUE
 ```
 
 ## Choosing the LD {#choosing-ld}
@@ -255,22 +275,22 @@ m <- og_ld_matrix(src, cad_hits)
 og_provenance(m)$ld
 ```
 
-### Missing pairs, and filling them with 0 {#ld-matrix-fill}
+### Missing pairs, and filling them {#ld-matrix-fill}
 
 A pair the LD resource doesn't hold is `NA`, never 0 by default. `NA` means one of two things:
 
 - **Below the Far Threshold.** The two variants are on one chromosome, between `near_bp` and `far_bp` apart, and their r² is below `t_far`. The LD resource knows they are at most weakly linked, but not r itself.
 - **Not measured.** The two variants are more than `far_bp` apart, or on different chromosomes. The LD resource holds nothing about them.
 
-Many methods need a number for every pair. `fill_below_t_far = TRUE` sets the first kind to 0 and leaves the second `NA`:
+Many methods need a number for every pair. `fill` gives one: every pair the LD resource doesn't hold, of either kind, becomes that number, as the LD resource's own `fill` does. The two kinds aren't told apart:
 
 ```{r ld-matrix-fill, eval = FALSE}
 v <- c("7:105919152:C:T", "7:105920689:G:A", "7:110998200:C:T", "7:117559403:G:A", "16:53767042:T:C")
 round(og_ld_matrix(src_eur, v), 3)
-round(og_ld_matrix(src_eur, v, fill_below_t_far = TRUE), 3)
+round(og_ld_matrix(src_eur, v, fill = 0), 3)
 ```
 
-The option is off by default because 0 claims more than the LD resource knows: only that r² is below `t_far`. A matrix from a PLINK Reference has every pair, so the option doesn't apply.
+In the second matrix every `NA` of the first is 0, the pairs on chromosome 7 below `t_far` and the pairs across chromosomes alike. `fill` is `NULL` by default, leaving them `NA`, because 0 claims more than the LD resource knows: for the first kind, only that r² is below `t_far`; for the second, nothing. Fill only when your method needs it. A matrix from a PLINK Reference has every pair, so `fill` has nothing to fill.
 
 ## LD proxies {#ld-proxies}
 

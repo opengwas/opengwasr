@@ -23,7 +23,7 @@ Neither is a query on a Source: they work on your table, and the rows of a Store
 > | #70, `og_byte_genome()` | `byte-genome` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
-> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: `byte-genome` (#70) reads the table `cpra-offline` (#64) makes. It builds a Byte Genome from `inst/genome/mini.fa`, which #70 bundles: the example Byte Genome's sequence as a FASTA, so the chunk evaluates.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: `byte-genome` (#70) reads the table `cpra-offline` (#64) makes. It builds a Byte Genome from `inst/genome/mini.fa`, which #70 bundles: the example Byte Genome's sequence as a FASTA, so the chunk evaluates. `cpra-join` (#64) reads the example Store Release through #55's reader (#55 blocks #64), and its Variant Miss warning appears once #56 and ogquery#65 are in.
 
 ```{r recordings, include = FALSE}
 source("recordings.R")
@@ -44,9 +44,9 @@ library(opengwasr)
 ```{r cpra-api, eval = FALSE}
 my_gwas <- data.frame(
   chr  = c("16", "chr18", "5", "1"),
-  pos  = c(53767042, 60161902, 75701728, 827587),
-  a1   = c("T", "c", "AAAAT", "G"),
-  a2   = c("C", "T", "A", "GGGGCC"),
+  pos  = c(53767042, 60161902, 75701736, 827587),
+  a1   = c("T", "c", "TAAAT", "G"),
+  a2   = c("C", "T", "T", "GGGGCC"),
   beta = c(-0.076, 0.055, -0.025, 0.12),
   se   = c(0.0029, 0.0035, 0.0032, 0.021),
   eaf  = c(0.58, 0.24, 0.13, 0.04)
@@ -63,7 +63,7 @@ In `og_cpra()`: 2 of 4 rows weren't aligned: 2 `indel_unresolved`.
     chr      pos     a1     a2            cpra  ref  alt effect_is_alt           status
 1    16 53767042      T      C 16:53767042:T:C    T    C         FALSE               ok
 2 chr18 60161902      c      T 18:60161902:T:C    T    C          TRUE               ok
-3     5 75701728  AAAAT      A            <NA> <NA> <NA>            NA indel_unresolved
+3     5 75701736  TAAAT      T            <NA> <NA> <NA>            NA indel_unresolved
 4     1   827587      G GGGGCC            <NA> <NA> <NA>            NA indel_unresolved
 ```
 
@@ -90,7 +90,7 @@ The statuses are the Store Reader's:
 **Indels need their REF declared.** The alleles of an indel alone can't say which one is REF: at a repeat, an insertion and a deletion can have the same two alleles. If your data came from a VCF, or otherwise says which allele is REF, name that column as `ref`. `og_cpra()` then trims the alleles and moves the indel to its leftmost position, as VCF normalisation does, so its CPRA is the one a GWAS Store holds:
 
 ```{r cpra-api-ref, eval = FALSE}
-my_gwas$ref_allele <- c(NA, NA, "A", "GGGGCC")
+my_gwas$ref_allele <- c(NA, NA, "T", "GGGGCC")
 aligned <- og_cpra(my_gwas, ref = "ref_allele")
 aligned[3:4, c("a1", "a2", "cpra", "effect_is_alt", "status")]
 ```
@@ -98,9 +98,11 @@ aligned[3:4, c("a1", "a2", "cpra", "effect_is_alt", "status")]
 ```text
 # illustrative
      a1     a2                cpra effect_is_alt status
-3 AAAAT      A  5:75701728:A:AAAAT          TRUE     ok
-4     G GGGGCC 1:827587:GGGGCC:G          TRUE     ok
+3 TAAAT      T  5:75701728:A:AAAAT          TRUE     ok
+4     G GGGGCC  1:827587:GGGGCC:G          TRUE     ok
 ```
+
+Row 3 is an insertion of `AAAT` written at the right end of a run of `AAAT` repeats, at position 75,701,736. Inserting the same four bases anywhere in that run gives the same sequence, so the normal form is the leftmost spelling: `og_cpra()` moves it 8 bases left, to `5:75701728:A:AAAAT`, the CPRA a GWAS Store holds. Its alleles change with it, from `T`/`TAAAT` to `A`/`AAAAT`. Row 4 is already in its normal form, so it is unchanged.
 
 The API aligns up to the limits it states for one request, a number of rows and a size in bytes; a larger table is sent in several, in order, and put back together. If any request fails, the call fails, with the API's error, and returns nothing: never part of a table. The reference genome the rows were aligned against is recorded by its sequence digest, in `og_provenance(aligned)$sequence_digest`.
 
@@ -113,13 +115,13 @@ opengwasr comes with a small synthetic Byte Genome, the one the example Store Re
 ```{r cpra-offline, eval = FALSE}
 genome <- system.file("genome", "grch38.bytes", package = "opengwasr")
 example <- data.frame(
-  chr  = c("1", "chr1", "1", "1", "1", "1", "1", "1", "GL000220.1", "1"),
-  pos  = c(619020, 621022, 664065, 690590, 690590, 619020, 664065, 999999999, 5, 621022),
-  a1   = c("G", "a", "T", "GC", "GC", "T", "C", "A", "A", "G"),
-  a2   = c("A", "g", "C", "GCATG", "GCATG", "C", "T", "G", "G", "N"),
-  ref_allele = c(NA, NA, NA, "GCATG", NA, NA, "C", NA, NA, NA),
-  beta = c(0.45, -0.19, -0.12, 0.002, 0.002, 0.1, 0.1, 0.1, 0.1, 0.1),
-  eaf  = c(0.66, 0.82, 0.86, 0.28, 0.28, 0.5, 0.5, 0.5, 0.5, 0.5)
+  chr  = c("1", "chr1", "1", "1", "1", "1", "1", "1", "GL000220.1", "1", "1"),
+  pos  = c(619020, 621022, 664065, 690590, 690590, 619020, 664065, 999999999, 5, 621022, 690590),
+  a1   = c("G", "a", "T", "GC", "GC", "T", "C", "A", "A", "G", "G"),
+  a2   = c("A", "g", "C", "GCATG", "GCATG", "C", "T", "G", "G", "N", "GCATG"),
+  ref_allele = c(NA, NA, NA, "GCATG", NA, NA, "C", NA, NA, NA, "GCATG"),
+  beta = c(0.45, -0.19, -0.12, 0.002, 0.002, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1),
+  eaf  = c(0.66, 0.82, 0.86, 0.28, 0.28, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)
 )
 aligned <- og_cpra(example, ref = "ref_allele", genome = genome)
 aligned[, c("chr", "pos", "a1", "a2", "cpra", "effect_is_alt", "status")]
@@ -129,7 +131,7 @@ og_provenance(aligned)$sequence_digest
 ```text
 # illustrative
 Warning message:
-In `og_cpra()`: 6 of 10 rows weren't aligned: 1 `ref_mismatch`, 1 `allele_not_reference`, 1 `indel_unresolved`, 1 `off_sequence`, 1 `contig_not_primary`, 1 `invalid_allele`.
+In `og_cpra()`: 6 of 11 rows weren't aligned: 1 `ref_mismatch`, 1 `allele_not_reference`, 1 `indel_unresolved`, 1 `off_sequence`, 1 `contig_not_primary`, 1 `invalid_allele`.
 ℹ Their `cpra`, `ref`, `alt` and `effect_is_alt` are `NA`; `status` says why.
           chr       pos a1    a2            cpra effect_is_alt               status
 1           1    619020  G     A    1:619020:A:G          TRUE                   ok
@@ -142,10 +144,11 @@ In `og_cpra()`: 6 of 10 rows weren't aligned: 1 `ref_mismatch`, 1 `allele_not_re
 8           1 999999999  A     G            <NA>            NA         off_sequence
 9  GL000220.1         5  A     G            <NA>            NA   contig_not_primary
 10          1    621022  G     N            <NA>            NA       invalid_allele
+11          1    690590  G GCATG     1:1:TGCAT:T          TRUE                   ok
 [1] "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
 ```
 
-The answers are the same as through the API, for the same reference genome: both call the Store Reader's alignment. Row 4 is a deletion whose REF, `GCATG` at position 690,590, is declared. Its two alleles share their first base, `G`, which the normal form trims, so its CPRA starts one base later, at 690,591, with alleles `CATG` and `C`: its position and both alleles changed. Row 5 is the same deletion undeclared. The digest names the Byte Genome the rows were aligned against. A Store Release records the digest of the one it was built with, so the two can be compared.
+The answers are the same as through the API, for the same reference genome: both call the Store Reader's alignment. Row 4 is a deletion whose REF, `GCATG` at position 690,590, is declared. Its two alleles share their first base, `G`, which the normal form trims, so its CPRA starts one base later, at 690,591, with alleles `CATG` and `C`: its position and both alleles changed. Row 5 is the same deletion undeclared. Row 11 deletes a whole `CATG`, one unit of the `GCAT` repeat the synthetic chromosome 1 is made of, so deleting any one unit gives the same sequence: `og_cpra()` left-aligns it to the leftmost spelling, which on this synthetic chromosome is its very start, `1:1:TGCAT:T`. On GRCh38 the same rule moves an indel only to the start of its own repeat, as [through the API](#cpra-api) above. The digest names the Byte Genome the rows were aligned against. A Store Release records the digest of the one it was built with, so the two can be compared.
 
 `og_cpra()` never overwrites a column of yours. If `data` already has any of the columns it adds, `cpra`, `ref`, `alt`, `effect_is_alt` or `status`, it refuses and names them, as when a table is aligned twice:
 
@@ -200,12 +203,17 @@ joined
 
 ```text
 # illustrative
+Warning message:
+In `og_associations()`: 1 identifier named no variant: 1 `position_absent`.
+ℹ `og_misses()` lists them.
              cpra beta_mine  beta_store
 1    1:619020:A:G     0.450  0.44935423
 2    1:621022:G:A    -0.190 -0.18766293
 3    1:664065:T:C     0.120  0.12359823
 4 1:690591:CATG:C     0.002  0.00246599
 ```
+
+Row 11's CPRA, `1:1:TGCAT:T`, is at a position where the example Store Release holds no variant, so it is a Variant Miss ([Variant Misses](opengwasr.html#variant-misses)) and has no row to join to.
 
 TwoSampleMR users: TwoSampleMR 0.8.0's `align_data()` does both steps for exposure and outcome data, and sets `SNP` to the CPRA.
 
@@ -228,15 +236,15 @@ table(aligned$status)
  allele_not_reference   contig_not_primary     indel_unresolved       invalid_allele 
                     1                    1                    1                    1 
          off_sequence                   ok         ref_mismatch 
-                    1                    4                    1 
+                    1                    5                    1 
 ```
 
-A FASTA that isn't GRCh38, or lacks any of its 25 primary contigs, is refused, with the Store Reader's reason, and nothing is written. A GRCh37 FASTA is refused by its contig lengths:
+A FASTA of another assembly, or one that lacks any of GRCh38's 25 primary contigs, is refused, with the Store Reader's reason, and nothing is written. A GRCh37 FASTA is recognised by its contig lengths:
 
 ```text
 # illustrative
 Error in `og_byte_genome()`:
-! /data/ref/hg19.fa isn't GRCh38: chromosome 1 is 249,250,621 bases long, and GRCh38's is 248,956,422.
+! /data/ref/hg19.fa is GRCh37, not GRCh38: its chromosome 1 is 249,250,621 bases long, GRCh37's length; GRCh38's is 248,956,422.
 ℹ Build the Byte Genome from a complete GRCh38 FASTA, such as GRCh38's primary assembly.
 ```
 

@@ -55,16 +55,7 @@ A **Source** says two things: where Associations come from, and which **LD resou
 - `og_api()`, the **API Source**, reads the OpenGWAS API over the network.
 - `og_local(gwas = ...)`, a **Local Source**, reads Store Releases you have downloaded (see [Querying downloaded Store Releases](local-source.html)). `og_local(ld = ...)` or `og_local(bfile = ...)` alone is a Local Source with LD only.
 
-A Source carries at most one LD resource, named with one argument, `ld`. An LD resource is one of three kinds:
-
-| LD resource | On the API | On your machine |
-|---|---|---|
-| **LD Store**: the precomputed LD of one panel of people | `og_api(ld = "OGL-00006")`: its `OGL-` id, its label in the LD Resource Registry, or an ancestry code such as `"EUR"` | `og_local(gwas = ..., ld = path)`: a downloaded LD Store |
-| **Genotype Store**: the genotypes of one panel of people, from which LD is computed when asked | `og_api(ld = "OGL-00004")`, named the same ways | `og_local(gwas = ..., ld = path)`: a downloaded Genotype Store |
-| **PLINK Reference**: your own PLINK binary fileset (`.bed`, `.bim`, `.fam`) | None: the API doesn't read your files | `og_local(gwas = ..., bfile = prefix)`, and `plink =` the PLINK 1.9 or 2 binary if opengwasr can't find it |
-| None given | `og_api()`: each Analysis's Assigned Ancestry chooses its default LD resource | `og_local(gwas = ...)`: stored Clumps still work; anything else that needs LD stops and asks you to give an LD resource |
-
-On your machine, `ld` is a path, and opengwasr reads from the resource's own manifest whether it is an LD Store or a Genotype Store. The [LD operations](ld.html#ld-resource) vignette explains choosing LD in full.
+A Source carries at most one LD resource, named with one argument, `ld`. An LD resource is an **LD Store** (the precomputed LD of one panel of people), a **Genotype Store** (the genotypes of one panel, from which LD is computed when asked) or your own **PLINK Reference** (a PLINK binary fileset, given as `bfile`). On the API, `ld` names one from the LD Resource Registry; on your machine, it is a path. With none, `og_api()` lets each Analysis's Assigned Ancestry choose. [The Source's LD resource](ld.html#ld-resource) tabulates every form, on the API and on your machine.
 
 ```{r sources-api, eval = FALSE}
 src <- og_api()                          # LD: each Analysis's Assigned Ancestry chooses
@@ -217,6 +208,19 @@ catalogue <- og_analyses(src, releases = "OGS-00009")
 bmi <- subset(catalogue, grepl("body mass index", analysis_label, ignore.case = TRUE) &
                 assigned_ancestry %in% "EUR" & outcome_type == "continuous")
 head(bmi[, c("id", "analysis_label", "sample_size")], 3)
+bmi[bmi$id == "OGS-00009:ukb-b-19953",
+    c("id", "completion_observed_maf_floor", "completion_n_below_floor_total",
+      "n_hits_5e8", "n_loci_5e8", "n_unclumped_5e8")]
+```
+
+```text
+# illustrative
+                     id  analysis_label sample_size
+1 OGS-00009:ukb-b-19953 Body mass index      461460
+2   OGS-00009:ukb-a-248 Body mass index      336107
+3  OGS-00009:ukb-b-2303 Body mass index      454884
+                     id completion_observed_maf_floor completion_n_below_floor_total n_hits_5e8 n_loci_5e8 n_unclumped_5e8
+1 OGS-00009:ukb-b-19953                         0.001                          48213      31652        562              87
 ```
 
 The catalogue has the same columns on either Source, read from each Store Release's `analyses.tsv`. Besides the identifiers, labels, ancestry, sample sizes and effect scale, they include the completion's MAF floor and how many variants fell below it (`completion_observed_maf_floor`, `completion_n_below_floor_total`), and the counts of the 5e-8 top hits: `n_hits_5e8`, `n_loci_5e8` (their Clumps) and `n_unclumped_5e8` (those the LD resource didn't hold). The API Source returns these last columns once its catalogue carries them (opengwasdb-stores#616); a Local Source reads them today ([Naming Analyses](local-source.html#local-names)).

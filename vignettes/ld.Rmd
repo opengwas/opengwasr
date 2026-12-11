@@ -106,9 +106,9 @@ A Source says where Associations come from, and which **LD resource** answers LD
 
 | LD resource | On the API | On your machine |
 |---|---|---|
-| **LD Store**: the precomputed LD of one panel of people | `og_api(ld = )` | `og_local(gwas = ..., ld = path)` |
-| **Genotype Store**: genotypes of one panel of people, from which LD is computed when asked | `og_api(ld = )` | `og_local(gwas = ..., ld = path)` |
-| **PLINK Reference**: your own PLINK binary fileset (`.bed`, `.bim`, `.fam`) | None: the API doesn't read your files | `og_local(gwas = ..., bfile = prefix)`, and `plink =` the binary if opengwasr can't find it |
+| **LD Store**: the precomputed LD of one panel of people | `og_api(ld = "OGL-00006")`: its `OGL-` id, its label in the LD Resource Registry, or an ancestry code such as `"EUR"` | `og_local(gwas = ..., ld = path)`: a downloaded LD Store |
+| **Genotype Store**: genotypes of one panel of people, from which LD is computed when asked | `og_api(ld = "OGL-00004")`, named the same ways | `og_local(gwas = ..., ld = path)`: a downloaded Genotype Store |
+| **PLINK Reference**: your own PLINK binary fileset (`.bed`, `.bim`, `.fam`) | None: the API doesn't read your files | `og_local(gwas = ..., bfile = prefix)`, and `plink =` the PLINK 1.9 or 2 binary if opengwasr can't find it |
 | None given | `og_api()`: each Analysis's Assigned Ancestry chooses its default LD resource | `og_local(gwas = ...)`: stored Clumps are read; anything else that needs LD stops and asks you to give one |
 
 `og_api(ld = )` takes any of three things, resolved against the registry:

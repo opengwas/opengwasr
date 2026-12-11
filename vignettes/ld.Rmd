@@ -18,6 +18,9 @@ Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.htm
 > | #55, CPRA rows | `plink-reference`, `plink-api`, `plink-ld-only`, `plink-cpra-rsids` |
 > | #58, `og_api(ld = )` and the API's LD verbs | `listing-ld-stores`, `ld-stores-t-far`, `ld-resource-api`, `ld-unknown`, `og-ld-resource`, `ld-resource-override`, `ld-store-matching`, `unassigned`, `unassigned-ld`, `ld-matrices`, `ld-matrices-matched`, `ld-matrix-fill`, `ld-proxies`, `ld-reflookup`, `refusals`, `refusals-catch`, `og-clump` |
 > | #61, stored Clumps | `default-clumping`, `stored-clumps`, `clump-on-the-fly`, `clumping-provenance` |
+> | Setup, always evaluated | `credentials`, `setup`, `end-recordings` |
+>
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: #58's chunks fetch top hits unclumped (`clump = FALSE`) or name variants, so they don't need #61's stored Clumps, and the #55 chunks make their own Source and data.
 >
 > The PLINK chunks need a PLINK binary, and turn on as `eval = plink_ready`. LD from a Local Source's LD Store or Genotype Store is in [Querying downloaded Store Releases](local-source.html#local-clumping).
 >
@@ -55,19 +58,18 @@ og_ld_stores(src)
 3 OGL-00003 hgdp1kgp-v2-EAS genotype_store      EAS 0.02923304      0.01 3000000 10000000          0.3.0    TRUE
 4 OGL-00004 hgdp1kgp-v2-EUR genotype_store      EUR 0.03186544      0.01 3000000 10000000          0.3.0   FALSE
 5 OGL-00005 hgdp1kgp-v2-SAS genotype_store      SAS 0.03401205      0.01 3000000 10000000          0.3.0    TRUE
-6 OGL-00006      panukb-EUR       ld_store      EUR 0.00801123      0.01 3000000 10000000          0.3.0    TRUE
+6 OGL-00006      panukb-EUR       ld_store      EUR 0.01601123      0.01 3000000 10000000          0.3.0    TRUE
 ```
 
-- `ld_id` is the LD resource's id, and `label` its name in the registry. `kind` is `"ld_store"` or `"genotype_store"`.
+- `ld_id` is the LD resource's id, and `label` its name in the registry, the name the LD resource records for its panel of people. `kind` is `"ld_store"` or `"genotype_store"`.
 - An LD resource doesn't hold every pair of variants. Within `near_bp` (3 Mb) of each other, it holds every pair's r. From `near_bp` to `far_bp` (10 Mb), it holds r only for pairs whose r² reaches its **Far Threshold**, `t_far`; for the rest it knows only that r² is below `t_far`. Beyond `far_bp`, and across chromosomes, it holds nothing. `t_partner` is the smallest r² it holds at all.
-- `default` marks each ancestry's default LD resource: the one an Analysis of that ancestry is clumped in when you don't choose, and the one its Store Release's stored Clumps were made with.
+- `default` marks each ancestry's default LD resource today: the one used for an Analysis of that ancestry when you don't choose and LD is computed. A Store Release's stored Clumps are a different thing: they record the LD resource they were made with, which may have been an earlier default ([Stored Clumps](#stored-clumps)).
 - A variant the LD resource doesn't cover is **absent** from it. Every LD operation tells you how many variants were absent.
 
-A Genotype Store's Far Threshold differs by chromosome, because each chromosome's depends on how many people it holds (X, Y and MT differ). `t_far` is the autosomes' value; `t_far_by_chromosome` gives each chromosome's:
+A Genotype Store's Far Threshold differs by chromosome, because each chromosome's depends on how many people it holds (X, Y and MT differ). The registry's `t_far` is the autosomes' value. The LD resource a Source carries gives each chromosome's, in `og_ld_resource()` ([below](#ld-resource)), the same way on either Source:
 
 ```{r ld-stores-t-far, eval = FALSE}
-reg <- og_ld_stores(src)
-reg$t_far_by_chromosome[[which(reg$ld_id == "OGL-00004")]]
+og_ld_resource(og_api(ld = "OGL-00004"))$t_far_by_chromosome
 ```
 
 ```text
@@ -84,8 +86,8 @@ A Source says where Associations come from, and which **LD resource** answers LD
 
 | LD resource | On the API | On your machine |
 |---|---|---|
-| **LD Store**: the precomputed LD of one reference panel | `og_api(ld = )` | `og_local(gwas = ..., ld = path)` |
-| **Genotype Store**: genotypes of one reference panel, from which LD is computed when asked | `og_api(ld = )` | `og_local(gwas = ..., ld = path)` |
+| **LD Store**: the precomputed LD of one panel of people | `og_api(ld = )` | `og_local(gwas = ..., ld = path)` |
+| **Genotype Store**: genotypes of one panel of people, from which LD is computed when asked | `og_api(ld = )` | `og_local(gwas = ..., ld = path)` |
 | **PLINK Reference**: your own PLINK binary fileset (`.bed`, `.bim`, `.fam`) | None: the API doesn't read your files | `og_local(gwas = ..., bfile = prefix)`, and `plink =` the binary if opengwasr can't find it |
 | None given | `og_api()`: each Analysis's Assigned Ancestry chooses its default LD resource | `og_local(gwas = ...)`: stored Clumps are read; anything else that needs LD stops and asks you to give one |
 
@@ -99,17 +101,20 @@ A Source says where Associations come from, and which **LD resource** answers LD
 src_ogl <- og_api(ld = "OGL-00006")
 src_label <- og_api(ld = "panukb-EUR")
 src_eur <- og_api(ld = "EUR")
-cad <- og_tophits(src_eur, "OGS-00011:GCST003116", r2 = 0.05)
-unique(cad[, c("id", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb")])
+m <- og_ld_matrix(src_eur, c("16:53767042:T:C", "16:53772541:G:A"))
+og_provenance(m)[c("ld", "ld_choice")]
 ```
 
 ```text
 # illustrative
-                    id  clump_ld  clump_ld_choice clump_r2 clump_kb
-1 OGS-00011:GCST003116 OGL-00006 ancestry_default     0.05    10000
+$ld
+[1] "panukb-EUR"
+
+$ld_choice
+[1] "ancestry_default"
 ```
 
-`clump_ld` is the `ld_id` of the LD resource that answered, and `clump_ld_choice` how it was chosen: `"user"` for an id or label, `"ancestry_default"` for an ancestry code, `"matched"` for an Analysis's own Assigned Ancestry, and `"recorded"` for stored Clumps ([below](#stored-clumps)).
+`ld` is the `label` of the LD resource that answered, the name it records for its panel, and `ld_choice` how it was chosen: `"user"` for an id or label, `"ancestry_default"` for an ancestry code, `"matched"` for an Analysis's own Assigned Ancestry, and `"recorded"` for stored Clumps ([below](#stored-clumps)).
 
 A value that names nothing in the registry is refused, listing the registry, when the Source is first used for LD:
 
@@ -126,18 +131,31 @@ Error in `og_ld_matrix()`:
 
 The error has class `opengwasr_ld_unmatched`, a kind of `opengwasr_refusal`, with the registry in `e$ld_stores`.
 
-`og_ld_resource()` returns the LD resource a Source carries (`NULL` when it carries none). Packages built on opengwasr, such as TwoSampleMR, use it to honour the Source's LD resource:
+`og_ld_resource()` returns the LD resource a Source carries, as a list (`NULL` when it carries none): what `ld` named, and the LD resource's registry entry, with each chromosome's Far Threshold. Packages built on opengwasr, such as TwoSampleMR, use it to honour the Source's LD resource:
 
 ```{r og-ld-resource, eval = FALSE}
-og_ld_resource(src_eur)
+str(og_ld_resource(src_eur))
 og_ld_resource(og_api())
 ```
 
 ```text
 # illustrative
-[1] "EUR"
+List of 10
+ $ ld                 : chr "EUR"
+ $ ld_id              : chr "OGL-00006"
+ $ label              : chr "panukb-EUR"
+ $ kind               : chr "ld_store"
+ $ ancestry           : chr "EUR"
+ $ t_far              : num 0.016
+ $ t_far_by_chromosome: Named num [1:23] 0.016 0.016 0.016 0.016 0.016 ...
+  ..- attr(*, "names")= chr [1:23] "1" "2" "3" "4" ...
+ $ t_partner          : num 0.01
+ $ near_bp            : num 3e+06
+ $ far_bp             : num 1e+07
 NULL
 ```
+
+On a Local Source, `path` stands in place of `ld` and `ld_id` ([With an LD Store](local-source.html#local-ld-store)).
 
 ### A different LD for one call is a different Source {#ld-inherit}
 
@@ -177,9 +195,9 @@ unique(both[, c("id", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb")])
 
 ```text
 # illustrative
-                      id  clump_ld clump_ld_choice   clump_r2 clump_kb
-1   OGS-00011:GCST003116 OGL-00006         matched 0.00801123    10000
-2 OGS-00013:GCST90475090 OGL-00001         matched 0.02084932    10000
+                      id        clump_ld clump_ld_choice   clump_r2 clump_kb
+1   OGS-00011:GCST003116      panukb-EUR         matched 0.01601123     8000
+2 OGS-00013:GCST90475090 hgdp1kgp-v2-AFR         matched 0.02084932     8000
 ```
 
 `OGS-00013:GCST90475090` (HbA1c, Assigned Ancestry AFR) is clumped against African LD, at that LD resource's own `t_far`. A non-European Analysis is never given European LD unless you ask for it. An LD matrix or LD proxies of a data frame of Associations need one LD resource for all its Analyses, matched from its `id` column, and `og_provenance()` records the choice in `ld` and `ld_choice`. A plain vector of variants has no ancestry to match, so `og_ld_matrix()` and `og_ld_proxies()` need the Source's LD resource when given one.
@@ -195,7 +213,8 @@ og_clump(src, og_tophits(src, "OGS-00014:GCST90475125", clump = FALSE))
 The error has class `opengwasr_ld_unmatched`, a kind of `opengwasr_refusal`, with the registry in `e$ld_stores`. If you decide AMR LD is right for it, say so, with a Source whose LD resource is AMR's:
 
 ```{r unassigned-ld, eval = FALSE, warning = FALSE}
-basophils <- og_tophits(og_api(inherit = src, ld = "AMR"), "OGS-00014:GCST90475125")
+basophils <- og_clump(og_api(inherit = src, ld = "AMR"),
+                      og_tophits(src, "OGS-00014:GCST90475125", clump = FALSE))
 unique(basophils$clump_ld)
 ```
 
@@ -231,8 +250,8 @@ round(m, 3)
 Given a data frame of Associations, `og_ld_matrix()` matches the LD resource by the Analyses' Assigned Ancestry:
 
 ```{r ld-matrices-matched, eval = FALSE, warning = FALSE}
-cad <- og_tophits(src, "OGS-00011:GCST003116")
-m <- og_ld_matrix(src, cad)
+cad_hits <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 50)
+m <- og_ld_matrix(src, cad_hits)
 og_provenance(m)$ld
 ```
 
@@ -264,13 +283,13 @@ head(px, 3)
 
 ```text
 # illustrative
-             cpra      proxy_cpra         r        r2 distance
+            query           proxy         r        r2 distance
 1 16:53767042:T:C 16:53768582:G:A 0.9960146 0.9920451     1540
 2 16:53767042:T:C 16:53769662:T:C 0.9940191 0.9880740     2620
 3 16:53767042:T:C 16:53766842:G:A 0.9920236 0.9841108      200
 ```
 
-- `r` is signed for the ALT of `cpra` and the ALT of `proxy_cpra`; `distance` is in base pairs.
+- `query` is the variant you gave, and `proxy` its LD proxy, both CPRAs: the column names are the API's and the Store Reader's own. `r` is signed for the ALT of `query` and the ALT of `proxy`; `distance` is in base pairs.
 - Variants can be CPRAs or rsIDs, or a data frame of Associations, whose Analyses' Assigned Ancestry then chooses the LD resource.
 - Absent variants have no LD proxies, and a warning (class `opengwasr_ld_absent_variants`) gives how many.
 - `r2` and `kb` are refused outside the LD resource's limits, as clumping is ([Limits are refused](#refusals)).
@@ -302,7 +321,7 @@ Clumping keeps one variant per independent signal. A set of **Clumps** is always
 
 ### Top hits are clumped by default, from stored Clumps {#default-clumping}
 
-`og_tophits()` clumps unless you pass `clump = FALSE`. A 0.4.0 Store Release holds **stored Clumps**, made when it was built: its 5e-8 top hits, each Analysis clumped with its ancestry's default LD resource, at that resource's `t_far` and the window the Store Release records. The default call reads them, so no LD is computed:
+`og_tophits()` clumps unless you pass `clump = FALSE`. A 0.4.0 Store Release holds **stored Clumps**, made when it was built: its 5e-8 top hits, each Analysis clumped with the LD resource of its ancestry that was the default then, at that resource's `t_far` on each chromosome, within a window the Store Release records. The default call reads them, so no LD is computed:
 
 ```{r default-clumping, eval = FALSE}
 cad <- og_tophits(src, "OGS-00011:GCST003116")
@@ -311,23 +330,23 @@ head(cad[, c("cpra", "rsid", "beta", "pval", "clump_ld", "clump_ld_choice", "clu
 
 ```text
 # illustrative
-              cpra       rsid       beta         pval             clump_ld clump_ld_choice clump_size
-1   9:22125504:G:C  rs1333049 -0.1872364 2.104553e-97      hgdp1kgp-v2-EUR        recorded        312
-2  6:160589086:A:G rs55730499  0.2992417 2.950113e-41      hgdp1kgp-v2-EUR        recorded         38
-3 1:109274968:G:T   rs12740374 -0.1301144 6.001210e-27     hgdp1kgp-v2-EUR        recorded         61
+              cpra       rsid       beta         pval        clump_ld clump_ld_choice clump_size
+1   9:22125504:G:C  rs1333049 -0.1872364 2.104553e-97 hgdp1kgp-v2-EUR        recorded        312
+2  6:160589086:A:G rs55730499  0.2992417 2.950113e-41 hgdp1kgp-v2-EUR        recorded         38
+3  1:109274968:G:T rs12740374 -0.1301144 6.001210e-27 hgdp1kgp-v2-EUR        recorded         61
 ```
 
-`clump_size` counts the top hits each index variant stands for, itself included. This Store Release was clumped with the HGDP and 1000 Genomes EUR Genotype Store, EUR's default when it was built. For stored Clumps, `clump_ld` is the LD resource the Store Release records, `clump_ld_choice` is `"recorded"`, and `clump_r2` and `clump_kb` are the recorded configuration.
+`clump_size` counts the top hits each index variant stands for, itself included. For stored Clumps, `clump_ld` is the name the Store Release records for the LD resource it was clumped with: the name of that resource's panel, which is its `label` in the registry. Here it is `hgdp1kgp-v2-EUR`, the HGDP and 1000 Genomes EUR Genotype Store, which was EUR's default when this Store Release was built; EUR's default today is `panukb-EUR`. `clump_ld_choice` is `"recorded"`, and `clump_r2` and `clump_kb` are the recorded configuration.
 
 ### Stored Clumps, and clumping on the fly {#stored-clumps}
 
-Stored Clumps are used only when your request matches the configuration the Store Release records, exactly:
+Stored Clumps answer a request only when all three of these hold. These are the Store Reader's rules, the same on either Source:
 
-- `threshold` is `5e-8`, the tier they were made from;
-- `r2` and `kb` are left out, or equal the recorded ones. A Store Release clumped before the window became 8,000 kb records 10,000 kb, and a default request matches that too;
-- the Source has no LD resource, or the recorded one.
+1. **The threshold leaves the 5e-8 top hits whole.** `threshold` is `5e-8`, or tighter and cuts none of the Analysis's 5e-8 top hits. A tighter threshold that cuts some is clumped on the fly; so is a looser one.
+2. **`r2` and `kb` are left out, or equal the recorded ones.** The recorded `r2` is the LD resource's Far Threshold on each chromosome, so an `r2` you give must equal it on every chromosome. The recorded window, `kb`, is 8,000, or 10,000 for a Store Release clumped before the window changed; left out, `kb` is the recorded window whether the Clumps are read or computed.
+3. **The LD resource is the recorded one.** On the API Source with no `ld`, the recorded Clumps are read. On a Local Source with no LD resource, too. A Source with an LD resource matches only if it is the very LD resource the Store Release records: the same panel, the same build of it, and the same LD resources for Y and MT that the Clumps record, its **Y Store** and its MT one. A Genotype Store reads Y and MT from its own people, so for one it is the same Genotype Store throughout. Naming today's default doesn't match an earlier one: `og_api(ld = "EUR")` names `panukb-EUR`, which isn't the recorded `hgdp1kgp-v2-EUR`, so it clumps on the fly.
 
-The match is against what the Store Release records, not today's defaults: `og_api(ld = "EUR")` names EUR's default now, `OGL-00006`, which isn't the recorded LD resource, so it clumps on the fly. Anything else is clumped on the fly too, with the Source's LD resource (or, with none on the API Source, each Analysis's ancestry default). Clumps that are merely close to what you asked are never used. An Analysis the Store Release didn't clump, such as an Unassigned one, is clumped on the fly with the Source's LD resource; with none, it is refused ([Stored Clumps on a Local Source](local-source.html#local-stored-clumps)). Provenance says which happened:
+Otherwise the top hits are clumped on the fly, with the Source's LD resource, or, on the API Source with none, each Analysis's ancestry default. Clumps that are merely close to what you asked are never used. A Store Release may record an ancestry its Unassigned Analyses were clumped as; such an Analysis is matched like any other. An Analysis it didn't clump at all is clumped on the fly with the Source's LD resource, and, on a Local Source with none, refused ([Stored Clumps on a Local Source](local-source.html#local-stored-clumps)). Provenance says which happened:
 
 ```{r stored-clumps, eval = FALSE}
 og_provenance(cad)$clump
@@ -346,15 +365,15 @@ og_provenance(cad_strict)$clump[, c("id", "ld", "ld_choice", "r2", "kb", "leads"
 
 ```text
 # illustrative
-                    id        ld        ld_choice   r2   kb leads   clumps
-1 OGS-00011:GCST003116 OGL-00006 ancestry_default 0.05 3000    63 computed
+                    id         ld        ld_choice   r2   kb leads   clumps
+1 OGS-00011:GCST003116 panukb-EUR ancestry_default 0.05 3000    63 computed
 ```
 
 Top hits the LD resource doesn't hold, absent from it or ambiguous in it, are dropped from clumped results, stored or computed, and never made index variants of their own. A warning (class `opengwasr_clump_absent`) counts them for each Analysis, in `w$counts` (`id`, `absent`, `ambiguous`).
 
 ### Default thresholds come from the LD resource {#default-thresholds}
 
-You don't need to choose `r2` and `kb`. Clumping on the fly, opengwasr clumps at the LD resource's Far Threshold `t_far` (on a Genotype Store, each chromosome's own), within its far reach. That is always a question the LD resource can answer exactly.
+You don't need to choose `r2` and `kb`. Clumping on the fly, opengwasr clumps at the LD resource's Far Threshold `t_far` (on a Genotype Store, each chromosome's own), within the window stored Clumps use: the one the Store Release records, or 8,000 kb for `og_clump()`, whose rows have no Store Release. That window is inside every LD resource's far reach, so it is always a question the LD resource can answer exactly.
 
 ieugwasr's default, r² 0.001 within 10,000 kb, is not: beyond `near_bp` an LD resource keeps only pairs with r² ≥ `t_far`, so it can't tell an r² of 0.001 from one just below `t_far` there. If you ask for it, opengwasr refuses.
 
@@ -369,41 +388,44 @@ og_tophits(src_eur, "OGS-00011:GCST003116", r2 = 0.001, kb = 10000)
 ```text
 # illustrative
 Error in `og_tophits()`:
-! r2 = 0.001 is below the Far Threshold of OGL-00006 (t_far = 0.00801), which it can answer only within 3,000 kb.
-ℹ Ask for r2 of at least 0.00801, or kb of at most 3,000.
+! r2 = 0.001 within 10,000 kb is more than OGL-00006 (panukb-EUR) can answer exactly.
+ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.0160; within 3,000 kb, only where r² is at least t_partner = 0.01.
+ℹ Ask for r2 of at least 0.0160 within 10,000 kb, or of at least 0.01 within 3,000 kb.
 ```
 
-The error has class `opengwasr_ld_refusal`, a kind of `opengwasr_refusal`. It carries the reason and the LD resource's limits as fields, so a script can decide what to do:
+The error has class `opengwasr_ld_refusal`, a kind of `opengwasr_refusal`. It carries the reason and the LD resource's limits as fields, so a script can ask again inside them:
 
 - `e$reason`: `"threshold_below_t_far"` (an `r2` below `t_far` beyond `near_bp`), `"threshold_below_t_partner"` (an `r2` below the smallest r² the resource holds), `"window_over_far"` (a `kb` beyond `far_bp`) or `"region_over_far"` (an LD region wider than `far_bp`);
 - the limits: `e$t_far`, `e$t_partner`, `e$near_bp` and `e$far_bp`, and the LD resource, `e$store` and `e$ancestry`.
 
-A Local Source's LD Store or Genotype Store refuses with the same class and fields. `og_ld_proxies()` refuses in the same way.
+A Local Source's LD Store or Genotype Store refuses with the same class and fields. `og_ld_proxies()` refuses in the same way. Here, the retry asks for the smallest `r2` the LD resource holds within its near reach, which it always answers:
 
 ```{r refusals-catch, eval = FALSE, warning = FALSE}
 cad_strict <- tryCatch(
   og_tophits(src_eur, "OGS-00011:GCST003116", r2 = 0.001, kb = 10000),
   opengwasr_ld_refusal = function(e) {
-    message("Refused (", e$reason, "); clumping within ", e$near_bp / 1000, " kb instead.")
-    og_tophits(src_eur, "OGS-00011:GCST003116", r2 = 0.001, kb = e$near_bp / 1000)
+    message("Refused (", e$reason, "); clumping at r2 = ", e$t_partner, " within ",
+            e$near_bp / 1000, " kb instead.")
+    og_tophits(src_eur, "OGS-00011:GCST003116", r2 = e$t_partner, kb = e$near_bp / 1000)
   }
 )
 ```
 
 ### Clumping data you already have {#og-clump}
 
-`og_clump()` clumps a data frame of Associations you already have, such as top hits fetched unclumped from another Source. It needs `cpra` and `z`, and an `id` column saying which Analysis each row is from. It takes `r2` and `kb` exactly as `og_tophits()` does, and uses the Source's LD resource. It always clumps on the fly: the rows are yours, not a Store Release's top hits.
+`og_clump()` clumps a data frame of Associations you already have, such as top hits fetched unclumped from another Source. It takes `r2` and `kb` exactly as `og_tophits()` does, and uses the Source's LD resource. It always clumps on the fly: the rows are yours, not a Store Release's top hits.
+
+It always needs `cpra` and `z`. The `id` column, naming each row's Analysis, is needed only to tell the Analyses apart: any data frame a query function returned has one. Without it, the rows are one set, whatever `by_analysis` says, and with no Analysis there is no Assigned Ancestry to match, so the Source needs an LD resource, such as `og_clump(src_eur, data)`. With it:
 
 - **Each Analysis is clumped on its own** (`by_analysis = TRUE`, the default), as `og_tophits()` does.
 - **Each Analysis gets its own LD resource**: with none on the API Source, its Assigned Ancestry's default.
 - **The rows come back in their order in `data`**, with the [clumping columns](#clumping-provenance).
-- **A data frame with no `id` column is one set.** It has no Assigned Ancestry to match, so the Source needs an LD resource, such as `og_clump(src_eur, data)`.
 
-To clump several Analyses together, as one set whose index variants compete, such as the instruments of a multivariable MR, pass `by_analysis = FALSE`. Here the 100 strongest index variants of BMI and of LDL cholesterol are clumped together:
+To clump several Analyses together, as one set whose index variants compete, such as the instruments of a multivariable MR, pass `by_analysis = FALSE`. Their ancestries must match, so that one LD resource answers both. Here the top hits of BMI and of LDL cholesterol, fetched unclumped, are clumped together:
 
 ```{r og-clump, eval = FALSE, warning = FALSE, message = FALSE}
-bmi <- og_tophits(src, "OGS-00011:GCST90029007", limit = 100)
-ldl <- og_tophits(src, "OGS-00011:GCST90002412", limit = 100)
+bmi <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 10000)
+ldl <- og_tophits(src, "OGS-00011:GCST90002412", clump = FALSE, limit = 10000)
 joint <- og_clump(src, rbind(bmi, ldl), by_analysis = FALSE)
 table(joint$id)
 ```
@@ -414,7 +436,7 @@ Every clumped data frame records how it was clumped, in columns that survive sub
 
 | Column | Meaning |
 |---|---|
-| `clump_ld` | The LD resource: its `ld_id` on the API, its path on your machine, the PLINK Reference's path, or, for stored Clumps, the LD resource the Store Release records |
+| `clump_ld` | The LD resource, by the name it records for its panel, which is its `label` in the registry, whether it is the Source's, an ancestry's default or, for stored Clumps, the one the Store Release records; for a PLINK Reference, the fileset's path |
 | `clump_ld_choice` | How it was chosen: `"matched"` (the Analysis's Assigned Ancestry's default), `"ancestry_default"` (the Source's `ld` is an ancestry code), `"user"` (the Source names an LD resource, or carries a PLINK Reference) or `"recorded"` (stored Clumps) |
 | `clump_r2`, `clump_kb` | The r² and window applied to that row, whether defaults, recorded or yours |
 | `clump_size` | How many top hits the index variant stands for |
@@ -434,12 +456,14 @@ A **PLINK Reference** is a PLINK binary genotype fileset (`.bed`, `.bim`, `.fam`
 - `og_local(gwas = ..., bfile = prefix)`: Associations from your Store Releases, LD from your PLINK Reference ([Clumping and LD on a Local Source](local-source.html#local-clumping-plink)).
 - `og_local(bfile = prefix)`: an **LD-only Local Source**, with no Store Releases. It answers `og_clump()` and `og_ld_matrix()` for data you already have, such as top hits from the API Source.
 
-Here, the small synthetic PLINK Reference that comes with opengwasr, 300 made-up people, clumps the CAD and BMI index variants from [above](#og-clump), each Analysis on its own, and reads an LD matrix of rsIDs:
+Here, the small synthetic PLINK Reference that comes with opengwasr, 300 made-up people, clumps CAD's top hits, fetched unclumped from the API Source, and reads an LD matrix of rsIDs:
 
 ```{r plink-reference, eval = FALSE}
+src <- og_api()
 ld_src <- og_local(bfile = file.path(system.file("plink", package = "opengwasr"), "ref"))
 og_ld_resource(ld_src)$plink_version
-clumped_local <- og_clump(ld_src, rbind(cad, bmi), r2 = 0.001, kb = 10000)
+cad_hits <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 10000)
+clumped_local <- og_clump(ld_src, cad_hits, r2 = 0.001, kb = 10000)
 clumped_local[, c("id", "rsid", "cpra", "z", "clump_r2", "clump_kb", "clump_size")]
 m_local <- og_ld_matrix(ld_src, c("rs4977574", "rs2891168", "rs1333049", "rs1421085"))
 round(m_local, 3)

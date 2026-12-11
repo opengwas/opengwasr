@@ -13,7 +13,7 @@ opengwasr replaces ieugwasr as the way R reaches OpenGWAS data. ieugwasr talks t
 
 opengwasr is not a drop-in replacement for ieugwasr. Its functions are named after the new API's own terms (Analysis, Association, GWAS Store, LD resource), and they behave differently where the new data differ. Familiar names that quietly behaved differently would be worse.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on, replaying recordings that #66 re-records once the Data API serves CPRA (ogdb-api#221). Only the setup chunks run (`recordings`, `end-recordings`). Output blocks are hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return them. ieugwasr code is shown for comparison only, and isn't run.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on, replaying recordings that #66 re-records once the Data API serves CPRA (ogdb-api#221). Only the setup chunks run. Output blocks are hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return them. ieugwasr code is shown for comparison only, and isn't run.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -22,6 +22,9 @@ opengwasr is not a drop-in replacement for ieugwasr. Its functions are named aft
 > | #58, `og_api(ld = )` | `ld-by-ancestry` |
 > | #61, stored Clumps | `workflow`, `clumping-defaults` |
 > | #65, `og_cpra()` through the API | `saved-table-to-cpra` |
+> | Setup, always evaluated | `recordings`, `end-recordings` |
+>
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: the #55 chunks fetch their own top hits, unclumped, rather than read `workflow`'s stored Clumps (#61).
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18), re-record through it, so the vignettes show the access users will have.
 
@@ -100,7 +103,7 @@ Legacy OpenGWAS identified variants by rsID, with GRCh37 positions. The new GWAS
 
 - **A CPRA names exactly one variant.** An rsID can name several (a site with several ALTs, or a name dbSNP gave twice), and some variants have none. Every Association has both `cpra` and `rsid`, and opengwasr accepts either. An rsID gives every CPRA it names, never one chosen for you, so join by `cpra`.
 - **Positions are GRCh38,** so they differ from the ones in old outputs. PLINK References, usually GRCh37, are still matched by rsID.
-- **REF is the GRCh38 reference genome's allele** at that position, and ALT the other. That is a fact about the genome, not about any study, so the same variant has the same CPRA in every GWAS Store and LD resource.
+- **REF is the GRCh38 reference genome's allele** at that position, and ALT the other. That is a fact about the genome, not about any source, so the same variant has the same CPRA in every GWAS Store and LD resource.
 
 ```{r cpra-vs-rsid, eval = FALSE}
 og_variants_rsid(src, "rs1421085", releases = "OGS-00011")[, c("rsid", "cpra", "ref", "alt")]
@@ -114,9 +117,9 @@ og_variants_rsid(src, "rs1421085", releases = "OGS-00011")[, c("rsid", "cpra", "
 
 ### Effects are for ALT {#alt-effects}
 
-ieugwasr returned each source's own effect allele (`ea`), whichever allele the study happened to report. opengwasr returns every effect for **ALT**: `beta`, `z` and `eaf` are for the `alt` allele on every row, and the sign of an LD r is for ALT too. The columns are `ref` and `alt`; there is no `effect_allele` column.
+ieugwasr returned each source's own effect allele (`ea`), whichever allele that source reported. opengwasr returns every effect for **ALT**: `beta`, `z` and `eaf` are for the `alt` allele on every row, and the sign of an LD r is for ALT too. The columns are `ref` and `alt`; there is no `effect_allele` column.
 
-So where a study reported the REF allele as its effect allele, the sign of `beta` and `z` is the opposite of what ieugwasr gave you, and `eaf` is one minus it. `rs1421085`'s ALT is `C`, the allele that raises BMI, so its `beta` for BMI is positive:
+So where a source reported the REF allele as its effect allele, the sign of `beta` and `z` is the opposite of what ieugwasr gave you, and `eaf` is one minus it. `rs1421085`'s ALT is `C`, the allele that raises BMI, so its `beta` for BMI is positive:
 
 ```{r alt-effects, eval = FALSE}
 og_associations(src, "rs1421085", "OGS-00011:GCST90029007")[, c("cpra", "ref", "alt", "eaf", "beta")]
@@ -146,9 +149,9 @@ og_misses(old)
 Warning message:
 In `og_associations()`: 2 identifiers named no variant: 2 `swapped_alleles`.
 ℹ `og_misses()` lists them.
-       identifier          reason  store_id          release_id
-1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed
-2 18:60161902:C:T swapped_alleles OGS-00011 OGS-00011-completed
+       identifier          reason
+1 16:53767042:C:T swapped_alleles
+2 18:60161902:C:T swapped_alleles
 ```
 
 To bring a saved table keyed by ALID to CPRA, split each ALID into its parts and align them with `og_cpra()`, then re-sign the effects with `og_flip()`. An ALID's `A1` is its effect allele, and an indel's ALID puts REF first, so `A1` is REF for an indel:
@@ -179,10 +182,11 @@ og_flip(aligned, flip = !aligned$effect_is_alt)[, c("alid", "cpra", "a1", "beta"
 
 ieugwasr's `associations()` asked for an LD proxy by default when an outcome Analysis lacked a variant. opengwasr has no proxy lookup. The new Store Releases are Reference-Completed: beside the Associations each source reported, they hold an **Imputed Association** for most variants the source didn't report, built once, consistently, when the GWAS Store was built.
 
-So a missing variant comes back as itself, labelled `association_status == "imputed"`, rather than as a different variant, with its r2_pred Score and Effective N ([Imputed Associations](opengwasr.html#imputed-associations)). Imputed Associations are included by default; `observed_only = TRUE` leaves them out. Report how many of your outcome Associations were Imputed.
+So a variant the source didn't report comes back as itself, as an Imputed Association labelled `association_status == "imputed"`, rather than as a different variant, with its r2_pred Score and Effective N ([Imputed Associations](opengwasr.html#imputed-associations)). Imputed Associations are included by default; `observed_only = TRUE` leaves them out. Report how many of your outcome Associations were Imputed.
 
 ```{r no-proxies, eval = FALSE}
-observed <- og_associations(src, exposure$cpra, "ebi-a-GCST003116", observed_only = TRUE)
+instruments <- og_tophits(src, "ukb-b-19953", clump = FALSE, limit = 100)
+observed <- og_associations(src, instruments$cpra, "ebi-a-GCST003116", observed_only = TRUE)
 nrow(observed)
 ```
 
@@ -219,7 +223,7 @@ og_ld_stores(src)[, c("ld_id", "label", "kind", "ancestry", "t_far", "default")]
 The new API stores `z` and `se`. Every Association carries `beta` (`z * se`) and `pval` too, computed by the Store Reader, the same on either Source. When |z| is above about 38.5, `pval` underflows to 0, the limit of R's numbers, while `z` stays exact.
 
 ```{r derived-beta-pval, eval = FALSE}
-head(exposure[, c("cpra", "rsid", "z", "se", "beta", "pval")], 2)
+head(instruments[, c("cpra", "rsid", "z", "se", "beta", "pval")], 2)
 ```
 
 ```{r end-recordings, include = FALSE}

@@ -18,7 +18,7 @@ Neither is a query on a Source: they work on your table, and the rows of a Store
 >
 > | Ticket | Chunks |
 > |---|---|
-> | #64, `og_cpra()` offline, and `og_flip()` | `cpra-offline`, `cpra-flip`, `cpra-join` |
+> | #64, `og_cpra()` offline, and `og_flip()` | `cpra-offline`, `cpra-column-clash`, `cpra-flip`, `cpra-join` |
 > | #65, `og_cpra()` through the API | `cpra-api`, `cpra-api-ref` |
 > | #70, `og_byte_genome()` | `byte-genome` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
@@ -146,6 +146,21 @@ In `og_cpra()`: 6 of 10 rows weren't aligned: 1 `ref_mismatch`, 1 `allele_not_re
 ```
 
 The answers are the same as through the API, for the same reference genome: both call the Store Reader's alignment. Row 4 is a deletion whose REF, `GCATG` at position 690,590, is declared. Its two alleles share their first base, `G`, which the normal form trims, so its CPRA starts one base later, at 690,591, with alleles `CATG` and `C`: its position and both alleles changed. Row 5 is the same deletion undeclared. The digest names the Byte Genome the rows were aligned against. A Store Release records the digest of the one it was built with, so the two can be compared.
+
+`og_cpra()` never overwrites a column of yours. If `data` already has any of the columns it adds, `cpra`, `ref`, `alt`, `effect_is_alt` or `status`, it refuses and names them, as when a table is aligned twice:
+
+```{r cpra-column-clash, eval = FALSE, error = TRUE}
+og_cpra(aligned, ref = "ref_allele", genome = genome)
+```
+
+```text
+# illustrative
+Error in `og_cpra()`:
+! `data` already has columns `og_cpra()` adds: `cpra`, `ref`, `alt`, `effect_is_alt` and `status`.
+ℹ Rename or drop them first; `og_cpra()` never overwrites them.
+```
+
+The error has class `opengwasr_cpra_column_clash`, with the clashing columns in `e$columns`. A table whose REF column is called `ref`, as one read from a VCF may be, is refused the same way: rename it, and name the new column as `ref`.
 
 ## Re-signing for ALT {#cpra-flip}
 

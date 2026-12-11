@@ -11,7 +11,7 @@ Linkage disequilibrium (LD) is how strongly two variants are inherited together,
 
 Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.html#cpra)), and the sign of r is for ALT.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`credentials`, `setup`, `end-recordings`). The API chunks replay recordings that #66 re-records once the Data API serves CPRA and the LD Resource Registry (ogdb-api#221, #253), so the `OGL-` ids, labels, thresholds and numbers shown here may change then; the interface may not.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`credentials`, `setup`, `end-recordings`). The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221, and the LD Resource Registry, ogdb-api#253): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket. The `OGL-` ids, labels, thresholds and numbers shown may change when they are recorded; the interface may not.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -220,7 +220,7 @@ unique(both[, c("id", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb")])
 2 OGS-00013:GCST90475090 hgdp1kgp-v2-AFR         matched 0.02084932     8000
 ```
 
-`OGS-00013:GCST90475090` (HbA1c, Assigned Ancestry AFR) is clumped against African LD, at that LD resource's own `t_far`. A non-European Analysis is never given European LD unless you ask for it. An LD matrix or LD proxies of a data frame of Associations need one LD resource for all its Analyses, matched from its `id` column, and `og_provenance()` records the choice in `ld` and `ld_choice`. A plain vector of variants has no ancestry to match, so `og_ld_matrix()` and `og_ld_proxies()` need the Source's LD resource when given one.
+`OGS-00013:GCST90475090` (HbA1c, Assigned Ancestry AFR) is clumped against African LD, at that LD resource's own `t_far`. A non-European Analysis is never given European LD unless you ask for it. An LD matrix or LD proxies of a data frame of Associations use one LD resource for all its Analyses: the Source's, or, with none, the one matched from its `id` column, which needs its Analyses to share one Assigned Ancestry. `og_provenance()` records the choice in `ld` and `ld_choice`. A plain vector of variants has no ancestry to match, so `og_ld_matrix()` and `og_ld_proxies()` need the Source's LD resource when given one.
 
 ### Unassigned and mixed ancestry {#unassigned-and-mixed-ancestry}
 
@@ -238,7 +238,7 @@ basophils <- og_clump(og_api(inherit = src, ld = "AMR"),
 unique(basophils$clump_ld)
 ```
 
-The same refusal applies whenever one LD resource is needed for several Analyses (an LD matrix, or `og_clump(by_analysis = FALSE)`), and their ancestries differ or one of them is Unassigned.
+With no LD resource on the API Source, the same refusal applies whenever one LD resource is needed for several Analyses (an LD matrix, or `og_clump(by_analysis = FALSE)`), and their ancestries differ or one of them is Unassigned. Ancestry chooses only then: a Source that carries an LD resource uses it for every Analysis, whatever their ancestries.
 
 ## LD matrices {#ld-matrices}
 
@@ -399,34 +399,37 @@ ieugwasr's default, r² 0.001 within 10,000 kb, is not: beyond `near_bp` an LD r
 
 ### Limits are refused {#refusals}
 
-Pass `r2` and `kb` to clump with your own thresholds. If the LD resource can answer them exactly, it does. If not, the request is refused, and the error says why and what it can answer. It never clumps at something close to what you asked.
+Pass `r2` and `kb` to clump with your own thresholds, to `og_tophits()` or `og_clump()`. If the LD resource can answer them exactly, it does. If not, the request is refused, and the error says why and what it can answer. It never clumps at something close to what you asked. Here the top hits of CAD, fetched unclumped, are clumped at ieugwasr's default:
 
 ```{r refusals, eval = FALSE, error = TRUE}
-og_tophits(src_eur, "OGS-00011:GCST003116", r2 = 0.001, kb = 10000)
+cad_all <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 10000)
+og_clump(src_eur, cad_all, r2 = 0.001, kb = 10000)
 ```
 
 ```text
 # illustrative
-Error in `og_tophits()`:
+Error in `og_clump()`:
 ! r2 = 0.001 within 10,000 kb is more than OGL-00006 (panukb-EUR) can answer exactly.
-ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.0160; within 3,000 kb, only where r² is at least t_partner = 0.01.
-ℹ Ask for r2 of at least 0.0160 within 10,000 kb, or of at least 0.01 within 3,000 kb.
+ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.01601123; within 3,000 kb, only where r² is at least t_partner = 0.01.
+ℹ Ask for r2 of at least 0.01601123 within 10,000 kb, or of at least 0.01 within 3,000 kb.
 ```
+
+The message rounds each limit up to 7 significant digits, never down, so the request it suggests is one the LD resource answers; the fields below hold the full values.
 
 The error has class `opengwasr_ld_refusal`, a kind of `opengwasr_refusal`. It carries the reason and the LD resource's limits as fields, so a script can ask again inside them:
 
 - `e$reason`: `"threshold_below_t_far"` (an `r2` below `t_far` beyond `near_bp`), `"threshold_below_t_partner"` (an `r2` below the smallest r² the resource holds), `"window_over_far"` (a `kb` beyond `far_bp`) or `"region_over_far"` (an LD region wider than `far_bp`);
 - the limits: `e$t_far`, `e$t_partner`, `e$near_bp` and `e$far_bp`, and the LD resource, `e$store` and `e$ancestry`.
 
-A Local Source's LD Store or Genotype Store refuses with the same class and fields. `og_ld_proxies()` refuses in the same way. Here, the retry asks for the smallest `r2` the LD resource holds within its near reach, which it always answers:
+A Local Source's LD Store or Genotype Store refuses with the same class and fields. `og_tophits()` and `og_ld_proxies()` refuse in the same way. Here, the retry asks for the smallest `r2` the LD resource holds within its near reach, which it always answers:
 
 ```{r refusals-catch, eval = FALSE, warning = FALSE}
 cad_strict <- tryCatch(
-  og_tophits(src_eur, "OGS-00011:GCST003116", r2 = 0.001, kb = 10000),
+  og_clump(src_eur, cad_all, r2 = 0.001, kb = 10000),
   opengwasr_ld_refusal = function(e) {
     message("Refused (", e$reason, "); clumping at r2 = ", e$t_partner, " within ",
             e$near_bp / 1000, " kb instead.")
-    og_tophits(src_eur, "OGS-00011:GCST003116", r2 = e$t_partner, kb = e$near_bp / 1000)
+    og_clump(src_eur, cad_all, r2 = e$t_partner, kb = e$near_bp / 1000)
   }
 )
 ```
@@ -441,7 +444,7 @@ It always needs `cpra` and `z`. The `id` column, naming each row's Analysis, is 
 - **Each Analysis gets its own LD resource**: with none on the API Source, its Assigned Ancestry's default.
 - **The rows come back in their order in `data`**, with the [clumping columns](#clumping-provenance).
 
-To clump several Analyses together, as one set whose index variants compete, such as the instruments of a multivariable MR, pass `by_analysis = FALSE`. Their ancestries must match, so that one LD resource answers both. Here the top hits of BMI and of LDL cholesterol, fetched unclumped, are clumped together:
+To clump several Analyses together, as one set whose index variants compete, such as the instruments of a multivariable MR, pass `by_analysis = FALSE`. One LD resource answers them all: the Source's if it carries one, whatever the Analyses' ancestries; with none, the default of their shared Assigned Ancestry, so their ancestries must match. Here the top hits of BMI and of LDL cholesterol, fetched unclumped, are clumped together:
 
 ```{r og-clump, eval = FALSE, warning = FALSE, message = FALSE}
 bmi <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 10000)
@@ -464,8 +467,18 @@ Every clumped data frame records how it was clumped, in columns that survive sub
 `og_provenance()` (defined in [Getting started](opengwasr.html#provenance)) adds the counts behind them, one row per Analysis:
 
 ```{r clumping-provenance, eval = FALSE}
-og_provenance(cad)$clump
+two <- og_tophits(src, c("OGS-00011:GCST003116", "OGS-00013:GCST90475090"))
+og_provenance(two)$clump
 ```
+
+```text
+# illustrative
+                      id              ld ld_choice         r2    kb  hits absent ambiguous leads clumps
+1   OGS-00011:GCST003116 hgdp1kgp-v2-EUR  recorded 0.03186544  8000  2194      9         1    49 stored
+2 OGS-00013:GCST90475090 hgdp1kgp-v2-AFR  recorded 0.02084932 10000   412      3         0    11 stored
+```
+
+Both requests are the default, and both are answered from stored Clumps. `OGS-00013`'s Store Release was clumped before the window changed, at 10,000 kb: a request that leaves out `kb` takes the recorded window, so it matches, and `kb` says which window each Analysis's Clumps used.
 
 `hits` counts the top hits at the threshold, `absent` and `ambiguous` those the LD resource doesn't hold, and `leads` the index variants. `clumps` says whether the Clumps were `"stored"`, read with the Store Release, or `"computed"` on the fly. `r2` is `NA` where it varies by chromosome. Two clumpings that differ can be explained from these alone.
 

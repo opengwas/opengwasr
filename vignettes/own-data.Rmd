@@ -14,7 +14,7 @@ Every variant in OpenGWAS is named by its **CPRA**, `chromosome:position:REF:ALT
 
 Neither is a query on a Source: they work on your table, and the rows of a Store Release are already CPRAs. This vignette follows one journey: align a table through the API, work offline with a Byte Genome, re-sign the effects, and join the result to a GWAS Store.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run. The offline chunks read the Byte Genome of opengwasdb's 0.4.0 contract bundle, which comes with the package: a small synthetic genome, so the offline example's positions are made up. The API chunk replays a recording made once the Data API serves `/align` (ogdb-api#217).
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run. The offline chunks read the Byte Genome of opengwasdb's 0.4.0 contract bundle, which comes with the package: a small synthetic genome, so the offline example's positions are made up. The API chunks (`cpra-api`, `cpra-api-ref`) evaluate only once they are recorded against a Data API that serves `/align` (ogdb-api#217): #66 records them, or a ticket that lands after the API serves it. Until then they stay `eval = FALSE`, even when #65 is merged. The offline chunks turn on with their own ticket.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -183,7 +183,7 @@ for_alt[1:5, c("cpra", "a1", "a2", "beta", "eaf")]
 
 Row 3's effect allele `T` was REF, so its `beta` and `eaf` are now for `C`, its ALT, and `a1` is `C`. Row 5 wasn't aligned, so `flip` is `NA` and it is left as it was. Flipping the same rows twice gives back your table. `og_flip()` knows nothing about CPRA: it serves any flip you need when harmonising.
 
-`og_flip()` leaves `effect_is_alt` alone, so it still describes each row as `og_cpra()` found it, before the flip: row 3's is still `FALSE`, though its `a1` is now ALT. After the flip, `a1` is ALT on every aligned row, which is why the print leaves `effect_is_alt` out.
+`og_flip()` leaves `effect_is_alt` alone, so it still describes each row as `og_cpra()` found it, before the flip: row 3's is still `FALSE`, though its effect is now for ALT. After the flip, every aligned row's effect is oriented to ALT, which is why the print leaves `effect_is_alt` out. Your `a1` and `a2` keep your spelling: row 4's `a1` is still `GC`, the deletion's ALT as you wrote it, while `cpra`, `ref` and `alt` give the Store's spelling, `1:690591:CATG:C`. Join and compare by `cpra`, not by `a1`.
 
 ## Joining to OpenGWAS data {#cpra-join}
 
@@ -231,15 +231,25 @@ table(aligned$status)
                     1                    4                    1 
 ```
 
-A FASTA that lacks any of GRCh38's 25 primary contigs is refused, with the Store Reader's reason, and nothing is written:
+A FASTA that isn't GRCh38, or lacks any of its 25 primary contigs, is refused, with the Store Reader's reason, and nothing is written. A GRCh37 FASTA is refused by its contig lengths:
+
+```text
+# illustrative
+Error in `og_byte_genome()`:
+! /data/ref/hg19.fa isn't GRCh38: chromosome 1 is 249,250,621 bases long, and GRCh38's is 248,956,422.
+ℹ Build the Byte Genome from a complete GRCh38 FASTA, such as GRCh38's primary assembly.
+```
+
+and one with a single chromosome by the contigs it lacks:
 
 ```text
 # illustrative
 Error in `og_byte_genome()`:
 ! /data/ref/chr1.fa lacks 24 of GRCh38's 25 primary contigs: 2, 3, 4, 5, 6, 7, 8, 9, 10, …, MT.
+ℹ Build the Byte Genome from a complete GRCh38 FASTA, such as GRCh38's primary assembly.
 ```
 
-That error has class `opengwasr_byte_genome_refused`, with the reason in `e$reason`. Building a Byte Genome reads the whole FASTA, and takes a few minutes; aligning against it afterwards is fast.
+Both errors have class `opengwasr_byte_genome_refused`, with the Store Reader's reason in `e$reason`. The remedy is the same: a FASTA of all of GRCh38's primary contigs, plain or bgzipped. A Byte Genome of part of a genome would align some rows against nothing, so none is written. Building a Byte Genome reads the whole FASTA, and takes a few minutes; aligning against it afterwards is fast.
 
 ```{r end-recordings, include = FALSE}
 end_recordings()

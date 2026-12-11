@@ -11,7 +11,7 @@ opengwasr gives you OpenGWAS data in R: Analysis metadata, top hits, Association
 
 You never handle the API's Jobs, polling, paging or variant encodings yourself. Each call waits for its answer and returns a plain `data.frame`. When a query can't be answered exactly as you asked, opengwasr stops with an error that says why. It never quietly gives you a different answer.
 
-> **Status.** This is the tutorial for epic #53: CPRA, 0.4.0 Store Releases and the new LD resources. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`recordings`, `library`, `end-recordings`); they set up replay and load the package. The API chunks replay recordings that #66 re-records from the Data API once it serves CPRA (ogdb-api#221), so the Analyses and numbers shown here may change then; the interface may not.
+> **Status.** This is the tutorial for epic #53: CPRA, 0.4.0 Store Releases and the new LD resources. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`recordings`, `library`, `end-recordings`); they set up replay and load the package. The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket. The Analyses and numbers shown may change when they are recorded; the interface may not.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -23,7 +23,7 @@ You never handle the API's Jobs, polling, paging or variant encodings yourself. 
 > | #62, `og_rho()` | `rho-matrix` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
-> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. Two of these show what the API doesn't yet send: Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) need ogdb-api#251, and they evaluate on the API Source only once it reports them.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks also wait on ogquery#65, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`). On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) also need ogdb-api#251, and they evaluate only once it reports them.
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18), re-record through it, so the vignettes show the access users will have.
 
@@ -310,10 +310,12 @@ There is no LD-proxy option. Reference-Completed Store Releases already hold an 
 An identifier that names no variant in a Store Release is a **Variant Miss**. opengwasr never retries it in another spelling, and never makes it a row, because a missing variant isn't a Missing Association. Each Variant Miss has a reason from the Store Reader, one of these:
 
 - `swapped_alleles`: a CPRA written with REF and ALT the wrong way round, such as `16:53767042:C:T`, as identifiers saved by opengwasr before 0.4.0 often are ([Migrating](migrating-from-ieugwasr.html#notes-0-3)). Retrying it as `16:53767042:T:C` would flip the sign of its effect, so opengwasr doesn't.
+- `position_absent`: a CPRA, not swapped, at a position where the Store Release holds no variant.
+- `cpra_absent`: a CPRA, not swapped, at a position where the Store Release holds a variant with other alleles, such as `16:53767042:T:G` where it holds `16:53767042:T:C`.
 - `indel_absent`: an indel the Store Release doesn't hold, often because it isn't left-aligned.
 - `rsid_absent`: an rsID the Store Release doesn't hold.
 
-A CPRA in its normal form that the Store Release simply doesn't hold, and whose swapped spelling it doesn't hold either, gives no row and no Variant Miss: the Store Reader doesn't record plain absence today. This may change when it does.
+Every identifier that names no row is one of these, so an empty answer always says why.
 
 One warning counts the Variant Misses of a call by reason:
 
@@ -325,7 +327,7 @@ assoc <- og_associations(src, c("16:53767042:C:T", "rs1421085", "rs999999999", "
 ```text
 # illustrative
 Warning message:
-In `og_associations()`: 2 identifiers named no variant: 1 `swapped_alleles`, 1 `rsid_absent`.
+In `og_associations()`: 3 identifiers named no variant: 1 `swapped_alleles`, 1 `cpra_absent`, 1 `rsid_absent`.
 ℹ `og_misses()` lists them.
 ```
 
@@ -340,9 +342,10 @@ og_misses(assoc)
        identifier          reason  store_id          release_id
 1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed
 2     rs999999999     rsid_absent OGS-00011 OGS-00011-completed
+3 16:53767042:T:G     cpra_absent OGS-00011 OGS-00011-completed
 ```
 
-It has the `identifier` you gave, its `reason`, and the `store_id` and `release_id` of the Store Release that missed it, in the order you asked. `16:53767042:T:G` isn't listed: it is plain absent, as above. `og_misses()` gives a data frame with no rows when a call had none. Like `og_provenance()`, it describes the rows a query function returned, so read it before you combine data frames.
+It has the `identifier` you gave, its `reason`, and the `store_id` and `release_id` of the Store Release that missed it, in the order you asked. `og_misses()` gives a data frame with no rows when a call had none. Like `og_provenance()`, it describes the rows a query function returned, so read it before you combine data frames.
 
 An rsID that dbSNP has merged into another is answered through the current one, with a message saying so. The row's `rsid` is the current rsID:
 

@@ -13,7 +13,7 @@ opengwasr replaces ieugwasr as the way R reaches OpenGWAS data. ieugwasr talks t
 
 opengwasr is not a drop-in replacement for ieugwasr. Its functions are named after the new API's own terms (Analysis, Association, GWAS Store, LD resource), and they behave differently where the new data differ. Familiar names that quietly behaved differently would be worse.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on, replaying recordings that #66 re-records once the Data API serves CPRA (ogdb-api#221). Only the setup chunks run. Output blocks are hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return them. ieugwasr code is shown for comparison only, and isn't run.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on. Only the setup chunks run. The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. #56's `swapped-miss` also waits on ogquery#65, which gives every CPRA that names no row a reason. Output blocks are hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return them. ieugwasr code is shown for comparison only, and isn't run.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -154,6 +154,8 @@ In `og_associations()`: 2 identifiers named no variant: 2 `swapped_alleles`.
 2 18:60161902:C:T swapped_alleles OGS-00011 OGS-00011-completed
 ```
 
+An ALID that misses for another reason has its own: `position_absent` or `cpra_absent` for an SNV the Store Release doesn't hold in either spelling, `indel_absent` for an indel ([Variant Misses](opengwasr.html#variant-misses)).
+
 To bring a saved table keyed by ALID to CPRA, split each ALID into its parts and align them with `og_cpra()`, then re-sign the effects with `og_flip()`. An ALID's `A1` is its effect allele, and an indel's ALID puts REF first, so `A1` is REF for an indel:
 
 ```{r saved-table-to-cpra, eval = FALSE}
@@ -178,6 +180,8 @@ og_flip(aligned, flip = !aligned$effect_is_alt)[, c("alid", "cpra", "a1", "beta"
 
 `16:53767042:C:T`'s effect allele `C` is ALT, so it is left alone. The insertion's effect allele `A` is REF, so its effect is re-signed for ALT and its alleles swapped.
 
+`og_ld_matrix()`'s `fill_below_t_far` is gone. It set to 0 only the pairs below the Far Threshold, but the LD resource's own fill, on the API and in the Store Reader, fills every missing pair alike, and the API doesn't say which kind of missing pair each one is. Use `fill = 0`, which fills every pair the LD resource doesn't hold, pairs across chromosomes included, or leave `fill` out to keep them `NA` ([missing pairs](ld.html#ld-matrix-fill)).
+
 ### No proxies: Imputed Associations instead {#no-proxies}
 
 ieugwasr's `associations()` asked for an LD proxy by default when an outcome Analysis lacked a variant. opengwasr has no proxy lookup. The new Store Releases are Reference-Completed: beside the Associations each source reported, they hold an **Imputed Association** for most variants the source didn't report, built once, consistently, when the GWAS Store was built.
@@ -201,7 +205,7 @@ og_associations(src, "rs1421085", "OGS-00011:GCST90624700",
 
 ### Clumping comes from the Store Release and the LD resource {#clumping-defaults}
 
-ieugwasr and TwoSampleMR clumped at r² 0.001 within 10,000 kb, in European LD. opengwasr's default reads the Store Release's **stored Clumps**: its 5e-8 top hits, clumped when it was built with each ancestry's default LD resource, at that resource's Far Threshold `t_far` and the window it records. Nothing is computed, and the same request always gives the same Clumps. Any other `threshold`, `r2`, `kb` or LD resource is clumped on the fly ([Stored Clumps](ld.html#stored-clumps)).
+ieugwasr and TwoSampleMR clumped at r² 0.001 within 10,000 kb, in European LD. opengwasr's default reads the Store Release's **stored Clumps**: its 5e-8 top hits, clumped when it was built with each ancestry's default LD resource, at that resource's Far Threshold `t_far` and the window it records. Nothing is computed, and the same request always gives the same Clumps. A request the stored Clumps don't answer, by the Store Reader's rules in [Stored Clumps](ld.html#stored-clumps), is clumped on the fly.
 
 The new LD resources hold every r² only within 3,000 kb. Beyond that, they hold only pairs with r² of at least their `t_far`, so they can't answer r² 0.001 at 10,000 kb exactly. If you ask for it, opengwasr refuses, and the error says what the LD resource can answer. Expect different instrument counts from before. Each clumped data frame records the LD resource, r² and window it used, and whether the Clumps were stored or computed ([clumping provenance](ld.html#clumping-provenance)).
 

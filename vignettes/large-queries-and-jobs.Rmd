@@ -9,7 +9,7 @@ vignette: >
 
 The OpenGWAS API answers every data query as a **Job**: it queues the query fairly between users, runs it, and keeps the answer for you to collect in pages. opengwasr's query functions hide this. They submit, wait and collect, and return a data frame. This vignette is for when you want to know what happens underneath, or to take control of it: big queries, many queries at once, long waits, interruptions, and queries too large for the API.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on, replaying recordings that #66 re-records once the Data API serves CPRA (ogdb-api#221). Only the setup chunks run. Output blocks are hand-written and marked `# illustrative`; besides the ones the tickets replace, some can never be produced on demand, and say why: the interactive progress display, the timeout and interrupt errors, a busy API, an expired result, and a query that is too large.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on. Only the setup chunks run. The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Output blocks are hand-written and marked `# illustrative`; besides the ones the tickets replace, some can never be produced on demand, and say why: the interactive progress display, the timeout and interrupt errors, a busy API, an expired result, and a query that is too large.
 >
 > | Ticket | Chunks |
 > |---|---|

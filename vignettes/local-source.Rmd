@@ -26,6 +26,10 @@ This vignette follows one journey: set up Python, open your Store Releases, run 
 > | #63, `og_variant_subset()` | `local-variant-subset`, `local-subset-parity` |
 > | Setup, always evaluated | `setup`, `library` |
 >
+> #56's `local-misses` also waits on ogquery#65, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`).
+>
+> The PLINK chunks read the bundled PLINK Reference, `inst/plink/ref`, matched by rsID. #55 regenerates it (`inst/plink/make-reference.R`) with the top-hit rsIDs of the contract Store Releases, such as `rs10020`, `rs10070` and `rs10213`: today's was made for the 0.3.0 examples, and shares only `rs5000` with them.
+>
 > Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: #59's and #60's chunks clump with `og_clump()` on top hits fetched unclumped, so they don't need #61's stored Clumps.
 >
 > These stay `eval = FALSE` once their ticket is done, and say why: `local-python-hpc-shell`, `local-python-conda-shell`, `local-python-conda` and `local-genotype-extra-shell` set up Python on your machine; `local-translate`, `local-ld-api`, `local-rho-parity` and `local-subset-parity` call the OpenGWAS API, and this vignette never touches the network (the parity tests compare the two Sources on the example Store Releases); `local-format-refused` needs a Store Release of format 0.3.0, which the package doesn't carry.
@@ -232,11 +236,11 @@ og_associations(local, c("rs5000", "1:690591:CATG:C"), c("contract:a", "contract
 
 ### Variant Misses {#local-misses}
 
-Variant Misses come from the Store Reader, so a Local Source gives the same ones as the API Source ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `rs30002` is an rsID it doesn't hold, and `rs90001` has been merged into `rs10030`. `1:799999:C:T` is a CPRA in its normal form that it doesn't hold, in either spelling: that plain absence gives no row and no Variant Miss, as on the API Source, until the Store Reader records it:
+Variant Misses come from the Store Reader, so a Local Source gives the same ones as the API Source ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `1:799999:C:T` is at a position where it holds no variant, `1:619020:A:T` is at a position where it holds other alleles (`1:619020:A:G`), `rs30002` is an rsID it doesn't hold, and `rs90001` has been merged into `rs10030`:
 
 ```{r local-misses, eval = FALSE}
-found <- og_associations(local, c("1:619020:G:A", "1:700000:A:AT", "rs30002", "1:799999:C:T", "rs90001"),
-                         "contract:a")
+asked <- c("1:619020:G:A", "1:700000:A:AT", "1:799999:C:T", "1:619020:A:T", "rs30002", "rs90001")
+found <- og_associations(local, asked, "contract:a")
 found[, c("cpra", "rsid")]
 og_misses(found)
 ```
@@ -245,14 +249,16 @@ og_misses(found)
 # illustrative
 rs90001 was merged into rs10030, and is answered by it.
 Warning message:
-In `og_associations()`: 3 identifiers named no variant: 1 `swapped_alleles`, 1 `indel_absent`, 1 `rsid_absent`.
+In `og_associations()`: 5 identifiers named no variant: 1 `swapped_alleles`, 1 `indel_absent`, 1 `position_absent`, 1 `cpra_absent`, 1 `rsid_absent`.
 ℹ `og_misses()` lists them.
           cpra    rsid
 1 1:629030:G:T rs10030
      identifier          reason store_id      release_id
 1  1:619020:G:A swapped_alleles contract dense_completed
 2 1:700000:A:AT    indel_absent contract dense_completed
-3       rs30002     rsid_absent contract dense_completed
+3  1:799999:C:T position_absent contract dense_completed
+4  1:619020:A:T     cpra_absent contract dense_completed
+5       rs30002     rsid_absent contract dense_completed
 ```
 
 `1:619020:G:A` is not answered as `1:619020:A:G`: its effect would be for the other allele.
@@ -474,11 +480,11 @@ og_clump(with_ld, hits, r2 = 0.001, kb = 10000)
 # illustrative
 Error in `og_clump()`:
 ! r2 = 0.001 within 10,000 kb is more than the LD Store at .../opengwasr/ld/ld_store can answer exactly.
-ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.1055; within 3,000 kb, only where r² is at least t_partner = 0.01.
-ℹ Ask for r2 of at least 0.1055 within 10,000 kb, or of at least 0.01 within 3,000 kb.
+ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.1047237; within 3,000 kb, only where r² is at least t_partner = 0.01.
+ℹ Ask for r2 of at least 0.1047237 within 10,000 kb, or of at least 0.01 within 3,000 kb.
 ```
 
-The error has class `opengwasr_ld_refusal`, a kind of `opengwasr_refusal`. `e$reason` is the Store Reader's: `"threshold_below_t_far"` here; `"threshold_below_t_partner"`, `"window_over_far"` and `"region_over_far"` are the others. The limits are fields: `e$t_far`, `e$t_partner`, `e$near_bp` and `e$far_bp`.
+The error has class `opengwasr_ld_refusal`, a kind of `opengwasr_refusal`. `e$reason` is the Store Reader's: `"threshold_below_t_far"` here; `"threshold_below_t_partner"`, `"window_over_far"` and `"region_over_far"` are the others. The limits are fields: `e$t_far`, `e$t_partner`, `e$near_bp` and `e$far_bp`. `e$t_far` is the LD Store's full value, 0.10472361809045226; the message rounds it up, so the `r2` it suggests is answered.
 
 ### With a Genotype Store {#local-genotype-store}
 
@@ -575,11 +581,19 @@ clumped <- og_clump(src, hits, r2 = 0.001, kb = 10000)
 clumped[, c("id", "cpra", "rsid", "z", "clump_size")]
 ```
 
-`og_ld_matrix()` reads the LD matrix from the PLINK Reference. CPRAs are matched by their rsIDs, looked up in your Store Releases:
+`og_ld_matrix()` reads the LD matrix from the PLINK Reference. CPRAs are matched by their rsIDs, looked up in your Store Releases: here `contract:a`'s top hits `rs10020`, `rs10070` and `rs10213`, which the PLINK Reference holds:
 
 ```{r local-ld-matrix-plink, eval = FALSE}
 m <- og_ld_matrix(src, c("1:619020:A:G", "1:664065:T:C", "X:96827:C:T"))
 round(m, 3)
+```
+
+```text
+# illustrative
+            rs10020_G_A rs10070_C_T rs10213_T_C
+rs10020_G_A       1.000       0.412      -0.031
+rs10070_C_T       0.412       1.000       0.018
+rs10213_T_C      -0.031       0.018       1.000
 ```
 
 The matrix is named `<rsid>_<allele>_<allele>`, with the PLINK Reference's alleles; the sign of r refers to the first one.
@@ -597,10 +611,11 @@ og_ld_matrix(local_ld, c("1:619020:A:G", "1:621022:G:A"))
 
 ### LD from the API {#local-ld-api}
 
-To clump Associations from your Store Releases with the API's LD resources, do it in two steps, naming the API Source yourself: read the top hits unclumped from your Store Releases, then clump them with `og_clump()` on the API Source. This needs your OpenGWAS token (see [Credentials](opengwasr.html#credentials)). Nothing goes to the API unless you write `og_api()`.
+To clump Associations from your Store Releases with the API's LD resources, do it in two steps, here on a downloaded `OGS-00011`, whose Analyses the API knows, naming the API Source yourself: read the top hits unclumped from your Store Releases, then clump them with `og_clump()` on the API Source. This needs your OpenGWAS token (see [Credentials](opengwasr.html#credentials)). Nothing goes to the API unless you write `og_api()`.
 
 ```{r local-ld-api, eval = FALSE}
-hits <- og_tophits(local, c("OGS-00011:GCST003116", "OGS-00011:GCST90029007"), clump = FALSE, limit = 10000)
+mine <- og_local("/data/opengwas/OGS-00011")
+hits <- og_tophits(mine, c("OGS-00011:GCST003116", "OGS-00011:GCST90029007"), clump = FALSE, limit = 10000)
 top <- og_clump(og_api(), hits)               # each Analysis in its Assigned Ancestry's default LD resource
 top <- og_clump(og_api(ld = "EUR"), hits)     # or each in EUR's
 ```
@@ -638,35 +653,41 @@ A subset the Store Release doesn't index is refused (class `opengwasr_indexed_su
 
 ### The same answers from either Source {#local-parity}
 
-A Store Release you download is the one the API serves, so the two Sources answer the same query with the same numbers. Here, the Rho Matrix of a downloaded `OGS-00009` from each Source:
+When the Store Release you downloaded is the one the API serves, the two Sources answer the same query with the same numbers. First check that they read the same Store Release: provenance names it, as `<store_id>/<release_id>`. Here, the Rho Matrix of a downloaded `OGS-00009` from each Source:
 
 ```{r local-rho-parity, eval = FALSE}
 mine <- og_local("/data/opengwas/OGS-00009")
 rho_api <- og_rho(og_api(), store = "OGS-00009")
 rho_local <- og_rho(mine, store = "OGS-00009")
+og_provenance(rho_api)$store_releases
+og_provenance(rho_local)$store_releases
 identical(rho_api[, ], rho_local[, ])
 ```
 
 ```text
 # illustrative
+[1] "OGS-00009/OGS-00009-completed"
+[1] "OGS-00009/OGS-00009-completed"
 [1] TRUE
 ```
 
-and the HapMap3 Associations of one of its Analyses:
+`rho_api[, ]` keeps only the matrix's values and its row and column names, so `identical()` compares those, and not the provenance, which differs: the API Source's names its Jobs, and the Local Source's the directory it read. The same for the HapMap3 Associations of one of its Analyses, whose `release_id` column names the Store Release on every row:
 
 ```{r local-subset-parity, eval = FALSE}
 mine <- og_local("/data/opengwas/OGS-00009")
 hm3_api <- og_variant_subset(og_api(), "OGS-00009:ukb-b-19953", subset = "hm3")
 hm3_local <- og_variant_subset(mine, "OGS-00009:ukb-b-19953", subset = "hm3")
-identical(as.list(hm3_api), as.list(hm3_local))
+unique(hm3_local$release_id)
+identical(lapply(hm3_api, identity), lapply(hm3_local, identity))
 ```
 
 ```text
 # illustrative
+[1] "OGS-00009-completed"
 [1] TRUE
 ```
 
-`[, ]` and `as.list()` leave out the provenance, which differs: the API Source's names its Jobs, and the Local Source's the directory it read. The data are the same.
+`lapply(x, identity)` gives a data frame's columns, by name, as a plain list, without its attributes, so `identical()` compares every column, `release_id` included, and not the provenance. A data frame's own `[` and `as.list()` keep the provenance, so they would compare it too, and give `FALSE`.
 
 ## TwoSampleMR on a Local Source {#local-twosamplemr}
 

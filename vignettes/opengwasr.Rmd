@@ -21,8 +21,9 @@ You never handle the API's Jobs, polling, paging or variant encodings yourself. 
 > | #58, `og_api(ld = )` | `sources-api` |
 > | #59, `og_local(ld = <LD Store>)` | `sources-local` |
 > | #62, `og_rho()` | `rho-matrix` |
+> | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
-> Two of these show what the API doesn't yet send: Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) need ogdb-api#251, and they evaluate on the API Source only once it reports them.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. Two of these show what the API doesn't yet send: Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) need ogdb-api#251, and they evaluate on the API Source only once it reports them.
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18), re-record through it, so the vignettes show the access users will have.
 
@@ -58,8 +59,8 @@ A Source carries at most one LD resource, named with one argument, `ld`. An LD r
 
 | LD resource | On the API | On your machine |
 |---|---|---|
-| **LD Store**: the precomputed LD of one reference panel | `og_api(ld = "OGL-00006")`: its `OGL-` id, its label in the LD Resource Registry, or an ancestry code such as `"EUR"` | `og_local(gwas = ..., ld = path)`: a downloaded LD Store |
-| **Genotype Store**: the genotypes of one reference panel, from which LD is computed when asked | `og_api(ld = "OGL-00004")`, named the same ways | `og_local(gwas = ..., ld = path)`: a downloaded Genotype Store |
+| **LD Store**: the precomputed LD of one panel of people | `og_api(ld = "OGL-00006")`: its `OGL-` id, its label in the LD Resource Registry, or an ancestry code such as `"EUR"` | `og_local(gwas = ..., ld = path)`: a downloaded LD Store |
+| **Genotype Store**: the genotypes of one panel of people, from which LD is computed when asked | `og_api(ld = "OGL-00004")`, named the same ways | `og_local(gwas = ..., ld = path)`: a downloaded Genotype Store |
 | **PLINK Reference**: your own PLINK binary fileset (`.bed`, `.bim`, `.fam`) | None: the API doesn't read your files | `og_local(gwas = ..., bfile = prefix)`, and `plink =` the PLINK 1.9 or 2 binary if opengwasr can't find it |
 | None given | `og_api()`: each Analysis's Assigned Ancestry chooses its default LD resource | `og_local(gwas = ...)`: stored Clumps still work; anything else that needs LD stops and asks you to give an LD resource |
 
@@ -89,6 +90,7 @@ og_ld_resource(local)$kind
 Your own PLINK Reference works as before, matched to your Associations by rsID:
 
 ```{r sources-local-plink, eval = FALSE}
+stores <- system.file("stores", package = "opengwasr")
 bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
 local_plink <- og_local(gwas = file.path(stores, "contract", "dense_completed"), bfile = bfile)
 ```
@@ -217,6 +219,8 @@ bmi <- subset(catalogue, grepl("body mass index", analysis_label, ignore.case = 
 head(bmi[, c("id", "analysis_label", "sample_size")], 3)
 ```
 
+The catalogue has the same columns on either Source, read from each Store Release's `analyses.tsv`. Besides the identifiers, labels, ancestry, sample sizes and effect scale, they include the completion's MAF floor and how many variants fell below it (`completion_observed_maf_floor`, `completion_n_below_floor_total`), and the counts of the 5e-8 top hits: `n_hits_5e8`, `n_loci_5e8` (their Clumps) and `n_unclumped_5e8` (those the LD resource didn't hold). The API Source returns these last columns once its catalogue carries them (opengwasdb-stores#616); a Local Source reads them today ([Naming Analyses](local-source.html#local-names)).
+
 ## Variants are named by CPRA {#cpra}
 
 opengwasr names every variant by its **CPRA**, `chromosome:position:REF:ALT`, as every GWAS Store and LD resource does. For example, the FTO variant `rs1421085` is `16:53767042:T:C`:
@@ -309,23 +313,23 @@ An identifier that names no variant in a Store Release is a **Variant Miss**. op
 - `indel_absent`: an indel the Store Release doesn't hold, often because it isn't left-aligned.
 - `rsid_absent`: an rsID the Store Release doesn't hold.
 
-A CPRA in its normal form that the Store Release simply doesn't hold gives no row and no Variant Miss, as with any variant a GWAS Store doesn't cover.
+A CPRA in its normal form that the Store Release simply doesn't hold is a Variant Miss too, with no reason given (`reason` is `NA`): nothing more is known about it than that it isn't there.
 
 One warning counts the Variant Misses of a call by reason:
 
 ```{r variant-misses, eval = FALSE}
-assoc <- og_associations(src, c("16:53767042:C:T", "rs1421085", "rs999999999"),
+assoc <- og_associations(src, c("16:53767042:C:T", "rs1421085", "rs999999999", "16:53767042:T:G"),
                          "OGS-00011:GCST003116")
 ```
 
 ```text
 # illustrative
 Warning message:
-In `og_associations()`: 2 identifiers named no variant: 1 `swapped_alleles`, 1 `rsid_absent`.
+In `og_associations()`: 3 identifiers named no variant: 1 `swapped_alleles`, 1 `rsid_absent`, 1 with no reason given.
 ℹ `og_misses()` lists them.
 ```
 
-The warning has class `opengwasr_variant_misses`, with the counts, named by reason, in `w$counts`. `og_misses()` reads the full list from the result, one row per Variant Miss in each Store Release:
+The warning has class `opengwasr_variant_misses`, with the counts, named by reason, in `w$counts`; the misses with no reason are counted as `none`. `og_misses()` reads the full list from the result, one row per Variant Miss in each Store Release:
 
 ```{r og-misses, eval = FALSE}
 og_misses(assoc)
@@ -333,12 +337,13 @@ og_misses(assoc)
 
 ```text
 # illustrative
-       identifier          reason  store_id          release_id
-1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed
-2     rs999999999     rsid_absent OGS-00011 OGS-00011-completed
+       identifier          reason
+1 16:53767042:C:T swapped_alleles
+2     rs999999999     rsid_absent
+3 16:53767042:T:G            <NA>
 ```
 
-`og_misses()` gives a data frame with no rows when a call had none. Like `og_provenance()`, it describes the rows a query function returned, so read it before you combine data frames.
+It has the `identifier` you gave and its `reason`, in the order you asked. `og_misses()` gives a data frame with no rows when a call had none. Like `og_provenance()`, it describes the rows a query function returned, so read it before you combine data frames.
 
 An rsID that dbSNP has merged into another is answered through the current one, with a message saying so. The row's `rsid` is the current rsID:
 
@@ -369,6 +374,17 @@ Error in `og_associations()`:
 ```
 
 The classes are `opengwasr_identity_malformed` (not a CPRA or an rsID, or an unsupported chromosome) and `opengwasr_cpra_not_normal` (with the CPRA it would be in `e$trimmed`). Both are kinds of `opengwasr_identity`, and carry the identifier in `e$identifier`.
+
+The third identity error is about the data, not your identifiers. Every Imputed Association's `effective_n` is its Analysis's sample size times its `r2_pred`, so a Store Release with Imputed Associations for an Analysis that records no sample size is damaged. The read stops rather than give `effective_n` as `NA`, naming the Analyses:
+
+```text
+# illustrative
+Error in `og_associations()`:
+! OGS-00011:GCST003116 has Imputed Associations but records no sample size, so their `effective_n` can't be given.
+ℹ The Store Release OGS-00011-completed is damaged: report it to OpenGWAS, and pass `observed_only = TRUE` meanwhile.
+```
+
+That error has class `opengwasr_sample_size_missing`, with the Analyses in `e$ids`. You shouldn't meet it: opengwasdb never completes such an Analysis.
 
 ## PheWAS, regions and variant lookups {#phewas-regions-variants}
 
@@ -419,8 +435,8 @@ OGS-00009:ukb-b-10023           -0.00310442            0.21974510            1.0
 
 - It returns a symmetric matrix, its rows and columns named by Analysis `id`, with 1 on the diagonal. A pair with too few shared null variants to estimate Rho is `NA`.
 - `og_provenance(rho)` gives the Store Release it came from, and the matching matrix of how many null variants supported each pair, `n_null`.
-- A GWAS Store without a Rho Matrix is refused, with class `opengwasr_rho_unavailable`, a kind of `opengwasr_refusal`.
-- A Local Source gives the same matrix from the same Store Release ([Rho on a Local Source](local-source.html#local-rho)).
+- A GWAS Store without a Rho Matrix is refused, with class `opengwasr_rho_unavailable`, a kind of `opengwasr_refusal`. Only a GWAS Store with a Dense Layout carries one, so the message says so; for Analyses in a GWAS Store without one, estimate the null correlation yourself, for example from the intercept of cross-trait LD score regression on their `og_variant_subset()` Associations.
+- A Local Source gives the same matrix from the same Store Release ([the same Rho from either Source](local-source.html#local-parity)).
 
 ## What the columns mean {#columns}
 
@@ -438,7 +454,7 @@ Every function that returns Associations (`og_tophits()`, `og_associations()`, `
 | `effect_scale` | The scale `beta` and `se` are on: `"sd"`, `"log_or"`, or `"original"` when you ask for `original_units = TRUE` |
 | `n`, `sample_size_kind`, `ncase`, `ncontrol` | Sample size, and what kind of count it is |
 | `r2_pred`, `effective_n` | For an Imputed Association, its r2_pred Score and Effective N; `NA` on every other Association (see [Imputed Associations](#imputed-associations)) |
-| `association_status` | `"observed"` or `"imputed"` |
+| `association_status` | The Association Status: `"observed"`, `"imputed"` or `"missing"` |
 | `release_id` | The Store Release the Association came from |
 
 Clumped top hits add the [clumping columns](ld.html#clumping-provenance).
@@ -474,7 +490,7 @@ When an Analysis stored per SD isn't a continuous trait with a recorded phenotyp
 og_tophits(src, "OGS-00009:ukb-b-19953", clump = FALSE, original_units = TRUE)
 ```
 
-That error has class `opengwasr_original_units_unavailable`, a kind of `opengwasr_refusal`. Its `ids` field lists the Analyses it refused, and `reason` says why for each: `"binary_per_sd"`, `"no_original_sd"` or `"unknown_trait_type"`.
+That error has class `opengwasr_original_units_unavailable`, a kind of `opengwasr_refusal`. Its `ids` field lists the Analyses it refused, and `reason` says why for each: `"binary_per_sd"`, `"no_original_sd"` or `"unknown_trait_type"`. Each has the same way out: use the per-SD effects (leave out `original_units`), and, if you need original units for a continuous trait, multiply `beta` and `se` by a phenotype SD you have from elsewhere, such as the source publication.
 
 ### Sample size {#sample-size}
 
@@ -504,7 +520,7 @@ Report how many of the Associations you used were Imputed.
 
 Every Imputed Association carries two more numbers:
 
-- `r2_pred`, its **r2_pred Score**: how well it is predicted, the r² of the target from the Analysis's observed variants nearby, read like an imputation INFO score. Nothing is withheld for a low one.
+- `r2_pred`, its **r2_pred Score**: how well it is predicted, the r² of the target from the Analysis's observed variants nearby, from 0 to 1. It is opengwasdb's own, not the source's imputation quality. Nothing is withheld for a low one.
 - `effective_n`, its **Effective N**: the sample size its standard error corresponds to, the Analysis's sample size times `r2_pred`. It is not a count of participants.
 
 Both are `NA` on an Observed Association. opengwasr applies no filter on either; choose your own threshold:
@@ -518,9 +534,9 @@ well_predicted <- subset(outcome, association_status == "observed" | r2_pred >= 
 ```text
 # illustrative
                cpra         se      n   r2_pred effective_n association_status
-41   1:72347625:G:A 0.01450213 184305 0.8312004   153194.37           imputed
-187 2:25017935:C:T 0.01521876 184305 0.7425193   136849.83           imputed
-402 3:61236462:C:A 0.01398820 184305 0.9006120   165987.08           imputed
+41   1:72347625:G:A 0.01450213 184305 0.8312004   153194.39           imputed
+187 2:25017935:C:T 0.01521876 184305 0.7425193   136850.02           imputed
+402 3:61236462:C:A 0.01398820 184305 0.9006120   165987.29           imputed
 ```
 
 ### Provenance {#provenance}
@@ -559,6 +575,7 @@ Identifiers are looked up first. For those, opengwasr writes the message, quotin
 | `opengwasr_ambiguous_analysis` | An identifier names more than one Analysis |
 | `opengwasr_release_not_found`, `opengwasr_release_selection_required` | A GWAS Store id in `releases` isn't served, or a GWAS Store serves several Store Releases and you must pin one |
 | `opengwasr_identity_malformed`, `opengwasr_cpra_not_normal` | A variant isn't a CPRA or an rsID, or is a CPRA not in its normal form. Both also have class `opengwasr_identity` |
+| `opengwasr_sample_size_missing` | A damaged Store Release has Imputed Associations for an Analysis with no sample size |
 
 Elsewhere opengwasr writes its own message only where the API can't speak:
 
@@ -585,7 +602,7 @@ info <- tryCatch(
 
 Each condition carries the details as fields, such as `e$ids` here. A condition raised from an API error response carries the API's error code and message as `e$api_error` and `e$api_message`, the HTTP status as `e$status`, the whole body as `e$api_body`, and every other field of the body under its own name, such as `e$indexed_thresholds` above.
 
-Some warnings and messages are classed too, and none has class `opengwasr_error`, because opengwasr does answer:
+Every warning and message is classed too, and none has class `opengwasr_error`, because opengwasr does answer. These are the ones you are most likely to meet:
 
 | Class | When |
 |---|---|

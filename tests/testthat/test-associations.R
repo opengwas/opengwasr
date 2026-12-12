@@ -46,9 +46,10 @@ test_api("CPRAs in Analyses: columns, Imputed included by default, observed_only
     in_cad <- assoc[assoc$id == cad, ]
     in_cad <- in_cad[match(c(insertion, snv), in_cad$cpra), ]
     expect_equal(in_cad$rsid, c("rs34159589", "rs1421085"))
-    # #57: r2_pred and effective_n on the Imputed row (the fake's 0.75 and 7500), NA on the observed one.
+    # #57: r2_pred and effective_n on the Imputed row (the fake's 0.75, and CAD's catalogue sample size
+    # 187,599 times it, 140,699.25), NA on the observed one.
     expect_identical(in_cad$r2_pred, c(0.75, NA))
-    expect_identical(in_cad$effective_n, c(7500, NA))
+    expect_identical(in_cad$effective_n, c(140699.25, NA))
     expect_equal(in_cad$z, c(-0.3066406, 3.0810547), tolerance = 1e-6)
     expect_equal(in_cad$se, c(0.009841919, 0.009628296), tolerance = 1e-6)
     expect_equal(in_cad$beta, c(-0.003017932, 0.029665306), tolerance = 1e-6)

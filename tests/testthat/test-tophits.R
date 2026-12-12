@@ -313,6 +313,14 @@ test_that("a per-Association N in the rows wins over the Analysis's sample_size"
   expect_equal(shaped$n, c(1000, 187599))
 })
 
+test_that("rows from a release with no scores (no r2_pred or effective_n) get both columns, NA (#57)", {
+  rows <- data.frame(store_id = "OGS-00011", analysis_id = "GCST003116", z = 5, se = 0.1, log10_p = -7)
+  info <- og_analyses(fake_source(fake), cad, releases = rel)
+  shaped <- getFromNamespace("shape_associations", "opengwasr")(rows, info)
+  expect_identical(shaped$r2_pred, NA_real_)
+  expect_identical(shaped$effective_n, NA_real_)
+})
+
 test_api("original_units = TRUE rescales a per-SD continuous Analysis by original_sd", {
   sd_top <- top_hits(src, bmi, limit = 6, releases = rel)
   top <- top_hits(src, bmi, limit = 6, releases = rel, original_units = TRUE)

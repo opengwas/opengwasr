@@ -294,7 +294,13 @@ fake_ld_r <- function(a, b, store) {
 # API passes through: z * se (NaN where the SE isn't finite, as ogquery stats.py
 # `association_statistics()` has it) and 10^log10_p. `source_cpra` is the CPRA the source reported,
 # "." for none. Fields in name order, as the API writes them (`json.dumps(sort_keys=True)`).
-fake_association <- function(cpra, z, se, log10_p, ...) {
+#
+# `sample_size`, given only for a release that scores its Imputed Associations (a Reference-Completed
+# one), is the Analysis's catalogue sample size: such a release's rows carry `r2_pred` and
+# `effective_n`, as ogquery's `resolve` writes them (resolve.py): an Imputed Association's score
+# (0.75 here) and `effective_n` = sample size * score, "." on an observed one. A release without
+# scores (`sample_size` NULL) has neither key, as the API's rows for it do (#57).
+fake_association <- function(cpra, z, se, log10_p, ..., sample_size = NULL) {
   parts <- strsplit(cpra, ":", fixed = TRUE)[[1]]
   num <- function(x) suppressWarnings(as.numeric(x))
   beta <- num(z) * num(se)
@@ -302,12 +308,18 @@ fake_association <- function(cpra, z, se, log10_p, ...) {
   row <- c(list(alt = parts[[4]], beta = beta, chromosome = parts[[1]], cpra = cpra, log10_p = log10_p,
                 position = as.integer(parts[[2]]), pval = 10^num(log10_p), ref = parts[[3]], se = se,
                 source_cpra = ".", z = z), list(...))
-  # A Reference-Completed release's rows: an Imputed Association's r2_pred (0.75 here) and
-  # effective_n (the Analysis's sample size, 10,000 here, times it), "." on an observed one, as
-  # ogquery's resolve writes them (the API sends the number or "."; #57).
-  imputed <- identical(row$association_status, "imputed")
-  row <- c(row, list(r2_pred = if (imputed) 0.75 else ".", effective_n = if (imputed) 7500 else "."))
+  if (!is.null(sample_size)) {
+    imputed <- identical(row$association_status, "imputed")
+    row <- c(row, list(r2_pred = if (imputed) 0.75 else ".", effective_n = if (imputed) sample_size * 0.75 else "."))
+  }
   row[sort(names(row), method = "radix")]
+}
+
+# The catalogue's sample size of the Analyses whose Imputed Associations the fake scores
+# (fixtures/world.json: CAD 187,599, BMI 461,460); NA for an Analysis it never imputes.
+fake_sample_size <- function(analysis) {
+  known <- c(GCST003116 = 187599, GCST90029007 = 461460)
+  if (analysis %in% names(known)) known[[analysis]] else NA_real_
 }
 
 # Top hits per Analysis, strongest |z| first, as the API's result rows. The numbers are literal so
@@ -316,7 +328,8 @@ fake_tophits <- function() {
   hit <- function(store, release, analysis, label, cpra, rsid, z, se, log10_p, status = "observed") {
     fake_association(cpra, z, se, log10_p, analysis_id = analysis, analysis_label = label,
                      association_status = status, eaf = 0.5, release_id = release, rsid = rsid,
-                     store_id = store)
+                     store_id = store,
+                     sample_size = if (grepl("-completed$", release)) fake_sample_size(analysis))
   }
   cad <- function(...) hit("OGS-00011", "OGS-00011-completed", "GCST003116", "Coronary artery disease", ...)
   bmi <- function(...) hit("OGS-00011", "OGS-00011-completed", "GCST90029007", "Body mass index", ...)
@@ -461,7 +474,7 @@ fake_associations <- function() {
   row <- function(analysis, label, cpra, rsid, eaf, z, se, log10_p, status) {
     fake_association(cpra, z, se, log10_p, analysis_id = analysis, analysis_label = label,
                      association_status = status, eaf = eaf, release_id = "OGS-00011-completed",
-                     rsid = rsid, store_id = "OGS-00011")
+                     rsid = rsid, store_id = "OGS-00011", sample_size = fake_sample_size(analysis))
   }
   cad <- function(...) row("GCST003116", "Coronary artery disease", ...)
   bmi <- function(...) row("GCST90029007", "Body mass index", ...)

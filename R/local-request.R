@@ -94,6 +94,8 @@ local_endpoints <- list(
     })
     list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)))
   },
+  # One Analysis's Associations at an Indexed Variant Subset (local_subset_rows(), R/variant-subset.R).
+  "api/associations/analysis" = function(src, body, releases, call) local_subset_rows(src, body, releases, call),
   # Every Association of a window of one chromosome, in the Analyses named, as the API
   # (`execute_operation`): ogquery's `range_phewas()`, cut to those Analyses before any row is
   # resolved (`keep_analyses`). A chromosome other than 1-22, X, Y or MT is refused, as the API's

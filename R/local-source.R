@@ -1150,6 +1150,7 @@ local_import_ogquery <- function() {
   list(release = reticulate::import("ogquery.release"), manifest = reticulate::import("ogquery.manifest"),
        format = reticulate::import("ogquery.format"), json = reticulate::import("json"), identity = reticulate::import("ogquery.identity"),
        by_variant = reticulate::import("ogquery.by_variant"), ordering = reticulate::import("ogquery.ordering"),
+       align = reticulate::import("ogquery.align"), genome = reticulate::import("ogquery.genome"),
        columns = reticulate::py_run_string(local_python_columns, local = TRUE))
 }
 

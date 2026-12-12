@@ -1,6 +1,6 @@
 # Local Sources in tests: the example Store Releases bundled with opengwasr, and the skip.
 #
-# `inst/stores/contract/` holds opengwasdb's 0.4.0 contract bundle (SOURCE there names the commit):
+# `inst/stores/` holds opengwasdb's 0.4.0 contract bundle (SOURCE there names the commit):
 # six Store Releases of one GWAS Store, `contract`, each with Analyses `a`, `b` and `c`. Tests name
 # a Store Release by its name below. Their release_id and format_version are written in the tests
 # as literals, read from each manifest.json by eye, never through the code under test.
@@ -10,15 +10,15 @@
 # `contract`), alone in a GWAS Store directory of its own: the copy's manifest.json differs in that
 # one field, which only labels the rows.
 # fixtures/parity/generate.py labels the same releases the same way.
-#   name       directory                  store_id         release_id        format_version
-#   dense      contract/dense_completed   contract         dense_completed   0.4.0
-#   dense-obs  contract/dense_observed    contract         dense_observed    0.4.0
-#   ragged     contract/ragged_completed  contract-ragged  ragged_completed  0.4.0
-#   ragged-obs contract/ragged_observed   contract-ragged  ragged_observed   0.4.0
-#   hyb        contract/hybrid_observed   contract-hybrid  hybrid_observed   0.4.0
-#   hyb-c      contract/hybrid_completed  contract-hybrid  hybrid_completed  0.4.0
-example_layout <- c(dense = "dense_completed", `dense-obs` = "dense_observed", ragged = "ragged_completed",
-                    `ragged-obs` = "ragged_observed", hyb = "hybrid_observed", `hyb-c` = "hybrid_completed")
+#   name       directory  store_id         release_id        format_version
+#   dense      dense_c    contract         dense_completed   0.4.0
+#   dense-obs  dense_o    contract         dense_observed    0.4.0
+#   ragged     ragged_c   contract-ragged  ragged_completed  0.4.0
+#   ragged-obs ragged_o   contract-ragged  ragged_observed   0.4.0
+#   hyb        hyb_o      contract-hybrid  hybrid_observed   0.4.0
+#   hyb-c      hyb_c      contract-hybrid  hybrid_completed  0.4.0
+example_layout <- c(dense = "dense_c", `dense-obs` = "dense_o", ragged = "ragged_c", `ragged-obs` = "ragged_o",
+                    hyb = "hyb_o", `hyb-c` = "hyb_c")
 example_store_ids <- c(dense = "contract", `dense-obs` = "contract", ragged = "contract-ragged",
                        `ragged-obs` = "contract-ragged", hyb = "contract-hybrid", `hyb-c` = "contract-hybrid")
 
@@ -29,7 +29,7 @@ example_releases <- local({
   function(...) {
     names <- c(...)
     stopifnot(all(names %in% names(example_layout)))
-    bundle <- system.file("stores", "contract", package = "opengwasr", mustWork = TRUE)
+    bundle <- system.file("stores", package = "opengwasr", mustWork = TRUE)
     relabelled <- example_store_ids[names] != "contract"
     if (any(relabelled) && is.null(copies)) {
       copies <<- tempfile("opengwasr-stores-")
@@ -59,7 +59,7 @@ set_manifest_field <- function(path, field, from, to) {
   writeLines(text, manifest)
 }
 
-# The GWAS Store directory of each named example Store Release: `contract`, the bundle's, which
+# The GWAS Store directory of each named example Store Release: inst/stores, the bundle's, which
 # holds all six, for dense and dense-obs; for a copy, the directory holding that one alone.
 example_stores <- function(...) {
   local_path(dirname(example_releases(...)))

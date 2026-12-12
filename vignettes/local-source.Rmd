@@ -118,7 +118,7 @@ opengwasr comes with six small example Store Releases, opengwasdb's 0.4.0 contra
 
 ```{r local-check, eval = local_ready}
 stores <- system.file("stores", package = "opengwasr")
-og_local_check(file.path(stores, "contract", c("dense_completed", "ragged_completed")))
+og_local_check(file.path(stores, c("dense_c", "ragged_c")))
 ```
 
 Without Python, or without ogquery in it, a Local Source stops with an error of class `opengwasr_local_unavailable` that says what to do:
@@ -135,20 +135,20 @@ Error in `og_local()`:
 Give `og_local()` the directory of each GWAS Store you want to query, one element per GWAS Store, such as `og_local(c("/data/opengwas/OGS-00009", "/data/opengwas/OGS-00011"))`. A GWAS Store directory holds one Store Release, and `og_local()` opens it: it looks one level down, for the directory holding a `manifest.json`, and never deeper. A Store Release's own directory works too, and that is how the examples are named here:
 
 ```{r local-open, eval = local_ready}
-local <- og_local(file.path(stores, "contract", "dense_completed"))
+local <- og_local(file.path(stores, "dense_c"))
 local
 ```
 
 `og_local()` reads no Associations: it checks that each path is, or holds, a Store Release that opengwasr can read. A GWAS Store directory holding several Store Releases is refused (`opengwasr_several_releases`), listing each, so you can give the one you want:
 
 ```{r local-several, eval = local_ready, error = TRUE}
-og_local(file.path(stores, "contract"))
+og_local(stores)
 ```
 
 A Local Source holds at most one Store Release of each GWAS Store, so two Store Releases of the same GWAS Store are refused (`opengwasr_duplicate_store`):
 
 ```{r local-duplicate, eval = local_ready, error = TRUE}
-og_local(file.path(stores, "contract", c("dense_completed", "ragged_completed")))
+og_local(file.path(stores, c("dense_c", "ragged_c")))
 ```
 
 A Store Release of a format before 0.4.0 is refused, with its format named. Its variants aren't named by CPRA, and its effects are for another allele, so opengwasr never reads it alongside CPRA rows:
@@ -173,7 +173,7 @@ A script written for the API Source runs on the Local Source by changing the lin
 
 ```{r local-switch, eval = local_ready}
 # src <- og_api()
-src <- og_local(file.path(stores, "contract", "dense_completed"))
+src <- og_local(file.path(stores, "dense_c"))
 
 top <- og_tophits(src, "contract:a", clump = FALSE)
 head(top[, c("cpra", "rsid", "beta", "se", "pval", "association_status")], 4)
@@ -398,7 +398,7 @@ Give the Source a downloaded LD Store as `ld`. opengwasr comes with a small one,
 
 ```{r local-ld-store, eval = FALSE}
 ld <- system.file("ld", package = "opengwasr")
-with_ld <- og_local(gwas = file.path(stores, "contract", "dense_completed"),
+with_ld <- og_local(gwas = file.path(stores, "dense_c"),
                     ld = file.path(ld, "ld_store"))
 og_ld_resource(with_ld)[c("kind", "path", "t_far", "near_bp", "far_bp")]
 ```
@@ -488,7 +488,7 @@ That error has class `opengwasr_local_unavailable`, with `e$need` `"genotype_ext
 A Genotype Store's Far Threshold differs by chromosome: each chromosome's depends on how many people it holds. By default each variant is clumped at its own chromosome's `t_far`. The example Genotype Store covers chromosomes 1, 2, X and MT, and MT's `t_far` is higher:
 
 ```{r local-genotype-store, eval = FALSE}
-geno <- og_local(gwas = file.path(stores, "contract", "dense_completed"),
+geno <- og_local(gwas = file.path(stores, "dense_c"),
                  ld = file.path(ld, "genotype_store"))
 og_ld_resource(geno)$t_far_by_chromosome
 clumped <- og_clump(geno, og_tophits(geno, "contract:a", clump = FALSE))
@@ -540,7 +540,7 @@ Give `og_local()` the fileset's prefix as `bfile`, as ieugwasr's local functions
 
 ```{r local-clumping-plink, eval = plink_ready}
 bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
-src <- og_local(gwas = file.path(stores, "contract", "dense_completed"), bfile = bfile)
+src <- og_local(gwas = file.path(stores, "dense_c"), bfile = bfile)
 top <- og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)
 top[, c("cpra", "rsid", "z", "clump_r2", "clump_kb", "clump_size")]
 ```

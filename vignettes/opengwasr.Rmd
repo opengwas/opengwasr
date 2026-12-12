@@ -68,7 +68,7 @@ With Store Releases you have downloaded, such as `og_local(gwas = "/data/opengwa
 ```{r sources-local, eval = FALSE}
 stores <- system.file("stores", package = "opengwasr")
 ld <- system.file("ld", package = "opengwasr")
-local <- og_local(gwas = file.path(stores, "contract", "dense_completed"),
+local <- og_local(gwas = file.path(stores, "dense_c"),
                   ld = file.path(ld, "ld_store"))
 og_ld_resource(local)$kind
 ```
@@ -83,7 +83,7 @@ Your own PLINK Reference works as before, matched to your Associations by rsID:
 ```{r sources-local-plink, eval = plink_ready}
 stores <- system.file("stores", package = "opengwasr")
 bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
-local_plink <- og_local(gwas = file.path(stores, "contract", "dense_completed"), bfile = bfile)
+local_plink <- og_local(gwas = file.path(stores, "dense_c"), bfile = bfile)
 ```
 
 Every verb that needs LD (`og_tophits()` when it clumps on the fly, `og_clump()`, `og_ld_matrix()`, `og_ld_proxies()` and `og_ld_reflookup()`) uses the Source's LD resource; no verb takes an LD argument. For other LD in one call, make a Source like yours with other LD: `inherit =` keeps everything you don't give, such as `og_ld_matrix(og_api(inherit = src_eur, ld = "AFR"), variants)`, or `og_local(inherit = local, ld = "/data/ld/OGL-00004")`.

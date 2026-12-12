@@ -53,6 +53,6 @@ haven't chosen one.
 \examples{
 \dontshow{if (nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")) withAutoprint(\{ # examplesIf}
 stores <- system.file("stores", package = "opengwasr")
-og_local_check(file.path(stores, "contract", c("dense_completed", "ragged_completed")))
+og_local_check(file.path(stores, c("dense_c", "ragged_c")))
 \dontshow{\}) # examplesIf}
 }

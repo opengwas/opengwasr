@@ -61,12 +61,12 @@ CATALOG_COMMIT = "6dcf0841"
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-STORES = ROOT / "inst" / "stores" / "contract"
+STORES = ROOT / "inst" / "stores"
 
 # The Store Release behind each name queries.json uses, and the GWAS Store it is read as
 # (helper-local.R's `example_layout` and `example_store_ids`).
-LAYOUT = {"dense": "dense_completed", "dense-obs": "dense_observed", "ragged": "ragged_completed",
-          "ragged-obs": "ragged_observed", "hyb": "hybrid_observed", "hyb-c": "hybrid_completed"}
+LAYOUT = {"dense": "dense_c", "dense-obs": "dense_o", "ragged": "ragged_c", "ragged-obs": "ragged_o",
+          "hyb": "hyb_o", "hyb-c": "hyb_c"}
 STORE_IDS = {"dense": "contract", "dense-obs": "contract", "ragged": "contract-ragged",
              "ragged-obs": "contract-ragged", "hyb": "contract-hybrid", "hyb-c": "contract-hybrid"}
 
@@ -579,7 +579,7 @@ def main() -> int:
                 continue
             seen.add(key)
             answers.append(answer(request["endpoint"], request["body"]))
-    bundle = (STORES.parent / "SOURCE").read_text(encoding="utf-8")
+    bundle = (STORES / "SOURCE").read_text(encoding="utf-8")
     header = {
         "generated_by": "tests/testthat/fixtures/parity/generate.py",
         "ogquery": OGQUERY_VERSION,

@@ -194,7 +194,7 @@ With a `cpra` on every aligned row and effects for ALT, your table joins to Asso
 
 ```{r cpra-join, eval = FALSE}
 mine <- subset(for_alt, status == "ok")
-local <- og_local(file.path(system.file("stores", package = "opengwasr"), "contract", "dense_completed"))
+local <- og_local(file.path(system.file("stores", package = "opengwasr"), "dense_c"))
 theirs <- og_associations(local, mine$cpra, "contract:a")
 joined <- merge(mine[, c("cpra", "beta")], theirs[, c("cpra", "beta")], by = "cpra",
                 suffixes = c("_mine", "_store"))

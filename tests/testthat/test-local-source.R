@@ -42,7 +42,7 @@ test_that("og_local() refuses two Store Releases of one GWAS Store", {
   expect_equal(e$paths, example_releases("hyb", "hyb-c"))
 
   # The bundle's own: dense_completed and ragged_completed, both of GWAS Store contract.
-  e <- expect_error(og_local(file.path(example_stores("dense"), c("dense_completed", "ragged_completed"))),
+  e <- expect_error(og_local(file.path(example_stores("dense"), c("dense_c", "ragged_c"))),
                     class = "opengwasr_duplicate_store")
   expect_equal(e$store_id, "contract")
   expect_equal(e$releases, c("contract/dense_completed", "contract/ragged_completed"))
@@ -72,15 +72,17 @@ test_that("og_local() refuses a GWAS Store directory holding no Store Release, a
   expect_equal(e$paths, local_path(none))
   expect_length(e$reasons, 1)
 
-  # The bundle's GWAS Store directory, contract, holds all six of its Store Releases.
-  six <- c("dense_completed", "dense_observed", "hybrid_completed", "hybrid_observed", "ragged_completed",
+  # The bundle's GWAS Store directory, inst/stores, holds all six of its Store Releases, of GWAS
+  # Store `contract`, each in a directory of a shorter name (SOURCE).
+  six <- c("dense_c", "dense_o", "hyb_c", "hyb_o", "ragged_c", "ragged_o")
+  ids <- c("dense_completed", "dense_observed", "hybrid_completed", "hybrid_observed", "ragged_completed",
            "ragged_observed")
   e <- expect_error(og_local(example_stores("ragged", "dense")), class = "opengwasr_several_releases")
   expect_s3_class(e, "opengwasr_refusal")
   expect_equal(e$directory, rep(example_stores("dense"), 6))
   expect_equal(e$store_id, rep("contract", 6))
-  expect_equal(e$release_id, six)
-  expect_equal(e$releases, paste0("contract/", six))
+  expect_equal(e$release_id, ids)
+  expect_equal(e$releases, paste0("contract/", ids))
   expect_equal(e$paths, local_path(file.path(example_stores("dense"), six)))
 })
 
@@ -89,14 +91,14 @@ test_that("a GWAS Store directory is searched one level down, never deeper", {
   # A Hybrid Store Release one level down is the Store Release, not its Dense Component below it.
   store <- withr::local_tempdir()
   file.copy(example_releases("hyb"), store, recursive = TRUE)
-  expect_true(file.exists(file.path(store, "hybrid_observed", "dense", "manifest.json")))
+  expect_true(file.exists(file.path(store, "hyb_o", "dense", "manifest.json")))
   src <- og_local(store)
-  expect_equal(src$releases$path, local_path(file.path(store, "hybrid_observed")))
+  expect_equal(src$releases$path, local_path(file.path(store, "hyb_o")))
   expect_equal(src$releases$release_id, "hybrid_observed")
 
   # Without the Store Release's own manifest, only the Dense Component's is left, two levels down:
   # never found.
-  unlink(file.path(store, "hybrid_observed", "manifest.json"))
+  unlink(file.path(store, "hyb_o", "manifest.json"))
   e <- expect_error(og_local(store), class = "opengwasr_not_store_release")
   expect_equal(e$paths, local_path(store))
   check <- og_local_check(store)
@@ -111,7 +113,7 @@ test_that("a GWAS Store directory laid out as this host's resolves to its one St
   # manifest.json one level down, some with one deeper.
   store <- withr::local_tempdir()
   file.copy(example_releases("dense"), store, recursive = TRUE)
-  file.rename(file.path(store, "dense_completed"), file.path(store, "store.opengwasdb"))
+  file.rename(file.path(store, "dense_c"), file.path(store, "store.opengwasdb"))
   for (deeper in c("replaced/20261122T224238Z", "replaced/20261125T035841Z", "work/x", "tmp/partial")) {
     dir.create(file.path(store, deeper), recursive = TRUE)
     file.copy(example_releases("ragged"), file.path(store, deeper), recursive = TRUE)
@@ -152,8 +154,8 @@ test_that("a hidden directory, such as a build in progress, is never a GWAS Stor
   file.copy(list.files(example_releases("ragged"), full.names = TRUE), partial, recursive = TRUE)
   expect_true(file.exists(file.path(partial, "manifest.json")))
   src <- og_local(store)
-  expect_equal(src$releases$path, local_path(file.path(store, "dense_completed")))
-  expect_equal(og_local_check(store)$releases$release_path, local_path(file.path(store, "dense_completed")))
+  expect_equal(src$releases$path, local_path(file.path(store, "dense_c")))
+  expect_equal(og_local_check(store)$releases$release_path, local_path(file.path(store, "dense_c")))
 })
 
 test_that("a GWAS Store directory whose Store Release is of a format before 0.4.0 is refused by format", {

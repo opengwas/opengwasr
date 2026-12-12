@@ -157,7 +157,7 @@
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
 #' # The example GWAS Store, contract, holds six Store Releases: name one by its own directory.
-#' src <- og_local(file.path(stores, "contract", "dense_completed"))
+#' src <- og_local(file.path(stores, "dense_c"))
 #' src
 #' # With a PLINK Reference as its LD resource, where PLINK is installed:
 #' bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
@@ -323,7 +323,7 @@ print.og_local_source <- print_formatted
 #'   it reports its PLINK Reference (its fileset, and the PLINK binary and version).
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
-#' og_local_check(file.path(stores, "contract", c("dense_completed", "ragged_completed")))
+#' og_local_check(file.path(stores, c("dense_c", "ragged_c")))
 #' @export
 og_local_check <- function(path) {
   ld <- NULL

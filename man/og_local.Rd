@@ -174,7 +174,7 @@ checked as for any other Local Source. Anything but a Local Source as \code{inhe
 \dontshow{if (nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")) withAutoprint(\{ # examplesIf}
 stores <- system.file("stores", package = "opengwasr")
 # The example GWAS Store, contract, holds six Store Releases: name one by its own directory.
-src <- og_local(file.path(stores, "contract", "dense_completed"))
+src <- og_local(file.path(stores, "dense_c"))
 src
 # With a PLINK Reference as its LD resource, where PLINK is installed:
 bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")

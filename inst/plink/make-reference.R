@@ -10,7 +10,7 @@
 # chromosomes 9 and 16; rs10738610 is deliberately left out, so a top hit the reference lacks
 # exists. So are a few of the real CAD and BMI index variants the LD vignette clumps (each alone).
 # Appended last (#55): the rsIDs of the top hits of the bundled 0.4.0 contract Store Releases
-# (inst/stores/contract, Analyses a, b and c, at 5e-8 and b's at 5e-4), at their GRCh38 positions,
+# (inst/stores, Analyses a, b and c, at 5e-8 and b's at 5e-4), at their GRCh38 positions,
 # with the CPRA's ALT as A1 and its REF as A2, so the sign of r is for ALT (ADR 0007). rs10020,
 # rs5000 and rs10070 are one LD block, rs10213 and rs10214 another; the rest are alone. a's
 # MT:5005:T:C (rs10254) and MT:6006:G:T (rs10255) are left out, so top hits the reference lacks

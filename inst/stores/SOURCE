@@ -1,8 +1,11 @@
 # Example Store Releases: the six Store Releases of opengwasdb's Store Reader contract bundle at
 # format 0.4.0, copied byte for byte from tests/store_reader_contract/0.4.0/releases/ (its README
 # says what each exercises). They are all of one GWAS Store, `contract`, laid out as one GWAS
-# Store directory holding its six Store Releases one level down, the case og_local() refuses for a
-# GWAS Store directory; tests and vignettes name each release's own directory. The bundle's Byte
+# Store directory (this one, inst/stores) holding its six Store Releases one level down, the case
+# og_local() refuses for a GWAS Store directory; tests and vignettes name each release's own
+# directory. Each release's directory is renamed (below) so that every path in the package
+# tarball is under 100 bytes, which R CMD check asks of a portable package: the deepest, a Hybrid
+# release's Indexed Variant Subset, is 98. Nothing inside a release changes. The bundle's Byte
 # Genome, LD Store and Genotype Store are not copied here: the tickets that read them add them.
 repository https://github.com/opengwas/opengwasdb.git
 commit b47550fed4dad959d46bb25907ca918df12e6078
@@ -11,14 +14,10 @@ tree fdf0d3b063db152b22fe9617cd2b75cf0e12ab04
 bundle 3
 format_version 0.4.0
 #
-# Here (and there)    store_id  release_id        layout  completion
-# dense_observed/     contract  dense_observed    dense   observed only
-# dense_completed/    contract  dense_completed   dense   Reference-Completed
-# ragged_observed/    contract  ragged_observed   ragged  observed only
-# ragged_completed/   contract  ragged_completed  ragged  Reference-Completed
-# hybrid_observed/    contract  hybrid_observed   hybrid  observed only
-# hybrid_completed/   contract  hybrid_completed  hybrid  Reference-Completed
-#
-# Some paths in the package tarball are longer than 100 bytes (the deepest, a Hybrid release's
-# Indexed Variant Subset, is 118), which R CMD check notes as non-portable; every one is under
-# the 256 bytes a tarball can store.
+# Here       There (upstream)    store_id  release_id        layout  completion
+# dense_o/   dense_observed/     contract  dense_observed    dense   observed only
+# dense_c/   dense_completed/    contract  dense_completed   dense   Reference-Completed
+# ragged_o/  ragged_observed/    contract  ragged_observed   ragged  observed only
+# ragged_c/  ragged_completed/   contract  ragged_completed  ragged  Reference-Completed
+# hyb_o/     hybrid_observed/    contract  hybrid_observed   hybrid  observed only
+# hyb_c/     hybrid_completed/   contract  hybrid_completed  hybrid  Reference-Completed

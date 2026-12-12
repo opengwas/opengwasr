@@ -29,6 +29,11 @@ reference:
   - og_ld_proxies
   - og_ld_reflookup
   - og_clump
+- title: Your own data
+  desc: Bring your own summary statistics to CPRA.
+  contents:
+  - og_cpra
+  - og_flip
 - title: Sources and access
   desc: Where queries are answered, and who you are signed in as.
   contents:

@@ -1,0 +1,7 @@
+# The example Byte Genome: a small synthetic GRCh38-shaped genome, copied byte for byte from
+# opengwasdb's Store Reader contract bundle (the one the example Store Releases in inst/stores
+# were built against).
+repository https://github.com/opengwas/opengwasdb.git
+commit 0fc127ba231a8c044665e4f049f2f7d25c7ce5fe
+path tests/store_reader_contract/0.4.0/genome/grch38.bytes (and grch38.bytes.json)
+format_version 0.4.0

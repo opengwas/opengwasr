@@ -29,9 +29,6 @@ reference:
   - og_ld_proxies
   - og_ld_reflookup
   - og_clump
-- title: Your own data
-  contents:
-  - og_alid
 - title: Sources and access
   desc: Where queries are answered, and who you are signed in as.
   contents:

@@ -1124,18 +1124,17 @@ local_uv_cache_clean <- function() {
 local_import_ogquery <- function() {
   list(release = reticulate::import("ogquery.release"), manifest = reticulate::import("ogquery.manifest"),
        format = reticulate::import("ogquery.format"), json = reticulate::import("json"), identity = reticulate::import("ogquery.identity"),
-       stats = reticulate::import("ogquery.stats"), top_hits = reticulate::import("ogquery.top_hits"),
        by_variant = reticulate::import("ogquery.by_variant"),
        columns = reticulate::py_run_string(local_python_columns, local = TRUE))
 }
 
 # Two conversions done in Python, where they cost one call rather than one per row: an
-# Associations record's index columns and z (`raw`), and its rows (`take(keep)` of them, 0-based,
+# Associations record's `analysis_index` (`analyses`), and its rows (`take(keep)` of them, 0-based,
 # or all), resolved with their variant identity and rsID as the Data API resolves them
 # (`resolve(..., include_variant_info=True)`), as one list per field (`resolved`).
 local_python_columns <- "
-def raw(record):
-    return {name: record[name].tolist() for name in ('variant_index', 'analysis_index', 'z')}
+def analyses(record):
+    return record['analysis_index'].tolist()
 
 def resolved(query, record, keep):
     if keep is not None:
@@ -1248,11 +1247,13 @@ local_read_analysis_ids <- function(facade) {
 
 # A read of Associations through ogquery's facade, the one the Data API makes for the same query:
 # `read` is the facade method (`lookup`, `top_hits`, `phewas` or `range_phewas`) and `args` its
-# arguments. Returns ogquery's Associations record, which only local_record_index() and
-# local_resolve() look into. ogquery's refusals become the API's: an Analysis the release doesn't
-# hold, a top-hit tier it doesn't store, a chromosome no ALID spells. Each is checked before the
-# read, as the API checks it, so these only guard what the checks missed.
-local_read_associations <- function(facade, read, args, call = rlang::caller_env()) {
+# arguments. Returns ogquery's Associations record, which only local_record_analyses(),
+# local_truncated() and local_resolve() look into. ogquery's refusals become the API's: an
+# Analysis the release doesn't hold; a top-hits threshold looser than every tier a Dense or Hybrid
+# release stores, refused as the API refuses it (`unsupported_threshold`, naming the GWAS Store
+# `store_id` and its tiers, ogdb-api query_operations.py `_top_hit_tiers`), or, for a release with
+# no Top-Hit Index, as one the API can't serve; a chromosome no CPRA spells.
+local_read_associations <- function(facade, read, args, call = rlang::caller_env(), store_id = NULL) {
   tryCatch(
     do.call(facade[[read]], args),
     ogquery.analyses.UnknownAnalysisError = function(e) {
@@ -1260,8 +1261,15 @@ local_read_associations <- function(facade, read, args, call = rlang::caller_env
                api_error = "analysis_not_found", call = call)
     },
     ogquery.top_hits.UnstoredThresholdError = function(e) {
-      og_abort(conditionMessage(e), class = api_error_class("unsupported_threshold", 400L),
-               api_error = "unsupported_threshold", call = call)
+      stored <- as.numeric(unlist(e$stored))
+      if (length(stored) == 0) {
+        local_unsupported(paste0("The Store Release of GWAS Store `", store_id, "` has no Top-Hit Index."),
+                          "Query its Associations with `og_associations()` or `og_range()` instead.", call = call)
+      }
+      og_abort(paste0("threshold must be at most ", formatC(max(stored), format = "g"),
+                      ", the loosest p-value the Top-Hit Index of ", store_id, " holds"),
+               class = api_error_class("unsupported_threshold", 400L), api_error = "unsupported_threshold",
+               indexed_thresholds = as.list(sort(stored)), call = call)
     },
     ogquery.identity.VariantNormalisationError = function(e) {
       og_abort(conditionMessage(e), class = api_error_class("invalid_query", 400L),
@@ -1270,13 +1278,12 @@ local_read_associations <- function(facade, read, args, call = rlang::caller_env
   )
 }
 
-# A record's `variant_index` and `analysis_index` (integers) and `z` (doubles), one per row, which
-# the API's cuts (threshold, rank, Analyses) read before any row is resolved.
-local_record_index <- function(ogquery, record) {
-  raw <- ogquery$columns$raw(record)
-  list(variant_index = as.integer(unlist(raw$variant_index)), analysis_index = as.integer(unlist(raw$analysis_index)),
-       z = as.numeric(unlist(raw$z)))
-}
+# A record's `analysis_index` of each row (integers), which the API's cut to the Analyses named
+# reads before any row is resolved.
+local_record_analyses <- function(ogquery, record) as.integer(unlist(ogquery$columns$analyses(record)))
+
+# Whether ogquery's `limit` left any hit of a top-hits read out (its record's `truncated`).
+local_truncated <- function(record) isTRUE(record$truncated)
 
 # Rows `keep` of a record (0-based, in that order; NULL for all), resolved as the API resolves
 # them: a named list with one vector per field of ogquery's row, numbers as numbers, text as text.
@@ -1284,12 +1291,6 @@ local_record_index <- function(ogquery, record) {
 local_resolve <- function(ogquery, facade, record, keep = NULL) {
   if (!is.null(keep)) keep <- as.list(as.integer(keep))
   ogquery$columns$resolved(facade, record, keep)
-}
-
-# The top-hit tiers a Store Release stores, tightest first: ogquery's `TopHitTiers` over the
-# release's arrays, as each facade opens them (a Hybrid release's are its own, facade.py:785).
-local_top_hit_tiers <- function(ogquery, release) {
-  as.numeric(unlist(ogquery$top_hits$TopHitTiers(release$arrays())$stored_thresholds()))
 }
 
 # A Store Release's `association_coverage`, from its manifest, as text.
@@ -1302,10 +1303,6 @@ local_variant_indexed <- function(ogquery, release) {
   identical(as.character(release$manifest$primary_layout), "dense") ||
     isTRUE(ogquery$by_variant$has_variant_index(release$path))
 }
-
-# The |z| at or above which two-sided p <= `threshold` (ogquery's `z_critical()`): the one cut the
-# Top-Hit Index, the Data API and a local query all make.
-local_z_critical <- function(ogquery, threshold) as.numeric(ogquery$stats$z_critical(threshold))
 
 # Whether `chromosome` names one of 1-22, X, Y or MT, as ogquery normalises it: the chromosomes the
 # Data API takes a range on.

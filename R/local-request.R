@@ -109,42 +109,33 @@ local_endpoints <- list(
       if (!is.null(here) && nrow(here) == 0) return(NULL)
       record <- local_read_associations(facade, "range_phewas", list(
         body$chromosome, as.integer(body$start), as.integer(body$end), observed_only = body$observed_only), call)
-      index <- local_record_index(ogquery, record)
-      keep <- seq_along(index$z) - 1L
-      if (!is.null(here)) keep <- keep[index$analysis_index %in% here$analysis_index]
+      analysis <- local_record_analyses(ogquery, record)
+      keep <- seq_along(analysis) - 1L
+      if (!is.null(here)) keep <- keep[analysis %in% here$analysis_index]
       local_resolve_rows(ogquery, facade, record, keep)
     })
     list(rows = local_distinct_rows(rows, call))
   },
-  # Each Analysis's top hits at p <= `threshold`, at most `limit` of them, as the API
-  # (`_top_hits`): ogquery's `top_hits()` at the stored tier at or above `threshold`
-  # (top_hits.py `index_tier`), cut to `threshold` (`at_threshold`), and each Analysis's `limit`
-  # strongest kept, strongest first (`rank_per_analysis`), which the engine keeps
-  # (order_by_analysis()). `truncated` says whether any Analysis had more than `limit`.
+  # Each Analysis's top hits at p <= `threshold`, at most `limit` of them, strongest first:
+  # ogquery's `top_hits(rank = "strength")`, which chooses the stored tier, cuts it at `threshold`
+  # and ranks each Analysis's hits (ogquery#59), as the API's `_top_hits` asks it. The engine keeps
+  # each Analysis's order (order_by_analysis()). `truncated` says whether `limit` left any hit out,
+  # as ogquery reports it for each read.
   "api/tophits" = function(src, body, releases, call) {
     threshold <- body$threshold
     if (!(threshold > 0 && threshold < 1)) local_malformed("threshold must be greater than 0 and less than 1", "threshold", call)
     ogquery <- local_ogquery(call)
-    # Every Store Release's tier is chosen before any is read, as the API chooses them when the Job is
-    # submitted.
-    tiers <- lapply(releases, function(r) local_top_hit_tier(ogquery, src, r$store_id, threshold, call))
-    names(tiers) <- vapply(releases, `[[`, "", "store_id")
-    cut <- local_z_critical(ogquery, threshold)
     capped <- FALSE
     rows <- local_release_rows(src, releases, call, function(facade, release) {
-      tier <- tiers[[release$store_id]]
       here <- analyses_held_here(facade, body$analyses, release$store_id)
       found <- lapply(if (is.null(here)) list(NULL) else as.list(here$analysis_id), function(analysis_id) {
-        record <- local_read_associations(facade, "top_hits", list(analysis_id = analysis_id, threshold = tier,
-                                                                   observed_only = body$observed_only), call)
-        index <- local_record_index(ogquery, record)
-        keep <- seq_along(index$z) - 1L
-        if (threshold != tier) keep <- keep[hit_strength(index$z) >= cut]
-        ranked <- rank_per_analysis(index, keep, body$limit)
-        capped <<- capped || ranked$cut
-        local_resolve_rows(ogquery, facade, record, ranked$keep)
+        record <- local_read_associations(facade, "top_hits", list(
+          analysis_id = analysis_id, threshold = threshold, limit = as.integer(body$limit), rank = "strength",
+          observed_only = body$observed_only), call, store_id = release$store_id)
+        capped <<- capped || local_truncated(record)
+        local_resolve_rows(ogquery, facade, record)
       })
-      found <- Filter(Negate(is.null), found)
+      found <- Filter(function(rows) !is.null(rows) && nrow(rows) > 0, found)
       if (length(found) > 0) bind_frames(found)
     })
     list(rows = rows, total = nrow(rows), truncated = capped,
@@ -152,10 +143,10 @@ local_endpoints <- list(
                          truncated = capped))
   },
   # One variant across the Analyses of the Store Releases (or those named) at p <= `threshold`, as
-  # the API (`_phewas`): ogquery's `phewas()`, cut to `threshold` (top_hits.py `significant`) and
-  # the Analyses before any row is resolved; each Store Release's first `limit`, then all of them
-  # in the API's order (local_api_order()), cut to `limit`. `total` counts every Association that
-  # passed. The engine keeps the Jobs' order, so this is the one endpoint whose order is its own.
+  # the API (`_phewas`): ogquery's `phewas(threshold = )`, which cuts at the threshold (ogquery#59),
+  # cut to the Analyses before any row is resolved; each Store Release's first `limit`, then all of
+  # them in the API's order (local_source_order()), cut to `limit`. `total` counts every Association
+  # that passed. The engine keeps the Jobs' order, so this is the one endpoint whose order is its own.
   "api/phewas" = function(src, body, releases, call) {
     threshold <- body$threshold
     limit <- body$limit
@@ -165,19 +156,18 @@ local_endpoints <- list(
     }
     local_require_associations(src, releases, call, phewas = TRUE)
     ogquery <- local_ogquery(call)
-    cut <- if (threshold < 1) local_z_critical(ogquery, threshold)
     total <- 0
     rows <- local_release_rows(src, releases, call, function(facade, release) {
-      record <- local_read_associations(facade, "phewas", list(body$variant, observed_only = body$observed_only), call)
-      index <- local_record_index(ogquery, record)
-      keep <- seq_along(index$z) - 1L
-      if (!is.null(cut)) keep <- keep[hit_strength(index$z) >= cut]
+      record <- local_read_associations(facade, "phewas", list(body$variant, threshold = threshold,
+                                                               observed_only = body$observed_only), call)
+      analysis <- local_record_analyses(ogquery, record)
+      keep <- seq_along(analysis) - 1L
       here <- analyses_held_here(facade, body$analyses, release$store_id)
-      if (!is.null(here)) keep <- keep[index$analysis_index[keep + 1L] %in% here$analysis_index]
+      if (!is.null(here)) keep <- keep[analysis %in% here$analysis_index]
       total <<- total + length(keep)
       local_resolve_rows(ogquery, facade, record, utils::head(keep, limit))
     })
-    rows <- utils::head(local_api_order(rows), limit)
+    rows <- utils::head(local_source_order(rows), limit)
     rownames(rows) <- NULL
     list(rows = rows, total = total, truncated = total > nrow(rows),
          metadata = list(variant = body$variant, threshold = threshold, observed_only = body$observed_only,
@@ -294,48 +284,16 @@ local_distinct_rows <- function(rows, call) {
   distinct
 }
 
-# PheWAS rows in the API's order (ordering.py `row_key`): by GWAS Store, Store Release and
-# Analysis, then genome order (chromosome_rank(), position, ALID).
-local_api_order <- function(rows) {
+# PheWAS rows of several Store Releases in the API's order (ogdb-api planner.py, `row_key`): by
+# GWAS Store, Store Release and Analysis, the part of the key that is the API's. The rest of its
+# key is ogquery's genome order (ogquery.ordering.genome_key), which is the same on every row of
+# a PheWAS, all of one variant, so it leaves the order as it is.
+local_source_order <- function(rows) {
   if (nrow(rows) > 1) {
-    rows <- rows[order(rows$store_id, rows$release_id, rows$analysis_id, chromosome_rank(rows$chromosome),
-                       rows$position, rows$alid, method = "radix"), , drop = FALSE]
+    rows <- rows[order(rows$store_id, rows$release_id, rows$analysis_id, method = "radix"), , drop = FALSE]
   }
   rownames(rows) <- NULL
   rows
-}
-
-# |z|, with a missing z weakest (top_hits.py `strength`).
-hit_strength <- function(z) ifelse(is.na(z), -1, abs(z))
-
-# Of the rows `keep` (0-based) of a top-hits record (`index`, local_record_index()), each
-# Analysis's `limit` with the largest |z|, ties in Variant Index order, strongest first
-# (top_hits.py `rank_per_analysis`); `cut` says whether any Analysis had more.
-rank_per_analysis <- function(index, keep, limit) {
-  if (length(keep) == 0) return(list(keep = keep, cut = FALSE))
-  analysis <- index$analysis_index[keep + 1L]
-  keep <- keep[order(analysis, -hit_strength(index$z[keep + 1L]), index$variant_index[keep + 1L], method = "radix")]
-  analysis <- index$analysis_index[keep + 1L]
-  rank <- stats::ave(seq_along(keep), analysis, FUN = seq_along)
-  list(keep = keep[rank <= limit], cut = any(rank > limit))
-}
-
-# The stored top-hit tier a Store Release reads for `threshold`: the tightest at or above it
-# (top_hits.py `index_tier`), or the API's refusal when none is that loose.
-local_top_hit_tier <- function(ogquery, src, store_id, threshold, call) {
-  tiers <- local_top_hit_tiers(ogquery, local_release(src, store_id, call))
-  if (length(tiers) == 0) {
-    local_unsupported(paste0("The Store Release of GWAS Store `", store_id, "` has no Top-Hit Index."),
-                      "Query its Associations with `og_associations()` or `og_range()` instead.", call = call)
-  }
-  looser <- tiers[tiers >= threshold]
-  if (length(looser) == 0) {
-    og_abort(paste0("threshold must be at most ", formatC(max(tiers), format = "g"),
-                    ", the loosest p-value the Top-Hit Index of ", store_id, " holds"),
-             class = api_error_class("unsupported_threshold", 400L), api_error = "unsupported_threshold",
-             indexed_thresholds = as.list(sort(tiers)), call = call)
-  }
-  min(looser)
 }
 
 # The API serves Associations only from a Store Release that holds them, and a PheWAS only from one

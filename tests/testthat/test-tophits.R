@@ -10,7 +10,8 @@ rel <- "OGS-00011/OGS-00011-completed"
 # The columns every Association-returning function shares (vignette: What the columns mean).
 expected_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "chromosome", "position",
                       "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "n",
-                      "sample_size_kind", "ncase", "ncontrol", "association_status", "release_id")
+                      "sample_size_kind", "ncase", "ncontrol", "r2_pred", "effective_n", "association_status",
+                      "release_id")
 
 # Waiting costs nothing here: the fake asks for a poll every 10 ms.
 withr::local_options(opengwasr.poll_cap = 0.05, opengwasr.progress = FALSE)
@@ -310,6 +311,14 @@ test_that("a per-Association N in the rows wins over the Analysis's sample_size"
   info <- og_analyses(fake_source(fake), cad, releases = rel)
   shaped <- getFromNamespace("shape_associations", "opengwasr")(rows, info)
   expect_equal(shaped$n, c(1000, 187599))
+})
+
+test_that("rows from a release with no scores (no r2_pred or effective_n) get both columns, NA (#57)", {
+  rows <- data.frame(store_id = "OGS-00011", analysis_id = "GCST003116", z = 5, se = 0.1, log10_p = -7)
+  info <- og_analyses(fake_source(fake), cad, releases = rel)
+  shaped <- getFromNamespace("shape_associations", "opengwasr")(rows, info)
+  expect_identical(shaped$r2_pred, NA_real_)
+  expect_identical(shaped$effective_n, NA_real_)
 })
 
 test_api("original_units = TRUE rescales a per-SD continuous Analysis by original_sd", {

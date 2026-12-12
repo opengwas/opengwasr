@@ -13,10 +13,11 @@
 # a Reference-Completed release's Imputed and missing ones, and the EAF's last digits, differ.
 
 # The column layout every Association-returning function shares (vignette: What the columns mean),
-# without #57's `r2_pred` and `effective_n`.
+# with `r2_pred` and `effective_n` before `association_status` (#57).
 local_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "chromosome", "position",
                    "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "n",
-                   "sample_size_kind", "ncase", "ncontrol", "association_status", "release_id")
+                   "sample_size_kind", "ncase", "ncontrol", "r2_pred", "effective_n", "association_status",
+                   "release_id")
 
 # Associations -----------------------------------------------------------------------------------
 
@@ -348,4 +349,32 @@ test_that("original_units = TRUE rescales a local per-SD continuous Analysis by 
   expect_equal(x$z, 9)
   expect_equal(x$effect_scale, "original")
   expect_equal(og_associations(src, "1:619020:A:G", "contract:a")$effect_scale, "sd")
+})
+
+# r2_pred and effective_n (#57) -------------------------------------------------------------------
+
+# ogquery 0.16 on dense_completed, Analysis a, `range_phewas("1", 630000, 637000)` then
+# `resolve(include_variant_info = True)`: the three Imputed rows' r2_pred and effective_n (every other
+# row has "."); dense_observed's rows have neither field. Written in as literals.
+test_that("an Imputed Association carries ogquery's r2_pred and effective_n, an observed one NA", {
+  skip_if_no_local()
+  x <- og_range(local_source_of(), "contract:a", chromosome = "1", start = 630000, end = 637000)
+  expect_equal(names(x), local_columns)
+  imputed <- x[x$association_status == "imputed", ]
+  expect_equal(imputed$cpra, c("1:630281:T:C", "1:633284:A:G", "1:636287:C:G"))
+  expect_identical(imputed$r2_pred, c(0.7125984251968503, 0.7047244094488189, 0.6929133858267716))
+  expect_identical(imputed$effective_n, c(7125.9842519685035, 7047.244094488189, 6929.133858267716))
+  expect_true(all(is.na(x$r2_pred[x$association_status == "observed"])))
+  expect_true(all(is.na(x$effective_n[x$association_status == "observed"])))
+  expect_type(x$r2_pred, "double")
+  expect_type(x$effective_n, "double")
+})
+
+test_that("both columns are present and NA on a release that is not Reference-Completed", {
+  skip_if_no_local()
+  x <- og_range(local_source_of(c("hyb")), "contract-hybrid:a", chromosome = "1", start = 630000, end = 637000)
+  expect_true(all(c("r2_pred", "effective_n") %in% names(x)))
+  expect_true(all(is.na(x$r2_pred)))
+  expect_true(all(is.na(x$effective_n)))
+  expect_type(x$r2_pred, "double")
 })

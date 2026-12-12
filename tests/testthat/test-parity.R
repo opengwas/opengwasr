@@ -208,7 +208,7 @@ generated_frame <- function(rows, fields) {
   for (name in fields) {
     out[[name]] <- switch(name,
       position = as.integer(number("position")),
-      eaf = , beta = , z = , se = , pval = number(name),
+      eaf = , beta = , z = , se = , pval = , r2_pred = , effective_n = number(name),
       text(name))
   }
   as.data.frame(out, stringsAsFactors = FALSE)
@@ -240,7 +240,7 @@ generated_differences <- function(result, query, answers = parity_answers) {
     c("store_id", "release_id", "cpra", "chromosome", "position", "ref", "alt", "rsid")
   } else {
     c("store_id", "release_id", "analysis_id", "cpra", "chromosome", "position", "ref", "alt",
-      "rsid", "eaf", "beta", "z", "se", "pval", "association_status")
+      "rsid", "eaf", "beta", "z", "se", "pval", "r2_pred", "effective_n", "association_status")
   }
   expected <- generated_frame(answer$rows, fields)
   key <- function(x) paste(x$store_id, x$release_id, if (!lookup) x$analysis_id, x$cpra)

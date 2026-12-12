@@ -38,7 +38,7 @@
 #'
 #' The columns are those the vignette section "What the columns mean" lists: the Analysis `id`, the variant (`cpra`, `chromosome`, `position`, `ref`, `alt` and `rsid`), `eaf`, `beta`, `se`, `z` and `pval`, all for ALT, `effect_scale`
 #' (`"sd"` or `"log_or"` from the Analysis's stored effect scale, or `"original"` with
-#' `original_units = TRUE`), `n`, `sample_size_kind`, `ncase` and `ncontrol`, `association_status` and
+#' `original_units = TRUE`), `n`, `sample_size_kind`, `ncase` and `ncontrol`, `r2_pred` and `effective_n` (NA unless Imputed), `association_status` and
 #' the `store_id` and `release_id` each Association came from. `n` is the Association's own sample size
 #' where the API sends one, otherwise the Analysis's `sample_size`; the other three describe the Analysis. `pval` underflows to 0 when `|z|` is
 #' above about 38.5; `z` stays exact, so rank the strongest signals by `abs(z)`.

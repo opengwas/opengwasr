@@ -139,6 +139,8 @@ test_that("ogquery's miss and alias warnings are read, and no Python warning of 
   err <- reticulate::py_capture_output(
     x <- suppressWarnings(suppressMessages(og_variants_rsid(local_source_of(), c("rs30002", "rs90001", "rs10030")))), type = "stderr")
   expect_false(grepl("Warning", err, fixed = TRUE))
+  # Nor ogquery's log lines of the same: opengwasr reports them itself.
+  expect_false(grepl("variant not found|rsid merged", err))
   expect_equal(unique(x$rsid), "rs10030")
 })
 

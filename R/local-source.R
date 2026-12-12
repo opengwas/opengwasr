@@ -1268,6 +1268,16 @@ local_read_variants <- function(facade, identifiers) {
   kinds <- list(cpra_query$VariantMissWarning, cpra_query$RsidAliasWarning)
   caught <- list()
   rows <- NULL
+  # ogquery logs each of the two as well as warning; opengwasr reports them itself, so those log
+  # records are dropped too (any other record of that logger is kept).
+  logger <- reticulate::import("logging", convert = FALSE)$getLogger("ogquery.facade")
+  ours <- function(record) {
+    args <- record$args
+    !(length(args) > 0 && any(vapply(kinds, function(k) is_a(args[[1]], k), NA)))
+  }
+  hide <- reticulate::py_func(function(record) ours(record))
+  logger$addFilter(hide)
+  on.exit(logger$removeFilter(hide), add = TRUE)
   with(warnings$catch_warnings(), {
     for (kind in kinds) warnings$filterwarnings("always", category = kind)
     shown <- reticulate::py_get_attr(warnings, "showwarning")

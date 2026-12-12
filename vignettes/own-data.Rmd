@@ -14,7 +14,7 @@ Every variant in OpenGWAS is named by its **CPRA**, `chromosome:position:REF:ALT
 
 Neither is a query on a Source: they work on your table, and the rows of a Store Release are already CPRAs. This vignette follows one journey: align a table through the API, work offline with a Byte Genome, re-sign the effects, and join the result to a GWAS Store.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it, except that the four chunks #64 turned on (`cpra-offline`, `cpra-column-clash`, `cpra-flip`, `cpra-join`) show real output. Only the setup chunks run, and the chunks a ticket has turned on (as `eval = local_ready`, with real output). The offline chunks read the Byte Genome of opengwasdb's 0.4.0 contract bundle, which comes with the package: a small synthetic genome, so the offline example's positions are made up. The API chunks (`cpra-api`, `cpra-api-ref`) evaluate only once they are recorded against a Data API that serves `/align` (ogdb-api#217): #66 records them, or a ticket that lands after the API serves it. Until then they stay `eval = FALSE`, even when #65 is merged. The offline chunks turn on with their own ticket.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it, except that the four chunks #64 turned on (`cpra-offline`, `cpra-column-clash`, `cpra-flip`, `cpra-join`) show real output; `cpra-join`'s includes the Variant Miss warning #56 added. Only the setup chunks run, and the chunks a ticket has turned on (as `eval = local_ready`, with real output). The offline chunks read the Byte Genome of opengwasdb's 0.4.0 contract bundle, which comes with the package: a small synthetic genome, so the offline example's positions are made up. The API chunks (`cpra-api`, `cpra-api-ref`) evaluate only once they are recorded against a Data API that serves `/align` (ogdb-api#217): #66 records them, or a ticket that lands after the API serves it. Until then they stay `eval = FALSE`, even when #65 is merged. The offline chunks turn on with their own ticket.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -23,7 +23,7 @@ Neither is a query on a Source: they work on your table, and the rows of a Store
 > | #70, `og_byte_genome()` | `byte-genome` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
-> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: `byte-genome` (#70) reads the table `cpra-offline` (#64) makes. It builds a Byte Genome from `inst/genome/mini.fa`, which #70 bundles: the example Byte Genome's sequence as a FASTA, so the chunk evaluates. `cpra-join` (#64) reads the example Store Release through #55's reader (#55 blocks #64), and the Variant Miss warning on its last row appears once #56 is in, on ogquery 0.16: until then the chunk's output has no warning, though the prose after it describes the miss.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: `byte-genome` (#70) reads the table `cpra-offline` (#64) makes. It builds a Byte Genome from `inst/genome/mini.fa`, which #70 bundles: the example Byte Genome's sequence as a FASTA, so the chunk evaluates. `cpra-join` (#64) reads the example Store Release through #55's reader (#55 blocks #64), and its output shows the Variant Miss warning for its last row (#56, on ogquery 0.16).
 
 ```{r recordings, include = FALSE}
 source("recordings.R")
@@ -164,7 +164,7 @@ joined <- merge(mine[, c("cpra", "beta")], theirs[, c("cpra", "beta")], by = "cp
 joined
 ```
 
-Row 11's CPRA, `1:1:TGCAT:T`, is at a position where the example Store Release holds no variant, so it is a Variant Miss ([Variant Misses](opengwasr.html#variant-misses)) and has no row to join to.
+Row 11's CPRA, `1:1:TGCAT:T`, is an indel the example Store Release doesn't hold, so it is a Variant Miss with reason `indel_absent` ([Variant Misses](opengwasr.html#variant-misses)), which the warning counts, and has no row to join to. `og_misses(theirs)` lists it.
 
 TwoSampleMR users: TwoSampleMR 0.8.0's `align_data()` does both steps for exposure and outcome data, and sets `SNP` to the CPRA.
 

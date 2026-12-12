@@ -20,7 +20,7 @@ local_request <- function(src, path, body, call = rlang::caller_env()) {
   answer <- endpoint(src, body, releases, call)
   rows <- answer$rows
   rownames(rows) <- NULL
-  list(rows = rows, job = list(
+  list(rows = rows, diagnostics = answer$diagnostics, job = list(
     # A Local Source runs no Job, so has no Job id: provenance records none (attach_provenance()).
     job_id = NA_character_,
     existing = FALSE,
@@ -85,14 +85,17 @@ local_endpoints <- list(
     local_require_associations(src, releases, call)
     ogquery <- local_ogquery(call)
     variants <- as.list(as.character(unlist(body$variants)))
+    diagnostics <- local_diagnostics_keeper()
     rows <- local_release_rows(src, releases, call, function(facade, release) {
       here <- analyses_held_here(facade, body$analyses, release$store_id)
       if (NROW(here) == 0) return(NULL)
       record <- local_read_associations(facade, "lookup", list(variants, as.list(here$analysis_id),
-                                                               observed_only = body$observed_only), call)
+                                                               observed_only = body$observed_only), call,
+                                       store_id = release$store_id)
+      diagnostics$keep(record, release$store_id)
       local_resolve_rows(ogquery, facade, record)
     })
-    list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)))
+    list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)), diagnostics = diagnostics$all())
   },
   # One Analysis's Associations at an Indexed Variant Subset (local_subset_rows(), R/variant-subset.R).
   "api/associations/analysis" = function(src, body, releases, call) local_subset_rows(src, body, releases, call),
@@ -110,7 +113,8 @@ local_endpoints <- list(
       here <- analyses_held_here(facade, body$analyses, release$store_id)
       if (!is.null(here) && nrow(here) == 0) return(NULL)
       record <- local_read_associations(facade, "range_phewas", list(
-        body$chromosome, as.integer(body$start), as.integer(body$end), observed_only = body$observed_only), call)
+        body$chromosome, as.integer(body$start), as.integer(body$end), observed_only = body$observed_only), call,
+        store_id = release$store_id)
       analysis <- local_record_analyses(ogquery, record)
       keep <- seq_along(analysis) - 1L
       if (!is.null(here)) keep <- keep[analysis %in% here$analysis_index]
@@ -161,9 +165,11 @@ local_endpoints <- list(
     local_require_associations(src, releases, call, phewas = TRUE)
     ogquery <- local_ogquery(call)
     total <- 0
+    diagnostics <- local_diagnostics_keeper()
     rows <- local_release_rows(src, releases, call, function(facade, release) {
       record <- local_read_associations(facade, "phewas", list(body$variant, threshold = threshold,
-                                                               observed_only = body$observed_only), call)
+                                                               observed_only = body$observed_only), call, store_id = release$store_id)
+      diagnostics$keep(record, release$store_id)
       analysis <- local_record_analyses(ogquery, record)
       keep <- seq_along(analysis) - 1L
       here <- analyses_held_here(facade, body$analyses, release$store_id)
@@ -173,7 +179,7 @@ local_endpoints <- list(
     })
     rows <- utils::head(local_source_order(ogquery, rows), limit)
     rownames(rows) <- NULL
-    list(rows = rows, total = total, truncated = total > nrow(rows),
+    list(rows = rows, total = total, truncated = total > nrow(rows), diagnostics = diagnostics$all(),
          metadata = list(variant = body$variant, threshold = threshold, observed_only = body$observed_only,
                          total = total, returned = nrow(rows), truncated = total > nrow(rows)))
   }

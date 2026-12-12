@@ -333,7 +333,12 @@ for (query in parity_queries) local({
     skip_if_no_local()
     api <- api_run(query)
     here <- local_run(query)
-    expect_identical(here$warnings, api$warnings)
+    # The API reports no Variant Misses until ogdb-api#251 (#56's API half): it still answers an rsID
+    # no Store Release holds with its own unresolved-rsID warning, and a Local Source with the Variant
+    # Miss warning and attachment. The rows are compared; remove this with #251.
+    miss_warning <- function(w) !any(c("opengwasr_variant_misses", "opengwasr_unresolved_variants") %in% w$class)
+    expect_identical(Filter(miss_warning, here$warnings), Filter(miss_warning, api$warnings))
+    attr(here$value, "og_misses") <- NULL
     if (query$verb == "og_analyses") {
       shared <- setdiff(names(api$value), catalogue_only)
       expect_identical(names(here$value)[seq_along(names(api$value))], names(api$value))

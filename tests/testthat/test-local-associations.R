@@ -23,11 +23,12 @@ local_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "c
 
 test_that("og_associations() on a Local Source returns CPRA rows, effects for ALT, API columns first", {
   skip_if_no_local()
+  # rs424242 is no rsID the Store Release holds: a Variant Miss, `rsid_absent` (test-local-misses.R).
   w <- expect_warning(
     x <- og_associations(local_source_of(), c("rs5000", "1:690591:CATG:C", "rs424242"), c("contract:a", "contract:b")),
-    class = "opengwasr_unresolved_variants"
+    class = "opengwasr_variant_misses"
   )
-  expect_equal(w$ids, "rs424242")
+  expect_equal(w$counts, c(rsid_absent = 1L))
   expect_equal(names(x), local_columns)
   expect_equal(x$id, rep(c("contract:a", "contract:b"), each = 3))
   expect_equal(x$store_id, rep("contract", 6))
@@ -206,8 +207,8 @@ test_that("og_phewas() on a Local Source searches every Analysis held, in the AP
 
 test_that("a local PheWAS takes rsIDs, named Analyses and observed_only, and warns when cut off", {
   skip_if_no_local()
-  w <- expect_warning(x <- og_phewas(local_source_of(), c("rs5000", "rs424242")), class = "opengwasr_unresolved_variants")
-  expect_equal(w$ids, "rs424242")
+  w <- expect_warning(x <- og_phewas(local_source_of(), c("rs5000", "rs424242")), class = "opengwasr_variant_misses")
+  expect_equal(w$counts, c(rsid_absent = 1L))
   # At 1e-8 only a's 1:660561:T:A passes, in each Store Release.
   expect_equal(x$id, c("contract:a", "contract-hybrid:a", "contract-ragged:a"))
   expect_equal(x$cpra, rep("1:660561:T:A", 3))

@@ -57,6 +57,13 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
   kinds <- classify_variants(variants, call = call)
   lookup <- empty_lookup()
   jobs <- list()
+  # A Local Source's Store Reader resolves rsIDs itself, and says which it couldn't and which were
+  # merged (og_misses()): every identifier goes to it as given. The API Source resolves them through
+  # Jobs until ogdb-api#251 reports the same.
+  if (inherits(src, "og_local_source")) {
+    return(list(cpras = kinds$given, ordered = kinds$given, map = unique(lookup[c("rsid", "cpra")]),
+                lookup = lookup, unresolved = character(), jobs = jobs))
+  }
   if (length(kinds$rsids) > 0) {
     # A lookup over more rsIDs, or Store Releases, than one Job takes is split like any query, and
     # runs with the same bounded concurrency inside the call's deadline.

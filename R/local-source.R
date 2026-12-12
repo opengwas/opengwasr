@@ -1257,7 +1257,10 @@ local_variant_frame <- function(found) {
 # The variants rsIDs or CPRAs name in a Store Release (`variants()`): every variant a multiallelic
 # rsID names; an identifier the release lacks has none.
 local_read_variants <- function(facade, identifiers) {
-  local_variant_frame(facade$variants(as.list(identifiers)))
+  # `variants()` also issues a Python warning for each identifier it can't find or that was merged:
+  # a lookup has no row for those, and a query's Variant Misses are read from the record instead
+  # (R/misses.R), so the warnings are silenced here, not left to reach stderr.
+  local_variant_frame(reticulate::py_suppress_warnings(facade$variants(as.list(identifiers))))
 }
 
 # The variants at one `chromosome:position` (`variants_in_range()`), in variant-index order; or NULL
@@ -1302,11 +1305,42 @@ local_read_associations <- function(facade, read, args, call = rlang::caller_env
                class = api_error_class("unsupported_threshold", 400L), api_error = "unsupported_threshold",
                indexed_thresholds = as.list(sort(stored)), call = call)
     },
+    ogquery.cpra_query.NotNormalCpra = function(e) {
+      og_abort(conditionMessage(e), class = c("opengwasr_cpra_not_normal", "opengwasr_identity"),
+               identifier = as.character(e$identifier), trimmed = as.character(e$trimmed), call = call)
+    },
+    ogquery.identity.MalformedIdentity = function(e) local_identity_malformed(e, args, call),
+    ogquery.identity.UnsupportedChromosome = function(e) local_identity_malformed(e, args, call),
     ogquery.identity.VariantNormalisationError = function(e) {
       og_abort(conditionMessage(e), class = api_error_class("invalid_query", 400L),
                api_error = "invalid_query", call = call)
-    }
+    },
+    ogquery.associations.record.MissingSampleSize = function(e) local_sample_size_missing(e, store_id, call)
   )
+}
+
+# An identifier ogquery can't read as a CPRA or rsID, or whose chromosome or allele it can't spell.
+# ogquery's exception has no field for the identifier, only its message, which quotes the part at
+# fault: the identifier is the one asked (the read's first argument) that holds the quoted part.
+local_identity_malformed <- function(e, args, call) {
+  message <- conditionMessage(e)
+  quoted <- regmatches(message, regexec("'([^']*)'", message))[[1]]
+  asked <- as.character(unlist(args[[1]]))
+  at <- if (length(quoted) == 2) which(startsWith(asked, quoted[[2]]) | grepl(quoted[[2]], asked, fixed = TRUE))
+  og_abort(message, class = c("opengwasr_identity_malformed", "opengwasr_identity"),
+           identifier = if (length(at) > 0) asked[[at[[1]]]] else if (length(quoted) == 2) quoted[[2]] else NA_character_,
+           call = call)
+}
+
+# A Store Release holding Imputed Associations for an Analysis that records no sample size is
+# damaged: ogquery stops, and so do we, with its message. It names the Analyses only in that message
+# (`analysis_index (analysis_id): 3 (c), 4 (d)`), which `e$ids` is read from, as `store_id:analysis_id`.
+local_sample_size_missing <- function(e, store_id = NULL, call = rlang::caller_env()) {
+  message <- conditionMessage(e)
+  named <- regmatches(message, gregexpr("[0-9]+ \\(([^)]*)\\)", message))[[1]]
+  analyses <- sub("^[0-9]+ \\((.*)\\)$", "\\1", named)
+  ids <- if (length(analyses) > 0) paste0(if (!is.null(store_id)) paste0(store_id, ":"), analyses) else character()
+  og_abort(message, class = "opengwasr_sample_size_missing", ids = ids, call = call)
 }
 
 # A record's `analysis_index` of each row (integers), which the API's cut to the Analyses named

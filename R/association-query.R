@@ -78,6 +78,8 @@ association_query <- function(src, path, analyses, observed_only, original_units
         provenance <- c(provenance, done$provenance)
       }
       # The rsID lookup's Jobs are in provenance too.
+      # What the Store Reader said of the identifiers: reported once, and kept beside provenance.
+      shaped <- attach_misses(shaped, report_diagnostics(collect_diagnostics(results, kinds$given), method))
       list(value = shaped, jobs = c(lookup_jobs(resolved$jobs), jobs), provenance = provenance)
     })
   })

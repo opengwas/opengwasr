@@ -153,13 +153,12 @@ order_associations <- function(rows, ids) {
   rows
 }
 
-# Each chromosome's place in genome order: 1-22, X, Y, MT (and M), then any other name, by its text
-# (ogquery.identity `chromosome_sort_key`).
+# Each chromosome's place in genome order: 1-22, X, Y, MT, then any other name, by its text
+# (ogquery.identity `chromosome_sort_key`). Rows carry the names ogquery normalised them to, so no
+# alias (`chr1`, `23`, `M`) reaches here.
 chromosome_rank <- function(chromosome) {
   chr <- as.character(chromosome)
-  rank <- suppressWarnings(as.numeric(chr))
-  special <- match(chr, c("X", "Y", "MT", "M"))
-  rank[is.na(rank)] <- 22 + special[is.na(rank)]
+  rank <- match(chr, c(as.character(1:22), "X", "Y", "MT"))
   other <- is.na(rank)
   rank[other] <- 1000 + match(chr[other], sort(unique(chr[other]), method = "radix"))
   rank

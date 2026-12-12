@@ -1257,10 +1257,23 @@ local_variant_frame <- function(found) {
 # The variants rsIDs or CPRAs name in a Store Release (`variants()`): every variant a multiallelic
 # rsID names; an identifier the release lacks has none.
 local_read_variants <- function(facade, identifiers) {
-  # `variants()` also issues a Python warning for each identifier it can't find or that was merged:
-  # a lookup has no row for those, and a query's Variant Misses are read from the record instead
-  # (R/misses.R), so the warnings are silenced here, not left to reach stderr.
-  local_variant_frame(reticulate::py_suppress_warnings(facade$variants(as.list(identifiers))))
+  # `variants()` also issues a Python warning (and logs it) for each identifier it can't find or
+  # that was merged. A lookup has no row for those, and a query's Variant Misses are read from the
+  # record instead (R/misses.R), so both are silenced here, not left to reach stderr.
+  local_variant_frame(local_quiet_python(facade$variants(as.list(identifiers))))
+}
+
+# Run `expr` with Python's warnings ignored and its logging off, both put back afterwards.
+local_quiet_python <- function(expr) {
+  warnings <- reticulate::import("warnings")
+  logging <- reticulate::import("logging")
+  logged <- logging$root$manager$disable
+  logging$disable(50L)
+  on.exit(logging$disable(logged))
+  with(warnings$catch_warnings(), {
+    warnings$simplefilter("ignore")
+    expr
+  })
 }
 
 # The variants at one `chromosome:position` (`variants_in_range()`), in variant-index order; or NULL

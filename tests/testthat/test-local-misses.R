@@ -60,6 +60,14 @@ test_that("og_misses() reads the attachment as og_provenance() does: stale rows 
   expect_error(og_misses(data.frame(a = 1)), class = "opengwasr_no_provenance")
 })
 
+test_that("ogquery's Python warnings for a miss or a merged rsID don't reach stderr", {
+  skip_if_no_local()
+  err <- reticulate::py_capture_output(
+    x <- og_variants_rsid(local_source_of(), c("rs30002", "rs90001", "rs10030")), type = "stderr")
+  expect_equal(err, "")
+  expect_equal(unique(x$rsid), "rs10030")
+})
+
 # Identity errors ----------------------------------------------------------------------------------
 
 test_that("an identifier that is no CPRA or rsID, or an unsupported chromosome, is opengwasr_identity_malformed", {

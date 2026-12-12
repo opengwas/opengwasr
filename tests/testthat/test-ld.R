@@ -347,6 +347,10 @@ rel <- "OGS-00011/OGS-00011-completed"
 clump_columns <- c("clump_ld", "clump_ld_choice", "clump_r2", "clump_kb", "clump_size")
 t_far <- function(src, ancestry) { s <- og_ld_stores(src); s$t_far[s$ancestry == ancestry] }
 
+# Top hits with their Analyses in the order of `ids` (the API gives them by id), for og_clump()
+# tests whose `data` interleaves LD Stores.
+in_order <- function(hits, ids) hits[order(match(hits$id, ids), seq_len(nrow(hits))), ]
+
 test_that("og_tophits() clumps each Analysis in the LD Store of its Assigned Ancestry, one Job each, grouped by LD Store, at the LD Store's own thresholds", {
   fake_set(fake, "afr_analysis", "true", "false")
   src <- fake_source(fake)
@@ -373,10 +377,11 @@ test_that("og_tophits() clumps each Analysis in the LD Store of its Assigned Anc
   eur_clump <- list(store = eur, r2 = t_far(src, "EUR"), kb = 10000)
   expect_equal(lapply(sent, `[[`, "clump"),
                list(eur_clump, eur_clump, list(store = "hgdp1kgp-v2-AFR-k10", r2 = t_far(src, "AFR"), kb = 10000)))
-  # The answer is in the order asked for. The leads (the fake's greedy clumping of fake_ld_r()) have
+  # The answer is in the API's order (Analyses by id as text, each its strongest first), not the
+  # order asked or submitted. The leads (the fake's greedy clumping of fake_ld_r()) have
   # clump_size from the API and the clumping provenance columns after the Association columns.
-  expect_equal(unique(top$id), c(cad, afr_analysis, bmi))
-  expect_equal(top$cpra[1:3], c("9:22098620:A:G", "9:22098575:A:G", "1:5000:A:G"))
+  expect_equal(unique(top$id), c(cad, bmi, afr_analysis))
+  expect_equal(top$cpra[1:3], c("9:22098620:A:G", "9:22098575:A:G", "16:53767042:A:C"))
   expect_equal(utils::tail(names(top), 5), clump_columns)
   expect_equal(top$clump_size[1:3], c(3L, 2L, 2L))
   expect_equal(top$clump_ld, ifelse(top$id == afr_analysis, "hgdp1kgp-v2-AFR-k10", eur))
@@ -453,7 +458,7 @@ test_that("og_clump() clumps each Analysis on its own, one Job each in the LD St
   fake_set(fake, "afr_analysis", "true", "false")
   src <- fake_source(fake)
   ids <- c(cad, afr_analysis, bmi_analysis)
-  hits <- suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000))
+  hits <- in_order(suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000)), ids)
   # Interleaved, so that the order kept is data's, not the Analyses'.
   data <- hits[c(9, 1, 6, 10, 2, 7, 3, 8, 4, 5), ]
   before <- length(ld_bodies("/api/ld/clump"))
@@ -489,7 +494,8 @@ test_that("og_clump() clumps each Analysis on its own, one Job each in the LD St
 test_that("og_clump()'s Jobs are submitted grouped by LD Store, and answered in the order of the Analyses in data", {
   fake_set(fake, "afr_analysis", "true", "false")
   src <- fake_source(fake)
-  hits <- suppressWarnings(og_tophits(src, c(cad, afr_analysis, bmi_analysis), clump = FALSE, limit = 10000))
+  ids <- c(cad, afr_analysis, bmi_analysis)
+  hits <- in_order(suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000)), ids)
   # EUR, AFR, EUR in data; submitted EUR, EUR, AFR.
   before <- length(ld_bodies("/api/ld/clump"))
   handle <- og_submit(src, og_clump, hits)
@@ -508,7 +514,8 @@ test_that("og_clump()'s provenance pairs each LD Store with how it was chosen", 
   fake_set(fake, "ld_two_eur", "true", "false")
   fake_set(fake, "ld_declared_default", "true", "false")
   src <- fake_source(fake)
-  hits <- suppressWarnings(og_tophits(src, c(cad, afr_analysis, bmi_analysis), clump = FALSE, limit = 10000))
+  ids <- c(cad, afr_analysis, bmi_analysis)
+  hits <- in_order(suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000)), ids)
   each <- suppressWarnings(og_clump(src, hits))
   prov <- og_provenance(each)
   expect_equal(prov$ld, c(eur, "hgdp1kgp-v2-AFR-k10"))
@@ -532,10 +539,13 @@ test_that("og_tophits(clump = TRUE) and og_clump() of the unclumped top hits giv
     by_tophits <- suppressWarnings(og_tophits(src, ids, r2 = settings$r2, kb = settings$kb))
     hits <- suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000))
     by_clump <- suppressWarnings(og_clump(src, hits, r2 = settings$r2, kb = settings$kb))
-    expect_equal(by_clump$id, c(cad, cad, afr_analysis, bmi_analysis))
-    expect_equal(by_clump$cpra, c("9:22098620:A:G", "9:22098575:A:G", "1:5000:A:G", "16:53767042:A:C"))
+    # Both in the API's order of top hits (Analyses by id), as og_clump() keeps data's.
+    expect_equal(by_clump$id, c(cad, cad, bmi_analysis, afr_analysis))
+    expect_equal(by_clump$cpra, c("9:22098620:A:G", "9:22098575:A:G", "16:53767042:A:C", "1:5000:A:G"))
     expect_equal(by_clump[c("id", "cpra", clump_columns)], by_tophits[c("id", "cpra", clump_columns)])
-    expect_equal(og_provenance(by_clump)$clump, og_provenance(by_tophits)$clump)
+    # Provenance has one row per Analysis: og_clump()'s in data's order, og_tophits()'s as asked.
+    by_id <- function(x) { x <- x[order(x$id), ]; rownames(x) <- NULL; x }
+    expect_equal(by_id(og_provenance(by_clump)$clump), by_id(og_provenance(by_tophits)$clump))
   }
 })
 

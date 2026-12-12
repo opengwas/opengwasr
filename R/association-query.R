@@ -11,7 +11,7 @@
 #' @noRd
 association_query <- function(src, path, analyses, observed_only, original_units, releases,
                               body = list(), variants = NULL, analyses_per_job = NULL,
-                              order = c("position", "api", "jobs"), truncated = NULL, spec = list()) {
+                              order = c("genome", "strength"), truncated = NULL, spec = list()) {
   method <- parent.frame()
   fn <- sys.function(sys.parent())
   order <- match.arg(order)
@@ -64,12 +64,9 @@ association_query <- function(src, path, analyses, observed_only, original_units
       }
       if (!is.null(kinds) && length(resolved$unresolved) > 0) warn_unresolved(resolved$unresolved, method)
       shaped <- shape_associations(rows, info, original_units, method)
-      ids <- union(info$id, shaped$id)  # Analyses the catalogue doesn't list come after, as they appear
-      # One Job's rows are in the API's order (a Local Source's too: local_source_order()); the
-      # rows of several are merged, on a Local Source in ogquery's genome order.
-      merge <- if (inherits(src, "og_local_source")) local_order_associations else order_associations
-      shaped <- switch(order, api = order_by_analysis(shaped, ids), jobs = shaped,
-                       if (length(results) > 1) merge(shaped, ids) else shaped)
+      # One Job's rows are in the API's order (a Local Source's too); the rows of several are merged
+      # into that order (merge_jobs()), so the answer never depends on how the query was split.
+      if (length(results) > 1) shaped <- merge_jobs(src, shaped, order, method)
       # A contribution may finish what it started: columns, provenance fields, warnings, and which
       # Jobs it cut rows off (`truncated`, one flag per Job, in piece order).
       provenance <- list()
@@ -105,7 +102,7 @@ query_scope <- function(src, analyses, releases, original_units, limits, call) {
 }
 
 # The CPRAs to query: `variants` in each Job, or, for a query of one variant, `variant`.
-# One CPRA a Job is run in the order the variants were given, which is the order of the rows.
+# One CPRA a Job is run in the order the variants were given; the rows are merged into the API's order.
 variants_contribution <- function(resolved, one_variant, limits) {
   cpras <- if (one_variant) resolved$ordered else resolved$cpras
   list(dim = split_dim(length(cpras), if (one_variant) 1 else limits$variants),

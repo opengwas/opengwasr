@@ -304,7 +304,7 @@ assoc[, c("id", "cpra", "rsid", "beta", "se", "pval", "association_status")]
 - `rs1421085` and `16:53767042:T:C` name the same variant, so it appears once per Analysis.
 - An rsID can name several CPRAs, and opengwasr asks for every one of them. It never picks one for you.
 - Every Association has a `cpra`, so you can always join by it. It has an `rsid` too, except where dbSNP names no variant there: `rsid` is then `NA`.
-- Rows come in genome order within each Analysis, as the Store Reader orders CPRAs. One Job's Analyses come as the API sends them (by GWAS Store, Store Release and Analysis); a query split into several Jobs gives them in the order you gave.
+- Rows come in the API's order: by GWAS Store, Store Release and Analysis, then genome order within each Analysis, as the Store Reader orders CPRAs. That doesn't depend on the order you gave the Analyses or variants in, or on how many Jobs the query took.
 - **Imputed Associations are included** (`association_status == "imputed"`). Pass `observed_only = TRUE` to leave them out. See [Imputed Associations](#imputed-associations).
 
 There is no LD-proxy option. Reference-Completed Store Releases already hold an Imputed Association for most variants a source didn't report.

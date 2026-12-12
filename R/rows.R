@@ -148,18 +148,30 @@ check_original_units_known <- function(ids, analyses, call = rlang::caller_env()
   )
 }
 
-# The rows of several API Source Jobs merged into one order: Analyses in the order asked for (`ids`,
-# canonical), then genome order. The rows of one Job keep the API's order, and a Local Source merges
-# with ogquery (local_order_associations()).
+# The rows of several Jobs merged into the order the API gives one Job's (ogdb-api ordering.py):
+# `source_key`, the plain identifiers GWAS Store, Store Release and Analysis compared as text, then
+# genome order (`row_key`). Top hits (`order = "strength"`) keep each Analysis's own order, strongest
+# first, in place of genome order, as the API orders them (query_operations.py `_top_hits`); one
+# Analysis's top hits all come from one Job. On a Local Source, ogquery decides genome order
+# (local_source_order()); on the API Source, order_associations() does.
+merge_jobs <- function(src, rows, order, call = rlang::caller_env()) {
+  if (nrow(rows) < 2) return(rows)
+  if (order == "strength") return(order_by_source(rows))
+  if (inherits(src, "og_local_source")) local_source_order(local_ogquery(call), rows) else order_associations(rows)
+}
+
+# The rows of several API Source Jobs in the API's order (ogdb-api ordering.py `row_key`):
+# `source_key` (GWAS Store, Store Release, Analysis, as text), then genome order.
 #
 # This is the one place R orders rows by genome, because the API Source must not need Python to
-# merge Jobs. It must equal `ogquery.ordering.genome_key`, which owns the order: chromosome (1-22,
-# X, Y, MT, then others by name), position, then REF and ALT compared bytewise, as radix compares
-# them. test-associations.R pins it to genome_key's order of the bundle's CPRAs.
-order_associations <- function(rows, ids) {
+# merge Jobs. It must equal `ogquery.ordering.genome_key`, which owns the order (ogdb-api's
+# `genome_key` calls its chromosome order): chromosome (1-22, X, Y, MT, then others by name),
+# position, then REF and ALT compared bytewise, as radix compares them. test-associations.R pins it
+# to genome_key's order of the bundle's CPRAs.
+order_associations <- function(rows) {
   if (nrow(rows) < 2) return(rows)
-  o <- order(match(rows$id, ids), chromosome_rank(rows$chromosome), rows$position, rows$ref, rows$alt,
-             method = "radix")
+  o <- order(rows$store_id, rows$release_id, rows$analysis_id, chromosome_rank(rows$chromosome), rows$position,
+             rows$ref, rows$alt, method = "radix")
   rows <- rows[o, , drop = FALSE]
   rownames(rows) <- NULL
   rows
@@ -176,11 +188,12 @@ chromosome_rank <- function(chromosome) {
   rank
 }
 
-# Put the rows of a split query that are in a given order per Analysis (top hits, strongest first)
-# back by Analysis in the order asked for, keeping each Analysis's own order.
-order_by_analysis <- function(rows, ids) {
+# Rows by `source_key` (GWAS Store, Store Release, Analysis, compared as text, as ogdb-api's
+# ordering.py compares them), each Analysis's rows kept in their order.
+order_by_source <- function(rows) {
   if (nrow(rows) < 2) return(rows)
-  rows <- rows[order(match(rows$id, ids), seq_len(nrow(rows)), method = "radix"), , drop = FALSE]
+  rows <- rows[order(rows$store_id, rows$release_id, rows$analysis_id, seq_len(nrow(rows)), method = "radix"), ,
+               drop = FALSE]
   rownames(rows) <- NULL
   rows
 }

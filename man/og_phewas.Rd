@@ -46,8 +46,7 @@ for them (see \code{vignette("large-queries-and-jobs")}).
 \details{
 \code{variants} are rsIDs and CPRAs, mixed, as for \code{\link[=og_associations]{og_associations()}}. An rsID is resolved to every CPRA
 it names in the Store Releases (a multiallelic site names several), and opengwasr runs one PheWAS per
-CPRA and combines them: you get every match, in the order the variants were given (an rsID's CPRAs in
-the order the API gave them). An rsID no Store Release holds gives a warning of class
+CPRA and combines them: you get every match. An rsID no Store Release holds gives a warning of class
 \code{opengwasr_unresolved_variants}, as for \code{\link[=og_associations]{og_associations()}}. Every Job is in \code{\link[=og_provenance]{og_provenance()}}.
 
 With \code{analyses = NULL} (the default) every Analysis of the Store Releases is searched. The
@@ -58,9 +57,10 @@ that the catalogue doesn't list yet is returned as the API sent it, with its met
 \code{opengwasr_original_units_unavailable}) after the search, naming the Analyses in the result; name
 \code{analyses} and it is refused before any query runs.
 
-The columns are those of \code{\link[=og_associations]{og_associations()}}; rows are in the order the Jobs returned them (one per
-CPRA, split by Store Release, each in the API's order). One Job takes at most 10 GWAS Stores and
-100 Analyses, and a larger request is split and put back together as for \code{\link[=og_associations]{og_associations()}}.
+The columns are those of \code{\link[=og_associations]{og_associations()}}, and the rows are in the API's order, as there: by
+GWAS Store, Store Release and Analysis, then genome order, whatever order you gave the variants in.
+One Job is one CPRA, from at most 10 GWAS Stores and 100 Analyses, and a larger request is split
+and put back together as for \code{\link[=og_associations]{og_associations()}}.
 
 \code{limit} applies to each CPRA (not to all the variants together), and to each group of up to 10 GWAS Stores searched (the Store Releases
 are searched in groups of that size), so you can get more than \code{limit} rows in all. When it cuts any off you get a warning of class

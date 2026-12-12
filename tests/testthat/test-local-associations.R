@@ -138,9 +138,9 @@ test_that("a local limit cuts each Analysis's top hits off, with the truncation 
   # The warning counts the Analyses asked (the API doesn't say which one it cut): a's eight are cut
   # to 2, b's two aren't.
   expect_equal(w$n_analyses, 2L)
-  # Analyses in the order asked, each its own strongest first.
-  expect_equal(x$id, c("contract-hybrid:b", "contract-hybrid:b", "contract:a", "contract:a"))
-  expect_equal(x$cpra, c("1:619020:A:G", "1:701102:G:T", "1:619020:A:G", "1:621022:G:A"))
+  # Analyses in the API's order (GWAS Store, Store Release, Analysis), each its own strongest first.
+  expect_equal(x$id, c("contract:a", "contract:a", "contract-hybrid:b", "contract-hybrid:b"))
+  expect_equal(x$cpra, c("1:619020:A:G", "1:621022:G:A", "1:619020:A:G", "1:701102:G:T"))
   expect_true(og_provenance(x)$truncated)
   expect_no_warning(all <- og_tophits(local_source_of(), "contract:b", limit = 2, clump = FALSE))
   expect_equal(nrow(all), 2)
@@ -243,23 +243,17 @@ test_that("og_range() on a Local Source returns ogquery's range, in genome order
 
 test_that("ogquery's genome_key orders a Local Source's rows, never R's chromosome_rank()", {
   skip_if_no_local()
-  merges <- 0
-  merge <- local_order_associations
   local_mocked_bindings(chromosome_rank = function(...) stop("R ordered a Local Source's rows"),
-                        order_associations = function(...) stop("R ordered a Local Source's rows"),
-                        local_order_associations = function(...) { merges <<- merges + 1; merge(...) })
-  # One Job: the API's order, GWAS Store, Store Release and Analysis, then genome order.
-  one <- og_range(local_source_of(), c("contract:b", "contract:a"), chromosome = "1", start = 660000, end = 661000)
-  expect_equal(merges, 0)
-  expect_equal(unique(one$id), c("contract:a", "contract:b"))
+                        order_associations = function(...) stop("R ordered a Local Source's rows"))
+  # One Job, and several (400-position windows, one Analysis each): the API's order, GWAS Store,
+  # Store Release and Analysis, then genome order, as ogquery orders it.
   a <- c("1:660061:T:A", "1:660561:T:A", "1:660561:T:C", "1:660561:T:G")
+  one <- og_range(local_source_of(), c("contract:b", "contract:a"), chromosome = "1", start = 660000, end = 661000)
+  expect_equal(unique(one$id), c("contract:a", "contract:b"))
   expect_equal(one$cpra[one$id == "contract:a"], a)
-  # Several Jobs (400-position windows, one Analysis each): merged in the order asked, then genome
-  # order, as ogquery orders it.
   withr::local_options(opengwasr.job_limits = list(range_window = 400, range_analyses = 1))
   split <- og_range(local_source_of(), c("contract:b", "contract:a"), chromosome = "1", start = 660000, end = 661000)
-  expect_equal(merges, 1)
-  expect_equal(unique(split$id), c("contract:b", "contract:a"))
+  expect_equal(unique(split$id), c("contract:a", "contract:b"))
   expect_equal(split$cpra[split$id == "contract:a"], a)
 })
 

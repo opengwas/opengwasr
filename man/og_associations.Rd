@@ -49,10 +49,10 @@ that has no rsID (the API sends \code{"."}).
 One Job takes at most 1,000 distinct variants (CPRAs, after rsIDs are resolved), 100 Analyses and
 Analyses from 10 GWAS Stores. A larger request is split into several Jobs, run a few at a time
 (\code{og_api(max_in_flight = )}), and put back together: you get the rows an unsplit request would
-give, with every Job in \code{\link[=og_provenance]{og_provenance()}}. One Job's rows come in the API's order: by GWAS Store,
-Store Release and Analysis, then genome order (chromosome 1-22, X, Y, MT and other contigs by
-name; then position; then REF and ALT, as the Store Reader orders CPRAs). The rows of several
-Jobs are merged with the Analyses in the order asked, then genome order. A request the API refuses as too costly (\code{opengwasr_request_too_large}) is never split
+give, with every Job in \code{\link[=og_provenance]{og_provenance()}}. The rows come in the API's order, however many Jobs
+answered and whatever order you gave the Analyses and variants in: by GWAS Store, Store Release
+and Analysis, then genome order (chromosome 1-22, X, Y, MT and other contigs by name; then
+position; then REF and ALT, as the Store Reader orders CPRAs). A request the API refuses as too costly (\code{opengwasr_request_too_large}) is never split
 to get round that: see \code{vignette("large-queries-and-jobs")}.
 }
 \examples{

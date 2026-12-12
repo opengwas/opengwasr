@@ -121,9 +121,10 @@ local_endpoints <- list(
   },
   # Each Analysis's top hits at p <= `threshold`, at most `limit` of them, strongest first:
   # ogquery's `top_hits(rank = "strength")`, which chooses the stored tier, cuts it at `threshold`
-  # and ranks each Analysis's hits (ogquery#59), as the API's `_top_hits` asks it. The engine keeps
-  # each Analysis's order (order_by_analysis()). `truncated` says whether `limit` left any hit out,
-  # as ogquery reports it for each read.
+  # and ranks each Analysis's hits (ogquery#59), as the API's `_top_hits` asks it; the Analyses in
+  # the API's order (query_operations.py `_top_hits`: `source_key`, each Analysis's own order kept,
+  # order_by_source()). `truncated` says whether `limit` left any hit out, as ogquery reports it for
+  # each read.
   "api/tophits" = function(src, body, releases, call) {
     threshold <- body$threshold
     if (!(threshold > 0 && threshold < 1)) local_malformed("threshold must be greater than 0 and less than 1", "threshold", call)
@@ -141,6 +142,7 @@ local_endpoints <- list(
       found <- Filter(function(rows) !is.null(rows) && nrow(rows) > 0, found)
       if (length(found) > 0) bind_frames(found)
     })
+    rows <- order_by_source(rows)
     list(rows = rows, total = nrow(rows), truncated = capped,
          metadata = list(threshold = threshold, observed_only = body$observed_only, total = nrow(rows),
                          truncated = capped))
@@ -149,7 +151,7 @@ local_endpoints <- list(
   # the API (`_phewas`): ogquery's `phewas(threshold = )`, which cuts at the threshold (ogquery#59),
   # cut to the Analyses before any row is resolved; each Store Release's first `limit`, then all of
   # them in the API's order (local_source_order()), cut to `limit`. `total` counts every Association
-  # that passed. The engine keeps the Jobs' order, so this is the one endpoint whose order is its own.
+  # that passed.
   "api/phewas" = function(src, body, releases, call) {
     threshold <- body$threshold
     limit <- body$limit
@@ -289,24 +291,15 @@ local_distinct_rows <- function(rows, call) {
   distinct
 }
 
-# A Job's rows in the API's order (ogdb-api ordering.py `row_key`): its `source_key`, the plain
-# identifiers GWAS Store, Store Release and Analysis, compared as text, then the row's place in
-# genome order, which ogquery decides (local_genome_place()).
+# Rows in the API's order (ogdb-api ordering.py `row_key`): their `source_key`, the plain
+# identifiers GWAS Store, Store Release and Analysis, compared as text, then each row's place in
+# genome order, which ogquery decides (local_genome_place()). Each endpoint's rows, as the API
+# orders a Job's, and the rows of several Jobs, merged (merge_jobs()).
 local_source_order <- function(ogquery, rows) {
   if (NROW(rows) > 1) {
     place <- local_genome_place(ogquery, rows)
     rows <- rows[order(rows$store_id, rows$release_id, rows$analysis_id, place, method = "radix"), , drop = FALSE]
   }
-  rownames(rows) <- NULL
-  rows
-}
-
-# The rows of several Jobs of a Local Source merged: Analyses in the order asked for (`ids`), then
-# genome order, as ogquery decides it. The API Source merges with order_associations() instead.
-local_order_associations <- function(rows, ids, call = rlang::caller_env()) {
-  if (nrow(rows) < 2) return(rows)
-  place <- local_genome_place(local_ogquery(call), rows)
-  rows <- rows[order(match(rows$id, ids), place, method = "radix"), , drop = FALSE]
   rownames(rows) <- NULL
   rows
 }

@@ -97,7 +97,7 @@ og_tophits.og_api_source <- function(src, analyses, threshold = 5e-8, limit = 10
   check_tophits_arguments(src, threshold, limit, clump, r2, kb)
   association_query(src, "api/tophits", analyses, observed_only, original_units, releases,
                     body = list(threshold = threshold, limit = as.integer(limit)),
-                    analyses_per_job = tophits_analyses_per_job(limit), order = "api",
+                    analyses_per_job = tophits_analyses_per_job(limit), order = "strength",
                     truncated = function(ids) truncated_message(analyses_who(ids), limit, "top hits", threshold),
                     spec = list(clump = if (clump) list(r2 = r2, kb = kb, limit = limit, threshold = threshold)))
 }
@@ -108,7 +108,7 @@ What the method can say:
 - `body`: the endpoint's own fields, the same in every Job. The engine adds `analyses`, `observed_only` and `releases` (and `variants`) itself, always explicitly, so the API's defaults never apply. A Job's body is `variants`/`variant`, `analyses`, `body`'s fields, any other contributed field, then `observed_only` and `releases`; the order is part of what a vignette recording matches.
 - `variants = variants`: the query takes rsIDs and CPRAs. The engine resolves the rsIDs first and splits the CPRAs across Jobs (`og_associations()`).
 - `analyses_per_job`: fewer Analyses per Job than the API's limit, for example when each Analysis may return many rows.
-- `order`: `"position"` (the default: one Job's rows in the API's order; several Jobs' merged with the Analyses in the order asked, then genome order, by `order_associations()` on the API Source and by ogquery's `genome_key` on a Local Source), `"api"` (the API's own order within each Analysis: top hits, strongest first) or `"jobs"` (rows as the Jobs returned them, for a query that names no Analyses).
+- `order`: how the rows of several Jobs are merged into the API's order, which one Job's rows are already in (`merge_jobs()`): `"genome"` (the default: ogdb-api's `row_key`, GWAS Store, Store Release and Analysis as text, then genome order, by `order_associations()` on the API Source and by ogquery's `genome_key` on a Local Source) or `"strength"` (top hits: GWAS Store, Store Release and Analysis, each Analysis's own order kept, strongest first). So the answer never depends on how a query was split.
 - `truncated`: the endpoint cuts rows off at a `limit`. Each Job must then report `total` and `truncated`, and the engine checks both against the rows it read; without it, a Job's `total` is its rows. When a Job was cut off, the engine warns (`opengwasr_truncated`) with the message `truncated(ids)` gives; build it with `truncated_message()`.
 - `spec`: one list for what a few queries add, never more named arguments. `all_analyses = TRUE` lets `analyses` be `NULL` (every Analysis of the Store Releases; metadata is looked up once, for the Analyses in the result, in `finish`: the one thing a `finish` may look up, against the pinned Store Releases; an error there is the API's). `one_variant = TRUE` sends one CPRA per Job as `variant`. `interval = list(chromosome, start, end, limit)` cuts a range into windows. `clump = list(r2, kb, limit, threshold)` clumps each Analysis's top hits with the Source's LD resource (no verb takes an LD argument: ADR 0006, clarification of 25 November 2026), on the server in its LD Store or, with a Local Source's PLINK Reference, on this machine. `og_phewas()` (`all_analyses`, `one_variant`), `og_range()` (`interval`) and `og_tophits()` (`clump`) are each a few lines over it.
 

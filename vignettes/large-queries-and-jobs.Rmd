@@ -63,7 +63,7 @@ The 1,100 variants went in two Jobs, of 1,000 and 100 variants, and `og_provenan
 
 `og_api(max_in_flight = )` sets how many Jobs run at once (default 4, set by the option `opengwasr.max_in_flight`). The API runs at most 10 of your Jobs at a time (the "Jobs running at once" that `og_user()` reports) and holds at most 100 more queued; opengwasr stays well under both.
 
-The pieces are merged in a stable order (Analyses as you asked for them, then genome order, as the Store Reader orders CPRAs), so the data frame doesn't depend on which Job finished first. A query that needs only one Job keeps the API's order (by GWAS Store, Store Release and Analysis, then genome order). If you start the query with `og_submit()`, every piece is submitted at once and one handle collects them; a query that splits into more than the 100 Jobs one user may have queued is refused before anything is submitted (`opengwasr_too_many_jobs`), and the synchronous call, which paces itself, is the way to run it.
+The pieces are merged in the API's order, the order one Job's rows come in: by GWAS Store, Store Release and Analysis, then genome order, as the Store Reader orders CPRAs (top hits: each Analysis's strongest first). So the data frame doesn't depend on which Job finished first, or on how the query was split. If you start the query with `og_submit()`, every piece is submitted at once and one handle collects them; a query that splits into more than the 100 Jobs one user may have queued is refused before anything is submitted (`opengwasr_too_many_jobs`), and the synchronous call, which paces itself, is the way to run it.
 
 opengwasr splits a query only to fit these shapes. It never splits one to get round the API's cost limit (see [Too large](#too-large)).
 

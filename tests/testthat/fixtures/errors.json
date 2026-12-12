@@ -113,6 +113,18 @@
       }
     }
   },
+  "rho_unavailable": {
+    "status": 422,
+    "source": "ogdb-api ogdb_api/main.py, query_operations.py @ a3553ac",
+    "body": {
+      "error": "rho_unavailable",
+      "message": "OGS-00009 holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, or a Hybrid's Dense Component), and this ragged Store Release carries none",
+      "detail": {
+        "error": "rho_unavailable",
+        "message": "OGS-00009 holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, or a Hybrid's Dense Component), and this ragged Store Release carries none"
+      }
+    }
+  },
   "ambiguous_analysis": {
     "status": 409,
     "source": "ogdb-api ogdb_api/registry.py, errors.py @ 9d36e76",

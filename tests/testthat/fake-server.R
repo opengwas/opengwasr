@@ -693,8 +693,10 @@ fake_api <- function(world = fake_world()) {
     if (is.null(held)) {
       message <- paste0(release$store_id, " holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, ",
                         "or a Hybrid's Dense Component), and this ragged Store Release carries none")
-      error <- list(error = "rho_unavailable", message = message)
-      return(res$set_status(422)$send_json(c(error, list(detail = error)), auto_unbox = TRUE, null = "null"))
+      return(fail(req, res, "rho_unavailable", edit = function(b) {
+        b$message <- b$detail$message <- message
+        b
+      }))
     }
     ids <- unlist(body$analyses) %||% held$ids
     ids <- sub(paste0("^", release$store_id, ":"), "", ids)

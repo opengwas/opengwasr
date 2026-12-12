@@ -81,12 +81,11 @@ test_that("observed_only = TRUE leaves out a local Imputed Association", {
 
 test_that("a local Association the release holds as missing comes back as the API sends it", {
   skip_if_no_local()
-  # ragged_completed holds 1:600251:C:G as missing: no z, se, beta, pval or EAF.
+  # ragged_completed holds 1:600251:C:G as missing: no z, se, beta, pval or EAF. ogquery gives NaN;
+  # the API writes null, so both Sources give NA.
   x <- og_associations(local_source_of(), "1:600251:C:G", "contract-ragged:a")
   expect_equal(x$association_status, "missing")
-  expect_true(is.nan(x$z))
-  expect_true(is.nan(x$beta))
-  expect_true(is.nan(x$pval))
+  expect_identical(c(x$z, x$se, x$beta, x$pval), rep(NA_real_, 4))
   expect_identical(x$eaf, NA_real_)
   expect_identical(x$rsid, NA_character_)
 })

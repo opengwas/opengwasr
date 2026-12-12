@@ -229,6 +229,18 @@ fake_parity_world <- function(world, set, edit = identity) {
   world
 }
 
+# A result row as ogdb-api writes it (ndjson.py `line`): every object's keys in name order
+# (`sort_keys=True`), and every number that isn't finite (NaN, Inf) null (`finite`, ogdb-api#193).
+api_row <- function(x) {
+  if (is.numeric(x) && length(x) > 1) x <- as.list(x)
+  if (is.list(x)) {
+    if (!is.null(names(x))) x <- x[order(names(x), method = "radix")]
+    return(lapply(x, api_row))
+  }
+  if (is.numeric(x) && length(x) == 1 && !is.finite(x)) return(NULL)
+  x
+}
+
 # A Job request's key among the generated answers: its endpoint and its body, every object's
 # members in name order, as JSON.
 parity_key <- function(endpoint, body) {
@@ -457,7 +469,7 @@ fake_associations <- function() {
       cad("16:53767042:A:C", "rs1558902", 0.4, 2, 0.01, -1.4, "imputed"),
       cad("16:53800000:A:G", "rs9939609", 0.3, 4, 0.01, -4.2, "observed"),
       # A missing Association of a Reference-Completed release: no statistics (NaN, which the fake
-      # writes "NaN"; the real API writes NaN, which isn't JSON: opengwas/ogdb-api#193) and EAF ".".
+      # writes null, as the API does: ogdb-api#193) and EAF ".".
       cad("21:5000:A:G", "rs999025", ".", NaN, NaN, NaN, "missing")
     ),
     "OGS-00011:GCST90029007" = list(
@@ -470,8 +482,8 @@ fake_associations <- function() {
       # The API sends eaf "." where the Store Release has none (ogquery's marker).
       bmi("21:1000:A:G", "rs999021", ".", 7, 0.01, -11.6, "observed"),
       # An infinite SE (a release before format 0.2.3 may hold one) with a finite log10_p, as
-      # ogquery computes log10_p from z alone, and a NaN beta. jsonlite writes Inf as "Inf"; the real API
-      # would write `Infinity`, which isn't JSON (opengwas/ogdb-api#193).
+      # ogquery computes log10_p from z alone, and a NaN beta. The fake writes Inf and NaN null, as
+      # the API does (ogdb-api#193).
       bmi("21:2000:A:G", "rs999022", 0.4, 6, Inf, -8.7, "observed"),
       # An EAF and a per-Association N with 17 significant digits, and a row with "." in both, so
       # one page mixes numbers and "." in each (a Ragged release's rows, as ogquery resolves them).
@@ -1005,8 +1017,8 @@ fake_api <- function(world = fake_world()) {
     # digits (`digits = NA` gives only 15, which loses the last digits; json.dumps writes the shortest
     # form that reads back, 0.1 where this writes 0.10000000000000001, the same double), and a whole
     # double with its decimal point (-9.0, which jsonlite reads as a double, not the integer -9).
-    lines <- vapply(rows, function(r) as.character(jsonlite::toJSON(r, auto_unbox = TRUE, null = "null", digits = I(17),
-                                                                    always_decimal = TRUE)), "")
+    lines <- vapply(rows, function(r) as.character(jsonlite::toJSON(api_row(r), auto_unbox = TRUE, null = "null",
+                                                                    digits = I(17), always_decimal = TRUE)), "")
     out <- list(page_index = page, row_count = length(rows), ndjson = paste(lines, collapse = "\n"),
                 next_cursor = if (final) NULL else paste0("page:", page + 1L), final = final)
     if (identical(job$scenario, "no_ndjson")) out$ndjson <- NULL

@@ -49,6 +49,14 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
   if (!is.null(rows$rsid)) rows$rsid <- rsid_or_na(rows$rsid)
   # Numbers from both Sources, with NA where ogquery wrote "." (a column of nulls only parses as logical).
   for (name in intersect(no_value_fields, names(rows))) rows[[name]] <- as.numeric(rows[[name]])
+  # A statistic an Association doesn't have (a missing one's, or beta and pval of an infinite SE) is
+  # NA on both Sources: the API writes null (ogdb-api ndjson.py `finite`, every non-finite number),
+  # ogquery NaN or Inf.
+  for (name in intersect(statistic_fields, names(rows))) {
+    x <- as.numeric(rows[[name]])
+    x[!is.finite(x)] <- NA_real_
+    rows[[name]] <- x
+  }
   rows <- rows[setdiff(names(rows), unshaped_fields)]
   at <- match(rows$id, analyses$id)
   field <- function(name, as) {
@@ -79,6 +87,9 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
 # shaping: the API Source in the page's text (no_value_as_null()), a Local Source in ogquery's rows
 # (api_association_rows()).
 no_value_fields <- c("eaf", "n")
+
+# The statistics of an Association, NA where it has none (shape_associations()).
+statistic_fields <- c("beta", "se", "z", "pval")
 
 # No Associations, with the columns a result would have.
 empty_associations <- function() {

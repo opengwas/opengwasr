@@ -26,11 +26,6 @@
 # Known differences ------------------------------------------------------------------------------
 # What the two Sources, or the real API and the fake, still do differently, each left out of the
 # golden set or asserted below:
-#  * Non-finite statistics. The real API writes NaN and Infinity into its NDJSON, which isn't JSON
-#    (opengwas/ogdb-api#193), so its API Source fails on a missing Association or an infinite SE.
-#    The fake (and answers.json) write "NaN" and "Inf", as jsonlite does, so the golden set keeps
-#    the missing Associations of contract-ragged/ragged_completed; until #193 they pass only
-#    through the fake.
 #  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
 #    the generator's commit) refuses it, as for any release; ogquery 0.16, which the Local Source
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
@@ -501,14 +496,19 @@ test_that("the fake refuses a range on a chromosome other than 1-22, X, Y or MT,
   expect_null(range("23")$error)
 })
 
-test_that("the fake sends each Association once, and a missing one with NaN statistics and EAF \".\"", {
+test_that("the fake sends each Association once, and a missing one with null statistics and EAF \".\"", {
   # An Analysis named twice reads it once (releases.py `local_analysis_ids`, planner.py:259-266).
   job <- plain_job("api/associations", list(variants = list("18:60161902:C:T"), analyses = list(plain_cad, plain_cad),
                                             observed_only = FALSE, releases = plain_releases))
   expect_identical(cpras_of(job), "18:60161902:C:T")
-  # Through the API Source: the missing row's statistics are NaN, its EAF NA.
+  # As the API writes it (ndjson.py `finite`): the missing row's statistics null.
+  raw <- plain_job("api/associations", list(variants = list("21:5000:A:G"), analyses = list(plain_cad),
+                                            observed_only = FALSE, releases = plain_releases))
+  expect_null(raw$rows[[1]]$z)
+  expect_null(raw$rows[[1]]$se)
+  # Through the API Source: the missing row's statistics are NA, its EAF NA.
   x <- og_associations(fake_source(fake_plain), "21:5000:A:G", plain_cad, releases = "OGS-00011/OGS-00011-completed")
   expect_identical(x$association_status, "missing")
-  expect_true(is.nan(x$z) && is.nan(x$se) && is.nan(x$beta))
+  expect_identical(c(x$z, x$se, x$beta), rep(NA_real_, 3))
   expect_identical(x$eaf, NA_real_)
 })

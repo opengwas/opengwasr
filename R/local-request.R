@@ -236,8 +236,8 @@ local_resolve_rows <- function(ogquery, facade, record, keep = NULL) {
 # column of the type the API's JSON parses to, in name order, as the API writes them
 # (`json.dumps(sort_keys=True)`). A field ogquery may write as "." (`no_value_fields`) is numbers,
 # NA for ".", as the API Source reads it (no_value_as_null()); `rsid` and `source_cpra` keep "."
-# as text. A missing Association's z, se, beta, pval and log10_p are NaN, the API's intended answer
-# (its NDJSON can't carry NaN yet: opengwas/ogdb-api#193). `n` comes only from a Ragged release
+# as text. A missing Association's z, se, beta, pval and log10_p are NaN here, as ogquery gives
+# them; the API writes them null (ogdb-api#193), and shape_associations() makes both NA. `n` comes only from a Ragged release
 # with per-Association sample sizes (ogquery ADR 0067). `r2_pred` and `effective_n` are left out:
 # #57 adds them.
 api_association_rows <- function(fields) {

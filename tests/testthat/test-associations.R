@@ -183,11 +183,11 @@ test_that("a result page spaced as json.dumps spaces it reads \".\" in eaf and n
   expect_identical(rows$rsid, c(".", "rs1"))
 })
 
-test_api("an infinite SE gives beta NaN, and pval is the API's own log10_p", {
+test_api("an infinite SE, and the beta it gives, are NA, as the API writes them (null); pval is the API's", {
   x <- og_associations(src, c(snv, "21:2000:A:G"), bmi, releases = rel)
   inf <- x[x$cpra == "21:2000:A:G", ]
-  expect_identical(inf$se, Inf)
-  expect_true(is.nan(inf$beta))
+  expect_identical(inf$se, NA_real_)
+  expect_identical(inf$beta, NA_real_)
   expect_equal(inf$pval, 10^-8.7)
 }, live = FALSE)
 

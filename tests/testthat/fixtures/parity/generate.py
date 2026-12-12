@@ -32,9 +32,8 @@ code where ogquery has no say:
     and scans a Ragged one. This follows ogquery.
   * Rows are ogquery's `resolve(..., include_variant_info=True)` rows, every field of them, with
     their Store Release (resolve.py `resolve_rows`, query_operations.py `_provenance`).
-  * A number that isn't finite (a missing Association's z, an infinite SE) is written as jsonlite
-    writes it, "NaN", "Inf" or "-Inf". The API writes NaN and Infinity, which aren't JSON
-    (opengwas/ogdb-api#193); test-parity.R lists this under its known differences.
+  * A number that isn't finite (a missing Association's z, an infinite SE) is written as null, as
+    ogdb-api's ndjson.py `finite` writes it (opengwas/ogdb-api#193).
 """
 
 from __future__ import annotations
@@ -497,9 +496,9 @@ def catalogue_rows(release: Release, keys: list[str]) -> list[dict]:
 # Writing -----------------------------------------------------------------------------------------
 
 def finite(value):
-    """A number as JSON can carry it: a non-finite one as jsonlite spells it (see the docstring)."""
+    """A number as JSON can carry it: ndjson.py `finite`, every NaN and +-Infinity null."""
     if isinstance(value, float) and not math.isfinite(value):
-        return "NaN" if math.isnan(value) else ("Inf" if value > 0 else "-Inf")
+        return None
     if isinstance(value, dict):
         return {key: finite(item) for key, item in value.items()}
     if isinstance(value, list):

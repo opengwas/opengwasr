@@ -16,7 +16,7 @@
 #'
 #' On the API Source (`og_api()`) this isn't available yet: the Data API's answer for a subset
 #' (ogdb-api#254) doesn't yet carry every statistic of an Association, and opengwasr doesn't
-#' compute them. It is refused, with class `opengwasr_upstream_gap`.
+#' compute them. It stops with an error naming ogdb-api#254.
 #'
 #' @param src A Source from [og_api()] or [og_local()].
 #' @param analyses Analysis identifiers, such as `"OGS-00013:GCST90475090"`.
@@ -50,11 +50,9 @@ og_variant_subset.og_local_source <- function(src, analyses, subset, observed_on
 og_variant_subset.og_api_source <- function(src, analyses, subset, observed_only = FALSE,
                                             original_units = FALSE, releases = NULL) {
   check_subset_name(subset)
-  og_abort(c("`og_variant_subset()` isn't available on the API Source yet.",
-             x = paste0("The Data API's answer for an Indexed Variant Subset carries no `beta`, `pval`, `r2_pred` or ",
-                        "`effective_n` yet (ogdb-api#254), and opengwasr doesn't compute them."),
-             i = "Use a Local Source, `og_local()`, over a downloaded Store Release that carries the subset."),
-           class = "opengwasr_upstream_gap", refusal = TRUE, upstream = "ogdb-api#254")
+  stop("`og_variant_subset()` isn't available on the API Source yet: the Data API's answer for an Indexed ",
+       "Variant Subset carries no `beta`, `pval`, `r2_pred` or `effective_n` (ogdb-api#254), and opengwasr ",
+       "doesn't compute them. Use a Local Source, `og_local()`.", call. = FALSE)
 }
 
 #' @exportS3Method og_variant_subset default
@@ -72,7 +70,7 @@ check_subset_name <- function(subset, call = rlang::caller_env(2)) {
 # The Local Source's answer (the `api/associations/analysis` endpoint with `indexed_subset`, as the
 # API takes it): ogquery's `analysis(analysis_id, indexed_subset = )` of each Analysis the Store
 # Release holds, from its Dense Layout, or a Hybrid's Dense Component. Each Analysis's rows are
-# resolved as every other read's (local_resolve_rows()), and put in the API's order.
+# resolved as every other read's (local_resolve_rows()). One Job is one Analysis of one Store Release, whose rows ogquery emits in genome order, each once, so no further ordering or de-duplication is done here; the engine orders the rows of several Jobs.
 local_subset_rows <- function(src, body, releases, call) {
   subset <- body$indexed_subset
   if (is.null(subset)) {
@@ -90,7 +88,7 @@ local_subset_rows <- function(src, body, releases, call) {
     found <- Filter(function(rows) !is.null(rows) && nrow(rows) > 0, found)
     if (length(found) > 0) bind_frames(found)
   })
-  list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)))
+  list(rows = rows)
 }
 
 # One Analysis's Associations at the subset, as ogquery reads them. ogquery refuses a subset the
@@ -102,18 +100,30 @@ local_read_subset <- function(facade, analysis_id, subset, observed_only, src, r
   tryCatch(
     local_read_associations(facade, "analysis", list(analysis_id, observed_only = observed_only,
                                                      indexed_subset = subset), call),
-    ogquery.indexed.IndexedSubsetStaleError = function(e) stop(e),
+    ogquery.indexed.IndexedSubsetStaleError = function(e) local_subset_unreadable(e, src, release, call),
     ogquery.indexed.IndexedSubsetError = function(e) {
       held <- as.character(unlist(reticulate::import("ogquery.indexed")$list_indexed_subsets(
         local_release_path(src, release$store_id, call))))
-      name <- release_names(release$store_id, release$release_id)
       ragged <- inherits(e, "ogquery.indexed.IndexedSubsetLayoutError")
+      # Only absence (a name the release doesn't index, or that no subset can have) and a Layout that
+      # carries none are "unavailable"; a subset the release does list but ogquery can't read is a
+      # problem with the Store Release.
+      if (!ragged && subset %in% held) local_subset_unreadable(e, src, release, call)
+      name <- release_names(release$store_id, release$release_id)
       og_abort(c(paste0(name, if (ragged) " has a Ragged Layout, which carries no Indexed Variant Subset."
                               else paste0(" has no Indexed Variant Subset \"", subset, "\".")),
                  i = if (length(held) > 0) paste0("It indexes: ", paste0("\"", held, "\"", collapse = ", "), ".")
                      else "It indexes none."),
-               class = "opengwasr_indexed_subset_unavailable", refusal = TRUE, indexed_subsets = held,
-               subset = subset, call = call, parent = NULL)
+               class = "opengwasr_indexed_subset_unavailable", refusal = TRUE, indexed_subsets = held, call = call)
     }
   )
+}
+
+# A subset the Store Release lists but ogquery can't read (corrupt, stale or incomplete): the Store
+# Release is unreadable, with ogquery's diagnostic kept.
+local_subset_unreadable <- function(e, src, release, call) {
+  path <- local_release_path(src, release$store_id, call)
+  og_abort(c(paste0(release_names(release$store_id, release$release_id), " has an Indexed Variant Subset that ogquery can't read."),
+             x = conditionMessage(e)),
+           class = "opengwasr_not_store_release", paths = path, reasons = conditionMessage(e), call = call)
 }

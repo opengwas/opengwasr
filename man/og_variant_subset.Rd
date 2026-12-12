@@ -47,7 +47,7 @@ carries none, is refused, with class \code{opengwasr_indexed_subset_unavailable}
 
 On the API Source (\code{og_api()}) this isn't available yet: the Data API's answer for a subset
 (ogdb-api#254) doesn't yet carry every statistic of an Association, and opengwasr doesn't
-compute them. It is refused, with class \code{opengwasr_upstream_gap}.
+compute them. It stops with an error naming ogdb-api#254.
 }
 \examples{
 \dontrun{

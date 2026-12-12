@@ -594,7 +594,7 @@ top <- og_clump(og_api(ld = "EUR"), hits)     # or each in EUR's
 
 ## Rho and Indexed Variant Subsets {#local-rho}
 
-`og_rho()` and `og_variant_subset()` work on a Local Source as on the API Source, from the same Store Release, with the same answers. The example Dense Store Release carries a Rho Matrix and an Indexed Variant Subset named `contract`:
+`og_rho()` and `og_variant_subset()` work on a Local Source as on the API Source, from the same Store Release, with the same answers. (`og_variant_subset()` answers on the API Source once ogdb-api#254 lands.) The example Dense Store Release carries a Rho Matrix and an Indexed Variant Subset named `contract`:
 
 ```{r local-rho, eval = FALSE}
 og_rho(local, store = "contract")

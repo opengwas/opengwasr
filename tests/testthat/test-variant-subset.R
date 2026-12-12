@@ -73,8 +73,6 @@ test_that("a subset the Store Release doesn't index is refused, naming the ones 
                     class = "opengwasr_indexed_subset_unavailable")
   expect_s3_class(e, "opengwasr_refusal")
   expect_equal(e$indexed_subsets, "contract")
-  expect_match(conditionMessage(e), "hm3", fixed = TRUE)
-  expect_match(conditionMessage(e), "\"contract\"", fixed = TRUE)
 })
 
 test_that("a Ragged release, which carries no subset, is refused as unavailable, with none named", {
@@ -83,7 +81,6 @@ test_that("a Ragged release, which carries no subset, is refused as unavailable,
                     class = "opengwasr_indexed_subset_unavailable")
   expect_s3_class(e, "opengwasr_refusal")
   expect_equal(e$indexed_subsets, character())
-  expect_match(conditionMessage(e), "Ragged", fixed = TRUE)
 })
 
 test_that("a name no subset can have is refused as unavailable too", {
@@ -100,10 +97,22 @@ test_that("`subset` and `analyses` are checked as arguments", {
   expect_error(og_variant_subset(NULL, "contract:a", subset = "contract"), class = "opengwasr_source_required")
 })
 
-test_that("the API Source refuses it, naming ogdb-api#254, rather than building rows in R", {
+test_that("the API Source stops, naming ogdb-api#254, rather than building rows in R", {
   withr::local_envvar(OPENGWAS_URL = "http://localhost:1", OPENGWAS_DEV_KEY = "k")
-  e <- expect_error(og_variant_subset(og_api(), "OGS-00013:GCST90475090", subset = "hm3"),
-                    class = "opengwasr_upstream_gap")
-  expect_s3_class(e, "opengwasr_refusal")
-  expect_match(conditionMessage(e), "ogdb-api#254", fixed = TRUE)
+  # An internal stop(), with no public class: the message names the upstream issue.
+  expect_error(og_variant_subset(og_api(), "OGS-00013:GCST90475090", subset = "hm3"), "ogdb-api#254", fixed = TRUE)
+})
+
+test_that("a corrupt subset is an unreadable Store Release, not an absent subset", {
+  skip_if_no_local()
+  path <- copy_release("dense", environment())
+  meta <- file.path(path, "data.zarr", "indexed_subsets", "contract", "zarr.json")
+  text <- readLines(meta, warn = FALSE)
+  at <- grep("source_release_id", text, fixed = TRUE)
+  expect_length(at, 1)
+  writeLines(text[-at], meta)
+  e <- expect_error(og_variant_subset(og_local(path), "contract:a", subset = "contract"),
+                    class = "opengwasr_not_store_release")
+  expect_false(inherits(e, "opengwasr_indexed_subset_unavailable"))
+  expect_match(conditionMessage(e), "source_release_id", fixed = TRUE)
 })

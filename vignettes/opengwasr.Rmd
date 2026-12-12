@@ -11,7 +11,7 @@ opengwasr gives you OpenGWAS data in R: Analysis metadata, top hits, Association
 
 You never handle the API's Jobs, polling, paging or variant encodings yourself. Each call waits for its answer and returns a plain `data.frame`. When a query can't be answered exactly as you asked, opengwasr stops with an error that says why. It never quietly gives you a different answer.
 
-> **Status.** This is the tutorial for epic #53: CPRA, 0.4.0 Store Releases and the new LD resources. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`recordings`, `library`, `end-recordings`); they set up replay and load the package. The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket. The Analyses and numbers shown may change when they are recorded; the interface may not.
+> **Status.** This is the tutorial for epic #53: CPRA, 0.4.0 Store Releases and the new LD resources. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`recordings`, `library`, `end-recordings`); they set up replay and load the package. The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket: #55's `sources-local-plink` is on, and #55's API chunks wait for #66. The Analyses and numbers shown may change when they are recorded; the interface may not.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -80,7 +80,7 @@ og_ld_resource(local)$kind
 
 Your own PLINK Reference works as before, matched to your Associations by rsID:
 
-```{r sources-local-plink, eval = FALSE}
+```{r sources-local-plink, eval = plink_ready}
 stores <- system.file("stores", package = "opengwasr")
 bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
 local_plink <- og_local(gwas = file.path(stores, "contract", "dense_completed"), bfile = bfile)

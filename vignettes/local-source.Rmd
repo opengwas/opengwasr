@@ -257,7 +257,7 @@ og_status(local)
 
 ### Imputed Associations {#local-imputed}
 
-`dense_completed` is a Reference-Completed Store Release, so its Imputed Associations carry an r2_pred Score and an Effective N, as on the API Source ([Imputed Associations](opengwasr.html#imputed-associations)). The Analysis's sample size is 10,000, so `effective_n` is 10,000 times `r2_pred`:
+`dense_completed` is a Reference-Completed Store Release, so its Imputed Associations carry an r2_pred Score and an Effective N, as on the API Source ([Imputed Associations](opengwasr.html#imputed-associations)). The Analysis's sample size is 10,000, so `effective_n` is 10,000 times `r2_pred`. This window holds 11 Associations of `contract:a`: 3 are Imputed, with a score in both columns, and the 8 Observed ones have `NA` in both:
 
 ```{r local-r2-pred, eval = local_ready}
 near <- og_range(local, "contract:a", chromosome = "1", start = 630000, end = 637000)

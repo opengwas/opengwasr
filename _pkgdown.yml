@@ -11,6 +11,7 @@ reference:
   - og_associations
   - og_phewas
   - og_range
+  - og_variant_subset
   - og_variants_rsid
   - og_variants_chrpos
   - og_provenance

@@ -48,5 +48,6 @@ articles:
   - opengwasr
   - local-source
   - ld
+  - own-data
   - large-queries-and-jobs
   - migrating-from-ieugwasr

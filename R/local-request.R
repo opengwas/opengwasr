@@ -256,8 +256,9 @@ local_resolve_rows <- function(ogquery, facade, record, keep = NULL) {
 # NA for ".", as the API Source reads it (no_value_as_null()); `rsid` and `source_cpra` keep "."
 # as text. A missing Association's z, se, beta, pval and log10_p are NaN here, as ogquery gives
 # them; the API writes them null (ogdb-api#193), and shape_associations() makes both NA. `n` comes only from a Ragged release
-# with per-Association sample sizes (ogquery ADR 0067). `r2_pred` and `effective_n` are left out:
-# #57 adds them.
+# with per-Association sample sizes (ogquery ADR 0067). `r2_pred` and `effective_n` are ogquery's own
+# (a Reference-Completed release's Imputed Associations; "." elsewhere), and NA on a release that has
+# neither field: taken as they are, never recomputed.
 api_association_rows <- function(fields) {
   n <- length(fields$cpra)
   column <- function(name, empty = character(n)) {
@@ -281,6 +282,7 @@ api_association_rows <- function(fields) {
                      pval = real("pval"), ref = column("ref"), rsid = column("rsid"), se = real("se"),
                      source_cpra = column("source_cpra"), z = real("z"), stringsAsFactors = FALSE)
   if (!is.null(fields$n)) rows$n <- number("n")
+  for (name in c("r2_pred", "effective_n")) rows[[name]] <- if (is.null(fields[[name]])) rep(NA_real_, n) else number(name)
   rows[sort(names(rows), method = "radix")]
 }
 

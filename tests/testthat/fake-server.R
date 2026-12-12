@@ -302,6 +302,11 @@ fake_association <- function(cpra, z, se, log10_p, ...) {
   row <- c(list(alt = parts[[4]], beta = beta, chromosome = parts[[1]], cpra = cpra, log10_p = log10_p,
                 position = as.integer(parts[[2]]), pval = 10^num(log10_p), ref = parts[[3]], se = se,
                 source_cpra = ".", z = z), list(...))
+  # A Reference-Completed release's rows: an Imputed Association's r2_pred (0.75 here) and
+  # effective_n (the Analysis's sample size, 10,000 here, times it), "." on an observed one, as
+  # ogquery's resolve writes them (the API sends the number or "."; #57).
+  imputed <- identical(row$association_status, "imputed")
+  row <- c(row, list(r2_pred = if (imputed) 0.75 else ".", effective_n = if (imputed) 7500 else "."))
   row[sort(names(row), method = "radix")]
 }
 

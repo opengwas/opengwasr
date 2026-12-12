@@ -25,13 +25,13 @@
 # (vignette: What the columns mean). Columns the API sends beyond these follow.
 association_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "chromosome", "position",
                          "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "n",
-                         "sample_size_kind", "ncase", "ncontrol", "association_status", "release_id")
+                         "sample_size_kind", "ncase", "ncontrol", "r2_pred", "effective_n", "association_status",
+                         "release_id")
 
 # The fields of the API's rows (and ogquery's) that the row schema leaves out: `log10_p` (`pval`
 # is the one p-value); `source_cpra`, the CPRA a source reported, which #53 keeps out of the
-# Association row (ruling of 11 Dec 2026 on #55); and `r2_pred` and `effective_n`, which #57 adds to
-# the row schema.
-unshaped_fields <- c("log10_p", "source_cpra", "r2_pred", "effective_n")
+# Association row (ruling of 11 Dec 2026 on #55).
+unshaped_fields <- c("log10_p", "source_cpra")
 
 #' @param rows The API's result rows (a data frame, possibly with no rows or columns).
 #' @param analyses Analysis metadata for the Analyses in `rows`, from the Analysis owner: needs `id`
@@ -49,6 +49,9 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
   if (!is.null(rows$rsid)) rows$rsid <- rsid_or_na(rows$rsid)
   # Numbers from both Sources, with NA where ogquery wrote "." (a column of nulls only parses as logical).
   for (name in intersect(no_value_fields, names(rows))) rows[[name]] <- as.numeric(rows[[name]])
+  # `r2_pred` and `effective_n` are ogquery's, an Imputed Association's on a Reference-Completed
+  # release; a release that isn't one (or the API, for it) sends neither, and they are NA.
+  for (name in c("r2_pred", "effective_n")) if (is.null(rows[[name]])) rows[[name]] <- rep(NA_real_, nrow(rows))
   # A statistic an Association doesn't have (a missing one's, or beta and pval of an infinite SE) is
   # NA on both Sources: the API writes null (ogdb-api ndjson.py `finite`, every non-finite number),
   # ogquery NaN or Inf.
@@ -83,10 +86,10 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
 }
 
 # The numbers ogquery's `resolve_rows` writes as "." when there is none that the row schema keeps
-# (`eaf` and `n`; #57 adds `r2_pred` and `effective_n`). Both Sources read "." as NA before
+# (`eaf`, `n`, `r2_pred` and `effective_n`). Both Sources read "." as NA before
 # shaping: the API Source in the page's text (no_value_as_null()), a Local Source in ogquery's rows
 # (api_association_rows()).
-no_value_fields <- c("eaf", "n")
+no_value_fields <- c("eaf", "n", "r2_pred", "effective_n")
 
 # The statistics of an Association, NA where it has none (shape_associations()).
 statistic_fields <- c("beta", "se", "z", "pval")
@@ -96,7 +99,8 @@ empty_associations <- function() {
   chr <- character()
   data.frame(store_id = chr, analysis_id = chr, analysis_label = chr, cpra = chr, chromosome = chr,
              position = integer(), ref = chr, alt = chr, rsid = chr, eaf = numeric(), beta = numeric(),
-             se = numeric(), z = numeric(), pval = numeric(), association_status = chr, release_id = chr,
+             se = numeric(), z = numeric(), pval = numeric(), r2_pred = numeric(), effective_n = numeric(),
+             association_status = chr, release_id = chr,
              stringsAsFactors = FALSE)
 }
 

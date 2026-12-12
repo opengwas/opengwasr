@@ -36,8 +36,8 @@
 #' `ancestry_category`, `label_from_source`), as is any column the Store Release has no value for.
 #' The other columns of `analyses.tsv` follow, of the types opengwasdb gives them: the counts
 #' (`n_hits_5e8`, `n_hits_5e6`, `n_hits_5e4`, `completion_n_imputed_total`,
-#' `completion_n_missing_total`, `n_missing_se_out_of_range`, `eaf_orientation_n`, `n_loci_5e8`,
-#' `n_unclumped_5e8`) integer; `completion_median_pearson_r`, `eaf_orientation_r` and
+#' `completion_n_missing_total`, `completion_n_below_floor_total`, `n_missing_se_out_of_range`, `eaf_orientation_n`, `n_loci_5e8`,
+#' `n_unclumped_5e8`) integer; `completion_median_pearson_r`, `completion_observed_maf_floor`, `observed_maf_floor`, `eaf_orientation_r` and
 #' `original_sd_dispersion` double, as is each `ancestry_prop_<population>` (a proportion, from 0
 #' to 1); `eaf_scope`, `completed_against` and `eaf_orientation` text.
 #'
@@ -403,7 +403,8 @@ analysis_columns <- c(
 release_analysis_columns <- c(
   eaf_scope = "text", original_sd_dispersion = "real", completed_against = "text",
   completion_median_pearson_r = "real", completion_n_imputed_total = "count",
-  completion_n_missing_total = "count", n_missing_se_out_of_range = "count",
+  completion_n_missing_total = "count", completion_observed_maf_floor = "real",
+  completion_n_below_floor_total = "count", observed_maf_floor = "real", n_missing_se_out_of_range = "count",
   eaf_orientation = "text", eaf_orientation_r = "real", eaf_orientation_n = "count",
   n_hits_5e8 = "count", n_hits_5e6 = "count", n_hits_5e4 = "count",
   n_loci_5e8 = "count", n_unclumped_5e8 = "count",

@@ -10,7 +10,8 @@ rel <- "OGS-00011/OGS-00011-completed"
 # The columns every Association-returning function shares (vignette: What the columns mean).
 expected_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "chromosome", "position",
                       "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "n",
-                      "sample_size_kind", "ncase", "ncontrol", "association_status", "release_id")
+                      "sample_size_kind", "ncase", "ncontrol", "r2_pred", "effective_n", "association_status",
+                      "release_id")
 
 # Waiting costs nothing here: the fake asks for a poll every 10 ms.
 withr::local_options(opengwasr.poll_cap = 0.05, opengwasr.progress = FALSE)

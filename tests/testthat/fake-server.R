@@ -696,7 +696,13 @@ fake_api <- function(world = fake_world()) {
     # The release is selected first (an unserved one is `release_not_found`), then checked for a Rho Matrix.
     served <- vapply(served_releases(world), function(r) paste0(r$store_id, "/", r$release_id), "")
     name <- paste0(release$store_id, "/", release$release_id)
-    if (!name %in% served) return(fail(req, res, "release_not_found"))
+    if (!name %in% served) {
+      # registry.py: `unknown release: <store_id>/<release_id>`, of the release asked for.
+      return(fail(req, res, "release_not_found", edit = function(b) {
+        b$message <- b$detail$message <- paste0("unknown release: ", name)
+        b
+      }))
+    }
     held <- world$rho[[name]]
     if (is.null(held)) {
       message <- paste0(release$store_id, " holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, ",

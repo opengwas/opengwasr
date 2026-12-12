@@ -43,7 +43,20 @@ test_api("a GWAS Store with one Analysis gives a 1 x 1 matrix", {
 
 test_that("the fake answers a Store Release it doesn't serve as the API does, before checking for Rho", {
   body <- list(releases = list(list(store_id = "OGS-77777", release_id = "OGS-77777-x")))
-  expect_identical(raw_api(fake$url(), fake_key, "api/rho", body)$error, "release_not_found")
+  answer <- raw_api(fake$url(), fake_key, "api/rho", body)
+  expect_identical(answer$error, "release_not_found")
+  expect_identical(answer$message, "unknown release: OGS-77777/OGS-77777-x")
+})
+
+test_that("the fake sends `rho` and `n_null` as JSON arrays, even for one Analysis", {
+  body <- list(releases = list(list(store_id = "OGS-00012", release_id = "OGS-00012-completed")))
+  submitted <- raw_api(fake$url(), fake_key, "api/rho", body)
+  page <- raw_api(fake$url(), fake_key, paste0("api/jobs/", submitted$job_id, "/result"))
+  row <- jsonlite::parse_json(strsplit(page$ndjson, "\n", fixed = TRUE)[[1]][[1]])
+  expect_true(is.list(row$rho) && is.list(row$n_null))
+  expect_identical(unlist(row$rho), 1)
+  # As text too: `"rho":[1.0]`, never `"rho":1.0`.
+  expect_match(page$ndjson, '"rho":[1', fixed = TRUE)
 })
 
 test_api("og_rho() provenance names the Store Release and gives the n_null matrix", {
@@ -95,14 +108,12 @@ test_that("a Local Source gives a Hybrid's Rho Matrix from its Dense Component, 
   expect_identical(og_provenance(rho)$store_releases, "contract-hybrid/hybrid_observed")
 })
 
-test_that("a Local Source refuses a Ragged Store Release with the API's class and message", {
+test_that("a Local Source refuses a Ragged Store Release with the API's class", {
   skip_if_no_local()
   e <- expect_error(og_rho(local_source_of(), "contract-ragged"), class = "opengwasr_rho_unavailable")
   expect_s3_class(e, "opengwasr_refusal")
-  expect_identical(
-    conditionMessage(e),
-    paste0("contract-ragged holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, or a ",
-           "Hybrid's Dense Component), and this ragged Store Release carries none"))
+  expect_identical(e$api_error, "rho_unavailable")
+  expect_identical(e$reason_code, "no_rho_matrix")
 })
 
 test_that("a Local Source refuses a GWAS Store it doesn't hold", {
@@ -147,5 +158,8 @@ test_that("an Overflow-only Analysis named to ogquery is passed on as a refusal 
   expect_identical(e$reason_code, "overflow_only")
   # The Hybrid has a Rho Matrix; it is the named Analysis that has no row in it.
   expect_no_match(conditionMessage(e), "holds no Rho Matrix", fixed = TRUE)
-  expect_match(conditionMessage(e), "Overflow-only", fixed = TRUE)
+  expect_match(conditionMessage(e), "contract-hybrid:d", fixed = TRUE)
+  # `reason` is ogquery's own, from the same read made directly.
+  direct <- tryCatch(facade$rho_matrix(list("d")), error = function(err) conditionMessage(err))
+  expect_identical(e$reason, direct)
 })

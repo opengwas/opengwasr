@@ -93,7 +93,7 @@ local_read_rho <- function(facade, store_id, ids, call, layout = "ragged") {
   answer <- tryCatch(
     facade$rho_matrix(ids),
     ogquery.rho.OverflowOnlyAnalysisError = function(e) {
-      og_abort(paste0(store_id, " holds no Rho for an Analysis you named: it is Overflow-only, so its Rho Matrix has no row for it."),
+      og_abort(paste0(store_id, ":", e$analysis_id, " has no row in the Rho Matrix: it is Overflow-only, with no Observed Association in the Dense Component the matrix is estimated over."),
                class = api_error_class("rho_unavailable", 422L), api_error = "rho_unavailable",
                reason = conditionMessage(e), reason_code = "overflow_only", call = call)
     }

@@ -7,7 +7,9 @@
 #' the same rows.
 #'
 #' You get every match: one row per CPRA per Store Release that holds it, so a multiallelic rsID, or a
-#' position with several alleles, gives several rows. A value nothing matches has no row. Rows are in
+#' position with several alleles, gives several rows. A value nothing matches has no row; on a Local Source an rsID it doesn't hold is a Variant Miss, with the
+#' counted warning and [og_misses()] on the result, and an rsID merged into another is answered by it, with a
+#' message of class `opengwasr_rsid_alias` (`m$aliases`). Rows are in
 #' the order the Jobs returned them. rsIDs are matched in lower case.
 #'
 #' @param src A Source, from [og_api()] or [og_local()].
@@ -71,11 +73,12 @@ lookup_query <- function(src, path, field, values, releases, limit) {
     list(requests = lookup_requests(path, field, values, releases, limit), releases = releases,
          # The lookup endpoints return every match: a Job's count is its rows.
          finish = function(results) {
-           # A merged rsID is answered by its current one's rows, and says so. The lookup reports no
-           # Variant Miss: a value nothing matches has no row.
-           aliases <- collect_diagnostics(results, list(given = character(), spelled = character()))$aliases
-           if (nrow(aliases) > 0) inform_rsid_aliases(aliases, method)
-           list(value = result_rows(results, empty_lookup()), jobs = job_counts(results, FALSE, method))
+           # A value nothing matches has no row, and on a Local Source is a Variant Miss; a merged rsID
+           # is answered by its current one's rows, and says so (the API reports neither until ogdb-api#251).
+           found <- collect_diagnostics(results, list(given = values))
+           misses <- report_diagnostics(found, method)
+           list(value = attach_misses(result_rows(results, empty_lookup()), misses),
+                jobs = job_counts(results, FALSE, method))
          })
   })
 }

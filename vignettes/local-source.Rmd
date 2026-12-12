@@ -208,7 +208,7 @@ og_associations(local, c("rs5000", "1:690591:CATG:C"), c("contract:a", "contract
 
 ### Variant Misses {#local-misses}
 
-Variant Misses come from the Store Reader, so a Local Source gives the same ones as the API Source ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `1:799999:C:T` is at a position where it holds no variant, `1:619020:A:T` is at a position where it holds other alleles (`1:619020:A:G`), `rs30002` is an rsID it doesn't hold, and `rs90001` has been merged into `rs10030`:
+Variant Misses come from the Store Reader. A Local Source reports them now, and the API Source will give the same ones once ogdb-api#251 lands ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `1:799999:C:T` is at a position where it holds no variant, `1:619020:A:T` is at a position where it holds other alleles (`1:619020:A:G`), `rs30002` is an rsID it doesn't hold, and `rs90001` has been merged into `rs10030`:
 
 ```{r local-misses, eval = local_ready}
 asked <- c("1:619020:G:A", "1:700000:A:AT", "1:799999:C:T", "1:619020:A:T", "rs30002", "rs90001")

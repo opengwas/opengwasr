@@ -28,7 +28,7 @@
 #' `og_misses()` is an empty data frame.
 #'
 #' @param x A data frame returned by a query function such as [og_associations()].
-#' @return A data frame with `identifier` (spelled as you gave it), `reason`, and the `store_id` and
+#' @return A data frame with `identifier` (as the Store Reader spells it: an rsID in lower case), `reason`, and the `store_id` and
 #'   `release_id` of the Store Release that missed it, in the order you asked; no rows when there
 #'   were none. As [og_provenance()] does, it stops (class `opengwasr_no_provenance`) for a data
 #'   frame that carries none, and warns (class `opengwasr_provenance_stale`) and returns `NULL` for
@@ -74,14 +74,15 @@ local_diagnostics <- function(record, store_id) {
 
 # Every miss and alias the requests of a call reported, each once, in the order the variants were
 # given (a query split into several requests asks the same variants of each Analysis part), then the
-# order the Store Releases were read; the identifiers as the user typed them (`kinds$spelled`).
+# order the Store Releases were read. Only those of identifiers the user gave (`kinds$given`) count:
+# a CPRA that opengwasr looks up because an rsID named it is its own lookup, not the user's miss.
 collect_diagnostics <- function(results, kinds) {
   gather <- function(field, empty) {
     all <- unique(bind_frames(lapply(results, function(r) r$diagnostics[[field]])))
     if (is.null(all)) return(empty)
+    all <- all[all$identifier %in% kinds$given, , drop = FALSE]
+    if (nrow(all) == 0) return(empty)
     all <- all[order(match(all$identifier, kinds$given)), , drop = FALSE]
-    spelled <- unname(kinds$spelled[all$identifier])
-    all$identifier <- ifelse(is.na(spelled), all$identifier, spelled)
     rownames(all) <- NULL
     all
   }
@@ -94,7 +95,7 @@ join_diagnostics <- function(kinds, ...) {
   pick <- function(field) {
     found <- unique(bind_frames(lapply(parts, function(d) if (nrow(d[[field]]) > 0) d[[field]])))
     if (is.null(found)) return(parts[[1]][[field]])
-    found <- found[order(match(found$identifier, kinds$spelled)), , drop = FALSE]
+    found <- found[order(match(found$identifier, kinds$given)), , drop = FALSE]
     rownames(found) <- NULL
     found
   }

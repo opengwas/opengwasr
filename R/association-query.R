@@ -64,7 +64,7 @@ association_query <- function(src, path, analyses, observed_only, original_units
       }
       # What the Store Reader said of the identifiers (a Local Source's; the API reports none until
       # ogdb-api#251): the rsIDs it holds none of are Variant Misses there, not "unresolved".
-      none <- list(given = character(), spelled = character())
+      none <- list(given = character())
       found <- join_diagnostics(kinds %||% none,
                                 resolved$diagnostics %||% list(misses = empty_misses(), aliases = empty_aliases()),
                                 collect_diagnostics(results, kinds %||% none))

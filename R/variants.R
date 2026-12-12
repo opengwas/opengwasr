@@ -26,10 +26,8 @@ classify_variants <- function(variants, arg = "variants", call = rlang::caller_e
   is_rsid <- is_rsid(variants)
   # `given`: every variant once, in the order given (rsIDs in lower case).
   given <- ifelse(is_rsid, tolower(variants), variants)
-  # `spelled`: each variant as it was first typed (an rsID is looked up in lower case), for what is
-  # reported back to the user (og_misses()).
   structure(list(cpras = unique(variants[!is_rsid]), rsids = unique(tolower(variants[is_rsid])),
-                 given = unique(given), spelled = stats::setNames(variants[!duplicated(given)], given[!duplicated(given)])),
+                 given = unique(given)),
             class = "og_variant_kinds")
 }
 

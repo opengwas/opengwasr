@@ -1258,33 +1258,40 @@ local_variant_frame <- function(found) {
 # rsID names; an identifier the release lacks has none. Returns `list(rows, record)`: the rows, and
 # `record`, what ogquery said of the identifiers (`misses`, `aliases`; R/misses.R). `variants()`
 # says it by issuing a typed Python warning for each (`VariantMissWarning.miss`,
-# `RsidAliasWarning.alias`), so exactly those two categories are caught, and their records read. Any
-# other Python warning is issued again, as it was, so it still reaches the user.
+# `RsidAliasWarning.alias`). Exactly those two categories are let through and recorded (`showwarning`
+# is replaced inside the call, and only for them); every other warning goes by Python's own filters and
+# handling, as it would without opengwasr, even when `variants()` then raises.
 local_read_variants <- function(facade, identifiers) {
-  # Unconverted, so the list `catch_warnings()` records into is the one Python fills.
   warnings <- reticulate::import("warnings", convert = FALSE)
   cpra_query <- reticulate::import("ogquery.cpra_query", convert = FALSE)
   is_a <- reticulate::import_builtins()$isinstance
+  kinds <- list(cpra_query$VariantMissWarning, cpra_query$RsidAliasWarning)
+  caught <- list()
   rows <- NULL
-  with(warnings$catch_warnings(record = TRUE), as = caught, {
-    warnings$simplefilter("always")
+  with(warnings$catch_warnings(), {
+    for (kind in kinds) warnings$filterwarnings("always", category = kind)
+    shown <- reticulate::py_get_attr(warnings, "showwarning")
+    reticulate::py_set_attr(warnings, "showwarning", reticulate::py_func(
+      function(message, category, filename, lineno, file = NULL, line = NULL) {
+        if (any(vapply(kinds, function(k) is_a(message, k), NA))) {
+          caught[[length(caught) + 1L]] <<- message
+        } else {
+          shown(message, category, filename, lineno, file, line)
+        }
+        NULL
+      }))
     rows <- facade$variants(as.list(identifiers))
   })
-  caught <- reticulate::iterate(caught)
-  miss <- vapply(caught, function(w) is_a(w$message, cpra_query$VariantMissWarning), NA)
-  alias <- vapply(caught, function(w) is_a(w$message, cpra_query$RsidAliasWarning), NA)
-  for (w in caught[!miss & !alias]) {
-    warnings$warn_explicit(w$message, category = w$category, filename = w$filename, lineno = w$lineno)
-  }
+  miss <- vapply(caught, function(w) is_a(w, cpra_query$VariantMissWarning), NA)
   text <- function(x) reticulate::py_to_r(x)
   list(rows = local_variant_frame(rows),
        record = list(
          misses = lapply(caught[miss], function(w) {
-           m <- w$message$miss
+           m <- w$miss
            list(identifier = text(m$identifier), reason = text(m$reason), release_id = text(m$release_id))
          }),
-         aliases = lapply(caught[alias], function(w) {
-           a <- w$message$alias
+         aliases = lapply(caught[!miss], function(w) {
+           a <- w$alias
            list(identifier = text(a$identifier), rsid = text(a$rsid), release_id = text(a$release_id))
          })))
 }

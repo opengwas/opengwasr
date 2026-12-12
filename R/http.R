@@ -148,6 +148,7 @@ api_error_parents <- list(
   query_too_broad = "opengwasr_refusal",
   request_too_large = "opengwasr_refusal",
   ld_refusal = "opengwasr_refusal",
+  rho_unavailable = "opengwasr_refusal",
   user_queue_full = "opengwasr_busy",
   queue_wait_too_long = "opengwasr_busy",
   results_quota_exceeded = "opengwasr_busy",

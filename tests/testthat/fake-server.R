@@ -162,6 +162,13 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   })
   world$many_releases <- lapply(world$many_analyses, function(a) list(store_id = a$store_id, release_id = a$release_id))
   world$tophits <- fake_tophits()
+  # Rho Matrices, by `<store_id>/<release_id>`: the Analyses (bare ids, as ogdb-api's `_rho` sends them) and
+  # their Rho and `n_null`. Only OGS-00011's Store Release holds one; the pair of the second and third
+  # Analyses has too few shared nulls to estimate, so its Rho is NaN (sent null, ogdb-api#193).
+  world$rho <- list("OGS-00011/OGS-00011-completed" = list(
+    ids = c("GCST003116", "GCST90029007", "GCST90000001"),
+    rho = rbind(c(1, 0.5, -0.25), c(0.5, 1, NaN), c(-0.25, NaN, 1)),
+    n_null = rbind(c(0L, 120L, 40L), c(120L, 0L, 3L), c(40L, 3L, 0L))))
   world$variants <- fake_variants()
   world$associations <- fake_associations()
   world$ranges <- list()
@@ -669,6 +676,36 @@ fake_api <- function(world = fake_world()) {
     }
     TRUE
   }
+  # A GWAS Store's Rho Matrix (ogdb-api `_check_rho`, `_rho`): one row per Analysis (`analysis_id`, `rho` and
+  # `n_null` over every column, the columns being `metadata$analyses`), or the sub-matrix of `analyses`. A Store
+  # Release with none is refused, 422 `rho_unavailable`.
+  app$post("/api/rho", function(req, res) {
+    if (!authorised(req, res) || !needs_user(req, res)) return()
+    if (busy_refusal(req, res, "submit")) return()
+    world <- req$app$locals$world
+    body <- req$json %||% list()
+    received(req, "/api/rho", body)
+    if (parity_job(req, res, "/api/rho", body)) return()
+    problems <- body_problems(req, body, "/api/rho")
+    if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
+    release <- body$releases[[1]]
+    held <- world$rho[[paste0(release$store_id, "/", release$release_id)]]
+    if (is.null(held)) {
+      message <- paste0(release$store_id, " holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, ",
+                        "or a Hybrid's Dense Component), and this ragged Store Release carries none")
+      error <- list(error = "rho_unavailable", message = message)
+      return(res$set_status(422)$send_json(c(error, list(detail = error)), auto_unbox = TRUE, null = "null"))
+    }
+    ids <- unlist(body$analyses) %||% held$ids
+    ids <- sub(paste0("^", release$store_id, ":"), "", ids)
+    if (!all(ids %in% held$ids)) return(fail(req, res, "analysis_not_found"))
+    at <- match(ids, held$ids)
+    rows <- lapply(seq_along(at), function(i) {
+      list(analysis_id = ids[[i]], n_null = held$n_null[at[[i]], at], rho = held$rho[at[[i]], at],
+           release_id = release$release_id, store_id = release$store_id)
+    })
+    submit_job(req, res, "/api/rho", body, rows, list(analyses = as.list(ids), total = length(rows), truncated = FALSE))
+  })
   app$post("/api/tophits", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()
     if (busy_refusal(req, res, "submit")) return()

@@ -15,7 +15,9 @@
 # rs5000 and rs10070 are one LD block, rs10213 and rs10214 another; the rest are alone. a's
 # MT:5005:T:C (rs10254) and MT:6006:G:T (rs10255) are left out, so top hits the reference lacks
 # exist, as is a's 1:621022:G:A, which has no rsID. rs5000 names two CPRAs (1:660561:T:A and
-# 1:660561:T:C); the reference holds it as 1:660561:T:A. Tests never read this script's numbers:
+# 1:660561:T:C); the reference holds it as 1:660561:T:A. `a1_freq` is A1's frequency: rs10070's
+# ALT is its major allele, so a PLINK 1.9 call without `--keep-allele-order`, which makes the minor
+# allele A1, flips the sign of its r, and the ALT-sign test sees it. Tests never read this script's numbers:
 # they decode the `.bed` themselves (helper-plink.R) and compute r and the clumps in plain R.
 plink <- if (requireNamespace("genetics.binaRies", quietly = TRUE)) {
   genetics.binaRies::get_plink_binary()
@@ -26,8 +28,8 @@ stopifnot(nzchar(plink))
 set.seed(20261123)
 n <- 300
 
-variant <- function(rsid, chr, bp, a1, a2, block, rho, maf) {
-  data.frame(rsid = rsid, chr = chr, bp = bp, a1 = a1, a2 = a2, block = block, rho = rho, maf = maf,
+variant <- function(rsid, chr, bp, a1, a2, block, rho, a1_freq) {
+  data.frame(rsid = rsid, chr = chr, bp = bp, a1 = a1, a2 = a2, block = block, rho = rho, a1_freq = a1_freq,
              stringsAsFactors = FALSE)
 }
 v <- rbind(
@@ -59,7 +61,7 @@ v <- rbind(
   variant("rs10020", 1, 619020, "G", "A", "R", 0.90, 0.34),   # 1:619020:A:G, a and b
   variant("rs10042", 1, 640041, "C", "T", "S", 0.00, 0.47),   # 1:640041:T:C, c
   variant("rs5000", 1, 660561, "A", "T", "R", 0.85, 0.40),    # 1:660561:T:A, a
-  variant("rs10070", 1, 664065, "C", "T", "R", 0.80, 0.14),   # 1:664065:T:C, a
+  variant("rs10070", 1, 664065, "C", "T", "R", 0.80, 0.86),   # 1:664065:T:C, a; ALT the major allele
   variant("rs10110", 1, 701102, "T", "G", "T", 0.00, 0.29),   # 1:701102:G:T, b
   variant("rs10205", 2, 44035, "G", "C", "U", 0.00, 0.25),    # 2:44035:C:G, b at 5e-4
   variant("rs10213", 23, 96827, "T", "C", "V", 0.85, 0.45),   # X:96827:C:T, a
@@ -73,7 +75,7 @@ haplotype <- function(v) {
   if (is.null(latent[[v$block]])) latent[[v$block]] <<- matrix(rnorm(2 * n), ncol = 2)
   f <- latent[[v$block]]
   z <- sqrt(v$rho) * f + sqrt(1 - v$rho) * matrix(rnorm(2 * n), ncol = 2)
-  (z < qnorm(v$maf)) * 1L  # 1 = the A1 allele
+  (z < qnorm(v$a1_freq)) * 1L  # 1 = the A1 allele
 }
 dosage <- sapply(seq_len(nrow(v)), function(i) { h <- haplotype(v[i, ]); h[, 1] + h[, 2] })
 
@@ -87,7 +89,11 @@ g <- sapply(seq_len(nrow(v)), function(i) alleles(i, dosage[, i]))
 write.table(cbind(ped, g), file.path(dir, "ref.ped"), quote = FALSE, row.names = FALSE, col.names = FALSE)
 write.table(data.frame(v$chr, v$rsid, 0, as.integer(v$bp)), file.path(dir, "ref.map"), quote = FALSE, row.names = FALSE, col.names = FALSE)
 out <- normalizePath(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(), value = TRUE))), "ref"), mustWork = FALSE)
-status <- system2(plink, c("--file", shQuote(file.path(dir, "ref")), "--make-bed", "--keep-allele-order",
-                           "--out", shQuote(out)), stdout = FALSE)
+# A1 is set by `--a1-allele`: from a `.ped`, PLINK 1.9 otherwise makes the minor allele A1.
+write.table(v[c("rsid", "a1")], file.path(dir, "a1.txt"), quote = FALSE, row.names = FALSE, col.names = FALSE)
+status <- system2(plink, c("--file", shQuote(file.path(dir, "ref")), "--a1-allele", shQuote(file.path(dir, "a1.txt")),
+                           "2", "1", "--make-bed", "--keep-allele-order", "--out", shQuote(out)), stdout = FALSE)
 stopifnot(status == 0)
 unlink(paste0(out, c(".log", ".nosex")))
+bim <- utils::read.table(paste0(out, ".bim"), colClasses = "character")
+stopifnot(identical(bim$V2, v$rsid[match(bim$V2, v$rsid)]), identical(bim$V5, v$a1[match(bim$V2, v$rsid)]))

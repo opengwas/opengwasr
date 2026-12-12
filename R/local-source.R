@@ -710,7 +710,7 @@ read_release <- function(path, ogquery) {
   }
   # A format ogquery reads but opengwasr doesn't (ADR 0007: 0.4.0 only) is refused before it is
   # opened, by the series its manifest declares.
-  if (!format_series(manifest$format_version) %in% ogquery$info$reads) {
+  if (!local_format_series(ogquery, manifest$format_version) %in% ogquery$info$reads) {
     return(row(manifest, problem = problem$format, reason = format_reason(ogquery$info)))
   }
   release <- tryCatch(local_open_release(ogquery, path), error = identity)
@@ -783,9 +783,13 @@ series_text <- function(series) paste0(series, ".x", collapse = ", ")
 # for ALT (ADR 0007). ogquery may read others; opengwasr refuses them.
 store_formats <- "0.4"
 
-# The series of a format version ("0.4" of "0.4.0"), NA for none.
-format_series <- function(version) {
-  ifelse(is.na(version), NA_character_, sub("^([0-9]+\\.[0-9]+).*$", "\\1", version))
+# The series of a format version ("0.4" of "0.4.0"), as ogquery splits it
+# (`format.split_format_version`, which owns the rule); NA for none, or one it can't parse.
+local_format_series <- function(ogquery, version) {
+  if (length(version) != 1 || is.na(version)) return(NA_character_)
+  split <- tryCatch(ogquery$format$split_format_version(version), error = function(e) NULL)
+  if (is.null(split)) return(NA_character_)
+  paste(unlist(split[[1]]), collapse = ".")
 }
 
 format_reason <- function(info) paste0("opengwasr reads format ", series_text(info$reads))

@@ -598,6 +598,7 @@ test_that("a stale handle is opened again the way og_local() opens it, probe and
   local_mocked_bindings(
     local_is_stale = function(object) identical(object, "old"),
     local_load_manifest = function(ogquery, path) list(store_id = "s", release_id = "r", format_version = "0.4.0"),
+    local_format_series = function(ogquery, version) "0.4",
     local_open_release = function(ogquery, path) "new",
     local_probe_release = function(release) probed <<- c(probed, release)
   )

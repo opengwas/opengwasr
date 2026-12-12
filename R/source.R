@@ -170,6 +170,7 @@ source_required <- function(call) {
 #' @exportS3Method og_ld_matrix default
 #' @exportS3Method og_status default
 #' @exportS3Method og_user default
+#' @exportS3Method og_rho default
 #' @noRd
 source_not_given <- function(src, ...) check_source(src, sys.call(sys.parent()))
 
@@ -189,4 +190,4 @@ check_source <- function(src, call = rlang::caller_env()) {
 og_analyses.default <- og_associations.default <- og_phewas.default <- og_range.default <-
   og_tophits.default <- og_variants_rsid.default <- og_variants_chrpos.default <- og_ld_stores.default <-
   og_ld_proxies.default <- og_ld_reflookup.default <- og_clump.default <- og_ld_matrix.default <-
-  og_status.default <- og_user.default <- source_not_given
+  og_status.default <- og_user.default <- og_rho.default <- source_not_given

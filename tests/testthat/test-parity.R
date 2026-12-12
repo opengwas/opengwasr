@@ -41,6 +41,11 @@
 #    and none is planned: a Ragged Store Release is published with its index, so only a damaged
 #    copy lacks it. Left out: the example releases have theirs; test-local-associations.R covers the
 #    local refusal.
+#  * Chromosome spelling in og_variants_chrpos(). A Local Source spells a chromosome as ogquery's
+#    `identity.normalise_chromosome()` does: `chr` dropped in any case, aliases such as `23` for X.
+#    ogdb-api#221 drops only a lowercase `chr` (query_operations.py `removeprefix("chr")`), so
+#    `CHR1:619020` or `23:99830` names no variant there. Left out: variants-chrpos-prefix asks only
+#    lowercase `chr`, where the two agree; test-local-lookups.R covers the rest on a Local Source.
 #  * og_analyses(). The catalogue's own columns (status, listed, trait_class, ancestry_category,
 #    label_from_source) are NA on a Local Source (#32's ruling): compared only on the shared
 #    columns, and those five asserted NA. A Local Source's further analyses.tsv columns follow

@@ -17,8 +17,10 @@ og_variants_chrpos(src, positions, releases = NULL)
 \item{releases}{Store Releases to use, as in \code{\link[=og_analyses]{og_analyses()}}.}
 
 \item{positions}{GRCh38 positions as \code{"chromosome:position"}, such as \code{"16:53767042"}. A
-lowercase \code{chr} prefix is dropped (\code{"chr16:53767042"}); any other spelling (\code{"CHR16"}, \code{"chr23"})
-names no variant.}
+lowercase \code{chr} prefix is dropped on either Source (\code{"chr16:53767042"}). A Local Source spells
+the chromosome as the Store Reader does, so \code{"CHR16"} is 16 and \code{"23"} is X; the API Source
+doesn't yet, and those spellings name no variant there. On a Local Source, a chromosome the Store Reader refuses
+(\code{"27"}, \code{"NA"}) is refused with class \code{opengwasr_argument}.}
 }
 \value{
 A data frame with \code{alt}, \code{chromosome}, \code{cpra}, \code{position}, \code{ref}, \code{release_id}, \code{rsid} and

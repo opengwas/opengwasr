@@ -62,23 +62,20 @@ local_endpoints <- list(
       rows[rows$rsid %in% wanted, , drop = FALSE]
     })
   },
-  # `chromosome:position` values to the variants there, in each Store Release, as the API: its
-  # endpoint drops a lowercase `chr` prefix (ogdb-api query_operations.py `run_operation`,
-  # `removeprefix("chr")`), and `variants_by_position` keeps a variant only where its own
-  # `chromosome:position` is one asked for, so `CHR1` or `chr23` names none. The prefix rule is the
-  # API's, not ogquery's (an upstream gap: ogquery could own it for both). A value that isn't
-  # `chromosome:position` names none, and a chromosome no CPRA spells is refused
-  # (variants_at_positions()), as the API fails the Job.
+  # `chromosome:position` values to the variants there, in each Store Release. The chromosome is
+  # spelled as ogquery spells it (local_normalise_chromosomes(): `chr` in any case dropped, `23` is
+  # X), and refused, as the API fails the Job, when ogquery can't spell it. A value that isn't
+  # `chromosome:position` names none.
   "api/variants/chrpos" = function(src, body, releases, call) {
-    wanted <- sub("^chr", "", as.character(unlist(body$positions)))
+    wanted <- as.character(unlist(body$positions))
     at <- unique(Filter(function(m) length(m) == 3, regmatches(wanted, regexec("^(.+):([0-9]+)$", wanted))))
     # A position past any chromosome's end holds nothing (and isn't an R integer).
     at <- Filter(function(m) as.numeric(m[[3]]) <= .Machine$integer.max, at)
-    chromosome <- vapply(at, `[[`, "", 2)
+    chromosome <- local_normalise_chromosomes(local_ogquery(call), vapply(at, `[[`, "", 2), call)
     position <- as.integer(vapply(at, `[[`, "", 3))
     local_variant_lookup(src, releases, call, function(facade) {
       rows <- variants_at_positions(facade, chromosome, position, call)
-      rows[paste0(rows$chromosome, ":", rows$position) %in% wanted, , drop = FALSE]
+      rows[paste0(rows$chromosome, ":", rows$position) %in% paste0(chromosome, ":", position), , drop = FALSE]
     })
   },
   # Associations of variants (CPRAs: the engine resolved rsIDs before) in Analyses, as the API
@@ -179,6 +176,22 @@ local_endpoints <- list(
                          total = total, returned = nrow(rows), truncated = total > nrow(rows)))
   }
 )
+
+# Chromosomes as ogquery spells them (`ogquery.identity.normalise_chromosome()`, which owns contig
+# spelling): `chr` dropped in any case, aliases such as `23` for X. One ogquery refuses, a number no
+# chromosome has (`UnsupportedChromosome`) or a missing-value token (`MissingChromosome`), is
+# refused as variants_at_positions() refuses one, named as it was given.
+local_normalise_chromosomes <- function(ogquery, chromosome, call = rlang::caller_env()) {
+  spelled <- unique(chromosome)
+  normal <- lapply(spelled, function(x) {
+    tryCatch(ogquery$identity$normalise_chromosome(x),
+             ogquery.identity.UnsupportedChromosome = function(e) NULL,
+             ogquery.identity.MissingChromosome = function(e) NULL)
+  })
+  bad <- spelled[vapply(normal, is.null, NA)]
+  if (length(bad) > 0) refuse_chromosomes(bad, call)
+  as.character(unlist(normal))[match(chromosome, spelled)]
+}
 
 # A variant lookup over each Store Release in turn: `read(facade)` gives one release's rows, in
 # variant-index order, each stamped with its Store Release by local_release_rows(). The fields are

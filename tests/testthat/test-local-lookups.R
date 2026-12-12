@@ -372,6 +372,17 @@ test_that("og_variants_chrpos() on a Local Source returns the API Source's rows"
   expect_equal(names(z), names(empty_lookup()))
 })
 
+test_that("a Local Source spells chromosomes as ogquery normalises them: `chr` in any case, `23` for X", {
+  skip_if_no_local()
+  # ogquery.identity.normalise_chromosome() gives "1" for "CHR1" and "X" for "23"; the expected rows
+  # are ogquery's `variants_in_range()` at 1:619020 and X:99830 of dense_completed. (The API, at
+  # ogdb-api#221, strips only a lowercase `chr`: test-parity.R's known differences.)
+  x <- og_variants_chrpos(local_source_of(), c("CHR1:619020", "23:99830", "chrX:94825"), releases = "contract")
+  expect_equal(x$cpra, c("1:619020:A:G", "X:94825:T:A", "X:99830:G:T"))
+  expect_identical(x$rsid, c("rs10020", NA, "rs10216"))
+  expect_equal(x$chromosome, c("1", "X", "X"))
+})
+
 test_that("a chromosome ogquery can't normalise is refused, never answered with no rows", {
   skip_if_no_local()
   # "27" is a number no chromosome has (UnsupportedChromosome); "NA" and "." say none (MissingChromosome).
@@ -381,6 +392,9 @@ test_that("a chromosome ogquery can't normalise is refused, never answered with 
   }
   e <- expect_error(og_variants_chrpos(local_source_of(), c("27:5", "NA:5")), class = "opengwasr_argument")
   expect_equal(e$chromosomes, c("27", "NA"))
+  # A spelling ogquery refuses is named as given.
+  e <- expect_error(og_variants_chrpos(local_source_of(), "CHR27:5"), class = "opengwasr_argument")
+  expect_equal(e$chromosomes, "CHR27")
   # "Z" is a contig name ogquery accepts (identity.py normalise_chromosome()), which these Store
   # Releases don't hold: no row, as the API answers.
   expect_equal(nrow(og_variants_chrpos(local_source_of(), "Z:5")), 0)

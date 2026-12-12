@@ -13,8 +13,10 @@
 #' @param src A Source, from [og_api()] or [og_local()].
 #' @param rsids rsIDs, such as `"rs1421085"`.
 #' @param positions GRCh38 positions as `"chromosome:position"`, such as `"16:53767042"`. A
-#'   lowercase `chr` prefix is dropped (`"chr16:53767042"`); any other spelling (`"CHR16"`, `"chr23"`)
-#'   names no variant.
+#'   lowercase `chr` prefix is dropped on either Source (`"chr16:53767042"`). A Local Source spells
+#'   the chromosome as the Store Reader does, so `"CHR16"` is 16 and `"23"` is X; the API Source
+#'   doesn't yet, and those spellings name no variant there. On a Local Source, a chromosome the Store Reader refuses
+#'   (`"27"`, `"NA"`) is refused with class `opengwasr_argument`.
 #' @param releases Store Releases to use, as in [og_analyses()].
 #' @return A data frame with `alt`, `chromosome`, `cpra`, `position`, `ref`, `release_id`, `rsid` and
 #'   `store_id`, the API's fields in the order it sends them, with [og_provenance()] attached.

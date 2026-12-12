@@ -488,15 +488,18 @@ local_facade <- function(src, store_id, call = rlang::caller_env()) {
 variants_at_positions <- function(facade, chromosome, position, call = rlang::caller_env()) {
   found <- lapply(seq_along(chromosome), function(i) local_read_variants_at(facade, chromosome[[i]], position[[i]]))
   bad <- unique(chromosome[vapply(found, is.null, NA)])
-  if (length(bad) > 0) {
-    og_abort(c(paste0(if (length(bad) == 1) "No variant can be on chromosome " else "No variant can be on chromosomes ",
-                      some_ids(bad, 10, quote = "`"), "."),
-               i = "Give positions as `chromosome:position`, such as \"16:53767042\" or \"X:2500\"."),
-             class = "opengwasr_argument", chromosomes = bad, call = call)
-  }
+  if (length(bad) > 0) refuse_chromosomes(bad, call)
   rows <- do.call(rbind, c(list(lookup_fields()), found))
   rows <- rows[!duplicated(rows$variant_index), , drop = FALSE]
   rows[order(rows$variant_index), , drop = FALSE]
+}
+
+# Chromosomes no variant can be on, refused (class `opengwasr_argument`, `chromosomes`).
+refuse_chromosomes <- function(bad, call = rlang::caller_env()) {
+  og_abort(c(paste0(if (length(bad) == 1) "No variant can be on chromosome " else "No variant can be on chromosomes ",
+                    some_ids(bad, 10, quote = "`"), "."),
+             i = "Give positions as `chromosome:position`, such as \"16:53767042\" or \"X:2500\"."),
+           class = "opengwasr_argument", chromosomes = bad, call = call)
 }
 
 # What a Local Source refuses ---------------------------------------------------------------------

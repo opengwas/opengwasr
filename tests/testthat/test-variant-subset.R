@@ -34,6 +34,11 @@ test_that("a Reference-Completed Dense release's subset holds its Imputed Associ
   expect_equal(imputed$cpra, c("1:630281:T:C", "1:636287:C:G"))
   expect_equal(imputed$z, c(-0.341796875, -0.982421875))
   expect_equal(imputed$beta, c(-0.01362811162834987, -0.042774287016072776))
+  # #57: ogquery's r2_pred and effective_n (`resolve`, as they are), NA on every observed row.
+  expect_identical(imputed$r2_pred, c(0.7007874015748031, 0.6692913385826772))
+  expect_identical(imputed$effective_n, c(7007.8740157480315, 6692.913385826771))
+  expect_true(all(is.na(x$r2_pred[x$association_status == "observed"])))
+  expect_true(all(is.na(x$effective_n[x$association_status == "observed"])))
   seen <- og_variant_subset(local_source_of(), "contract:b", subset = "contract", observed_only = TRUE)
   expect_equal(nrow(seen), 74L)
   expect_equal(unique(seen$association_status), "observed")

@@ -3,9 +3,10 @@
 #' `og_ld_matrix()` returns the signed LD correlation r between every pair of `variants`, read from
 #' an LD Store. See `vignette("ld")`.
 #'
-#' The matrix is named by CPRA, on both dimensions, and r is for the ALT allele of each: a positive
-#' r means the ALT alleles of the two variants go together, as `beta`, `z` and `eaf` are for ALT on
-#' every Association (ADR 0007). `variants` are CPRAs or rsIDs (an rsID stands for every CPRA it names), or a data frame of
+#' From an LD Store, the matrix is named by CPRA, on both dimensions, and r is for the ALT allele
+#' of each: a positive r means the ALT alleles of the two variants go together, as `beta`, `z` and
+#' `eaf` are for ALT on every Association (ADR 0007). From a PLINK Reference, r is for each
+#' variant's `.bim` A1 allele instead, which is ALT only where the reference puts it first (below). `variants` are CPRAs or rsIDs (an rsID stands for every CPRA it names), or a data frame of
 #' Associations, whose `cpra` column names the variants and whose Analyses' Assigned Ancestry chooses
 #' the LD Store when the Source has no LD resource. A variant the LD Store doesn't hold is left out of the matrix,
 #' with a warning of class `opengwasr_ld_absent_variants` (`count`, `ids`); they are in
@@ -33,7 +34,9 @@
 #' `opengwasr_gwas_store_required`, with the CPRAs in `cpras`, and the ways round in `forms`: see
 #' [og_local()]). A Local Source with no LD resource is refused (`opengwasr_ld_resource_required`).
 #' The matrix holds every pair, in the order of `variants`, and is named
-#' `<rsid>_<allele>_<allele>` with the reference's alleles: the sign of r refers to the first one.
+#' `<rsid>_<allele>_<allele>` with the reference's alleles, A1 first: the sign of r refers to A1,
+#' the first one, which is not necessarily ALT. Check it against the CPRA's ALT before reading r
+#' with an Association's `beta`.
 #' `fill_below_t_far` doesn't apply. Provenance's `ld` is the reference's path.
 #'
 #' A request the LD Store can't answer is refused by the API (`opengwasr_ld_refusal`, with `reason`,

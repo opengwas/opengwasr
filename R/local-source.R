@@ -1255,9 +1255,55 @@ local_variant_frame <- function(found) {
 }
 
 # The variants rsIDs or CPRAs name in a Store Release (`variants()`): every variant a multiallelic
-# rsID names; an identifier the release lacks has none.
+# rsID names; an identifier the release lacks has none. Returns `list(rows, record)`: the rows, and
+# `record`, what ogquery said of the identifiers (`misses`, `aliases`; R/misses.R). `variants()`
+# says it by issuing a typed Python warning for each (`VariantMissWarning.miss`,
+# `RsidAliasWarning.alias`). Exactly those two categories are let through and recorded (`showwarning`
+# is replaced inside the call, and only for them); every other warning goes by Python's own filters and
+# handling, as it would without opengwasr, even when `variants()` then raises.
 local_read_variants <- function(facade, identifiers) {
-  local_variant_frame(facade$variants(as.list(identifiers)))
+  warnings <- reticulate::import("warnings", convert = FALSE)
+  cpra_query <- reticulate::import("ogquery.cpra_query", convert = FALSE)
+  is_a <- reticulate::import_builtins()$isinstance
+  kinds <- list(cpra_query$VariantMissWarning, cpra_query$RsidAliasWarning)
+  caught <- list()
+  rows <- NULL
+  # ogquery logs each of the two as well as warning; opengwasr reports them itself, so those log
+  # records are dropped too (any other record of that logger is kept).
+  logger <- reticulate::import("logging", convert = FALSE)$getLogger("ogquery.facade")
+  ours <- function(record) {
+    args <- record$args
+    !(length(args) > 0 && any(vapply(kinds, function(k) is_a(args[[1]], k), NA)))
+  }
+  hide <- reticulate::py_func(function(record) ours(record))
+  logger$addFilter(hide)
+  on.exit(logger$removeFilter(hide), add = TRUE)
+  with(warnings$catch_warnings(), {
+    for (kind in kinds) warnings$filterwarnings("always", category = kind)
+    shown <- reticulate::py_get_attr(warnings, "showwarning")
+    reticulate::py_set_attr(warnings, "showwarning", reticulate::py_func(
+      function(message, category, filename, lineno, file = NULL, line = NULL) {
+        if (any(vapply(kinds, function(k) is_a(message, k), NA))) {
+          caught[[length(caught) + 1L]] <<- message
+        } else {
+          shown(message, category, filename, lineno, file, line)
+        }
+        NULL
+      }))
+    rows <- facade$variants(as.list(identifiers))
+  })
+  miss <- vapply(caught, function(w) is_a(w, cpra_query$VariantMissWarning), NA)
+  text <- function(x) reticulate::py_to_r(x)
+  list(rows = local_variant_frame(rows),
+       record = list(
+         misses = lapply(caught[miss], function(w) {
+           m <- w$miss
+           list(identifier = text(m$identifier), reason = text(m$reason), release_id = text(m$release_id))
+         }),
+         aliases = lapply(caught[!miss], function(w) {
+           a <- w$alias
+           list(identifier = text(a$identifier), rsid = text(a$rsid), release_id = text(a$release_id))
+         })))
 }
 
 # The variants at one `chromosome:position` (`variants_in_range()`), in variant-index order; or NULL
@@ -1302,9 +1348,27 @@ local_read_associations <- function(facade, read, args, call = rlang::caller_env
                class = api_error_class("unsupported_threshold", 400L), api_error = "unsupported_threshold",
                indexed_thresholds = as.list(sort(stored)), call = call)
     },
+    # ogquery#70: only NotNormalCpra carries the identifier it refused (and `trimmed`). A
+    # MalformedIdentity, an UnsupportedChromosome (its `chromosome` only) and a MissingSampleSize
+    # name neither the identifier nor the Analyses in a field, and opengwasr never reads them out of
+    # the message: each is passed on with its class and ogquery's message.
+    ogquery.cpra_query.NotNormalCpra = function(e) {
+      og_abort(conditionMessage(e), class = c("opengwasr_cpra_not_normal", "opengwasr_identity"),
+               identifier = as.character(e$identifier), trimmed = as.character(e$trimmed), call = call)
+    },
+    ogquery.identity.UnsupportedChromosome = function(e) {
+      og_abort(conditionMessage(e), class = c("opengwasr_identity_malformed", "opengwasr_identity"),
+               chromosome = as.character(e$chromosome), call = call)
+    },
+    ogquery.identity.MalformedIdentity = function(e) {
+      og_abort(conditionMessage(e), class = c("opengwasr_identity_malformed", "opengwasr_identity"), call = call)
+    },
     ogquery.identity.VariantNormalisationError = function(e) {
       og_abort(conditionMessage(e), class = api_error_class("invalid_query", 400L),
                api_error = "invalid_query", call = call)
+    },
+    ogquery.associations.record.MissingSampleSize = function(e) {
+      og_abort(conditionMessage(e), class = "opengwasr_sample_size_missing", call = call)
     }
   )
 }

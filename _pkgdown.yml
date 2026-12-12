@@ -16,6 +16,7 @@ reference:
   - og_variants_chrpos
   - og_rho
   - og_provenance
+  - og_misses
 - title: Large queries and Jobs
   desc: Run many queries at once, or collect them yourself.
   contents:

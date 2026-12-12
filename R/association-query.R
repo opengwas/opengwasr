@@ -62,7 +62,14 @@ association_query <- function(src, path, analyses, observed_only, original_units
       if (any(vapply(jobs, function(j) j$truncated, NA))) {
         og_warn(truncated(info$id), class = "opengwasr_truncated", n_analyses = nrow(info), call = method)
       }
-      if (!is.null(kinds) && length(resolved$unresolved) > 0) warn_unresolved(resolved$unresolved, method)
+      # What the Store Reader said of the identifiers (a Local Source's; the API reports none until
+      # ogdb-api#251): the rsIDs it holds none of are Variant Misses there, not "unresolved".
+      none <- list(given = character())
+      found <- join_diagnostics(kinds %||% none,
+                                resolved$diagnostics %||% list(misses = empty_misses(), aliases = empty_aliases()),
+                                collect_diagnostics(results, kinds %||% none))
+      unresolved <- setdiff(resolved$unresolved, tolower(found$misses$identifier))
+      if (!is.null(kinds) && length(unresolved) > 0) warn_unresolved(unresolved, method)
       shaped <- shape_associations(rows, info, original_units, method)
       # One Job's rows are in the API's order (a Local Source's too); the rows of several are merged
       # into that order (merge_jobs()), so the answer never depends on how the query was split.
@@ -78,6 +85,8 @@ association_query <- function(src, path, analyses, observed_only, original_units
         provenance <- c(provenance, done$provenance)
       }
       # The rsID lookup's Jobs are in provenance too.
+      # What the Store Reader said of the identifiers: reported once, and kept beside provenance.
+      shaped <- attach_misses(shaped, report_diagnostics(found, method))
       list(value = shaped, jobs = c(lookup_jobs(resolved$jobs), jobs), provenance = provenance)
     })
   })

@@ -25,7 +25,7 @@ You never handle the API's Jobs, polling, paging or variant encodings yourself. 
 >
 > #62's `rho-matrix` calls the API, so it stays off until #66 records it; the same `og_rho()` runs on a Local Source in `local-source.Rmd` (`local-rho`, on).
 >
-> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks need ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 sets the pin, `>=0.16,<0.17`. On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) also need ogdb-api#251, and they evaluate only once it reports them.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks need ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 sets the pin, `>=0.16,<0.17`. On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) also need ogdb-api#251, and they evaluate only once it reports them; its identity error codes (`identity-errors`) are part of that work. #56 built the Local half, shown in `local-misses` of [Querying downloaded Store Releases](local-source.html#local-misses), and left these four chunks off: until ogdb-api#251 the API Source's `og_misses()` is an empty data frame, and its identity errors are the API's own.
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18), re-record through it, so the vignettes show the access users will have.
 
@@ -333,7 +333,7 @@ assoc <- og_associations(src, c("16:53767042:C:T", "rs1421085", "rs999999999", "
 ```text
 # illustrative
 Warning message:
-In `og_associations()`: 3 identifiers named no variant: 1 `swapped_alleles`, 1 `cpra_absent`, 1 `rsid_absent`.
+In `og_associations()`: 3 Variant Misses: 1 `swapped_alleles`, 1 `cpra_absent`, 1 `rsid_absent`.
 ℹ `og_misses()` lists them.
 ```
 

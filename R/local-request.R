@@ -20,7 +20,7 @@ local_request <- function(src, path, body, call = rlang::caller_env()) {
   answer <- endpoint(src, body, releases, call)
   rows <- answer$rows
   rownames(rows) <- NULL
-  list(rows = rows, job = list(
+  list(rows = rows, diagnostics = answer$diagnostics, job = list(
     # A Local Source runs no Job, so has no Job id: provenance records none (attach_provenance()).
     job_id = NA_character_,
     existing = FALSE,
@@ -57,10 +57,17 @@ local_endpoints <- list(
   # query_operations.py `variants_by_rsid`), an rsID is matched whole, never as a CPRA.
   "api/variants/rsid" = function(src, body, releases, call) {
     wanted <- as.character(unlist(body$rsids))
-    local_variant_lookup(src, releases, call, function(facade) {
-      rows <- local_read_variants(facade, wanted)
-      rows[rows$rsid %in% wanted, , drop = FALSE]
+    diagnostics <- local_diagnostics_keeper()
+    answer <- local_variant_lookup(src, releases, call, function(facade, release) {
+      read <- local_read_variants(facade, wanted)
+      diagnostics$keep(read$record, release$store_id)
+      # A merged rsID is answered by the variants of its current rsID (an alias, R/misses.R): its rows
+      # are kept, with that rsID, and the alias says which identifier they answer.
+      answers <- vapply(read$record$aliases, function(a) a$rsid, "")
+      read$rows[read$rows$rsid %in% c(wanted, answers), , drop = FALSE]
     })
+    answer$diagnostics <- diagnostics$all()
+    answer
   },
   # `chromosome:position` values to the variants there, in each Store Release. The chromosome is
   # spelled as ogquery spells it (local_normalise_chromosomes(): `chr` in any case dropped, `23` is
@@ -73,7 +80,7 @@ local_endpoints <- list(
     at <- Filter(function(m) as.numeric(m[[3]]) <= .Machine$integer.max, at)
     chromosome <- local_normalise_chromosomes(local_ogquery(call), vapply(at, `[[`, "", 2), call)
     position <- as.integer(vapply(at, `[[`, "", 3))
-    local_variant_lookup(src, releases, call, function(facade) {
+    local_variant_lookup(src, releases, call, function(facade, release) {
       rows <- variants_at_positions(facade, chromosome, position, call)
       rows[paste0(rows$chromosome, ":", rows$position) %in% paste0(chromosome, ":", position), , drop = FALSE]
     })
@@ -85,14 +92,17 @@ local_endpoints <- list(
     local_require_associations(src, releases, call)
     ogquery <- local_ogquery(call)
     variants <- as.list(as.character(unlist(body$variants)))
+    diagnostics <- local_diagnostics_keeper()
     rows <- local_release_rows(src, releases, call, function(facade, release) {
       here <- analyses_held_here(facade, body$analyses, release$store_id)
       if (NROW(here) == 0) return(NULL)
       record <- local_read_associations(facade, "lookup", list(variants, as.list(here$analysis_id),
-                                                               observed_only = body$observed_only), call)
+                                                               observed_only = body$observed_only), call,
+                                       store_id = release$store_id)
+      diagnostics$keep(record, release$store_id)
       local_resolve_rows(ogquery, facade, record)
     })
-    list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)))
+    list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)), diagnostics = diagnostics$all())
   },
   # One Analysis's Associations at an Indexed Variant Subset (local_subset_rows(), R/variant-subset.R).
   "api/associations/analysis" = function(src, body, releases, call) local_subset_rows(src, body, releases, call),
@@ -110,7 +120,8 @@ local_endpoints <- list(
       here <- analyses_held_here(facade, body$analyses, release$store_id)
       if (!is.null(here) && nrow(here) == 0) return(NULL)
       record <- local_read_associations(facade, "range_phewas", list(
-        body$chromosome, as.integer(body$start), as.integer(body$end), observed_only = body$observed_only), call)
+        body$chromosome, as.integer(body$start), as.integer(body$end), observed_only = body$observed_only), call,
+        store_id = release$store_id)
       analysis <- local_record_analyses(ogquery, record)
       keep <- seq_along(analysis) - 1L
       if (!is.null(here)) keep <- keep[analysis %in% here$analysis_index]
@@ -177,9 +188,11 @@ local_endpoints <- list(
     local_require_associations(src, releases, call, phewas = TRUE)
     ogquery <- local_ogquery(call)
     total <- 0
+    diagnostics <- local_diagnostics_keeper()
     rows <- local_release_rows(src, releases, call, function(facade, release) {
       record <- local_read_associations(facade, "phewas", list(body$variant, threshold = threshold,
-                                                               observed_only = body$observed_only), call)
+                                                               observed_only = body$observed_only), call, store_id = release$store_id)
+      diagnostics$keep(record, release$store_id)
       analysis <- local_record_analyses(ogquery, record)
       keep <- seq_along(analysis) - 1L
       here <- analyses_held_here(facade, body$analyses, release$store_id)
@@ -189,7 +202,7 @@ local_endpoints <- list(
     })
     rows <- utils::head(local_source_order(ogquery, rows), limit)
     rownames(rows) <- NULL
-    list(rows = rows, total = total, truncated = total > nrow(rows),
+    list(rows = rows, total = total, truncated = total > nrow(rows), diagnostics = diagnostics$all(),
          metadata = list(variant = body$variant, threshold = threshold, observed_only = body$observed_only,
                          total = total, returned = nrow(rows), truncated = total > nrow(rows)))
   }
@@ -212,10 +225,10 @@ local_normalise_chromosomes <- function(ogquery, chromosome, call = rlang::calle
 }
 
 # A variant lookup over each Store Release in turn: `read(facade)` gives one release's rows, in
-# variant-index order, each stamped with its Store Release by local_release_rows(). The fields are
+# variant-index order (`read(facade, release)`), each stamped with its Store Release by local_release_rows(). The fields are
 # the API's, in the order it sends them (name order).
 local_variant_lookup <- function(src, releases, call, read) {
-  rows <- local_release_rows(src, releases, call, function(facade, release) read(facade), empty = lookup_fields())
+  rows <- local_release_rows(src, releases, call, read, empty = lookup_fields())
   list(rows = rows[names(empty_lookup())])
 }
 

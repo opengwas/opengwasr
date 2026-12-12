@@ -11,7 +11,7 @@ A **Local Source** answers your queries from **Store Releases** you have downloa
 
 This vignette follows one journey: set up Python, open your Store Releases, run your script against them, clump what you fetched, and give the Source LD of its own.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on (as `eval = local_ready`, or `eval = plink_ready` for the PLINK chunks); until then its output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. #55's, #57's and #63's chunks are on, with real output, except those named below that stay off. The setup chunks always run (`setup`, `library`). The examples read opengwasdb's 0.4.0 contract bundle: its six Store Releases, of one GWAS Store, `contract`, with Analyses `a`, `b` and `c`, which #55 bundles with the package; and its Byte Genome, LD Store and Genotype Store, which the tickets that read them bundle.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on (as `eval = local_ready`, or `eval = plink_ready` for the PLINK chunks); until then its output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. #55's, #56's, #57's and #63's chunks are on, with real output, except those named below that stay off. The setup chunks always run (`setup`, `library`). The examples read opengwasdb's 0.4.0 contract bundle: its six Store Releases, of one GWAS Store, `contract`, with Analyses `a`, `b` and `c`, which #55 bundles with the package; and its Byte Genome, LD Store and Genotype Store, which the tickets that read them bundle.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -26,7 +26,7 @@ This vignette follows one journey: set up Python, open your Store Releases, run 
 > | #63, `og_variant_subset()` | `local-variant-subset`, `local-subset-parity` |
 > | Setup, always evaluated | `setup`, `library` |
 >
-> #56's `local-misses` needs ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 set the pin, `>=0.16,<0.17`.
+> #56's `local-misses` needs ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 set the pin, `>=0.16,<0.17`. It is on, with real output. #56's API chunks (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and `swapped-miss`) stay off until #66 records them against a Data API that reports Variant Misses (ogdb-api#251).
 >
 > The PLINK chunks read the bundled PLINK Reference, `inst/plink/ref`, matched by rsID. #55 regenerated it (`inst/plink/make-reference.R`) with the top-hit rsIDs of the contract Store Releases, such as `rs10020`, `rs10070` and `rs10213`, each with ALT as its first allele.
 >
@@ -208,29 +208,13 @@ og_associations(local, c("rs5000", "1:690591:CATG:C"), c("contract:a", "contract
 
 ### Variant Misses {#local-misses}
 
-Variant Misses come from the Store Reader, so a Local Source gives the same ones as the API Source ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `1:799999:C:T` is at a position where it holds no variant, `1:619020:A:T` is at a position where it holds other alleles (`1:619020:A:G`), `rs30002` is an rsID it doesn't hold, and `rs90001` has been merged into `rs10030`:
+Variant Misses come from the Store Reader. A Local Source reports them now, and the API Source will give the same ones once ogdb-api#251 lands ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `1:799999:C:T` is at a position where it holds no variant, `1:619020:A:T` is at a position where it holds other alleles (`1:619020:A:G`), `rs30002` is an rsID it doesn't hold, and `rs90001` has been merged into `rs10030`:
 
-```{r local-misses, eval = FALSE}
+```{r local-misses, eval = local_ready}
 asked <- c("1:619020:G:A", "1:700000:A:AT", "1:799999:C:T", "1:619020:A:T", "rs30002", "rs90001")
 found <- og_associations(local, asked, "contract:a")
 found[, c("cpra", "rsid")]
 og_misses(found)
-```
-
-```text
-# illustrative
-rs90001 was merged into rs10030, and is answered by it.
-Warning message:
-In `og_associations()`: 5 identifiers named no variant: 1 `swapped_alleles`, 1 `indel_absent`, 1 `position_absent`, 1 `cpra_absent`, 1 `rsid_absent`.
-ℹ `og_misses()` lists them.
-          cpra    rsid
-1 1:629030:G:T rs10030
-     identifier          reason store_id      release_id
-1  1:619020:G:A swapped_alleles contract dense_completed
-2 1:700000:A:AT    indel_absent contract dense_completed
-3  1:799999:C:T position_absent contract dense_completed
-4  1:619020:A:T     cpra_absent contract dense_completed
-5       rs30002     rsid_absent contract dense_completed
 ```
 
 `1:619020:G:A` is not answered as `1:619020:A:G`: its effect would be for the other allele.

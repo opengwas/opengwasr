@@ -23,7 +23,7 @@ You never handle the API's Jobs, polling, paging or variant encodings yourself. 
 > | #62, `og_rho()` | `rho-matrix` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
-> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks also wait on ogquery#65, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`). On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) also need ogdb-api#251, and they evaluate only once it reports them.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks need ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 sets the pin, `>=0.16,<0.17`. On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) also need ogdb-api#251, and they evaluate only once it reports them.
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18), re-record through it, so the vignettes show the access users will have.
 

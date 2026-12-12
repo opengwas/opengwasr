@@ -23,7 +23,7 @@ Neither is a query on a Source: they work on your table, and the rows of a Store
 > | #70, `og_byte_genome()` | `byte-genome` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
-> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: `byte-genome` (#70) reads the table `cpra-offline` (#64) makes. It builds a Byte Genome from `inst/genome/mini.fa`, which #70 bundles: the example Byte Genome's sequence as a FASTA, so the chunk evaluates. `cpra-join` (#64) reads the example Store Release through #55's reader (#55 blocks #64), and its Variant Miss warning appears once #56 and ogquery#65 are in.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: `byte-genome` (#70) reads the table `cpra-offline` (#64) makes. It builds a Byte Genome from `inst/genome/mini.fa`, which #70 bundles: the example Byte Genome's sequence as a FASTA, so the chunk evaluates. `cpra-join` (#64) reads the example Store Release through #55's reader (#55 blocks #64), and its Variant Miss warning appears once #56 is in, on ogquery 0.16.
 
 ```{r recordings, include = FALSE}
 source("recordings.R")

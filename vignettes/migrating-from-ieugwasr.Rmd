@@ -13,7 +13,7 @@ opengwasr replaces ieugwasr as the way R reaches OpenGWAS data. ieugwasr talks t
 
 opengwasr is not a drop-in replacement for ieugwasr. Its functions are named after the new API's own terms (Analysis, Association, GWAS Store, LD resource), and they behave differently where the new data differ. Familiar names that quietly behaved differently would be worse.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on. Only the setup chunks run. The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. #56's `swapped-miss` also waits on ogquery#65, which gives every CPRA that names no row a reason. Output blocks are hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return them. ieugwasr code is shown for comparison only, and isn't run.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below turns it on. Only the setup chunks run. The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. #56's `swapped-miss` needs ogquery 0.16, which gives every CPRA that names no row a reason; #55 sets the pin, `>=0.16,<0.17`. Output blocks are hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return them. ieugwasr code is shown for comparison only, and isn't run.
 >
 > | Ticket | Chunks |
 > |---|---|

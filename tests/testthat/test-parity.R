@@ -33,7 +33,8 @@
 #    through the fake.
 #  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
 #    the generator's commit) refuses it, as for any release; ogquery 0.16, which the Local Source
-#    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery.
+#    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
+#    resolves it (the owner's comment of 12 December 2026 there asks the API to follow ogquery).
 #  * Missing Top-Hit Index. The API answers a release without one with an untyped 501
 #    (`opengwasr_api_error`); a Local Source refuses with `opengwasr_local_unsupported`. No issue
 #    resolves it, and none is planned: the API's 501 "Not yet implemented" is its one answer for a

@@ -300,8 +300,9 @@ canonical_ids <- function(analyses) {
   if (nrow(analyses) == 0) character() else paste0(analyses$store_id, ":", analyses$analysis_id)
 }
 
-# Stack data frames, filling a column one of them lacks with NA.
+# Stack data frames (NULL and none: NULL), filling a column one of them lacks with NA.
 bind_frames <- function(frames) {
+  frames <- Filter(Negate(is.null), frames)
   columns <- unique(unlist(lapply(frames, names)))
   frames <- lapply(frames, function(f) {
     for (name in setdiff(columns, names(f))) f[[name]] <- rep(NA, nrow(f))

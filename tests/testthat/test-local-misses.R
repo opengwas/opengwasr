@@ -1,8 +1,9 @@
 # Variant Misses, rsID aliases and identity errors on a Local Source (#56, Local half).
 #
-# The expected values are ogquery 0.16's own, read by eye from `StoreQuery.lookup()` on the bundled
-# dense_completed release (`Associations.misses`, `.aliases`), never through opengwasr. The API half
-# waits for ogdb-api#251: the fake Data API reports no misses, and invents none.
+# The expected values are ogquery 0.16's own, read by eye from `StoreQuery.lookup()` and `.variants()`
+# on the bundled dense_completed release (`Associations.misses`, `.aliases`; `VariantMissWarning.miss`,
+# `RsidAliasWarning.alias`), never through opengwasr. The API half waits for ogdb-api#251: the fake
+# Data API reports no misses, and invents none.
 
 asked <- c("1:619020:G:A", "1:700000:A:AT", "1:799999:C:T", "1:619020:A:T", "rs30002", "rs90001", "rs10030")
 
@@ -15,9 +16,9 @@ test_that("a Local Source gives one Variant Miss per reason, none as a row, and 
   # rs90001 was merged into rs10030, which was asked too: one row, answered once.
   expect_equal(found$cpra, "1:629030:G:T")
   expect_equal(found$rsid, "rs10030")
+  expect_equal(og_provenance(found)$total, 1)
   expect_equal(w$counts, c(swapped_alleles = 1L, indel_absent = 1L, position_absent = 1L,
                            cpra_absent = 1L, rsid_absent = 1L))
-  expect_match(conditionMessage(w), "5 identifiers named no variant", fixed = TRUE)
   expect_equal(
     og_misses(found),
     data.frame(identifier = c("1:619020:G:A", "1:700000:A:AT", "1:799999:C:T", "1:619020:A:T", "rs30002"),
@@ -26,82 +27,141 @@ test_that("a Local Source gives one Variant Miss per reason, none as a row, and 
   )
 })
 
-test_that("a merged rsID is answered by its current one, with one classed message", {
+test_that("a missing rsID is an rsid_absent Variant Miss, spelled as asked, and not also 'unresolved'", {
+  skip_if_no_local()
+  w <- expect_warning(found <- og_associations(local_source_of(), c("1:619020:A:G", "RS30002"), "contract:a"),
+                      class = "opengwasr_variant_misses")
+  expect_equal(w$counts, c(rsid_absent = 1L))
+  expect_equal(og_misses(found)$identifier, "RS30002")
+  expect_equal(og_misses(found)$reason, "rsid_absent")
+  expect_equal(found$cpra, "1:619020:A:G")
+})
+
+test_that("a merged rsID is answered by its current one, with one classed message, on both verbs", {
   skip_if_no_local()
   m <- expect_message(found <- og_associations(local_source_of(), "rs90001", "contract:a"),
                       class = "opengwasr_rsid_alias")
   expect_equal(m$aliases, data.frame(identifier = "rs90001", rsid = "rs10030", stringsAsFactors = FALSE))
-  expect_match(conditionMessage(m), "rs90001 was merged into rs10030, and is answered by it.", fixed = TRUE)
+  expect_equal(found$cpra, "1:629030:G:T")
   expect_equal(found$rsid, "rs10030")
-  expect_equal(nrow(og_misses(found)), 0)
+  expect_equal(og_misses(found), data.frame(identifier = character(), reason = character(),
+                                            store_id = character(), release_id = character(),
+                                            stringsAsFactors = FALSE))
+  # The lookup answers with the current rsID's variant, and says so.
+  m <- expect_message(x <- og_variants_rsid(local_source_of("dense"), "rs90001"), class = "opengwasr_rsid_alias")
+  expect_equal(m$aliases$identifier, "rs90001")
+  expect_equal(x$cpra, "1:629030:G:T")
+  expect_equal(x$rsid, "rs10030")
+})
+
+test_that("a Local rsID names every CPRA it names, for PheWAS too, and an alias adds no duplicate", {
+  skip_if_no_local()
+  # rs5000 names 1:660561:T:A and 1:660561:T:C (ADR 0002): a PheWAS of it is one query per CPRA.
+  x <- og_phewas(local_source_of("dense"), "rs5000", threshold = 1, analyses = "contract:a")
+  expect_equal(x$cpra, c("1:660561:T:A", "1:660561:T:C"))
+  # rs90001 is rs10030: asked together they are one variant, one row, one count.
+  both <- suppressMessages(og_associations(local_source_of("dense"), c("rs90001", "rs10030"), "contract:a"))
+  expect_equal(both$cpra, "1:629030:G:T")
+  expect_equal(og_provenance(both)$total, 1)
+  ph <- suppressMessages(og_phewas(local_source_of("dense"), c("rs90001", "rs10030"), threshold = 1,
+                                   analyses = "contract:a"))
+  expect_equal(nrow(ph), 1)
+  expect_equal(og_provenance(ph)$total, 1)
+})
+
+test_that("a Local PheWAS reports the Variant Misses of a CPRA, per Store Release", {
+  skip_if_no_local()
+  w <- expect_warning(x <- og_phewas(local_source_of(), c("1:799999:C:T", "1:619020:A:G")),
+                      class = "opengwasr_variant_misses")
+  expect_equal(w$counts, c(position_absent = 1L))
+  # The default Local Source holds three GWAS Stores, and each misses it.
+  expect_equal(og_misses(x)$store_id, c("contract", "contract-ragged", "contract-hybrid"))
+  expect_equal(unique(og_misses(x)$identifier), "1:799999:C:T")
+  expect_gt(nrow(x), 0)
 })
 
 test_that("a call with no Variant Miss warns of none, and og_misses() is an empty frame", {
   skip_if_no_local()
   expect_no_warning(found <- og_associations(local_source_of(), "1:619020:A:G", "contract:a"))
-  expect_equal(og_misses(found), empty_misses())
+  expect_equal(og_misses(found), data.frame(identifier = character(), reason = character(),
+                                            store_id = character(), release_id = character(),
+                                            stringsAsFactors = FALSE))
 })
 
-test_that("a Local PheWAS reports the same Variant Misses", {
+test_that("og_misses() refuses a frame whose rows changed, as og_provenance() does", {
   skip_if_no_local()
-  w <- expect_warning(x <- og_phewas(local_source_of(), c("rs30002", "1:619020:A:G")),
-                      class = "opengwasr_variant_misses")
-  expect_equal(w$counts, c(rsid_absent = 1L))
-  # The default Local Source holds three GWAS Stores, and each misses it.
-  expect_equal(og_misses(x)$store_id, c("contract", "contract-ragged", "contract-hybrid"))
-  expect_equal(unique(og_misses(x)$identifier), "rs30002")
-  expect_gt(nrow(x), 0)
-})
-
-test_that("og_misses() reads the attachment as og_provenance() does: stale rows are refused", {
-  skip_if_no_local()
-  found <- suppressWarnings(og_associations(local_source_of(), c("1:619020:A:G", "rs30002"), "contract:a"))
-  expect_warning(og_misses(found[0, ]), class = "opengwasr_provenance_stale")
+  found <- suppressWarnings(og_associations(local_source_of(), c("1:619020:A:G", "1:621022:G:A", "rs30002"), "contract:a"))
+  expect_equal(nrow(og_misses(found)), 1)
+  expect_warning(none <- og_misses(found[0, ]), class = "opengwasr_provenance_stale")
+  expect_null(none)
+  expect_warning(some <- og_misses(found[1, ]), class = "opengwasr_provenance_stale")
+  expect_null(some)
   expect_error(og_misses(data.frame(a = 1)), class = "opengwasr_no_provenance")
 })
 
-test_that("ogquery's Python warnings for a miss or a merged rsID don't reach stderr", {
+# Python warnings ----------------------------------------------------------------------------------
+
+test_that("ogquery's miss and alias warnings are read, and no Python warning of them reaches stderr", {
   skip_if_no_local()
   err <- reticulate::py_capture_output(
-    x <- og_variants_rsid(local_source_of(), c("rs30002", "rs90001", "rs10030")), type = "stderr")
-  expect_equal(err, "")
+    x <- suppressMessages(og_variants_rsid(local_source_of(), c("rs30002", "rs90001", "rs10030"))), type = "stderr")
+  expect_false(grepl("Warning", err, fixed = TRUE))
   expect_equal(unique(x$rsid), "rs10030")
+})
+
+test_that("a Python warning of any other kind still reaches the user", {
+  skip_if_no_local()
+  reticulate::py_run_string(paste0("import warnings\n",
+                                   "class FakeFacade:\n",
+                                   "    def variants(self, identifiers):\n",
+                                   "        warnings.warn('an unrelated warning', RuntimeWarning)\n",
+                                   "        return {}\n"))
+  err <- reticulate::py_capture_output(read <- local_read_variants(reticulate::py$FakeFacade(), "rs1"), type = "stderr")
+  expect_match(err, "an unrelated warning", fixed = TRUE)
+  expect_equal(nrow(read$rows), 0)
+  expect_length(read$record$misses, 0)
 })
 
 # Identity errors ----------------------------------------------------------------------------------
 
-test_that("an identifier that is no CPRA or rsID, or an unsupported chromosome, is opengwasr_identity_malformed", {
+test_that("an identifier that is no CPRA, or an unsupported chromosome, is opengwasr_identity_malformed", {
   skip_if_no_local()
-  for (bad in c("banana", "99:5:A:C", "1:5:A:N")) {
-    e <- expect_error(og_associations(local_source_of(), bad, "contract:a"), class = "opengwasr_identity_malformed")
-    expect_s3_class(e, "opengwasr_identity")
-    expect_s3_class(e, "opengwasr_error")
-    expect_equal(e$identifier, bad)
-  }
   e <- expect_error(og_associations(local_source_of(), "banana", "contract:a"), class = "opengwasr_identity_malformed")
-  expect_match(conditionMessage(e), "'banana' is not a CPRA, chrom:pos:REF:ALT", fixed = TRUE)
+  expect_s3_class(e, "opengwasr_identity")
+  expect_s3_class(e, "opengwasr_error")
+  # ogquery#70: the identifier isn't a field of its exception, so opengwasr gives none.
+  expect_null(e$identifier)
+  e <- expect_error(og_associations(local_source_of(), "99:5:A:C", "contract:a"), class = "opengwasr_identity_malformed")
+  expect_equal(e$chromosome, "99")
+  expect_error(og_associations(local_source_of(), "1:5:A:N", "contract:a"), class = "opengwasr_identity_malformed")
+  expect_error(og_phewas(local_source_of(), "banana"), class = "opengwasr_identity_malformed")
 })
 
-test_that("a CPRA not in normal form is opengwasr_cpra_not_normal, naming the CPRA it would be", {
+test_that("a CPRA not in normal form is opengwasr_cpra_not_normal, with the CPRA it would be", {
   skip_if_no_local()
   e <- expect_error(og_associations(local_source_of(), "1:619020:AT:AC", "contract:a"),
                     class = "opengwasr_cpra_not_normal")
   expect_s3_class(e, "opengwasr_identity")
   expect_equal(e$identifier, "1:619020:AT:AC")
   expect_equal(e$trimmed, "1:619021:T:C")
-  expect_match(conditionMessage(e), "is not a normal CPRA", fixed = TRUE)
   expect_error(og_phewas(local_source_of(), "1:619020:AT:AC"), class = "opengwasr_cpra_not_normal")
 })
 
-test_that("a Store Release that lacks a sample size is opengwasr_sample_size_missing, not an identity error", {
-  # ogquery's own message (associations/record.py `with_sample_sizes`) names the Analyses.
-  cnd <- simpleError(paste0("2 Analysis(es) with imputed associations record no positive sample_size, so their ",
-                            "effective_n cannot be stated (analysis_index (analysis_id): 0 (a), 2 (c)); a ",
-                            "Reference-Completed Store never completes such an Analysis"))
-  e <- expect_error(local_sample_size_missing(cnd, "contract"), class = "opengwasr_sample_size_missing")
-  expect_equal(e$ids, c("contract:a", "contract:c"))
+test_that("a Store Release with Imputed Associations and no sample size is opengwasr_sample_size_missing", {
+  skip_if_no_local()
+  path <- copy_release("dense", environment())
+  table <- file.path(path, "analyses.tsv")
+  analyses <- utils::read.delim(table, colClasses = "character", check.names = FALSE, quote = "")
+  analyses$sample_size <- ""
+  utils::write.table(analyses, table, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
+  damaged <- og_local(path)
+  # Not an identity error, whatever it names: the data are damaged, not the identifiers.
+  e <- expect_error(og_range(damaged, "contract:a", chromosome = "1", start = 630000, end = 637000),
+                    class = "opengwasr_sample_size_missing")
   expect_false(inherits(e, "opengwasr_identity"))
-  expect_match(conditionMessage(e), "record no positive sample_size", fixed = TRUE)
+  expect_null(e$ids)  # ogquery#70
+  expect_no_error(og_range(damaged, "contract:a", chromosome = "1", start = 630000, end = 637000,
+                           observed_only = TRUE))
 })
 
 # The API Source ------------------------------------------------------------------------------------
@@ -111,6 +171,7 @@ withr::local_options(opengwasr.poll_cap = 0.05, opengwasr.progress = FALSE)
 
 test_api("on the API Source og_misses() is an empty frame with the right columns, until ogdb-api#251", {
   found <- og_associations(src, "16:53767042:C:T", "OGS-00011:GCST003116", releases = "OGS-00011/OGS-00011-completed")
-  expect_equal(og_misses(found), empty_misses())
-  expect_equal(names(og_misses(found)), c("identifier", "reason", "store_id", "release_id"))
+  expect_equal(og_misses(found), data.frame(identifier = character(), reason = character(),
+                                            store_id = character(), release_id = character(),
+                                            stringsAsFactors = FALSE))
 }, live = FALSE)

@@ -10,10 +10,11 @@ og_misses(x)
 \item{x}{A data frame returned by a query function such as \code{\link[=og_associations]{og_associations()}}.}
 }
 \value{
-A data frame with \code{identifier} (as you gave it), \code{reason}, and the \code{store_id} and
+A data frame with \code{identifier} (spelled as you gave it), \code{reason}, and the \code{store_id} and
 \code{release_id} of the Store Release that missed it, in the order you asked; no rows when there
-were none. Errors as \code{\link[=og_provenance]{og_provenance()}} does for a data frame that carries none, or whose rows
-have changed.
+were none. As \code{\link[=og_provenance]{og_provenance()}} does, it stops (class \code{opengwasr_no_provenance}) for a data
+frame that carries none, and warns (class \code{opengwasr_provenance_stale}) and returns \code{NULL} for
+one whose rows have changed.
 }
 \description{
 \code{og_misses(x)} lists the identifiers a query asked for that named no variant, and why. A Variant

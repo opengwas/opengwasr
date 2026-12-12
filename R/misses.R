@@ -28,10 +28,11 @@
 #' `og_misses()` is an empty data frame.
 #'
 #' @param x A data frame returned by a query function such as [og_associations()].
-#' @return A data frame with `identifier` (as you gave it), `reason`, and the `store_id` and
+#' @return A data frame with `identifier` (spelled as you gave it), `reason`, and the `store_id` and
 #'   `release_id` of the Store Release that missed it, in the order you asked; no rows when there
-#'   were none. Errors as [og_provenance()] does for a data frame that carries none, or whose rows
-#'   have changed.
+#'   were none. As [og_provenance()] does, it stops (class `opengwasr_no_provenance`) for a data
+#'   frame that carries none, and warns (class `opengwasr_provenance_stale`) and returns `NULL` for
+#'   one whose rows have changed.
 #' @examples
 #' \dontrun{
 #' found <- og_associations(src, c("rs1421085", "16:53767042:C:T"), "OGS-00011:GCST003116")
@@ -39,8 +40,14 @@
 #' }
 #' @export
 og_misses <- function(x) {
-  og_provenance(x)  # refuses a frame with none, and one whose rows are not the query's
-  attr(x, "og_misses", exact = TRUE)$misses %||% empty_misses()
+  # Refuses a frame with no provenance, and warns and gives NULL for one whose rows have changed.
+  if (is.null(og_provenance(x))) return(NULL)
+  kept <- attr(x, "og_misses", exact = TRUE)
+  if (!is.null(kept) && !identical(kept$fingerprint, provenance_fingerprint(x))) {
+    warn_provenance_stale()
+    return(NULL)
+  }
+  kept$misses %||% empty_misses()
 }
 
 empty_misses <- function() {
@@ -67,17 +74,31 @@ local_diagnostics <- function(record, store_id) {
 
 # Every miss and alias the requests of a call reported, each once, in the order the variants were
 # given (a query split into several requests asks the same variants of each Analysis part), then the
-# order the Store Releases were read.
-collect_diagnostics <- function(results, given) {
+# order the Store Releases were read; the identifiers as the user typed them (`kinds$spelled`).
+collect_diagnostics <- function(results, kinds) {
   gather <- function(field, empty) {
-    found <- Filter(Negate(is.null), lapply(results, function(r) r$diagnostics[[field]]))
-    if (length(found) == 0) return(empty)
-    all <- unique(bind_frames(found))
-    all <- all[order(match(all$identifier, given)), , drop = FALSE]
+    all <- unique(bind_frames(lapply(results, function(r) r$diagnostics[[field]])))
+    if (is.null(all)) return(empty)
+    all <- all[order(match(all$identifier, kinds$given)), , drop = FALSE]
+    spelled <- unname(kinds$spelled[all$identifier])
+    all$identifier <- ifelse(is.na(spelled), all$identifier, spelled)
     rownames(all) <- NULL
     all
   }
   list(misses = gather("misses", empty_misses()), aliases = gather("aliases", empty_aliases()))
+}
+
+# A call's diagnostics, together: those of its rsID lookup (`resolved`) and of its requests.
+join_diagnostics <- function(kinds, ...) {
+  parts <- list(...)
+  pick <- function(field) {
+    found <- unique(bind_frames(lapply(parts, function(d) if (nrow(d[[field]]) > 0) d[[field]])))
+    if (is.null(found)) return(parts[[1]][[field]])
+    found <- found[order(match(found$identifier, kinds$spelled)), , drop = FALSE]
+    rownames(found) <- NULL
+    found
+  }
+  list(misses = pick("misses"), aliases = pick("aliases"))
 }
 
 # Report a call's diagnostics, as the user's call (`call`): one counted warning of the misses, and one
@@ -97,7 +118,7 @@ warn_variant_misses <- function(misses, call) {
   counts <- counts[counts > 0]
   counts <- stats::setNames(as.integer(counts), names(counts))
   n <- sum(counts)
-  og_warn(c(paste0(big_number(n), if (n == 1) " identifier named" else " identifiers named", " no variant: ",
+  og_warn(c(paste0(big_number(n), if (n == 1) " Variant Miss: " else " Variant Misses: ",
                    paste0(counts, " `", names(counts), "`", collapse = ", "), "."),
             i = "`og_misses()` lists them."),
           class = "opengwasr_variant_misses", counts = counts, call = call)
@@ -119,11 +140,6 @@ attach_misses <- function(x, misses) {
 local_diagnostics_keeper <- function() {
   kept <- list()
   list(keep = function(record, store_id) kept[[length(kept) + 1]] <<- local_diagnostics(record, store_id),
-       all = function() list(misses = bind_nonempty(lapply(kept, `[[`, "misses")),
-                             aliases = bind_nonempty(lapply(kept, `[[`, "aliases"))))
-}
-
-bind_nonempty <- function(frames) {
-  frames <- Filter(Negate(is.null), frames)
-  if (length(frames) > 0) bind_frames(frames)
+       all = function() list(misses = bind_frames(lapply(kept, `[[`, "misses")),
+                             aliases = bind_frames(lapply(kept, `[[`, "aliases"))))
 }

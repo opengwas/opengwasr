@@ -147,7 +147,7 @@ og_misses(old)
 ```text
 # illustrative
 Warning message:
-In `og_associations()`: 2 identifiers named no variant: 2 `swapped_alleles`.
+In `og_associations()`: 2 Variant Misses: 2 `swapped_alleles`.
 ℹ `og_misses()` lists them.
        identifier          reason  store_id          release_id
 1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed

@@ -333,7 +333,7 @@ assoc <- og_associations(src, c("16:53767042:C:T", "rs1421085", "rs999999999", "
 ```text
 # illustrative
 Warning message:
-In `og_associations()`: 3 identifiers named no variant: 1 `swapped_alleles`, 1 `cpra_absent`, 1 `rsid_absent`.
+In `og_associations()`: 3 Variant Misses: 1 `swapped_alleles`, 1 `cpra_absent`, 1 `rsid_absent`.
 ℹ `og_misses()` lists them.
 ```
 

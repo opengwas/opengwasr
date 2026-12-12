@@ -38,8 +38,12 @@ Jobs on the API, and \code{og_associations()} waits for them (see \code{vignette
 \details{
 An rsID is resolved to every CPRA it names in the Analyses' GWAS Stores (a multiallelic site names
 several), and you get every match; opengwasr never picks one. An rsID no GWAS Store holds has no
-Associations: you get a warning of class \code{opengwasr_unresolved_variants}, with the number as
-\code{count} and the rsIDs as \code{ids}. A variant an Analysis doesn't hold has no row. There is no
+Associations. A Local Source (\code{\link[=og_local]{og_local()}}) reports it as a Variant Miss (reason \code{rsid_absent}):
+one warning of class \code{opengwasr_variant_misses}, counted by reason in \code{counts}, and \code{\link[=og_misses]{og_misses()}}
+lists it; an rsID dbSNP has merged is answered by its current one, with a message of class
+\code{opengwasr_rsid_alias}. The API Source gives, until the Data API reports Variant Misses
+(ogdb-api#251), a warning of class \code{opengwasr_unresolved_variants}, with the number as \code{count}
+and the rsIDs as \code{ids}, and an empty \code{\link[=og_misses]{og_misses()}}. A variant an Analysis doesn't hold has no row. There is no
 LD-proxy option (ADR 0004): Reference-Completed Store Releases already hold an Imputed Association
 for most variants a source didn't report.
 

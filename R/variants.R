@@ -25,8 +25,11 @@ classify_variants <- function(variants, arg = "variants", call = rlang::caller_e
   }
   is_rsid <- is_rsid(variants)
   # `given`: every variant once, in the order given (rsIDs in lower case).
+  given <- ifelse(is_rsid, tolower(variants), variants)
+  # `spelled`: each variant as it was first typed (an rsID is looked up in lower case), for what is
+  # reported back to the user (og_misses()).
   structure(list(cpras = unique(variants[!is_rsid]), rsids = unique(tolower(variants[is_rsid])),
-                 given = unique(ifelse(is_rsid, tolower(variants), variants))),
+                 given = unique(given), spelled = stats::setNames(variants[!duplicated(given)], given[!duplicated(given)])),
             class = "og_variant_kinds")
 }
 
@@ -57,13 +60,7 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
   kinds <- classify_variants(variants, call = call)
   lookup <- empty_lookup()
   jobs <- list()
-  # A Local Source's Store Reader resolves rsIDs itself, and says which it couldn't and which were
-  # merged (og_misses()): every identifier goes to it as given. The API Source resolves them through
-  # Jobs until ogdb-api#251 reports the same.
-  if (inherits(src, "og_local_source")) {
-    return(list(cpras = kinds$given, ordered = kinds$given, map = unique(lookup[c("rsid", "cpra")]),
-                lookup = lookup, unresolved = character(), jobs = jobs))
-  }
+  out <- list()
   if (length(kinds$rsids) > 0) {
     # A lookup over more rsIDs, or Store Releases, than one Job takes is split like any query, and
     # runs with the same bounded concurrency inside the call's deadline.
@@ -73,10 +70,18 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
     jobs <- lapply(out, `[[`, "job")
   }
   map <- unique(lookup[c("rsid", "cpra")])
+  # What the Store Reader said of the rsIDs (a Local Source's; the API reports none until
+  # ogdb-api#251): a merged rsID is answered by its current one's variants.
+  found <- collect_diagnostics(out, kinds)
+  for (i in seq_len(nrow(found$aliases))) {
+    answered <- lookup$cpra[lookup$rsid == found$aliases$rsid[[i]]]
+    map <- unique(rbind(map, data.frame(rsid = rep(found$aliases$identifier[[i]], length(answered)), cpra = answered,
+                                        stringsAsFactors = FALSE)))
+  }
   # In the order the variants were given: a CPRA, or the CPRAs its rsID names (in the API's order).
   ordered <- unlist(lapply(kinds$given, function(v) if (v %in% kinds$cpras) v else map$cpra[map$rsid == v]))
   list(cpras = unique(c(kinds$cpras, map$cpra)), ordered = unique(ordered), map = map, lookup = lookup,
-       unresolved = setdiff(kinds$rsids, map$rsid), jobs = jobs)
+       unresolved = setdiff(kinds$rsids, map$rsid), jobs = jobs, diagnostics = found)
 }
 
 # The variant lookups (rsIDs here, positions in og_variants_chrpos()) share one shape: values to look

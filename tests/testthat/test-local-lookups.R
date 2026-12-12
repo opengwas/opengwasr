@@ -400,19 +400,17 @@ test_that("a chromosome ogquery can't normalise is refused, never answered with 
   expect_equal(nrow(og_variants_chrpos(local_source_of(), "Z:5")), 0)
 })
 
-test_that("a Local Source leaves rsIDs to the Store Reader: identifiers go on as given, no lookup Job", {
+test_that("rsIDs resolve on a Local Source as on the API, the ones held by none unresolved", {
   skip_if_no_local()
   src <- local_source_of()
   releases <- resolve_releases(src, NULL)
   resolved <- resolve_variants(src, c("rs5000", "1:619020:A:G", "rs99999999"), releases)
-  expect_equal(resolved$cpras, c("rs5000", "1:619020:A:G", "rs99999999"))
-  expect_equal(resolved$ordered, resolved$cpras)
-  expect_length(resolved$jobs, 0)
-  expect_equal(resolved$unresolved, character())
-  # The rows an rsID names, and the Variant Miss of one it doesn't, come from the Store Reader.
-  found <- suppressWarnings(og_associations(src, c("rs5000", "rs99999999"), "contract:a"))
-  expect_equal(found$cpra, c("1:660561:T:A", "1:660561:T:C"))
-  expect_equal(og_misses(found)$identifier, "rs99999999")
+  expect_equal(resolved$cpras, c("1:619020:A:G", "1:660561:T:A", "1:660561:T:C"))
+  expect_equal(resolved$ordered, c("1:660561:T:A", "1:660561:T:C", "1:619020:A:G"))
+  expect_equal(resolved$unresolved, "rs99999999")
+  expect_warning(warn_unresolved(resolved$unresolved), class = "opengwasr_unresolved_variants")
+  # What the Store Reader said of it, read from its Python warning: a Variant Miss in each release.
+  expect_equal(resolved$diagnostics$misses$identifier, rep("rs99999999", 3))
 })
 
 test_that("an endpoint the local Job doesn't answer is an internal error naming it", {

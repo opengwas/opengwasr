@@ -57,10 +57,17 @@ local_endpoints <- list(
   # query_operations.py `variants_by_rsid`), an rsID is matched whole, never as a CPRA.
   "api/variants/rsid" = function(src, body, releases, call) {
     wanted <- as.character(unlist(body$rsids))
-    local_variant_lookup(src, releases, call, function(facade) {
-      rows <- local_read_variants(facade, wanted)
-      rows[rows$rsid %in% wanted, , drop = FALSE]
+    diagnostics <- local_diagnostics_keeper()
+    answer <- local_variant_lookup(src, releases, call, function(facade, release) {
+      read <- local_read_variants(facade, wanted)
+      diagnostics$keep(read$record, release$store_id)
+      # A merged rsID is answered by the variants of its current rsID (an alias, R/misses.R): its rows
+      # are kept, with that rsID, and the alias says which identifier they answer.
+      answers <- vapply(read$record$aliases, function(a) a$rsid, "")
+      read$rows[read$rows$rsid %in% c(wanted, answers), , drop = FALSE]
     })
+    answer$diagnostics <- diagnostics$all()
+    answer
   },
   # `chromosome:position` values to the variants there, in each Store Release. The chromosome is
   # spelled as ogquery spells it (local_normalise_chromosomes(): `chr` in any case dropped, `23` is
@@ -73,7 +80,7 @@ local_endpoints <- list(
     at <- Filter(function(m) as.numeric(m[[3]]) <= .Machine$integer.max, at)
     chromosome <- local_normalise_chromosomes(local_ogquery(call), vapply(at, `[[`, "", 2), call)
     position <- as.integer(vapply(at, `[[`, "", 3))
-    local_variant_lookup(src, releases, call, function(facade) {
+    local_variant_lookup(src, releases, call, function(facade, release) {
       rows <- variants_at_positions(facade, chromosome, position, call)
       rows[paste0(rows$chromosome, ":", rows$position) %in% paste0(chromosome, ":", position), , drop = FALSE]
     })
@@ -218,10 +225,10 @@ local_normalise_chromosomes <- function(ogquery, chromosome, call = rlang::calle
 }
 
 # A variant lookup over each Store Release in turn: `read(facade)` gives one release's rows, in
-# variant-index order, each stamped with its Store Release by local_release_rows(). The fields are
+# variant-index order (`read(facade, release)`), each stamped with its Store Release by local_release_rows(). The fields are
 # the API's, in the order it sends them (name order).
 local_variant_lookup <- function(src, releases, call, read) {
-  rows <- local_release_rows(src, releases, call, function(facade, release) read(facade), empty = lookup_fields())
+  rows <- local_release_rows(src, releases, call, read, empty = lookup_fields())
   list(rows = rows[names(empty_lookup())])
 }
 

@@ -71,6 +71,10 @@ lookup_query <- function(src, path, field, values, releases, limit) {
     list(requests = lookup_requests(path, field, values, releases, limit), releases = releases,
          # The lookup endpoints return every match: a Job's count is its rows.
          finish = function(results) {
+           # A merged rsID is answered by its current one's rows, and says so. The lookup reports no
+           # Variant Miss: a value nothing matches has no row.
+           aliases <- collect_diagnostics(results, list(given = character(), spelled = character()))$aliases
+           if (nrow(aliases) > 0) inform_rsid_aliases(aliases, method)
            list(value = result_rows(results, empty_lookup()), jobs = job_counts(results, FALSE, method))
          })
   })

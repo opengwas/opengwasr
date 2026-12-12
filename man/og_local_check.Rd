@@ -17,9 +17,9 @@ An \code{og_local_check}: a list with
 errors: \code{"RETICULATE_PYTHON"}, \code{"use_python"}, \code{"automatic"}, ...);
 \item \code{reticulate} and \code{ogquery}, their versions (\code{ogquery} is the one found, even when opengwasr
 doesn't support it);
-\item \code{ogquery_required}, the ogquery versions opengwasr supports (\code{">=0.1.0,<1"}), and
+\item \code{ogquery_required}, the ogquery versions opengwasr supports (\code{">=0.16,<0.17"}), and
 \code{ogquery_in_range}, whether the ogquery found is one of them (\code{NA} when none is found);
-\item \code{reads}, the format series ogquery reads, such as \code{"0.3"} (any 0.3.x);
+\item \code{reads}, the format series opengwasr reads with that ogquery: \code{"0.4"} (any 0.4.x);
 \item \code{releases}, a data frame with one row per path: \code{path} (as given), \code{release_path} (the
 Store Release directory it resolved to: itself for a Store Release directory, the one a GWAS
 Store directory holds, or \code{NA} when it holds none or several, or the path doesn't exist or
@@ -42,7 +42,7 @@ it reports its PLINK Reference (its fileset, and the PLINK binary and version).
 Reports the Python a Local Source uses and how it was chosen, the reticulate and ogquery
 versions, the format series ogquery reads, and, for each path, the Store Release found there
 (for a GWAS Store directory, the one it resolved to), its \code{store_id}, \code{release_id} and
-\code{format_version}, and whether ogquery can read it. It reports problems instead
+\code{format_version}, and whether opengwasr can read it. It reports problems instead
 of raising them, so it is the place to start when \code{\link[=og_local]{og_local()}} refuses: only a \code{path} that
 isn't a character vector of paths, or a Local Source, is an error.
 }
@@ -53,6 +53,6 @@ haven't chosen one.
 \examples{
 \dontshow{if (nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")) withAutoprint(\{ # examplesIf}
 stores <- system.file("stores", package = "opengwasr")
-og_local_check(file.path(stores, c("dense", "hyb")))
+og_local_check(file.path(stores, c("dense_c", "ragged_c")))
 \dontshow{\}) # examplesIf}
 }

@@ -34,10 +34,20 @@ shapes <- list(
   opengwas_entry = c("id", "batch", "catalog_ids"),
   retired_entry = c("id", "catalog_id", "superseded_by"),
   batches = "batches",
-  batch_row = c("release_id", "store_id", "analysis_count")
+  batch_row = c("release_id", "store_id", "analysis_count"),
+  # The keys of every CPRA Association and variant Job row. The dev API doesn't serve CPRA rows
+  # until ogdb-api#221 is deployed, so these are kept as recorded from that branch (a3553ac):
+  # its `resolve_rows` and `variants_by_position`, each with `_provenance`, run over the six
+  # bundled Store Releases (inst/stores), keeping the keys every row carries (`r2_pred` and
+  # `effective_n` only on Reference-Completed releases, and #57 adds them).
+  association_row = jsonlite::read_json("tests/testthat/fixtures/shapes.json")$association_row,
+  variant_row = jsonlite::read_json("tests/testthat/fixtures/shapes.json")$variant_row
 )
 jsonlite::write_json(shapes, "tests/testthat/fixtures/shapes.json", auto_unbox = TRUE, pretty = TRUE)
-# The OpenAPI snapshot, verbatim.
+# The OpenAPI snapshot, verbatim. Until the dev API serves ogdb-api#221, the snapshot is that
+# branch's (a3553ac) instead: its `create_app()` served `/openapi.json` through FastAPI's TestClient,
+# in a venv with the branch's web dependencies and ogquery 0.16, written verbatim plus a newline.
+# Skip this line until then.
 writeLines(get("openapi.json", parse = FALSE), "tests/testthat/fixtures/openapi.json")
 # 1,001 real ids (one more than a lookup holds) from one GWAS Store, for the live batching test.
 page <- get("api/gwasinfo", list(limit = 1000, releases = list(list(store_id = "OGS-00006", release_id = "OGS-00006-completed"))))

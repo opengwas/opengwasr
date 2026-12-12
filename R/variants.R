@@ -1,78 +1,54 @@
-# Variant resolution: the one place that turns what a user calls variants into ALIDs.
+# Variant resolution: the one place that turns what a user calls variants into CPRAs.
 #
-# A user names variants by ALID (`chromosome:position:A1:A2`) or by rsID, mixed. The GWAS Stores
-# are queried by ALID, so every query function that takes `variants` calls `classify_variants()`
-# once and then `resolve_variants()`. An rsID is resolved through POST /api/variants/rsid (a Job)
-# in the Store Releases the query uses, and stands for EVERY ALID it names there: a multiallelic
-# site names several, and one position can carry two spellings of the same indel. opengwasr never
-# picks one (ADR 0004: no proxies, no guessing). An rsID no Store Release holds is "unresolved",
-# reported by `warn_unresolved()`, never dropped quietly. `og_variants_rsid()` and
-# `og_variants_chrpos()` (R/variant-lookups.R) are the lookups themselves, on the same helpers.
+# A user names variants by CPRA (`chromosome:position:REF:ALT`, ADR 0007) or by rsID, mixed. The
+# GWAS Stores are queried by CPRA, so every query function that takes `variants` calls
+# `classify_variants()` once and then `resolve_variants()`. An rsID is resolved through POST
+# /api/variants/rsid (a Job) in the Store Releases the query uses, and stands for EVERY CPRA it
+# names there: a multiallelic site names several. opengwasr never picks one (ADR 0004: no proxies,
+# no guessing). An rsID no Store Release holds is "unresolved", reported by `warn_unresolved()`,
+# never dropped quietly. Anything else is taken as a CPRA as given: whether it is one, and in its
+# normal form, is the Store Reader's to say (ADR 0007), never opengwasr's. `og_variants_rsid()`
+# and `og_variants_chrpos()` (R/variant-lookups.R) are the lookups themselves, on the same helpers.
 
-#' Classify a user's variants: ALIDs or rsIDs, nothing else.
+#' Classify a user's variants: rsIDs, and CPRAs, which is everything else.
 #'
-#' An ALID is refused unless it is one `og_alid()` could have made: a canonical chromosome, a
-#' whole position above 0, two different A/C/G/T alleles, and, when the alleles have the same length,
-#' in alphabetical order. (An ALID in any other form names no variant in any GWAS Store.)
-#'
-#' @param variants A character vector of ALIDs and rsIDs.
-#' @return `list(alids, rsids, given)`, of class `og_variant_kinds`: the unique ALIDs and unique
-#'   (lower-case) rsIDs, in order of first appearance, and `given`, every variant once in that order. Anything else, or a missing value, raises
-#'   `opengwasr_argument`.
+#' @param variants A character vector of CPRAs and rsIDs.
+#' @return `list(cpras, rsids, given)`, of class `og_variant_kinds`: the unique CPRAs and unique
+#'   (lower-case) rsIDs, in order of first appearance, and `given`, every variant once in that
+#'   order. Anything but a character vector, or a missing value, raises `opengwasr_argument`.
 #' @noRd
 classify_variants <- function(variants, arg = "variants", call = rlang::caller_env()) {
   if (inherits(variants, "og_variant_kinds")) return(variants)
-  bad <- function(what, ...) og_abort(c(what, ...), class = "opengwasr_argument", call = call)
   if (!is.character(variants) || length(variants) == 0 || anyNA(variants)) {
-    bad(paste0("`", arg, "` must be a character vector of rsIDs and ALIDs, with no missing values."))
+    og_abort(paste0("`", arg, "` must be a character vector of rsIDs and CPRAs, with no missing values."),
+             class = "opengwasr_argument", call = call)
   }
   is_rsid <- is_rsid(variants)
-  # Kept until opengwas/ogdb-api#183 makes the API refuse non-canonical ALIDs; then it goes.
-  is_alid <- !is_rsid & is_canonical_alid(variants)
-  if (any(!is_rsid & !is_alid)) {
-    wrong <- unique(variants[!is_rsid & !is_alid])
-    bad(paste0(length(wrong), " of the `", arg, "` ", if (length(wrong) == 1) "is" else "are",
-               " neither an rsID nor an ALID: ", some_ids(wrong, 5, quote = "\""), "."),
-        i = paste0("An rsID looks like \"rs1421085\"; an ALID like \"16:53767042:C:T\", with the alleles ",
-                   "in alphabetical order (or, for an indel, the reference allele first). ",
-                   "`og_alid()` makes ALIDs from chromosome, position and alleles."))
-  }
   # `given`: every variant once, in the order given (rsIDs in lower case).
-  structure(list(alids = unique(variants[is_alid]), rsids = unique(tolower(variants[is_rsid])),
+  structure(list(cpras = unique(variants[!is_rsid]), rsids = unique(tolower(variants[is_rsid])),
                  given = unique(ifelse(is_rsid, tolower(variants), variants))),
             class = "og_variant_kinds")
 }
 
 is_rsid <- function(x) grepl("^rs[0-9]+$", x, ignore.case = TRUE)
 
-# The chromosome and position (as text) of each of `alids`, which are canonical.
-alid_parts <- function(alids) {
-  parts <- strsplit(alids, ":", fixed = TRUE)
-  list(chromosome = vapply(parts, `[[`, "", 1), position = vapply(parts, `[[`, "", 2))
+# The chromosome and position (as text) of each of `cpras`: the first two fields of
+# `chromosome:position:REF:ALT`, for a lookup by position (og_variants_chrpos()'s endpoint).
+cpra_parts <- function(cpras) {
+  parts <- strsplit(cpras, ":", fixed = TRUE)
+  list(chromosome = vapply(parts, `[`, "", 1), position = vapply(parts, `[`, "", 2))
 }
 
-# TRUE where `x` is an ALID in canonical form (see `classify_variants()`).
-is_canonical_alid <- function(x) {
-  m <- regmatches(x, regexec("^([^:]+):([1-9][0-9]*):([ACGT]+):([ACGT]+)$", x))
-  vapply(m, function(p) {
-    if (length(p) != 5) return(FALSE)
-    a1 <- p[[4]]
-    a2 <- p[[5]]
-    identical(alid_chromosome(p[[2]]), p[[2]]) && a1 != a2 &&
-      (nchar(a1) != nchar(a2) || a1 < a2)
-  }, NA)
-}
-
-#' Resolve a mixed vector of ALIDs and rsIDs to the ALIDs to query.
+#' Resolve a mixed vector of CPRAs and rsIDs to the CPRAs to query.
 #'
-#' @param variants ALIDs and rsIDs, or the result of [classify_variants()].
+#' @param variants CPRAs and rsIDs, or the result of [classify_variants()].
 #' @param releases Store Releases to resolve rsIDs in, as `list(store_id, release_id)` from
 #'   [resolve_releases()]. Only used when there are rsIDs.
-#' @return `list(alids, map, lookup, unresolved, jobs)`: every ALID to query (those given, then those the
+#' @return `list(cpras, map, lookup, unresolved, jobs)`: every CPRA to query (those given, then those the
 #'   rsIDs name, unique); `ordered`, the same in the order the variants were given (an rsID standing
-#'   for the ALIDs it names, in the API's order); `map`, a data frame of `rsid` and `alid`, one row per ALID an rsID names;
-#'   `lookup`, the API's rows (`alid`, `chromosome`, `position`, `effect_allele`, `other_allele`,
-#'   `rsid`, `store_id`, `release_id`; none with no rsIDs); `unresolved`, the rsIDs no Store Release
+#'   for the CPRAs it names, in the API's order); `map`, a data frame of `rsid` and `cpra`, one row per CPRA an rsID names;
+#'   `lookup`, the API's rows (`alt`, `chromosome`, `cpra`, `position`, `ref`, `release_id`,
+#'   `rsid`, `store_id`; none with no rsIDs); `unresolved`, the rsIDs no Store Release
 #'   holds; `jobs`, the `job` of every Job the lookup ran (more than one when it was split; empty with
 #'   no rsIDs).
 #' @noRd
@@ -89,10 +65,10 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
     lookup <- result_rows(out, empty_lookup())
     jobs <- lapply(out, `[[`, "job")
   }
-  map <- unique(lookup[c("rsid", "alid")])
-  # In the order the variants were given: an ALID, or the ALIDs its rsID names (in the API's order).
-  ordered <- unlist(lapply(kinds$given, function(v) if (v %in% kinds$alids) v else map$alid[map$rsid == v]))
-  list(alids = unique(c(kinds$alids, map$alid)), ordered = unique(ordered), map = map, lookup = lookup,
+  map <- unique(lookup[c("rsid", "cpra")])
+  # In the order the variants were given: a CPRA, or the CPRAs its rsID names (in the API's order).
+  ordered <- unlist(lapply(kinds$given, function(v) if (v %in% kinds$cpras) v else map$cpra[map$rsid == v]))
+  list(cpras = unique(c(kinds$cpras, map$cpra)), ordered = unique(ordered), map = map, lookup = lookup,
        unresolved = setdiff(kinds$rsids, map$rsid), jobs = jobs)
 }
 
@@ -113,10 +89,11 @@ lookup_requests <- function(path, field, values, releases, limit) {
 # but their rows are variants, not the query's answer, so they count none.
 lookup_jobs <- function(jobs) lapply(jobs, utils::modifyList, list(total = 0, truncated = FALSE))
 
+# The API's variant rows, none: its fields in the order it sends them (name order).
 empty_lookup <- function() {
-  data.frame(alid = character(), chromosome = character(), position = integer(),
-             effect_allele = character(), other_allele = character(), rsid = character(),
-             store_id = character(), release_id = character(), stringsAsFactors = FALSE)
+  data.frame(alt = character(), chromosome = character(), cpra = character(), position = integer(),
+             ref = character(), release_id = character(), rsid = character(), store_id = character(),
+             stringsAsFactors = FALSE)
 }
 
 # The API sends rsid "." for a variant with none: NA in R.

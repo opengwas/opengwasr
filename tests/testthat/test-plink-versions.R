@@ -170,7 +170,7 @@ test_that("the found PLINK's version is on the PLINK Reference and in provenance
   m <- og_ld_matrix(ld_source_of(ref), c("rs4977574", "rs2891168"))
   expect_equal(og_provenance(m)$plink_version, ref$plink_version)
   expect_equal(og_provenance(m)$plink_bin, ref$plink_bin)
-  data <- data.frame(alid = c("9:22098575:A:G", "9:22098620:A:G"), rsid = c("rs4977574", "rs2891168"), z = c(9, 6), id = "x")
+  data <- data.frame(cpra = c("9:22098575:A:G", "9:22098620:A:G"), rsid = c("rs4977574", "rs2891168"), z = c(9, 6), id = "x")
   out <- og_clump(ld_source_of(ref), data, r2 = 0.2, kb = 100)
   expect_equal(og_provenance(out)$plink_version, ref$plink_version)
 })
@@ -190,9 +190,9 @@ test_that("PLINK 1.9 and PLINK 2 each give PLINK's clumps, and the same LD matri
   orders <- list(seq_along(rsids), rev(seq_along(rsids)), c(14, 31, 3, 25, 9, 36, 20, 1, 17, 28, 6, 33, 11, 23, 2,
                                                             35, 15, 7, 30, 19, 26, 4, 12, 34, 22, 8, 29, 16, 5,
                                                             24, 32, 10, 27, 18, 13, 21, 37:length(rsids)))
-  alids <- paste(bim$chr, bim$bp, pmin(bim$a1, bim$a2), pmax(bim$a1, bim$a2), sep = ":")
+  cpras <- paste(bim$chr, bim$bp, pmin(bim$a1, bim$a2), pmax(bim$a1, bim$a2), sep = ":")
   for (strength in orders) {
-    data <- data.frame(alid = alids, rsid = rsids, z = strength, id = "x", stringsAsFactors = FALSE)
+    data <- data.frame(cpra = cpras, rsid = rsids, z = strength, id = "x", stringsAsFactors = FALSE)
     for (r2 in c(0.001, 0.2, 0.99)) for (kb in c(0.045, 0.046, 10000)) {
       want <- expected_clump(rsids, strength, r2, kb)
       for (ref in refs) {
@@ -224,7 +224,7 @@ test_that("clumping uses r² from haplotype frequencies, which decides a pair ei
   expect_equal(want$lead, c("rs4977574", "rs9002"))
   refs <- Filter(Negate(is.null), plink_references_by_series())
   skip_if(length(refs) == 0, "No PLINK binary found.")
-  data <- data.frame(alid = c("9:22098575:A:G", "9:22110000:A:G"), rsid = c("rs4977574", "rs9002"), z = c(9, 3), id = "x")
+  data <- data.frame(cpra = c("9:22098575:A:G", "9:22110000:A:G"), rsid = c("rs4977574", "rs9002"), z = c(9, 3), id = "x")
   for (ref in refs) {
     out <- og_clump(ld_source_of(ref), data, r2 = 0.2, kb = 100)
     expect_equal(out$rsid, want$lead)

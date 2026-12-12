@@ -1,32 +1,33 @@
 # A Local Source answers og_analyses() and the variant lookups (#32), and refuses the verbs that mean
 # nothing for it.
 #
-# Reads use the example Store Releases bundled in inst/stores (helper-local.R) and skip without a
+# Reads use opengwasdb's 0.4.0 contract bundle in inst/stores (helper-local.R) and skip without a
 # Python that has ogquery. Expected values are literals: Analyses from each release's analyses.tsv
-# and manifest.json, read by eye; variants from ogquery's contract answers for the same releases
-# (tests/contract/expected/{dense_ranges,ragged_completed,hybrid_observed}.json, read by eye). The
-# refusals need no Python: a Local Source object is enough to dispatch on.
+# and manifest.json, variants from its variants.tsv.gz, read by eye. The default Local Source holds
+# dense_completed (GWAS Store `contract`), ragged_completed (`contract-ragged`) and hybrid_observed
+# (`contract-hybrid`). The refusals need no Python: a Local Source object is enough to dispatch on.
 
 
 # Analyses ---------------------------------------------------------------------------------------
 
 test_that("og_analyses() on a Local Source returns the Analyses named, with their Store Release", {
   skip_if_no_local()
-  x <- og_analyses(local_source_of(), c("hyb:trait_b", "s:bmi_irn", "residual-rag:a"))
-  expect_equal(x$requested_id, c("hyb:trait_b", "s:bmi_irn", "residual-rag:a"))
-  expect_equal(x$id, c("hyb:trait_b", "s:bmi_irn", "residual-rag:a"))
-  expect_equal(x$store_id, c("hyb", "s", "residual-rag"))
-  expect_equal(x$analysis_id, c("trait_b", "bmi_irn", "a"))
-  expect_equal(x$release_id, c("v1", "r", "comp"))
-  expect_equal(x$analysis_label, c("Trait B", "BMI_IRN", NA))
-  expect_identical(x$sample_size, c(1000L, 500000L, 50000L))
+  x <- og_analyses(local_source_of(), c("contract-hybrid:b", "contract:a", "contract-ragged:c"))
+  expect_equal(x$requested_id, c("contract-hybrid:b", "contract:a", "contract-ragged:c"))
+  expect_equal(x$id, c("contract-hybrid:b", "contract:a", "contract-ragged:c"))
+  expect_equal(x$store_id, c("contract-hybrid", "contract", "contract-ragged"))
+  expect_equal(x$analysis_id, c("b", "a", "c"))
+  expect_equal(x$release_id, c("hybrid_observed", "dense_completed", "ragged_completed"))
+  # ragged_completed's labels are blank.
+  expect_equal(x$analysis_label, c("b", "a", NA))
+  expect_identical(x$sample_size, c(10000L, 10000L, 10000L))
   expect_identical(x$stored_effect_scale, c("sd", "sd", "sd"))
-  expect_identical(x$trait_chr, c(NA, NA, "1"))
-  expect_identical(x$trait_bp, c(NA, NA, 1020000L))
+  expect_identical(x$assigned_ancestry, c("EUR", "EUR", NA))
+  expect_identical(x$sample_size_kind, c(NA, NA, "total"))
   expect_identical(x$original_sd, rep(NA_real_, 3))
   expect_identical(x$original_sd_method, rep("declared_standardised", 3))
-  # No sample_size_kind in these releases, so no outcome_type (policy.py: "None ... rather than a guess").
-  expect_identical(x$outcome_type, rep(NA_character_, 3))
+  # outcome_type: "sd" with "total" is continuous; with no sample_size_kind, no guess.
+  expect_identical(x$outcome_type, c(NA, NA, "continuous"))
   # What the catalogue adds is NA, of the catalogue's types.
   expect_identical(x$status, rep(NA_character_, 3))
   expect_identical(x$listed, rep(NA_integer_, 3))
@@ -42,31 +43,33 @@ test_that("og_analyses() on a Local Source returns the Analyses named, with thei
 # gives them (#42). Values read by eye from each release's analyses.tsv.
 test_that("a Local Source gives analyses.tsv's release-only columns their types", {
   skip_if_no_local()
-  x <- og_analyses(local_source_of(), c("hyb:trait_b", "s:bmi_irn", "residual-rag:a"))
+  x <- og_analyses(local_source_of(), c("contract-hybrid:b", "contract:a", "contract-ragged:b"))
   expect_identical(x$eaf_scope, rep("association", 3))
   expect_identical(x$original_sd_dispersion, rep(NA_real_, 3))
-  expect_identical(x$completed_against, c(NA, NA, "EUR"))
-  expect_identical(x$completion_median_pearson_r, c(NA, NA, 0.596944))
-  expect_identical(x$completion_n_imputed_total, c(NA, NA, 3L))
-  expect_identical(x$completion_n_missing_total, c(NA, NA, 1L))
+  expect_identical(x$completed_against, c(NA, "EUR", "EUR"))
+  expect_identical(x$completion_median_pearson_r, c(NA, 0.723361, 0.670137))
+  expect_identical(x$completion_n_imputed_total, c(NA, 34L, 59L))
+  expect_identical(x$completion_n_missing_total, c(NA, 0L, 71L))
   expect_identical(x$n_missing_se_out_of_range, c(0L, 0L, 0L))
   expect_identical(x$eaf_orientation, rep("unverified", 3))
   expect_identical(x$eaf_orientation_r, rep(NA_real_, 3))
-  expect_identical(x$eaf_orientation_n, c(0L, 0L, 0L))
-  expect_identical(x$n_hits_5e8, c(4L, 8L, 60L))
-  expect_identical(x$n_hits_5e6, c(4L, 8L, 60L))
-  expect_identical(x$n_hits_5e4, c(4L, 8L, 60L))
-  # The completed Hybrid release's, on its own.
+  expect_identical(x$eaf_orientation_n, c(26L, 26L, 26L))
+  expect_identical(x$effect_consistency, rep("skipped", 3))
+  expect_identical(x$effect_consistency_reason, rep("no_source_p_value", 3))
+  expect_identical(x$n_hits_5e8, c(2L, 8L, 2L))
+  expect_identical(x$n_hits_5e6, c(3L, 9L, 3L))
+  expect_identical(x$n_hits_5e4, c(4L, 9L, 4L))
+  # The completed Hybrid release's, on its own: four Analyses, d among them.
   y <- og_analyses(local_source_of(c("hyb-c")))
-  expect_identical(y$completion_median_pearson_r, c(0.29718, 0.283722))
-  expect_identical(y$completion_n_imputed_total, c(0L, 4L))
-  expect_identical(y$n_hits_5e8, c(7L, 4L))
+  expect_equal(y$id, paste0("contract-hybrid:", c("a", "b", "c", "d")))
+  expect_identical(y$completion_median_pearson_r, c(0.723361, 0.670137, NA, NA))
+  expect_identical(y$completion_n_missing_total, c(0L, 1L, 0L, 3L))
 })
 
 test_that("a release-only column's type never depends on which Analyses were asked for", {
   skip_if_no_local()
   # Every completion column is blank for this Analysis: typed NA all the same.
-  x <- og_analyses(local_source_of(), "hyb:trait_b")
+  x <- og_analyses(local_source_of(), "contract-hybrid:b")
   expect_identical(x$completed_against, NA_character_)
   expect_identical(x$completion_median_pearson_r, NA_real_)
   expect_identical(x$completion_n_imputed_total, NA_integer_)
@@ -84,16 +87,16 @@ test_that("a release whose release-only columns are blank gives them as typed NA
     table
   }, from = "ragged")
   x <- og_analyses(og_local(path))
-  expect_equal(x$id, c("residual-rag:a", "residual-rag:b"))
+  expect_equal(x$id, c("contract-ragged:a", "contract-ragged:b", "contract-ragged:c"))
   for (name in c("eaf_scope", "completed_against", "eaf_orientation")) {
-    expect_identical(x[[name]], rep(NA_character_, 2), label = name)
+    expect_identical(x[[name]], rep(NA_character_, 3), label = name)
   }
   for (name in c("original_sd_dispersion", "completion_median_pearson_r", "eaf_orientation_r")) {
-    expect_identical(x[[name]], rep(NA_real_, 2), label = name)
+    expect_identical(x[[name]], rep(NA_real_, 3), label = name)
   }
   for (name in c("completion_n_imputed_total", "completion_n_missing_total", "n_missing_se_out_of_range",
                  "eaf_orientation_n", "n_hits_5e8", "n_hits_5e6", "n_hits_5e4")) {
-    expect_identical(x[[name]], rep(NA_integer_, 2), label = name)
+    expect_identical(x[[name]], rep(NA_integer_, 3), label = name)
   }
 })
 
@@ -104,15 +107,15 @@ test_that("a release-only value that isn't of its column's type is refused, neve
     table
   }, from = "ragged")
   e <- expect_error(og_analyses(og_local(path)), class = "opengwasr_invalid_analyses")
-  expect_equal(e$store_id, "residual-rag")
-  expect_equal(e$release_id, "comp")
+  expect_equal(e$store_id, "contract-ragged")
+  expect_equal(e$release_id, "ragged_completed")
   expect_equal(e$column, "n_hits_5e8")
   expect_equal(e$values, "1.5")
 })
 
 test_that("a local Analysis row has every API Source column in its order, then the release's own", {
   skip_if_no_local()
-  x <- og_analyses(local_source_of(), "s:bmi_irn")
+  x <- og_analyses(local_source_of(), "contract:a")
   expect_equal(names(x), c(
     "requested_id", "id",
     # The API Source's, in its order (fixtures/shapes.json `analysis_row`, with `id` first).
@@ -125,24 +128,31 @@ test_that("a local Analysis row has every API Source column in its order, then t
     "trait_class", "ancestry_category", "label_from_source", "release_id",
     # analyses.tsv's columns the API Source doesn't return, in the file's order.
     "eaf_scope", "original_sd_dispersion", "completed_against", "completion_median_pearson_r",
-    "completion_n_imputed_total", "completion_n_missing_total", "n_missing_se_out_of_range",
-    "eaf_orientation", "eaf_orientation_r", "eaf_orientation_n", "n_hits_5e8", "n_hits_5e6",
-    "n_hits_5e4"))
+    "completion_n_imputed_total", "completion_n_missing_total", "completion_observed_maf_floor",
+    "completion_n_below_floor_total", "n_missing_se_out_of_range", "eaf_orientation", "eaf_orientation_r",
+    "eaf_orientation_n", "effect_consistency", "effect_consistency_reason", "effect_consistency_median_abs_delta",
+    "effect_consistency_median_delta", "effect_consistency_n", "n_hits_5e8", "n_hits_5e6", "n_hits_5e4",
+    "n_loci_5e8", "n_unclumped_5e8",
+    # hybrid_observed's own, after dense_completed's: the Source's rows share one set of columns.
+    "observed_maf_floor"))
 })
 
 test_that("og_analyses(ids = NULL) on a Local Source lists every Analysis of its Store Releases", {
   skip_if_no_local()
   x <- og_analyses(local_source_of())
-  expect_equal(x$id, c("s:bmi_irn", "residual-rag:a", "residual-rag:b", "hyb:trait_a", "hyb:trait_b"))
+  expect_equal(x$id, c(paste0("contract:", c("a", "b", "c")), paste0("contract-ragged:", c("a", "b", "c")),
+                       paste0("contract-hybrid:", c("a", "b", "c", "d"))))
   expect_equal(x$requested_id, x$id)
-  expect_equal(x$release_id, c("r", "comp", "comp", "v1", "v1"))
+  expect_equal(x$release_id, rep(c("dense_completed", "ragged_completed", "hybrid_observed"), c(3, 3, 4)))
 })
 
 test_that("a bare analysis id names the one Analysis it names in the Local Source", {
   skip_if_no_local()
-  x <- og_analyses(local_source_of(), c("bmi_irn", "hyb:trait_a"))
-  expect_equal(x$requested_id, c("bmi_irn", "hyb:trait_a"))
-  expect_equal(x$id, c("s:bmi_irn", "hyb:trait_a"))
+  # d is an Analysis of hybrid_observed alone; a is in all three, so names none alone.
+  x <- og_analyses(local_source_of(), c("d", "contract:a"))
+  expect_equal(x$requested_id, c("d", "contract:a"))
+  expect_equal(x$id, c("contract-hybrid:d", "contract:a"))
+  expect_error(og_analyses(local_source_of(), "a"), class = "opengwasr_ambiguous_analysis")
 })
 
 test_that("a value of analyses.tsv the catalogue would refuse is refused, never rounded", {
@@ -166,16 +176,16 @@ test_that("a value of analyses.tsv the catalogue would refuse is refused, never 
 test_that("a release's ancestry_prop_<population> columns are proportions, as doubles", {
   skip_if_no_local()
   path <- release_with_analyses(function(table) {
-    table$ancestry_prop_eur <- c("0.8", "1")
-    table$ancestry_prop_afr <- c("0.2", "")
+    table$ancestry_prop_eur <- c("0.8", "1", "1")
+    table$ancestry_prop_afr <- c("0.2", "", "")
     table
   }, from = "ragged")
   x <- og_analyses(og_local(path))
-  expect_equal(x$id, c("residual-rag:a", "residual-rag:b"))
-  expect_identical(x$ancestry_prop_eur, c(0.8, 1))
-  expect_identical(x$ancestry_prop_afr, c(0.2, NA))
+  expect_equal(x$id, c("contract-ragged:a", "contract-ragged:b", "contract-ragged:c"))
+  expect_identical(x$ancestry_prop_eur, c(0.8, 1, 1))
+  expect_identical(x$ancestry_prop_afr, c(0.2, NA, NA))
   # Typed whichever Analyses are asked for: a blank one alone is a double NA.
-  expect_identical(og_analyses(og_local(path), "residual-rag:b")$ancestry_prop_afr, NA_real_)
+  expect_identical(og_analyses(og_local(path), "contract-ragged:b")$ancestry_prop_afr, NA_real_)
 })
 
 test_that("an ancestry proportion outside [0, 1], or not a number, is refused", {
@@ -246,33 +256,36 @@ test_that("effect_consistency and its measurements are typed when a Store Releas
 
 test_that("an Analysis a Local Source doesn't hold gets the API Source's class", {
   skip_if_no_local()
-  e <- expect_error(og_analyses(local_source_of(), c("s:bmi_irn", "s:absent", "OGS-00011:GCST003116")),
+  e <- expect_error(og_analyses(local_source_of(), c("contract:a", "contract:absent", "OGS-00011:GCST003116")),
                     class = "opengwasr_analysis_not_found")
-  expect_equal(e$ids, c("s:absent", "OGS-00011:GCST003116"))
+  expect_equal(e$ids, c("contract:absent", "OGS-00011:GCST003116"))
   expect_equal(e$api_error, "analysis_not_found")
 })
 
 test_that("a Local Source refuses a Legacy OpenGWAS id and says to translate it on the API Source", {
   skip_if_no_local()
-  e <- expect_error(og_analyses(local_source_of(), c("s:bmi_irn", "ieu-a-2", "ukb-b-19953")),
+  e <- expect_error(og_analyses(local_source_of(), c("contract:a", "ieu-a-2", "ukb-b-19953")),
                     class = "opengwasr_legacy_id_local")
   expect_s3_class(e, "opengwasr_refusal")
   expect_equal(e$ids, c("ieu-a-2", "ukb-b-19953"))
   # A bare id the Source holds, in a Store Release not asked for, is no legacy id: it names no
   # Analysis in the Store Releases asked for.
-  e <- expect_error(og_analyses(local_source_of(), "trait_a", releases = "s"), class = "opengwasr_analysis_not_found")
-  expect_equal(e$ids, "trait_a")
+  e <- expect_error(og_analyses(local_source_of(), "d", releases = "contract"), class = "opengwasr_analysis_not_found")
+  expect_equal(e$ids, "d")
 })
 
 test_that("`releases` on a Local Source takes a GWAS Store id or a pin it holds", {
   skip_if_no_local()
   src <- local_source_of()
-  expect_equal(og_analyses(src, releases = "s")$id, "s:bmi_irn")
-  expect_equal(og_analyses(src, releases = c("residual-rag/comp", "s"))$id,
-               c("residual-rag:a", "residual-rag:b", "s:bmi_irn"))
-  expect_equal(og_analyses(src, "hyb:trait_a", releases = "hyb/v1")$release_id, "v1")
+  expect_equal(og_analyses(src, releases = "contract")$id, paste0("contract:", c("a", "b", "c")))
+  expect_equal(og_analyses(src, releases = c("contract-ragged/ragged_completed", "contract"))$id,
+               c(paste0("contract-ragged:", c("a", "b", "c")), paste0("contract:", c("a", "b", "c"))))
+  expect_equal(og_analyses(src, "contract-hybrid:a", releases = "contract-hybrid/hybrid_observed")$release_id,
+               "hybrid_observed")
+  # A bare id names the one Analysis it names in the Store Releases asked for.
+  expect_equal(og_analyses(src, "a", releases = "contract")$id, "contract:a")
   # An Analysis outside the Store Releases asked for names nothing there.
-  expect_error(og_analyses(src, "hyb:trait_a", releases = "s"), class = "opengwasr_analysis_not_found")
+  expect_error(og_analyses(src, "contract-hybrid:a", releases = "contract"), class = "opengwasr_analysis_not_found")
 })
 
 test_that("a Store Release a Local Source doesn't hold is refused with the API Source's class", {
@@ -280,10 +293,11 @@ test_that("a Store Release a Local Source doesn't hold is refused with the API S
   src <- local_source_of()
   e <- expect_error(og_analyses(src, releases = "OGS-00011"), class = "opengwasr_release_not_found")
   expect_equal(e$api_error, "release_not_found")
-  expect_error(og_analyses(src, "s:bmi_irn", releases = "s/other"), class = "opengwasr_release_not_found")
-  # hyb-c is a Store Release of GWAS Store hyb, which this Source holds at v1.
-  expect_error(og_analyses(src, releases = "hyb/v1-completed"), class = "opengwasr_release_not_found")
-  expect_error(og_variants_rsid(src, "rs5000", releases = "s/other"), class = "opengwasr_release_not_found")
+  expect_error(og_analyses(src, "contract:a", releases = "contract/other"), class = "opengwasr_release_not_found")
+  # hybrid_completed is a Store Release of GWAS Store contract-hybrid, which this Source holds at
+  # hybrid_observed.
+  expect_error(og_analyses(src, releases = "contract-hybrid/hybrid_completed"), class = "opengwasr_release_not_found")
+  expect_error(og_variants_rsid(src, "rs5000", releases = "contract/other"), class = "opengwasr_release_not_found")
   expect_error(og_variants_chrpos(src, "1:5000", releases = "OGS-00011"), class = "opengwasr_release_not_found")
 })
 
@@ -311,68 +325,76 @@ test_that("outcome_type follows the catalogue's rule", {
 
 test_that("og_variants_rsid() on a Local Source returns the API Source's rows", {
   skip_if_no_local()
-  x <- og_variants_rsid(local_source_of(), c("rs5000", "RS1100", "rs99999999"))
-  # The API's fields, in the order it sends them (fake-server.R fake_variants()).
-  expect_equal(names(x), c("alid", "chromosome", "effect_allele", "other_allele", "position", "release_id",
-                           "rsid", "store_id"))
-  expect_equal(x$alid, c("1:5000:A:C", "1:5000:C:G", "1:1096000:A:G", "1:101000:A:AACGTACGTACGT"))
-  expect_equal(x$chromosome, c("1", "1", "1", "1"))
-  expect_identical(x$position, c(5000L, 5000L, 1096000L, 101000L))
-  expect_equal(x$effect_allele, c("A", "C", "A", "A"))
-  expect_equal(x$other_allele, c("C", "G", "G", "AACGTACGTACGT"))
-  expect_equal(x$rsid, c("rs5000", "rs5000", "rs1100", "rs1100"))
-  expect_equal(x$store_id, c("s", "s", "residual-rag", "hyb"))
-  expect_equal(x$release_id, c("r", "r", "comp", "v1"))
+  x <- og_variants_rsid(local_source_of(), c("rs5000", "RS10172", "rs99999999"))
+  # The API's fields, in the order it sends them (ogdb-api#221's CPRA_VARIANT_FIELDS, with the
+  # Store Release, by name: fake-server.R fake_variants()).
+  expect_equal(names(x), c("alt", "chromosome", "cpra", "position", "ref", "release_id", "rsid", "store_id"))
+  # rs5000 names two of 1:660561's three variants in each Store Release; rs10172 (2:11002:G:C) is
+  # in hybrid_observed alone. Store Release by Store Release, each in its Variant Index order.
+  expect_equal(x$cpra, c("1:660561:T:A", "1:660561:T:C", "1:660561:T:A", "1:660561:T:C", "1:660561:T:A",
+                         "1:660561:T:C", "2:11002:G:C"))
+  expect_equal(x$chromosome, c("1", "1", "1", "1", "1", "1", "2"))
+  expect_identical(x$position, c(rep(660561L, 6), 11002L))
+  expect_equal(x$ref, c("T", "T", "T", "T", "T", "T", "G"))
+  expect_equal(x$alt, c("A", "C", "A", "C", "A", "C", "C"))
+  expect_equal(x$rsid, c(rep("rs5000", 6), "rs10172"))
+  expect_equal(x$store_id, rep(c("contract", "contract-ragged", "contract-hybrid"), c(2, 2, 3)))
+  expect_equal(x$release_id, rep(c("dense_completed", "ragged_completed", "hybrid_observed"), c(2, 2, 3)))
 
   prov <- og_provenance(x)
-  expect_equal(prov$store_releases, c("s/r", "residual-rag/comp", "hyb/v1"))
-  expect_equal(prov$total, 4)
+  expect_equal(prov$store_releases, c("contract/dense_completed", "contract-ragged/ragged_completed",
+                                      "contract-hybrid/hybrid_observed"))
+  expect_equal(prov$total, 7)
   expect_false(prov$truncated)
   # A Local Source runs no Jobs, so records none.
   expect_identical(prov$job_ids, character())
   expect_true(any(grepl("Jobs: none", format(prov), fixed = TRUE)))
 })
 
-test_that("an rsID is matched whole, as the API matches it", {
-  skip_if_no_local()
-  # The third variant of each digest release names `rs77;rs78`, one name, whole (contract README).
-  x <- og_variants_rsid(local_source_of(), c("rs77;rs78", "rs77"), releases = "residual-rag")
-  expect_equal(x$alid, "1:1001000:A:G")
-  expect_equal(x$rsid, "rs77;rs78")
-})
-
 test_that("og_variants_chrpos() on a Local Source returns the API Source's rows", {
   skip_if_no_local()
-  x <- og_variants_chrpos(local_source_of(), c("chr1:1000", "2:300"))
-  expect_equal(names(x), c("alid", "chromosome", "effect_allele", "other_allele", "position", "release_id",
-                           "rsid", "store_id"))
-  expect_equal(x$alid, c("1:1000:A:G", "2:300:C:T", "1:1000:A:G"))
-  expect_identical(x$position, c(1000L, 300L, 1000L))
-  expect_identical(x$rsid, c("rs1000", "rs1005", NA))
-  expect_equal(x$store_id, c("s", "s", "hyb"))
-  expect_equal(x$release_id, c("r", "r", "v1"))
+  x <- og_variants_chrpos(local_source_of(), c("chr1:619020", "2:11002"), releases = c("contract", "contract-hybrid"))
+  expect_equal(names(x), c("alt", "chromosome", "cpra", "position", "ref", "release_id", "rsid", "store_id"))
+  expect_equal(x$cpra, c("1:619020:A:G", "1:619020:A:G", "2:11002:G:C"))
+  expect_identical(x$position, c(619020L, 619020L, 11002L))
+  expect_identical(x$rsid, c("rs10020", "rs10020", "rs10172"))
+  expect_equal(x$store_id, c("contract", "contract-hybrid", "contract-hybrid"))
+  expect_equal(x$release_id, c("dense_completed", "hybrid_observed", "hybrid_observed"))
 
-  # A position with several variants gives each: rs5000's two, and one with no rsID.
-  y <- og_variants_chrpos(local_source_of(), "1:5000", releases = "s")
-  expect_equal(nrow(y), 3)
-  expect_equal(y$alid[1:2], c("1:5000:A:C", "1:5000:C:G"))
+  # A position with several variants gives each, REF then ALT: rs5000's two, and one with no rsID.
+  y <- og_variants_chrpos(local_source_of(), "1:660561", releases = "contract")
+  expect_equal(y$cpra, c("1:660561:T:A", "1:660561:T:C", "1:660561:T:G"))
   expect_identical(y$rsid, c("rs5000", "rs5000", NA))
 
   # A position nothing holds, or that isn't `chromosome:position`, has no row.
-  z <- og_variants_chrpos(local_source_of(), c("1:4999", "1:x", "nothing"), releases = "s")
+  z <- og_variants_chrpos(local_source_of(), c("1:660560", "1:x", "nothing"), releases = "contract")
   expect_equal(nrow(z), 0)
   expect_equal(names(z), names(empty_lookup()))
+})
+
+test_that("a Local Source spells chromosomes as ogquery normalises them: `chr` in any case, `23` for X", {
+  skip_if_no_local()
+  # ogquery.identity.normalise_chromosome() gives "1" for "CHR1" and "X" for "23"; the expected rows
+  # are ogquery's `variants_in_range()` at 1:619020 and X:99830 of dense_completed. (The API, at
+  # ogdb-api#221, strips only a lowercase `chr`: test-parity.R's known differences.)
+  x <- og_variants_chrpos(local_source_of(), c("CHR1:619020", "23:99830", "chrX:94825"), releases = "contract")
+  expect_equal(x$cpra, c("1:619020:A:G", "X:94825:T:A", "X:99830:G:T"))
+  expect_identical(x$rsid, c("rs10020", NA, "rs10216"))
+  expect_equal(x$chromosome, c("1", "X", "X"))
 })
 
 test_that("a chromosome ogquery can't normalise is refused, never answered with no rows", {
   skip_if_no_local()
   # "27" is a number no chromosome has (UnsupportedChromosome); "NA" and "." say none (MissingChromosome).
   for (bad in c("27", "NA", ".")) {
-    e <- expect_error(og_variants_chrpos(local_source_of(), c("1:5000", paste0(bad, ":5"))), class = "opengwasr_argument")
+    e <- expect_error(og_variants_chrpos(local_source_of(), c("1:660561", paste0(bad, ":5"))), class = "opengwasr_argument")
     expect_equal(e$chromosomes, bad)
   }
   e <- expect_error(og_variants_chrpos(local_source_of(), c("27:5", "NA:5")), class = "opengwasr_argument")
   expect_equal(e$chromosomes, c("27", "NA"))
+  # A spelling ogquery refuses is named as given.
+  e <- expect_error(og_variants_chrpos(local_source_of(), "CHR27:5"), class = "opengwasr_argument")
+  expect_equal(e$chromosomes, "CHR27")
   # "Z" is a contig name ogquery accepts (identity.py normalise_chromosome()), which these Store
   # Releases don't hold: no row, as the API answers.
   expect_equal(nrow(og_variants_chrpos(local_source_of(), "Z:5")), 0)
@@ -382,8 +404,9 @@ test_that("rsIDs resolve on a Local Source as on the API, the ones held by none 
   skip_if_no_local()
   src <- local_source_of()
   releases <- resolve_releases(src, NULL)
-  resolved <- resolve_variants(src, c("rs5000", "1:1000:A:G", "rs99999999"), releases)
-  expect_equal(resolved$alids, c("1:1000:A:G", "1:5000:A:C", "1:5000:C:G"))
+  resolved <- resolve_variants(src, c("rs5000", "1:619020:A:G", "rs99999999"), releases)
+  expect_equal(resolved$cpras, c("1:619020:A:G", "1:660561:T:A", "1:660561:T:C"))
+  expect_equal(resolved$ordered, c("1:660561:T:A", "1:660561:T:C", "1:619020:A:G"))
   expect_equal(resolved$unresolved, "rs99999999")
   expect_warning(warn_unresolved(resolved$unresolved), class = "opengwasr_unresolved_variants")
 })
@@ -417,7 +440,7 @@ test_that("LD operations that read LD Stores refuse a Local Source; the others n
     expect_s3_class(e, "opengwasr_refusal")
   }
   # og_ld_matrix() and og_clump() read a Local Source's PLINK Reference (test-local-ld.R); this one has none.
-  for (call in list(quote(og_ld_matrix(src, "1:1000:A:G")), quote(og_clump(src, data.frame(alid = "1:1000:A:G", z = 5))))) {
+  for (call in list(quote(og_ld_matrix(src, "1:619020:A:G")), quote(og_clump(src, data.frame(cpra = "1:619020:A:G", z = 5))))) {
     e <- expect_error(eval(call), class = "opengwasr_ld_resource_required")
     expect_s3_class(e, "opengwasr_refusal")
   }

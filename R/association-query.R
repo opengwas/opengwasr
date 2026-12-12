@@ -11,7 +11,7 @@
 #' @noRd
 association_query <- function(src, path, analyses, observed_only, original_units, releases,
                               body = list(), variants = NULL, analyses_per_job = NULL,
-                              order = c("position", "api", "jobs"), truncated = NULL, spec = list()) {
+                              order = c("genome", "strength"), truncated = NULL, spec = list()) {
   method <- parent.frame()
   fn <- sys.function(sys.parent())
   order <- match.arg(order)
@@ -26,7 +26,7 @@ association_query <- function(src, path, analyses, observed_only, original_units
     info <- scope$info
     # Clumping chooses its LD Stores now, before any Job runs, so a refusal costs none.
     clump <- if (!is.null(spec$clump)) clump_contribution(src, spec$clump, info, method)
-    # Preparation: rsIDs name ALIDs only in these Store Releases.
+    # Preparation: rsIDs name CPRAs only in these Store Releases.
     resolved <- if (!is.null(kinds)) resolve_variants(src, kinds, releases, deadline, method)
     # A bigger request than one Job takes is split, one contribution per part of the request, and put
     # back together below. A new kind of query adds a contribution, never a branch below.
@@ -42,7 +42,7 @@ association_query <- function(src, path, analyses, observed_only, original_units
     for (contribution in contributions) truncated <- contribution$truncated %||% truncated
     # A contribution that follows another's dimension (`along`) has none of its own.
     dims <- Filter(Negate(is.null), lapply(contributions, `[[`, "dim"))
-    pieces <- if (is.null(kinds) || length(resolved$alids) > 0) split_pieces(dims) else list()
+    pieces <- if (is.null(kinds) || length(resolved$cpras) > 0) split_pieces(dims) else list()
     # Jobs are submitted grouped as a contribution asks (clumping: by LD Store); the results are put
     # back in piece order before anything else, so the answer and provenance don't depend on it.
     submitted <- submit_order(contributions, pieces)
@@ -64,9 +64,9 @@ association_query <- function(src, path, analyses, observed_only, original_units
       }
       if (!is.null(kinds) && length(resolved$unresolved) > 0) warn_unresolved(resolved$unresolved, method)
       shaped <- shape_associations(rows, info, original_units, method)
-      ids <- union(info$id, shaped$id)  # Analyses the catalogue doesn't list come after, as they appear
-      shaped <- switch(order, api = order_by_analysis(shaped, ids), jobs = shaped,
-                       order_associations(shaped, ids))
+      # One Job's rows are in the API's order (a Local Source's too); the rows of several are merged
+      # into that order (merge_jobs()), so the answer never depends on how the query was split.
+      if (length(results) > 1) shaped <- merge_jobs(src, shaped, order, method)
       # A contribution may finish what it started: columns, provenance fields, warnings, and which
       # Jobs it cut rows off (`truncated`, one flag per Job, in piece order).
       provenance <- list()
@@ -101,12 +101,12 @@ query_scope <- function(src, analyses, releases, original_units, limits, call) {
                                    releases = releases_of_analyses(releases, info[chunk, , drop = FALSE])))
 }
 
-# The ALIDs to query: `variants` in each Job, or, for a query of one variant, `variant`.
-# One ALID a Job is run in the order the variants were given, which is the order of the rows.
+# The CPRAs to query: `variants` in each Job, or, for a query of one variant, `variant`.
+# One CPRA a Job is run in the order the variants were given; the rows are merged into the API's order.
 variants_contribution <- function(resolved, one_variant, limits) {
-  alids <- if (one_variant) resolved$ordered else resolved$alids
-  list(dim = split_dim(length(alids), if (one_variant) 1 else limits$variants),
-       body = function(chunk) if (one_variant) list(variant = alids[[chunk]]) else list(variants = as.list(alids[chunk])))
+  cpras <- if (one_variant) resolved$ordered else resolved$cpras
+  list(dim = split_dim(length(cpras), if (one_variant) 1 else limits$variants),
+       body = function(chunk) if (one_variant) list(variant = cpras[[chunk]]) else list(variants = as.list(cpras[chunk])))
 }
 
 # A range of one chromosome in windows (`split_interval()`).
@@ -186,7 +186,7 @@ query_record <- function(given, releases) {
   # A data frame of Associations given as an argument (to an LD query) is recorded as the variants
   # and Analyses it names, not the whole frame.
   args <- lapply(args, function(a) {
-    if (is.data.frame(a)) list(alids = unique(a$alid), ids = unique(a$id))
+    if (is.data.frame(a)) list(cpras = unique(a$cpra), ids = unique(a$id))
     else if (is_plink_reference(a)) a$path  # its path names it: the PLINK it ran is in provenance
     else a
   })

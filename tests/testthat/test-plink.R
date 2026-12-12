@@ -142,9 +142,9 @@ test_that("og_clump() clumps locally, ranked by |z|, and says what it did", {
 
 test_that("og_clump() ranks a variant listed in several Analyses by its largest |z|", {
   ld_src <- local_plink_source()
-  data <- data.frame(alid = c("a1", "a2", "a3"), rsid = c("rs4977574", "rs2891168", "rs4977574"),
+  data <- data.frame(cpra = c("a1", "a2", "a3"), rsid = c("rs4977574", "rs2891168", "rs4977574"),
                      z = c(3, 5, -9), stringsAsFactors = FALSE)
-  data$alid <- c("9:22098575:A:G", "9:22098620:A:G", "9:22098575:A:G")
+  data$cpra <- c("9:22098575:A:G", "9:22098620:A:G", "9:22098575:A:G")
   out <- og_clump(ld_src, data, r2 = 0.2, kb = 100)
   # rs4977574's |z| 9 beats rs2891168's 5, so it leads; every one of its Associations is returned.
   expect_equal(out$rsid, c("rs4977574", "rs4977574"))
@@ -155,7 +155,7 @@ test_that("og_clump() with PLINK clumps each Analysis on its own, one PLINK run 
   # rs2891168 and rs4977574 are in LD (r^2 above 0.4, 45 bp apart). Analysis "a" has both, "b"
   # rs4977574, its strongest, and rs1333049; rows interleaved, so the order kept is data's.
   data <- data.frame(id = c("a", "b", "a", "b"),
-                     alid = c("9:22098620:A:G", "9:22098575:A:G", "9:22098575:A:G", "9:22125503:C:G"),
+                     cpra = c("9:22098620:A:G", "9:22098575:A:G", "9:22098575:A:G", "9:22125503:C:G"),
                      rsid = c("rs2891168", "rs4977574", "rs4977574", "rs1333049"), z = c(5, -9, 4, 3),
                      stringsAsFactors = FALSE)
   d <- fixture_dosage()
@@ -195,7 +195,7 @@ test_that("og_clump() with PLINK clumps each Analysis on its own, one PLINK run 
 test_that("LD from a PLINK Reference warns that it isn't adjusted for principal components, once per reference in a session", {
   ld_src <- local_plink_source()
   ref <- og_ld_resource(ld_src)
-  data <- data.frame(id = c("a", "b"), alid = c("9:22098620:A:G", "9:22098575:A:G"),
+  data <- data.frame(id = c("a", "b"), cpra = c("9:22098620:A:G", "9:22098575:A:G"),
                      rsid = c("rs2891168", "rs4977574"), z = c(5, 4), stringsAsFactors = FALSE)
   # Clumping and LD matrices both warn, from where PLINK runs; the second call, and every call
   # after, says nothing.
@@ -222,18 +222,18 @@ test_that("LD from a PLINK Reference warns that it isn't adjusted for principal 
   # og_tophits() clumping with a Local Source's PLINK Reference, too.
   skip_if_no_local()
   reset_plink_unadjusted(ref$path)
-  expect_warning(suppressMessages(og_tophits(local_source_of("dense", bfile = plink_fixture()), "s:bmi_irn",
+  expect_warning(suppressMessages(og_tophits(local_source_of("dense", bfile = plink_fixture()), "contract:a",
                                              r2 = 0.001, kb = 10000)),
                  class = "opengwasr_plink_unadjusted")
 })
 
-test_that("PLINK matches each row by its own rsID: rows sharing an ALID with different rsIDs, or none, are matched apart", {
+test_that("PLINK matches each row by its own rsID: rows sharing a CPRA with different rsIDs, or none, are matched apart", {
   ld_src <- local_plink_source()
   x <- "9:22098620:A:G"
   y <- "9:22125503:C:G"
-  data <- data.frame(id = c("a", "a", "b", "c"), alid = c(x, y, x, x),
+  data <- data.frame(id = c("a", "a", "b", "c"), cpra = c(x, y, x, x),
                      rsid = c("rs2891168", "rs1333049", "rs4977574", NA), z = c(5, 3, 9, 7), stringsAsFactors = FALSE)
-  # Four (ALID, rsID) pairs, one with no rsID: the message and `absent` count rows' pairs.
+  # Four (CPRA, rsID) pairs, one with no rsID: the message and `absent` count rows' pairs.
   m <- expect_message(each <- og_clump(ld_src, data, r2 = 0.2, kb = 100), class = "opengwasr_plink_unmatched")
   expect_equal(c(m$count, m$total), c(1, 4))
   expect_equal(each$id, c("a", "a", "b"))
@@ -242,7 +242,7 @@ test_that("PLINK matches each row by its own rsID: rows sharing an ALID with dif
   expect_equal(og_provenance(each)$clump[c("id", "hits", "absent", "leads")],
                data.frame(id = c("a", "b", "c"), hits = c(2, 1, 1), absent = c(0, 0, 1), leads = c(2, 1, 0)))
   # As one set: rs4977574 (|z| 9) leads and absorbs rs2891168; each row keeps its own rsID, so only
-  # the row naming rs4977574 is its index variant's, not every row of its ALID.
+  # the row naming rs4977574 is its index variant's, not every row of its CPRA.
   joint <- suppressMessages(og_clump(ld_src, data, r2 = 0.2, kb = 100, by_analysis = FALSE))
   expect_equal(joint$id, c("a", "b"))
   expect_equal(joint$rsid, c("rs1333049", "rs4977574"))
@@ -307,7 +307,7 @@ test_that("PLINK's temporary files are removed, on success and on failure", {
 test_that("the window is exact to the base pair: just inside and just outside `kb`", {
   ld_src <- local_plink_source()
   # rs4977574 (22098575) and rs2891168 (22098620) are 45 bp apart and in LD (r^2 above 0.4). PLINK takes the window as exclusive: 0.046 kb (46 bp) takes it, 0.045 kb does not, so a window off by 1 bp either way flips one.
-  data <- data.frame(alid = c("9:22098620:A:G", "9:22098575:A:G"), rsid = c("rs2891168", "rs4977574"),
+  data <- data.frame(cpra = c("9:22098620:A:G", "9:22098575:A:G"), rsid = c("rs2891168", "rs4977574"),
                      z = c(5, 4), stringsAsFactors = FALSE)
   rsids <- data$rsid
   for (case in list(list(kb = 0.046, size = 2L), list(kb = 0.045, size = 1L))) {
@@ -350,7 +350,7 @@ test_that("an LD-only Local Source needs no credentials, and answers as from any
   m <- og_ld_matrix(og_local(bfile = plink_fixture()), rsids)
   expect_equal(dim(m), c(3, 3))
   expect_equal(og_provenance(m)$ld, ref$path)
-  data <- data.frame(alid = c("9:22098574:A:G", "9:22103183:A:C", "9:22125503:C:G"), rsid = rsids,
+  data <- data.frame(cpra = c("9:22098574:A:G", "9:22103183:A:C", "9:22125503:C:G"), rsid = rsids,
                      z = c(9, 6, 8), id = "x")
   m2 <- og_ld_matrix(ld_src, data)
   expect_equal(unclass(unname(m2)), unclass(unname(m)), ignore_attr = TRUE)
@@ -362,23 +362,23 @@ test_that("an LD-only Local Source needs no credentials, and answers as from any
   expect_equal(og_provenance(out)$job_ids, character())
 })
 
-test_that("an LD-only Local Source refuses ALIDs it can't look up, naming og_local(gwas = , bfile = )", {
+test_that("an LD-only Local Source refuses CPRAs it can't look up, naming og_local(gwas = , bfile = )", {
   ld_src <- local_plink_source()
-  alids <- c("9:22098574:A:G", "9:22103183:A:C")
+  cpras <- c("9:22098574:A:G", "9:22103183:A:C")
   # Refused before PLINK runs.
   local_mocked_bindings(plink_run = function(...) stop("PLINK ran"))
-  e <- expect_error(og_ld_matrix(ld_src, c(alids, "rs1333049")), class = "opengwasr_gwas_store_required")
+  e <- expect_error(og_ld_matrix(ld_src, c(cpras, "rs1333049")), class = "opengwasr_gwas_store_required")
   expect_s3_class(e, "opengwasr_refusal")
-  expect_equal(e$alids, alids)
+  expect_equal(e$cpras, cpras)
   expect_equal(e$arg, "gwas")
   expect_match(conditionMessage(e), "og_local(gwas = , bfile = )", fixed = TRUE)
-  expect_match(conditionMessage(e), "2 ALIDs", fixed = TRUE)
+  expect_match(conditionMessage(e), "2 CPRAs", fixed = TRUE)
   # The ways round, as `forms`: Store Releases, an `rsid` column, or the rsIDs looked up on the API.
   expect_equal(e$forms, c("gwas", "rsid_column", "api_rsids"))
   expect_match(conditionMessage(e), "og_variants_chrpos(og_api(), positions)", fixed = TRUE)
-  data <- data.frame(alid = alids, z = c(5, 4), id = "x")  # no rsid column: the ALIDs' rsIDs would be looked up
+  data <- data.frame(cpra = cpras, z = c(5, 4), id = "x")  # no rsid column: the CPRAs' rsIDs would be looked up
   e <- expect_error(og_clump(ld_src, data, r2 = 0.2, kb = 100), class = "opengwasr_gwas_store_required")
-  expect_equal(e$alids, alids)
+  expect_equal(e$cpras, cpras)
 })
 
 test_that("every query function says what is wrong with a missing or foreign Source", {

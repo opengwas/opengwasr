@@ -39,14 +39,14 @@ peak_in_flight <- function(from = 0) {
 # Variants over 1,000 split the same way, by the same code at the real limit (test-splitter.R checks
 # the arithmetic at 1,000/1,001; the all-dimension test below runs it end to end at lowered limits).
 test_api("Analyses over a Job's 100 are split, 2 Jobs", {
-  alids <- c(shared, "3:2001:A:G", "3:2101:A:G")
-  got <- og_associations(src, alids, syn, releases = syn_rel)
+  cpras <- c(shared, "3:2001:A:G", "3:2101:A:G")
+  got <- og_associations(src, cpras, syn, releases = syn_rel)
   expect_equal(nrow(got), 103)
   # Analyses as asked, then position.
-  expect_equal(got$alid[1:2], c(shared, "3:2001:A:G"))
+  expect_equal(got$cpra[1:2], c(shared, "3:2001:A:G"))
   expect_equal(unique(got$id), syn)
-  expect_equal(got$alid[got$id == syn[[101]]], c(shared, "3:2101:A:G"))
-  expect_equal(sum(got$alid == shared), 101)
+  expect_equal(got$cpra[got$id == syn[[101]]], c(shared, "3:2101:A:G"))
+  expect_equal(sum(got$cpra == shared), 101)
   prov <- og_provenance(got)
   expect_length(prov$job_ids, 2)
   expect_equal(prov$total, nrow(got))
@@ -89,8 +89,8 @@ test_api("rsIDs over a Job's limit are looked up in several Jobs, and every Job 
   # Three lookups of one rsID each, and the Associations Job.
   expect_length(og_provenance(got)$job_ids, 4)
   expect_equal(og_provenance(got)$total, nrow(got))
-  # Variants at exactly a Job's limit, where an rsID names ALIDs already among them, are one Job (after
-  # the lookup's own): the limit is on the resolved ALIDs.
+  # Variants at exactly a Job's limit, where an rsID names CPRAs already among them, are one Job (after
+  # the lookup's own): the limit is on the resolved CPRAs.
   withr::local_options(opengwasr.job_limits = list(variants = 2))
   one <- og_associations(src, c("16:53767042:A:G", "16:53767042:C:T", "rs1421085"), cad, releases = rel)
   expect_length(og_provenance(one)$job_ids, 2)
@@ -151,9 +151,9 @@ test_that("og_submit() of a split plan returns one handle whose result equals th
 test_that("og_submit() refuses a plan over the per-user queue before submitting anything", {
   src <- fake_source(fake)
   withr::local_options(opengwasr.job_limits = list(variants = 10))
-  alids <- sprintf("1:%d:A:C", 1:1010)   # 101 Jobs of at most 10 variants
+  cpras <- sprintf("1:%d:A:C", 1:1010)   # 101 Jobs of at most 10 variants
   from <- length(events())
-  e <- expect_error(og_submit(src, og_associations, alids, "OGS-00011:GCST003116",
+  e <- expect_error(og_submit(src, og_associations, cpras, "OGS-00011:GCST003116",
                               releases = "OGS-00011/OGS-00011-completed"),
                     class = "opengwasr_too_many_jobs")
   expect_equal(e$n_jobs, 101L)

@@ -42,17 +42,17 @@
 #' session to read each PLINK Reference warns, with class `opengwasr_plink_unadjusted` (see
 #' [og_local()]). `r2` and `kb` are required (there are no defaults to take, so without them it
 #' stops, with class `opengwasr_plink_settings_required`). Each row is matched by rsID: its own, from
-#' `data`'s `rsid` column if it has one, else its ALID's, from the Source's Store Releases' variant
+#' `data`'s `rsid` column if it has one, else its CPRA's, from the Source's Store Releases' variant
 #' table; rows with no rsID match are left out, with a message (class `opengwasr_plink_unmatched`,
-#' `count`, `total`: the distinct ALID and rsID pairs). An
-#' LD-only Local Source (`og_local(bfile = )` with no `gwas`) has nothing to look an ALID up in, so
-#' `data` without an `rsid` column is refused (class `opengwasr_gwas_store_required`, with the ALIDs
-#' in `alids`, and the ways round in `forms`: see [og_local()]). A Local Source with no LD resource
+#' `count`, `total`: the distinct CPRA and rsID pairs). An
+#' LD-only Local Source (`og_local(bfile = )` with no `gwas`) has nothing to look a CPRA up in, so
+#' `data` without an `rsid` column is refused (class `opengwasr_gwas_store_required`, with the CPRAs
+#' in `cpras`, and the ways round in `forms`: see [og_local()]). A Local Source with no LD resource
 #' is refused (`opengwasr_ld_resource_required`). Provenance's `clump` names the reference's path as
 #' `ld`, and `clump_ld` is the same path.
 #'
 #' @param src A Source, from [og_api()] or [og_local()], which carries the LD resource.
-#' @param data A data frame of Associations, with `alid` and `z`, and `id`: the Analysis of each row,
+#' @param data A data frame of Associations, with `cpra` and `z`, and `id`: the Analysis of each row,
 #'   by which the rows are clumped and the LD Store is matched to the Analysis's Assigned Ancestry.
 #' @param r2 The r² above which a variant joins an index variant's clump; `NULL` for the LD Store's
 #'   `t_far`. Required with a PLINK Reference.
@@ -83,7 +83,7 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
   check_plink_settings(ld_resource(src)$ld, r2, kb)
   # Kept: an R argument's type (the scores sent are |z|).
   if (!is.data.frame(data) || !is.numeric(data$z)) {
-    og_abort("`data` must be a data frame of Associations, with `alid` and `z` columns.", class = "opengwasr_argument")
+    og_abort("`data` must be a data frame of Associations, with `cpra` and `z` columns.", class = "opengwasr_argument")
   }
   if (!rlang::is_bool(by_analysis)) {
     og_abort("`by_analysis` must be `TRUE` or `FALSE`.", class = "opengwasr_argument")
@@ -92,9 +92,9 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
     # Each Analysis's rows a set, or all of them one; each set one Job.
     sets = if (by_analysis && !is.null(data$id)) data$id,
     pieces = function(n) list(seq_len(n)),
-    body = function(alids, store, rows) {
-      score <- tapply(abs(data$z[rows]), data$alid[rows], max)
-      c(list(scores = as.list(unname(score[alids]))), clump_settings(store, r2, kb))
+    body = function(cpras, store, rows) {
+      score <- tapply(abs(data$z[rows]), data$cpra[rows], max)
+      c(list(scores = as.list(unname(score[cpras]))), clump_settings(store, r2, kb))
     },
     local = function(ctx) local_clump(data, ctx, r2, kb),
     assemble = function(results, ctx) {
@@ -105,9 +105,9 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
       for (k in seq_along(ctx$sets)) {
         set <- ctx$sets[[k]]
         leads <- table(result_rows(set$results)$lead)
-        mine <- set$rows[data$alid[set$rows] %in% names(leads)]
+        mine <- set$rows[data$cpra[set$rows] %in% names(leads)]
         keep[mine] <- TRUE
-        size[mine] <- as.integer(leads[data$alid[mine]])
+        size[mine] <- as.integer(leads[data$cpra[mine]])
         set_of[mine] <- k
       }
       clump_rows(data, keep, size, set_of, ctx$sets, r2, kb)
@@ -117,7 +117,7 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
         settings <- clump_settings(set$store, r2, kb)
         leads <- length(unique(result_rows(set$results)$lead))
         clump_summary(set$id, set$store$ld_store, set$choice, settings$r2, settings$kb,
-                      length(set$alids), length(set$absent), leads)
+                      length(set$cpras), length(set$absent), leads)
       })))
     }))
 }
@@ -145,9 +145,9 @@ local_clump <- function(data, ctx, r2, kb) {
     keep[at[lead]] <- TRUE
     size[at[lead]] <- clumped$size[lead]
     set_of[at[lead]] <- k
-    alids <- unique(data$alid[set$rows])
-    summary[[k]] <- clump_summary(set$id, set$store$ld_store, set$choice, r2, kb, length(alids),
-                                  sum(!alids %in% data$alid[at]), length(clumped$leads))
+    cpras <- unique(data$cpra[set$rows])
+    summary[[k]] <- clump_summary(set$id, set$store$ld_store, set$choice, r2, kb, length(cpras),
+                                  sum(!cpras %in% data$cpra[at]), length(clumped$leads))
   }
   list(value = clump_rows(data, keep, size, set_of, ctx$sets, r2, kb),
        provenance = list(clump = bind_frames(summary)))

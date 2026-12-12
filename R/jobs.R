@@ -282,7 +282,7 @@ ndjson_rows <- function(ndjson, job_id, call) {
 }
 
 # The numeric members the API may send as "." (ogquery's marker for none, `no_value_fields`)
-# written as null, before the page is parsed (rsid and source_alid are text, and keep it). A member
+# written as null, before the page is parsed (rsid and source_cpra are text, and keep it). A member
 # holding numbers and "." would otherwise be made text by jsonlite, each number written with 15
 # significant digits, which loses the last digits of a double. A member name in quotes, then a
 # colon, can't occur inside a JSON string (its quotes would be escaped), so only members match;

@@ -8,5 +8,7 @@
   "opengwas_entry": ["id", "batch", "catalog_ids"],
   "retired_entry": ["id", "catalog_id", "superseded_by"],
   "batches": "batches",
-  "batch_row": ["release_id", "store_id", "analysis_count"]
+  "batch_row": ["release_id", "store_id", "analysis_count"],
+  "association_row": ["alt", "analysis_id", "analysis_label", "association_status", "beta", "chromosome", "cpra", "eaf", "log10_p", "position", "pval", "ref", "release_id", "rsid", "se", "source_cpra", "store_id", "z"],
+  "variant_row": ["alt", "chromosome", "cpra", "position", "ref", "release_id", "rsid", "store_id"]
 }

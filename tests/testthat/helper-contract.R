@@ -1,7 +1,8 @@
 # The OpenGWAS API contract, as the fake keeps it.
 #
 # `fixtures/openapi.json` is a snapshot of the Data API's `/openapi.json`, refreshed by
-# `fixtures/record-fixtures.R`. Its request bodies are typed, so the fake rejects any request that
+# `fixtures/record-fixtures.R` (until the dev API serves ogdb-api#221, from that branch: see there).
+# Its request bodies are typed, so the fake rejects any request that
 # breaks them. Its response schemas are open objects, so `fixtures/shapes.json` records the keys of
 # real responses and the fake must keep them. When credentials are present, `contract_openapi()`
 # fetches the live document instead of using the snapshot.

@@ -1,125 +1,135 @@
 {
  "sources": {
-  "three": ["dense", "ragged", "hyb"],
-  "completed": ["dense", "ragged", "hyb-c"]
+  "three": ["dense","ragged","hyb"],
+  "completed": ["dense","ragged","hyb-c"]
  },
  "queries": [
   {"name": "analyses-catalogue", "source": "three", "verb": "og_analyses",
    "args": {},
    "requests": []},
   {"name": "analyses-lookup", "source": "three", "verb": "og_analyses",
-   "args": {"ids": ["s:bmi_irn", "a", "hyb:trait_b"]},
+   "args": {"ids":["contract:a","d","contract-ragged:b"]},
    "requests": []},
   {"name": "analyses-pinned", "source": "completed", "verb": "og_analyses",
-   "args": {"ids": ["trait_a"], "releases": ["hyb/v1-completed"]},
+   "args": {"ids":["d"],"releases":["contract-hybrid/hybrid_completed"]},
    "requests": []},
   {"name": "variants-rsid", "source": "three", "verb": "og_variants_rsid",
-   "args": {"rsids": ["rs5000", "rs1003", "rs77", "rs424242"]},
+   "args": {"rsids":["rs5000","rs10020","rs10172","rs424242"]},
    "requests": [
-    {"endpoint": "/api/variants/rsid", "body": {"rsids": ["rs5000", "rs1003", "rs77", "rs424242"], "releases": [{"store_id": "s", "release_id": "r"}, {"store_id": "residual-rag", "release_id": "comp"}, {"store_id": "hyb", "release_id": "v1"}]}}
+    {"endpoint":"/api/variants/rsid","body":{"rsids":["rs5000","rs10020","rs10172","rs424242"],"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
   {"name": "variants-chrpos", "source": "three", "verb": "og_variants_chrpos",
-   "args": {"positions": ["1:5000", "chrX:2500", "1:1001500", "2:999"]},
+   "args": {"positions":["1:660561","chrX:96827","1:619020","2:999"]},
    "requests": [
-    {"endpoint": "/api/variants/chrpos", "body": {"positions": ["1:5000", "chrX:2500", "1:1001500", "2:999"], "releases": [{"store_id": "s", "release_id": "r"}, {"store_id": "residual-rag", "release_id": "comp"}, {"store_id": "hyb", "release_id": "v1"}]}}
+    {"endpoint":"/api/variants/chrpos","body":{"positions":["1:660561","chrX:96827","1:619020","2:999"],"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
+   ]},
+  {"name": "variants-chrpos-prefix", "source": "three", "verb": "og_variants_chrpos",
+   "args": {"positions":["chr1:619020","chr1:660561","chrX:94825","chrMT:1001"]},
+   "requests": [
+    {"endpoint":"/api/variants/chrpos","body":{"positions":["chr1:619020","chr1:660561","chrX:94825","chrMT:1001"],"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
   {"name": "associations-rsids", "source": "three", "verb": "og_associations",
-   "args": {"variants": ["1:5000:C:G", "rs1003", "rs424242"], "analyses": ["s:bmi_irn", "residual-rag:a"]},
+   "args": {"variants":["1:619020:A:G","rs10070","rs424242"],"analyses":["contract:a","contract-ragged:b"]},
    "requests": [
-    {"endpoint": "/api/variants/rsid", "body": {"rsids": ["rs1003", "rs424242"], "releases": [{"store_id": "s", "release_id": "r"}, {"store_id": "residual-rag", "release_id": "comp"}]}},
-    {"endpoint": "/api/associations", "body": {"variants": ["1:5000:C:G", "1:1001500:A:G"], "analyses": ["s:bmi_irn", "residual-rag:a"], "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}, {"store_id": "residual-rag", "release_id": "comp"}]}}
+    {"endpoint":"/api/variants/rsid","body":{"rsids":["rs10070","rs424242"],"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"}]}},
+    {"endpoint":"/api/associations","body":{"variants":["1:619020:A:G","1:664065:T:C"],"analyses":["contract:a","contract-ragged:b"],"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"}]}}
    ]},
   {"name": "associations-multiallelic", "source": "three", "verb": "og_associations",
-   "args": {"variants": ["X:2500:G:T", "rs5000"], "analyses": ["bmi_irn"]},
+   "args": {"variants":["X:96827:C:T","rs5000"],"analyses":["contract-hybrid:a"]},
    "requests": [
-    {"endpoint": "/api/variants/rsid", "body": {"rsids": ["rs5000"], "releases": [{"store_id": "s", "release_id": "r"}]}},
-    {"endpoint": "/api/associations", "body": {"variants": ["X:2500:G:T", "1:5000:A:C", "1:5000:C:G"], "analyses": ["s:bmi_irn"], "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}]}}
+    {"endpoint":"/api/variants/rsid","body":{"rsids":["rs5000"],"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}},
+    {"endpoint":"/api/associations","body":{"variants":["X:96827:C:T","1:660561:T:A","1:660561:T:C"],"analyses":["contract-hybrid:a"],"observed_only":false,"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
   {"name": "associations-missing", "source": "three", "verb": "og_associations",
-   "args": {"variants": ["1:1003500:A:G", "1:1001500:A:G", "1:1000000:A:G"], "analyses": ["residual-rag:a", "residual-rag:b"]},
+   "args": {"variants":["1:637038:G:C","1:603004:A:C","1:600251:C:G"],"analyses":["contract-ragged:a","contract-ragged:b"]},
    "requests": [
-    {"endpoint": "/api/associations", "body": {"variants": ["1:1003500:A:G", "1:1001500:A:G", "1:1000000:A:G"], "analyses": ["residual-rag:a", "residual-rag:b"], "observed_only": false, "releases": [{"store_id": "residual-rag", "release_id": "comp"}]}}
+    {"endpoint":"/api/associations","body":{"variants":["1:637038:G:C","1:603004:A:C","1:600251:C:G"],"analyses":["contract-ragged:a","contract-ragged:b"],"observed_only":false,"releases":[{"store_id":"contract-ragged","release_id":"ragged_completed"}]}}
    ]},
   {"name": "associations-observed-only", "source": "three", "verb": "og_associations",
-   "args": {"variants": ["1:1003500:A:G", "1:1001500:A:G", "1:1000000:A:G"], "analyses": ["residual-rag:a", "residual-rag:b"], "observed_only": true},
+   "args": {"variants":["1:637038:G:C","1:603004:A:C","1:600251:C:G"],"analyses":["contract-ragged:a","contract-ragged:b"],"observed_only":true},
    "requests": [
-    {"endpoint": "/api/associations", "body": {"variants": ["1:1003500:A:G", "1:1001500:A:G", "1:1000000:A:G"], "analyses": ["residual-rag:a", "residual-rag:b"], "observed_only": true, "releases": [{"store_id": "residual-rag", "release_id": "comp"}]}}
+    {"endpoint":"/api/associations","body":{"variants":["1:637038:G:C","1:603004:A:C","1:600251:C:G"],"analyses":["contract-ragged:a","contract-ragged:b"],"observed_only":true,"releases":[{"store_id":"contract-ragged","release_id":"ragged_completed"}]}}
    ]},
   {"name": "associations-store-pin", "source": "completed", "verb": "og_associations",
-   "args": {"variants": ["1:9000:A:G", "1:51000:A:G"], "analyses": ["trait_a", "trait_b", "s:bmi_irn"], "releases": ["s", "hyb/v1-completed"]},
+   "args": {"variants":["1:619020:A:G","1:637038:G:C"],"analyses":["d","contract-hybrid:b","contract:a"],"releases":["contract","contract-hybrid/hybrid_completed"]},
    "requests": [
-    {"endpoint": "/api/associations", "body": {"variants": ["1:9000:A:G", "1:51000:A:G"], "analyses": ["hyb:trait_a", "hyb:trait_b", "s:bmi_irn"], "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}, {"store_id": "hyb", "release_id": "v1-completed"}]}}
+    {"endpoint":"/api/associations","body":{"variants":["1:619020:A:G","1:637038:G:C"],"analyses":["contract-hybrid:d","contract-hybrid:b","contract:a"],"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_completed"}]}}
    ]},
   {"name": "tophits-truncated", "source": "three", "verb": "og_tophits",
-   "args": {"analyses": ["s:bmi_irn"], "limit": 5, "clump": false},
+   "args": {"analyses":["contract:a"],"limit":5,"clump":false},
    "requests": [
-    {"endpoint": "/api/tophits", "body": {"analyses": ["s:bmi_irn"], "threshold": 5e-08, "limit": 5, "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}]}}
+    {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":5,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
   {"name": "tophits-two-stores", "source": "three", "verb": "og_tophits",
-   "args": {"analyses": ["hyb:trait_b", "residual-rag:b"], "clump": false},
+   "args": {"analyses":["contract-hybrid:b","contract-ragged:b"],"clump":false},
    "requests": [
-    {"endpoint": "/api/tophits", "body": {"analyses": ["hyb:trait_b", "residual-rag:b"], "threshold": 5e-08, "limit": 1000, "observed_only": false, "releases": [{"store_id": "residual-rag", "release_id": "comp"}, {"store_id": "hyb", "release_id": "v1"}]}}
+    {"endpoint":"/api/tophits","body":{"analyses":["contract-hybrid:b","contract-ragged:b"],"threshold":5e-08,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
   {"name": "tophits-between-tiers", "source": "three", "verb": "og_tophits",
-   "args": {"analyses": ["residual-rag:a"], "threshold": 1e-05, "clump": false},
+   "args": {"analyses":["contract-ragged:b"],"threshold":1e-05,"clump":false},
    "requests": [
-    {"endpoint": "/api/tophits", "body": {"analyses": ["residual-rag:a"], "threshold": 1e-05, "limit": 1000, "observed_only": false, "releases": [{"store_id": "residual-rag", "release_id": "comp"}]}}
+    {"endpoint":"/api/tophits","body":{"analyses":["contract-ragged:b"],"threshold":1e-05,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract-ragged","release_id":"ragged_completed"}]}}
    ]},
   {"name": "tophits-observed-only-completed", "source": "completed", "verb": "og_tophits",
-   "args": {"analyses": ["hyb:trait_a", "hyb:trait_b"], "threshold": 0.0005, "observed_only": true, "clump": false},
+   "args": {"analyses":["contract-hybrid:a","contract-hybrid:b"],"threshold":0.0005,"observed_only":true,"clump":false},
    "requests": [
-    {"endpoint": "/api/tophits", "body": {"analyses": ["hyb:trait_a", "hyb:trait_b"], "threshold": 0.0005, "limit": 1000, "observed_only": true, "releases": [{"store_id": "hyb", "release_id": "v1-completed"}]}}
+    {"endpoint":"/api/tophits","body":{"analyses":["contract-hybrid:a","contract-hybrid:b"],"threshold":0.0005,"limit":1000,"observed_only":true,"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_completed"}]}}
    ]},
   {"name": "tophits-pinned", "source": "completed", "verb": "og_tophits",
-   "args": {"analyses": ["trait_b"], "clump": false, "releases": ["hyb/v1-completed"]},
+   "args": {"analyses":["b"],"threshold":0.0005,"clump":false,"releases":["contract-hybrid/hybrid_completed"]},
    "requests": [
-    {"endpoint": "/api/tophits", "body": {"analyses": ["hyb:trait_b"], "threshold": 5e-08, "limit": 1000, "observed_only": false, "releases": [{"store_id": "hyb", "release_id": "v1-completed"}]}}
+    {"endpoint":"/api/tophits","body":{"analyses":["contract-hybrid:b"],"threshold":0.0005,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_completed"}]}}
    ]},
   {"name": "tophits-threshold-refused", "source": "three", "verb": "og_tophits",
-   "args": {"analyses": ["s:bmi_irn"], "threshold": 0.001, "clump": false},
+   "args": {"analyses":["contract:a"],"threshold":0.001,"clump":false},
    "requests": [
-    {"endpoint": "/api/tophits", "body": {"analyses": ["s:bmi_irn"], "threshold": 0.001, "limit": 1000, "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}]}}
+    {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":0.001,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "tophits-ragged-scan", "source": "three", "verb": "og_tophits",
+   "args": {"analyses":["contract-ragged:b"],"threshold":0.001,"clump":false},
+   "requests": [
+    {"endpoint":"/api/tophits","body":{"analyses":["contract-ragged:b"],"threshold":0.001,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract-ragged","release_id":"ragged_completed"}]}}
    ]},
   {"name": "phewas", "source": "three", "verb": "og_phewas",
-   "args": {"variants": "1:9000:A:G", "threshold": 1},
+   "args": {"variants":"1:619020:A:G","threshold":1},
    "requests": [
-    {"endpoint": "/api/phewas", "body": {"variant": "1:9000:A:G", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}, {"store_id": "residual-rag", "release_id": "comp"}, {"store_id": "hyb", "release_id": "v1"}]}}
+    {"endpoint":"/api/phewas","body":{"variant":"1:619020:A:G","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
   {"name": "phewas-limit", "source": "three", "verb": "og_phewas",
-   "args": {"variants": "1:51000:A:G", "threshold": 0.0001, "limit": 1},
+   "args": {"variants":"1:619020:A:G","threshold":0.0001,"limit":1},
    "requests": [
-    {"endpoint": "/api/phewas", "body": {"variant": "1:51000:A:G", "threshold": 0.0001, "limit": 1, "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}, {"store_id": "residual-rag", "release_id": "comp"}, {"store_id": "hyb", "release_id": "v1"}]}}
+    {"endpoint":"/api/phewas","body":{"variant":"1:619020:A:G","threshold":0.0001,"limit":1,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
   {"name": "phewas-threshold-one", "source": "three", "verb": "og_phewas",
-   "args": {"variants": "rs1007", "threshold": 1, "releases": ["residual-rag"]},
+   "args": {"variants":"rs10038","threshold":1,"releases":["contract-ragged"]},
    "requests": [
-    {"endpoint": "/api/variants/rsid", "body": {"rsids": ["rs1007"], "releases": [{"store_id": "residual-rag", "release_id": "comp"}]}},
-    {"endpoint": "/api/phewas", "body": {"variant": "1:1003500:A:G", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "residual-rag", "release_id": "comp"}]}}
+    {"endpoint":"/api/variants/rsid","body":{"rsids":["rs10038"],"releases":[{"store_id":"contract-ragged","release_id":"ragged_completed"}]}},
+    {"endpoint":"/api/phewas","body":{"variant":"1:636037:T:A","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract-ragged","release_id":"ragged_completed"}]}}
    ]},
   {"name": "phewas-limit-refused", "source": "three", "verb": "og_phewas",
-   "args": {"variants": "1:9000:A:G", "limit": 0},
+   "args": {"variants":"1:619020:A:G","limit":0},
    "requests": [
-    {"endpoint": "/api/phewas", "body": {"variant": "1:9000:A:G", "threshold": 1e-08, "limit": 0, "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}, {"store_id": "residual-rag", "release_id": "comp"}, {"store_id": "hyb", "release_id": "v1"}]}}
+    {"endpoint":"/api/phewas","body":{"variant":"1:619020:A:G","threshold":1e-08,"limit":0,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
   {"name": "range", "source": "three", "verb": "og_range",
-   "args": {"analyses": ["s:bmi_irn", "hyb:trait_a"], "chromosome": "1", "start": 4000, "end": 9000},
+   "args": {"analyses":["contract:a","contract-hybrid:a"],"chromosome":"1","start":660000,"end":661000},
    "requests": [
-    {"endpoint": "/api/associations/range", "body": {"analyses": ["s:bmi_irn", "hyb:trait_a"], "chromosome": "1", "start": 4000, "end": 9000, "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}, {"store_id": "hyb", "release_id": "v1"}]}}
+    {"endpoint":"/api/associations/range","body":{"analyses":["contract:a","contract-hybrid:a"],"chromosome":"1","start":660000,"end":661000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
   {"name": "range-completed", "source": "three", "verb": "og_range",
-   "args": {"analyses": ["residual-rag:a", "residual-rag:b"], "chromosome": "1", "start": 1001000, "end": 1004000},
+   "args": {"analyses":["contract-ragged:a","contract-ragged:b"],"chromosome":"1","start":636000,"end":638100},
    "requests": [
-    {"endpoint": "/api/associations/range", "body": {"analyses": ["residual-rag:a", "residual-rag:b"], "chromosome": "1", "start": 1001000, "end": 1004000, "observed_only": false, "releases": [{"store_id": "residual-rag", "release_id": "comp"}]}}
+    {"endpoint":"/api/associations/range","body":{"analyses":["contract-ragged:a","contract-ragged:b"],"chromosome":"1","start":636000,"end":638100,"observed_only":false,"releases":[{"store_id":"contract-ragged","release_id":"ragged_completed"}]}}
    ]},
   {"name": "range-completed-observed-only", "source": "three", "verb": "og_range",
-   "args": {"analyses": ["residual-rag:a", "residual-rag:b"], "chromosome": "1", "start": 1001000, "end": 1004000, "observed_only": true},
+   "args": {"analyses":["contract-ragged:a","contract-ragged:b"],"chromosome":"1","start":636000,"end":638100,"observed_only":true},
    "requests": [
-    {"endpoint": "/api/associations/range", "body": {"analyses": ["residual-rag:a", "residual-rag:b"], "chromosome": "1", "start": 1001000, "end": 1004000, "observed_only": true, "releases": [{"store_id": "residual-rag", "release_id": "comp"}]}}
+    {"endpoint":"/api/associations/range","body":{"analyses":["contract-ragged:a","contract-ragged:b"],"chromosome":"1","start":636000,"end":638100,"observed_only":true,"releases":[{"store_id":"contract-ragged","release_id":"ragged_completed"}]}}
    ]},
   {"name": "range-chromosome-refused", "source": "three", "verb": "og_range",
-   "args": {"analyses": ["s:bmi_irn"], "chromosome": "27", "start": 1, "end": 1000},
+   "args": {"analyses":["contract:a"],"chromosome":"27","start":1,"end":1000},
    "requests": [
-    {"endpoint": "/api/associations/range", "body": {"analyses": ["s:bmi_irn"], "chromosome": "27", "start": 1, "end": 1000, "observed_only": false, "releases": [{"store_id": "s", "release_id": "r"}]}}
+    {"endpoint":"/api/associations/range","body":{"analyses":["contract:a"],"chromosome":"27","start":1,"end":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]}
  ]
 }

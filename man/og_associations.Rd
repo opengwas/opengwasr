@@ -16,8 +16,8 @@ og_associations(
 \arguments{
 \item{src}{A Source, from \code{\link[=og_api]{og_api()}} or \code{\link[=og_local]{og_local()}}.}
 
-\item{variants}{rsIDs and ALIDs, such as \code{c("rs1421085", "16:53767042:C:T")}. An ALID must be in
-canonical form (see \code{\link[=og_alid]{og_alid()}}); anything else is an \code{opengwasr_argument} error.}
+\item{variants}{rsIDs and CPRAs (GRCh38 \code{chromosome:position:REF:ALT}), such as
+\code{c("rs1421085", "16:53767042:T:C")}.}
 
 \item{analyses}{Analysis identifiers (see \code{\link[=og_analyses]{og_analyses()}}).}
 
@@ -32,30 +32,32 @@ A data frame with \code{\link[=og_provenance]{og_provenance()}} attached.
 }
 \description{
 Returns the Associations of \code{variants} in \code{analyses}: for example, the outcome data for your
-instruments. Variants are rsIDs or ALIDs (see \code{vignette("opengwasr")}), mixed. The query runs as
+instruments. Variants are rsIDs or CPRAs (see \code{vignette("opengwasr")}), mixed. The query runs as
 Jobs on the API, and \code{og_associations()} waits for them (see \code{vignette("large-queries-and-jobs")}).
 }
 \details{
-An rsID is resolved to every ALID it names in the Analyses' GWAS Stores (a multiallelic site names
+An rsID is resolved to every CPRA it names in the Analyses' GWAS Stores (a multiallelic site names
 several), and you get every match; opengwasr never picks one. An rsID no GWAS Store holds has no
 Associations: you get a warning of class \code{opengwasr_unresolved_variants}, with the number as
 \code{count} and the rsIDs as \code{ids}. A variant an Analysis doesn't hold has no row. There is no
 LD-proxy option (ADR 0004): Reference-Completed Store Releases already hold an Imputed Association
 for most variants a source didn't report.
 
-The columns are those of \code{\link[=og_tophits]{og_tophits()}}. Every row has an \code{alid}; its \code{rsid} is \code{NA} for a variant
+The columns are those of \code{\link[=og_tophits]{og_tophits()}}. Every row has a \code{cpra}; its \code{rsid} is \code{NA} for a variant
 that has no rsID (the API sends \code{"."}).
 
-One Job takes at most 1,000 distinct variants (ALIDs, after rsIDs are resolved), 100 Analyses and
+One Job takes at most 1,000 distinct variants (CPRAs, after rsIDs are resolved), 100 Analyses and
 Analyses from 10 GWAS Stores. A larger request is split into several Jobs, run a few at a time
 (\code{og_api(max_in_flight = )}), and put back together: you get the rows an unsplit request would
-give, in a stable order (Analyses in the order asked; then chromosome 1-22, X, Y, MT and other contigs by name; then position; then ALID, whether one Job or several answered), with every Job in
-\code{\link[=og_provenance]{og_provenance()}}. A request the API refuses as too costly (\code{opengwasr_request_too_large}) is never split
+give, with every Job in \code{\link[=og_provenance]{og_provenance()}}. The rows come in the API's order, however many Jobs
+answered and whatever order you gave the Analyses and variants in: by GWAS Store, Store Release
+and Analysis, then genome order (chromosome 1-22, X, Y, MT and other contigs by name; then
+position; then REF and ALT, as the Store Reader orders CPRAs). A request the API refuses as too costly (\code{opengwasr_request_too_large}) is never split
 to get round that: see \code{vignette("large-queries-and-jobs")}.
 }
 \examples{
 \dontrun{
 src <- og_api()
-og_associations(src, c("rs1421085", "16:53767042:C:T"), "OGS-00011:GCST003116")
+og_associations(src, c("rs1421085", "16:53767042:T:C"), "OGS-00011:GCST003116")
 }
 }

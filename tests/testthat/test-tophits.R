@@ -8,10 +8,9 @@ bmi <- "OGS-00011:GCST90029007"
 rel <- "OGS-00011/OGS-00011-completed"
 
 # The columns every Association-returning function shares (vignette: What the columns mean).
-expected_columns <- c("id", "store_id", "analysis_id", "analysis_label", "alid", "rsid", "chromosome",
-                      "position", "effect_allele", "other_allele", "eaf", "beta", "se", "z", "pval",
-                      "effect_scale", "n", "sample_size_kind", "ncase", "ncontrol", "association_status",
-                      "release_id")
+expected_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "chromosome", "position",
+                      "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "n",
+                      "sample_size_kind", "ncase", "ncontrol", "association_status", "release_id")
 
 # Waiting costs nothing here: the fake asks for a poll every 10 ms.
 withr::local_options(opengwasr.poll_cap = 0.05, opengwasr.progress = FALSE)
@@ -38,7 +37,7 @@ test_api("og_tophits() returns top hits: columns, mixed scales, underflow, trunc
   if (backend == "fake") {
     in_cad <- top[top$id == cad, ]
     in_bmi <- top[top$id == bmi, ]
-    expect_equal(in_cad$alid, c("9:22098620:A:G", "9:22098575:A:G", "9:22123767:A:C"))
+    expect_equal(in_cad$cpra, c("9:22098620:A:G", "9:22098575:A:G", "9:22123767:A:C"))
     expect_equal(in_cad$association_status, c("observed", "observed", "imputed"))
     expect_equal(in_cad$z, c(-20, 16, 10))
     expect_equal(in_cad$beta, c(-0.25, 0.2, 0.2))
@@ -375,7 +374,7 @@ test_that("original_units = TRUE refuses a binary Analysis stored per SD, even w
   # The rule needs no original_sd: a binary per-SD Analysis that has one is refused too.
   info <- og_analyses(src, bin, releases = ukb_rel)
   info$original_sd <- 2
-  rows <- data.frame(store_id = "OGS-00009", analysis_id = "ukb-b-13745", z = 7, se = 0.1, log10_p = -11)
+  rows <- data.frame(store_id = "OGS-00009", analysis_id = "ukb-b-13745", z = 7, se = 0.1, beta = 0.7, pval = 1e-11)
   e2 <- expect_error(getFromNamespace("shape_associations", "opengwasr")(rows, info, original_units = TRUE),
                      class = "opengwasr_original_units_unavailable")
   expect_equal(e2$ids, bin)
@@ -384,7 +383,7 @@ test_that("original_units = TRUE refuses a binary Analysis stored per SD, even w
 
 test_that("an Analysis stored per SD is rescaled only when its trait is known to be continuous with an original_sd", {
   shape <- getFromNamespace("shape_associations", "opengwasr")
-  rows <- data.frame(store_id = "OGS-00011", analysis_id = "GCST90029007", z = 4, se = 0.5, log10_p = -5)
+  rows <- data.frame(store_id = "OGS-00011", analysis_id = "GCST90029007", z = 4, se = 0.5, beta = 2, pval = 1e-5)
   info <- og_analyses(fake_source(fake), bmi, releases = rel)
   ok <- shape(rows, info, original_units = TRUE)
   expect_equal(c(ok$beta, ok$se), c(4 * 0.5 * 0.9931, 0.5 * 0.9931))
@@ -411,7 +410,7 @@ test_that("an Analysis stored per SD is rescaled only when its trait is known to
   log_or <- og_analyses(fake_source(fake), cad, releases = rel)
   log_or$outcome_type <- NULL
   log_or$original_sd <- NULL
-  lo <- shape(data.frame(store_id = "OGS-00011", analysis_id = "GCST003116", z = 4, se = 0.5, log10_p = -5),
+  lo <- shape(data.frame(store_id = "OGS-00011", analysis_id = "GCST003116", z = 4, se = 0.5, beta = 2, pval = 1e-5),
               log_or, original_units = TRUE)
   expect_equal(c(lo$beta, lo$se), c(2, 0.5))
   expect_equal(lo$effect_scale, "log_or")

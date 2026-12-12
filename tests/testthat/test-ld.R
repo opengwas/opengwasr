@@ -19,8 +19,8 @@ ld_bodies <- function(endpoint) {
   lapply(Filter(function(b) identical(b$endpoint, endpoint), all), `[[`, "body")
 }
 
-# A data frame of Associations as far as LD reads it: `id` and `alid`.
-associations_of <- function(ids, alids) data.frame(id = ids, alid = alids)
+# A data frame of Associations as far as LD reads it: `id` and `cpra`.
+associations_of <- function(ids, cpras) data.frame(id = ids, cpra = cpras)
 
 test_api("og_ld_stores() lists the LD Stores with the columns the vignette shows", {
   stores <- og_ld_stores(src)
@@ -116,7 +116,7 @@ test_that("Unassigned and mixed ancestries are refused before any LD request; th
   expect_equal(og_provenance(said)$ld, "hgdp1kgp-v2-AMR-k10")
 })
 
-test_api("og_ld_matrix() is named by ALID, symmetric, with 1 on the diagonal and NA for pairs not held", {
+test_api("og_ld_matrix() is named by CPRA, symmetric, with 1 on the diagonal and NA for pairs not held", {
   v <- c("16:53772541:A:G", snv, "18:60161902:C:T")
   m <- og_ld_matrix(with_ld(src, "EUR"), v)
   expect_true(is.matrix(m))
@@ -155,7 +155,7 @@ test_api("variants the LD Store doesn't hold are left out with a classed warning
   expect_equal(og_provenance(none)$absent, absent)
 })
 
-test_that("rsIDs are resolved to every ALID they name; one that resolves to none is left out with the absent", {
+test_that("rsIDs are resolved to every CPRA they name; one that resolves to none is left out with the absent", {
   src <- fake_source(fake)
   warned <- NULL
   m <- withCallingHandlers(
@@ -164,7 +164,6 @@ test_that("rsIDs are resolved to every ALID they name; one that resolves to none
   expect_equal(warned$ids, "rs1")
   expect_setequal(rownames(m), c("16:53767042:A:G", "16:53767042:C:T", "18:60161902:C:T"))
   expect_equal(og_provenance(m)$absent, "rs1")
-  expect_error(og_ld_matrix(with_ld(src, "EUR"), "16:53767042:T:C"), class = "opengwasr_argument")  # not canonical
 })
 
 test_that("more variants than one Job takes are split, and the matrix equals the unsplit one", {
@@ -224,12 +223,12 @@ test_api("a refusal from the LD Store surfaces with the API's message and its fi
   expect_s3_class(ok, "data.frame")
 })
 
-test_api("og_ld_proxies() returns an LD lookup: alid, proxy_alid, r, r2, distance, strongest first", {
+test_api("og_ld_proxies() returns an LD lookup: query, proxy, r, r2, distance, strongest first", {
   px <- og_ld_proxies(with_ld(src, eur), snv)
-  expect_equal(names(px), c("alid", "proxy_alid", "r", "r2", "distance"))
+  expect_equal(names(px), c("query", "proxy", "r", "r2", "distance"))
   expect_gt(nrow(px), 0)
-  expect_equal(unique(px$alid), snv)
-  expect_false(snv %in% px$proxy_alid)
+  expect_equal(unique(px$query), snv)
+  expect_false(snv %in% px$proxy)
   expect_equal(px$r2, px$r^2, tolerance = 1e-6)
   expect_true(all(px$r2 >= 0.8) && all(px$distance <= 1e7) && all(px$distance >= 0))
   expect_false(is.unsorted(rev(px$r2)))
@@ -255,8 +254,8 @@ test_that("og_ld_proxies() rows, by the fake's stated proxies, for several varia
   a <- "5:100000:C:T"
   b <- "6:200000:C:T"
   px <- og_ld_proxies(with_ld(src, "EUR"), c(b, a))
-  expect_equal(px$alid, c(b, b, a, a))                              # in the order asked
-  expect_equal(px$proxy_alid, c("6:199900:A:G", "6:200100:A:G", "5:99900:A:G", "5:100100:A:G"))
+  expect_equal(px$query, c(b, b, a, a))                             # in the order asked
+  expect_equal(px$proxy, c("6:199900:A:G", "6:200100:A:G", "5:99900:A:G", "5:100100:A:G"))
   expect_equal(px$r, c(-0.95, 0.95, -0.95, 0.95))
   expect_equal(px$distance, rep(100, 4))
   wide <- og_ld_proxies(with_ld(src, "EUR"), a, r2 = 0.7, kb = 1)
@@ -313,12 +312,12 @@ test_that("fill_below_t_far leaves a pair on another chromosome NA even when the
 
 test_that("provenance of an LD call: no total from lookups, no whole data frame in args, no LD Store under Store Releases", {
   src <- fake_source(fake)
-  frame <- data.frame(id = cad, alid = pair, store_id = "OGS-00011", release_id = "OGS-00011-completed")
+  frame <- data.frame(id = cad, cpra = pair, store_id = "OGS-00011", release_id = "OGS-00011-completed")
   m <- og_ld_matrix(src, frame)
   prov <- og_provenance(m)
   expect_false(is.data.frame(prov$args$variants))
   expect_equal(prov$args$variants$ids, cad)
-  expect_equal(prov$args$variants$alids, pair)
+  expect_equal(prov$args$variants$cpras, pair)
   expect_equal(prov$store_releases, character())
   expect_false(any(grepl("Store Releases: .*hgdp", format(prov))))
   # rsIDs: the lookup read GWAS Store Releases and counts no rows.
@@ -348,6 +347,10 @@ rel <- "OGS-00011/OGS-00011-completed"
 clump_columns <- c("clump_ld", "clump_ld_choice", "clump_r2", "clump_kb", "clump_size")
 t_far <- function(src, ancestry) { s <- og_ld_stores(src); s$t_far[s$ancestry == ancestry] }
 
+# Top hits with their Analyses in the order of `ids` (the API gives them by id), for og_clump()
+# tests whose `data` interleaves LD Stores.
+in_order <- function(hits, ids) hits[order(match(hits$id, ids), seq_len(nrow(hits))), ]
+
 test_that("og_tophits() clumps each Analysis in the LD Store of its Assigned Ancestry, one Job each, grouped by LD Store, at the LD Store's own thresholds", {
   fake_set(fake, "afr_analysis", "true", "false")
   src <- fake_source(fake)
@@ -374,10 +377,11 @@ test_that("og_tophits() clumps each Analysis in the LD Store of its Assigned Anc
   eur_clump <- list(store = eur, r2 = t_far(src, "EUR"), kb = 10000)
   expect_equal(lapply(sent, `[[`, "clump"),
                list(eur_clump, eur_clump, list(store = "hgdp1kgp-v2-AFR-k10", r2 = t_far(src, "AFR"), kb = 10000)))
-  # The answer is in the order asked for. The leads (the fake's greedy clumping of fake_ld_r()) have
+  # The answer is in the API's order (Analyses by id as text, each its strongest first), not the
+  # order asked or submitted. The leads (the fake's greedy clumping of fake_ld_r()) have
   # clump_size from the API and the clumping provenance columns after the Association columns.
-  expect_equal(unique(top$id), c(cad, afr_analysis, bmi))
-  expect_equal(top$alid[1:3], c("9:22098620:A:G", "9:22098575:A:G", "1:5000:A:G"))
+  expect_equal(unique(top$id), c(cad, bmi, afr_analysis))
+  expect_equal(top$cpra[1:3], c("9:22098620:A:G", "9:22098575:A:G", "16:53767042:A:C"))
   expect_equal(utils::tail(names(top), 5), clump_columns)
   expect_equal(top$clump_size[1:3], c(3L, 2L, 2L))
   expect_equal(top$clump_ld, ifelse(top$id == afr_analysis, "hgdp1kgp-v2-AFR-k10", eur))
@@ -405,7 +409,7 @@ test_api("og_tophits(): the Source's `ld_store` names an LD Store or an ancestry
   by_ancestry <- cad_top(with_ld(src, "EUR"))
   expect_equal(unique(by_name$clump_ld_choice), "user")
   expect_equal(unique(by_ancestry$clump_ld_choice), "ancestry_default")
-  expect_equal(by_name$alid, by_ancestry$alid)
+  expect_equal(by_name$cpra, by_ancestry$cpra)
   before <- if (backend == "fake") length(ld_bodies("/api/tophits"))
   e <- expect_error(og_tophits(src, c(cad, unassigned)), class = "opengwasr_ld_unmatched")
   expect_match(conditionMessage(e), unassigned, fixed = TRUE)
@@ -426,7 +430,7 @@ test_api("og_tophits(): the Source's `ld_store` names an LD Store or an ancestry
 test_api("og_clump() clumps an Analysis's Associations in the LD Store of its ancestry; by_analysis = FALSE clumps them as one set", {
   top <- suppressWarnings(og_tophits(src, cad, clump = FALSE, limit = 5, releases = rel))
   each <- suppressWarnings(og_clump(src, top))
-  expect_true(all(each$alid %in% top$alid))
+  expect_true(all(each$cpra %in% top$cpra))
   expect_equal(utils::tail(names(each), 5), clump_columns)
   expect_equal(unique(each$clump_ld), eur)
   expect_equal(unique(each$clump_ld_choice), "matched")
@@ -442,7 +446,7 @@ test_api("og_clump() clumps an Analysis's Associations in the LD Store of its an
   expect_true(is.na(og_provenance(joint)$clump$id))
   expect_equal(og_provenance(joint)$query, "og_clump(by_analysis = FALSE)")
   if (backend == "fake") {
-    expect_equal(each$alid, c("9:22098620:A:G", "9:22098575:A:G"))
+    expect_equal(each$cpra, c("9:22098620:A:G", "9:22098575:A:G"))
     expect_equal(each$clump_size, c(3L, 2L))
     sent <- utils::tail(ld_bodies("/api/ld/clump"), 1)[[1]]
     expect_equal(unlist(sent$scores), abs(top$z))
@@ -454,7 +458,7 @@ test_that("og_clump() clumps each Analysis on its own, one Job each in the LD St
   fake_set(fake, "afr_analysis", "true", "false")
   src <- fake_source(fake)
   ids <- c(cad, afr_analysis, bmi_analysis)
-  hits <- suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000))
+  hits <- in_order(suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000)), ids)
   # Interleaved, so that the order kept is data's, not the Analyses'.
   data <- hits[c(9, 1, 6, 10, 2, 7, 3, 8, 4, 5), ]
   before <- length(ld_bodies("/api/ld/clump"))
@@ -462,7 +466,7 @@ test_that("og_clump() clumps each Analysis on its own, one Job each in the LD St
   expect_equal(w$ld_store, "hgdp1kgp-v2-AFR-k10")
   expect_equal(w$ids, "1:5999:A:G")
   expect_equal(each$id, c(bmi_analysis, cad, afr_analysis, cad))
-  expect_equal(each$alid, c("16:53767042:A:C", "9:22098620:A:G", "1:5000:A:G", "9:22098575:A:G"))
+  expect_equal(each$cpra, c("16:53767042:A:C", "9:22098620:A:G", "1:5000:A:G", "9:22098575:A:G"))
   expect_equal(each$clump_size, c(2L, 3L, 2L, 2L))
   expect_equal(each$clump_ld, c(eur, eur, "hgdp1kgp-v2-AFR-k10", eur))
   expect_equal(each$clump_r2, c(t_far(src, "EUR"), t_far(src, "EUR"), t_far(src, "AFR"), t_far(src, "EUR")))
@@ -471,7 +475,7 @@ test_that("og_clump() clumps each Analysis on its own, one Job each in the LD St
   sent <- utils::tail(ld_bodies("/api/ld/clump"), -before)
   expect_equal(vapply(sent, `[[`, "", "store"), c(eur, eur, "hgdp1kgp-v2-AFR-k10"))
   expect_equal(lapply(sent, function(b) unlist(b$alids)),
-               list(c("16:53767042:A:C", "16:53800000:A:G"), hits$alid[1:5], hits$alid[6:8]))
+               list(c("16:53767042:A:C", "16:53800000:A:G"), hits$cpra[1:5], hits$cpra[6:8]))
   # Provenance: one row per Analysis, in order of first appearance, and each LD Store used.
   prov <- og_provenance(each)
   expect_equal(prov$clump[c("id", "ld", "hits", "absent", "leads")],
@@ -490,13 +494,14 @@ test_that("og_clump() clumps each Analysis on its own, one Job each in the LD St
 test_that("og_clump()'s Jobs are submitted grouped by LD Store, and answered in the order of the Analyses in data", {
   fake_set(fake, "afr_analysis", "true", "false")
   src <- fake_source(fake)
-  hits <- suppressWarnings(og_tophits(src, c(cad, afr_analysis, bmi_analysis), clump = FALSE, limit = 10000))
+  ids <- c(cad, afr_analysis, bmi_analysis)
+  hits <- in_order(suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000)), ids)
   # EUR, AFR, EUR in data; submitted EUR, EUR, AFR.
   before <- length(ld_bodies("/api/ld/clump"))
   handle <- og_submit(src, og_clump, hits)
   sent <- utils::tail(ld_bodies("/api/ld/clump"), -before)
   expect_equal(vapply(sent, `[[`, "", "store"), c(eur, eur, "hgdp1kgp-v2-AFR-k10"))
-  expect_equal(lapply(sent, function(b) unlist(b$alids)), list(hits$alid[1:5], hits$alid[9:10], hits$alid[6:8]))
+  expect_equal(lapply(sent, function(b) unlist(b$alids)), list(hits$cpra[1:5], hits$cpra[9:10], hits$cpra[6:8]))
   # The Jobs (the fake gives the same body the same Job) come back in piece order: CAD, AFR, BMI.
   each <- suppressWarnings(og_clump(src, hits))
   expect_equal(og_provenance(each)$job_ids, handle$job_ids[c(1, 3, 2)])
@@ -509,7 +514,8 @@ test_that("og_clump()'s provenance pairs each LD Store with how it was chosen", 
   fake_set(fake, "ld_two_eur", "true", "false")
   fake_set(fake, "ld_declared_default", "true", "false")
   src <- fake_source(fake)
-  hits <- suppressWarnings(og_tophits(src, c(cad, afr_analysis, bmi_analysis), clump = FALSE, limit = 10000))
+  ids <- c(cad, afr_analysis, bmi_analysis)
+  hits <- in_order(suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000)), ids)
   each <- suppressWarnings(og_clump(src, hits))
   prov <- og_provenance(each)
   expect_equal(prov$ld, c(eur, "hgdp1kgp-v2-AFR-k10"))
@@ -533,10 +539,13 @@ test_that("og_tophits(clump = TRUE) and og_clump() of the unclumped top hits giv
     by_tophits <- suppressWarnings(og_tophits(src, ids, r2 = settings$r2, kb = settings$kb))
     hits <- suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000))
     by_clump <- suppressWarnings(og_clump(src, hits, r2 = settings$r2, kb = settings$kb))
-    expect_equal(by_clump$id, c(cad, cad, afr_analysis, bmi_analysis))
-    expect_equal(by_clump$alid, c("9:22098620:A:G", "9:22098575:A:G", "1:5000:A:G", "16:53767042:A:C"))
-    expect_equal(by_clump[c("id", "alid", clump_columns)], by_tophits[c("id", "alid", clump_columns)])
-    expect_equal(og_provenance(by_clump)$clump, og_provenance(by_tophits)$clump)
+    # Both in the API's order of top hits (Analyses by id), as og_clump() keeps data's.
+    expect_equal(by_clump$id, c(cad, cad, bmi_analysis, afr_analysis))
+    expect_equal(by_clump$cpra, c("9:22098620:A:G", "9:22098575:A:G", "16:53767042:A:C", "1:5000:A:G"))
+    expect_equal(by_clump[c("id", "cpra", clump_columns)], by_tophits[c("id", "cpra", clump_columns)])
+    # Provenance has one row per Analysis: og_clump()'s in data's order, og_tophits()'s as asked.
+    by_id <- function(x) { x <- x[order(x$id), ]; rownames(x) <- NULL; x }
+    expect_equal(by_id(og_provenance(by_clump)$clump), by_id(og_provenance(by_tophits)$clump))
   }
 })
 
@@ -544,33 +553,33 @@ test_that("og_clump(): Unassigned Analyses, and data with no id, are refused bef
   fake_set(fake, "afr_analysis", "true", "false")
   src <- fake_source(fake)
   before <- length(ld_bodies("/api/ld/clump"))
-  mixed <- data.frame(id = c(cad, afr_analysis), alid = pair, z = c(5, -9))
+  mixed <- data.frame(id = c(cad, afr_analysis), cpra = pair, z = c(5, -9))
   expect_error(og_clump(src, mixed, by_analysis = FALSE), class = "opengwasr_ld_unmatched")
   for (by_analysis in c(TRUE, FALSE)) {
-    expect_error(og_clump(src, data.frame(id = unassigned, alid = snv, z = 3), by_analysis = by_analysis),
+    expect_error(og_clump(src, data.frame(id = unassigned, cpra = snv, z = 3), by_analysis = by_analysis),
                  class = "opengwasr_ld_unmatched")
-    expect_error(og_clump(src, rbind(mixed, data.frame(id = unassigned, alid = snv, z = 3)), by_analysis = by_analysis),
+    expect_error(og_clump(src, rbind(mixed, data.frame(id = unassigned, cpra = snv, z = 3)), by_analysis = by_analysis),
                  class = "opengwasr_ld_unmatched")
-    expect_error(og_clump(src, mixed[c("alid", "z")], by_analysis = by_analysis), class = "opengwasr_ld_unmatched")
+    expect_error(og_clump(src, mixed[c("cpra", "z")], by_analysis = by_analysis), class = "opengwasr_ld_unmatched")
   }
   expect_length(ld_bodies("/api/ld/clump"), before)
-  expect_error(og_clump(with_ld(src, "EUR"), mixed["alid"]), class = "opengwasr_argument")
+  expect_error(og_clump(with_ld(src, "EUR"), mixed["cpra"]), class = "opengwasr_argument")
   expect_error(og_clump(with_ld(src, "EUR"), mixed, r2 = "0.1"), class = "opengwasr_argument")
   for (bad in list(NA, "yes", c(TRUE, FALSE), 1)) {
     expect_error(og_clump(with_ld(src, "EUR"), mixed, by_analysis = bad), class = "opengwasr_argument")
   }
-  twice <- rbind(mixed, data.frame(id = afr_analysis, alid = snv, z = 2))
+  twice <- rbind(mixed, data.frame(id = afr_analysis, cpra = snv, z = 2))
   kept <- og_clump(with_ld(src, "EUR"), twice, by_analysis = FALSE)
   expect_equal(unlist(utils::tail(ld_bodies("/api/ld/clump"), 1)[[1]]$scores), c(5, 9))
   expect_equal(unique(kept$clump_ld_choice), "ancestry_default")
-  expect_true(all(twice$id[twice$alid %in% kept$alid] %in% kept$id))
+  expect_true(all(twice$id[twice$cpra %in% kept$cpra] %in% kept$id))
   # Per Analysis, each set is scored by its own rows: the Source's one LD Store for both.
   each <- og_clump(with_ld(src, "EUR"), twice)
   sent <- utils::tail(ld_bodies("/api/ld/clump"), 2)
   expect_equal(lapply(sent, function(b) unlist(b$scores)), list(5, 9))
   # Every Association of an index variant in its set: both of the AFR Analysis's rows of snv.
   expect_equal(each$id, c(cad, afr_analysis, afr_analysis))
-  expect_equal(each$alid, c(pair, snv))
+  expect_equal(each$cpra, c(pair, snv))
   expect_equal(og_provenance(each)$ld_from, "source")
 })
 
@@ -587,7 +596,7 @@ test_that("every r2 in a request body, at any depth, is sent rounded up to 15 di
 
 test_api("an explicit r2 equal to an LD Store's t_far is sent at or above it, in top hits, clumping and proxies", {
   t_far <- 0.03490787269681742
-  hits <- data.frame(id = cad, alid = pair, z = c(5, 4))
+  hits <- data.frame(id = cad, cpra = pair, z = c(5, 4))
   og_clump(with_ld(src, eur), hits, r2 = t_far, kb = 10000)
   og_ld_proxies(with_ld(src, eur), snv, r2 = t_far, kb = 10000)
   suppressWarnings(og_tophits(with_ld(src, eur), cad, r2 = t_far, kb = 10000, limit = 2, releases = rel))
@@ -602,33 +611,33 @@ test_api("an explicit r2 equal to an LD Store's t_far is sent at or above it, in
 test_api("og_ld_reflookup() says which variants the LD Store holds, without a warning for the absent", {
   absent <- if (backend == "fake") "1:2999:A:G" else "1:100:A:G"
   expect_no_warning(r <- og_ld_reflookup(with_ld(src, "EUR"), c(snv, absent, "rs1421085")))
-  expect_equal(names(r), c("alid", "rsid", "present"))
-  expect_equal(r$alid[1:2], c(snv, absent))
+  expect_equal(names(r), c("cpra", "rsid", "present"))
+  expect_equal(r$cpra[1:2], c(snv, absent))
   expect_equal(r$present[1:2], c(TRUE, FALSE))
   expect_equal(r$rsid[1:2], c(NA_character_, NA_character_))
   expect_true("rs1421085" %in% r$rsid)
-  expect_true(any(r$present[r$rsid %in% "rs1421085"]))  # an rsID can name an ALID the LD Store lacks
+  expect_true(any(r$present[r$rsid %in% "rs1421085"]))  # an rsID can name a CPRA the LD Store lacks
   prov <- og_provenance(r)
   expect_equal(prov$ld, eur)
   expect_true(absent %in% prov$absent)
   # An rsID no GWAS Store holds is a row, not a gap.
   none <- og_ld_reflookup(with_ld(src, "EUR"), "rs1")
   expect_equal(none$rsid, "rs1")
-  expect_true(is.na(none$alid))
+  expect_true(is.na(none$cpra))
   expect_false(none$present)
 })
 
 test_that("og_ld_reflookup() takes the rsid column of Associations, and splits", {
   src <- fake_source(fake)
-  data <- data.frame(id = cad, alid = c(snv, "5:100000:C:T"), rsid = c("rs6567160", "rs9"))
+  data <- data.frame(id = cad, cpra = c(snv, "5:100000:C:T"), rsid = c("rs6567160", "rs9"))
   r <- og_ld_reflookup(with_ld(src, "EUR"), data)
   expect_equal(r$rsid, c("rs6567160", "rs9"))
-  expect_equal(r$alid, data$alid)
+  expect_equal(r$cpra, data$cpra)
   expect_equal(job_limits()$ld_reflookup, 10000)
   withr::local_options(opengwasr.job_limits = list(ld_reflookup = 2))
   v <- c(snv, "5:100000:C:T", "6:200000:C:T")
   r3 <- og_ld_reflookup(with_ld(src, "EUR"), v)
-  expect_equal(r3$alid, v)
+  expect_equal(r3$cpra, v)
   expect_equal(length(ld_bodies("/api/ld/reflookup")) >= 2, TRUE)
 })
 
@@ -636,7 +645,7 @@ test_that("og_ld_reflookup() gives one row per variant asked, in the order asked
   src <- fake_source(fake)
   v <- c("6:200000:C:T", snv, "6:200000:C:T")
   r <- og_ld_reflookup(with_ld(src, "EUR"), v)
-  expect_equal(r$alid, v)
+  expect_equal(r$cpra, v)
   expect_equal(nrow(r), 3)
   expect_identical(r$present[[1]], r$present[[3]])
 })
@@ -663,7 +672,7 @@ test_that("og_api(ld_store = ) holds the Source's LD resource and prints it; gen
 
 test_that("the LD verbs take no `ld`: an `ld =` call fails", {
   src <- fake_source(fake)
-  data <- data.frame(id = cad, alid = pair, z = c(5, 4))
+  data <- data.frame(id = cad, cpra = pair, z = c(5, 4))
   # R's own unused-argument error, before anything is sent.
   before <- length(raw_api(fake$url(), fake_key, "_fake/bodies"))
   expect_error(og_tophits(src, cad, ld = "EUR"), regexp = "unused argument")
@@ -784,7 +793,7 @@ test_that("og_ld_matrix(), og_ld_proxies(), og_ld_reflookup() and og_clump() rea
   rl <- og_ld_reflookup(src_eur, snv)
   expect_equal(og_provenance(rl)$ld, eur)
   expect_equal(og_provenance(og_ld_reflookup(src, associations_of(cad, snv)))$ld_from, "ancestry")
-  data <- data.frame(alid = pair, z = c(5, 4))  # no `id`: no ancestry to match
+  data <- data.frame(cpra = pair, z = c(5, 4))  # no `id`: no ancestry to match
   expect_error(og_clump(src, data), class = "opengwasr_ld_unmatched")
   joint <- suppressWarnings(og_clump(src_eur, data))
   expect_equal(unique(joint$clump_ld), eur)

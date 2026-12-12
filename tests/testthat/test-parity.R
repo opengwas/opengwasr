@@ -4,8 +4,8 @@
 # The golden set is fixtures/parity/queries.json: each query is a call (`verb`, `args`) over a
 # source set of the example Store Releases (`source`), and the Data API requests the API Source
 # makes for it (`requests`, as opengwasr sends them). fixtures/parity/generate.py answers every
-# request the way the real Data API would, from ogdb-api's own code, reading the releases through
-# ogquery and never through opengwasr (answers.json). The fake Data API serves those answers
+# request the way the real Data API would, in the shape of ogdb-api's own code and with ogquery's
+# meaning, reading the releases through ogquery and never through opengwasr (answers.json). The fake Data API serves those answers
 # (`local_fake_api(parity = <source set>)`), so the API Source runs its usual transport, Job and
 # shaping path over them.
 #
@@ -17,7 +17,7 @@
 #    `api_error` and every field both carry). Provenance is compared too, less what can't agree:
 #    `retrieved` (when each answer was read), `job_ids` (a Local Source runs no Job) and
 #    `cost_estimate` (the API's estimate per Job; a Local Source has none, NA).
-# `log10_p`, and `pval` (10^log10_p), are compared to within four ulps of log10_p in all three, as
+# `log10_p`, and `pval` (ogquery's, from the same arithmetic), are compared to within four ulps of log10_p in all three, as
 # opengwasdb compares them across machines (column_agrees()): log10_p is the libm's, which differs
 # in the last bits between the machine that generated answers.json and the one running the tests.
 # Every other value exactly.
@@ -26,15 +26,10 @@
 # Known differences ------------------------------------------------------------------------------
 # What the two Sources, or the real API and the fake, still do differently, each left out of the
 # golden set or asserted below:
-#  * Non-finite statistics. The real API writes NaN and Infinity into its NDJSON, which isn't JSON
-#    (opengwas/ogdb-api#193), so its API Source fails on a missing Association or an infinite SE.
-#    The fake (and answers.json) write "NaN" and "Inf", as jsonlite does, so the golden set keeps
-#    the missing Associations of residual-rag/comp; until #193 they pass only through the fake.
-#  * Infinite SE. s/r holds 1:1000:A:G with an infinite SE. The API's pinned reader (opengwasdb
-#    42850d8) computes a finite log10_p for it from z alone; ogquery, which the Local Source and the
-#    generator read, gives NaN (until opengwas/ogdb-api#192 moves the API onto ogquery). Left out
-#    of the golden set: tophits-truncated's limit of 5 stops above it. Asserted below for the Local
-#    Source.
+#  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
+#    the generator's commit) refuses it, as for any release; ogquery 0.16, which the Local Source
+#    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
+#    resolves it (the owner's comment of 12 December 2026 there asks the API to follow ogquery).
 #  * Missing Top-Hit Index. The API answers a release without one with an untyped 501
 #    (`opengwasr_api_error`); a Local Source refuses with `opengwasr_local_unsupported`. No issue
 #    resolves it, and none is planned: the API's 501 "Not yet implemented" is its one answer for a
@@ -46,15 +41,15 @@
 #    and none is planned: a Ragged Store Release is published with its index, so only a damaged
 #    copy lacks it. Left out: the example releases have theirs; test-local-associations.R covers the
 #    local refusal.
+#  * Chromosome spelling in og_variants_chrpos(). A Local Source spells a chromosome as ogquery's
+#    `identity.normalise_chromosome()` does: `chr` dropped in any case, aliases such as `23` for X.
+#    ogdb-api#221 drops only a lowercase `chr` (query_operations.py `removeprefix("chr")`), so
+#    `CHR1:619020` or `23:99830` names no variant there. Left out: variants-chrpos-prefix asks only
+#    lowercase `chr`, where the two agree; test-local-lookups.R covers the rest on a Local Source.
 #  * og_analyses(). The catalogue's own columns (status, listed, trait_class, ancestry_category,
 #    label_from_source) are NA on a Local Source (#32's ruling): compared only on the shared
 #    columns, and those five asserted NA. A Local Source's further analyses.tsv columns follow
 #    the API's and aren't compared.
-#  * Capabilities. The bundled copies of the example releases lack variants.tsv.gz, which
-#    ogdb-api's `_capabilities` (releases.py:137-171) requires for variant lookups and PheWAS. The
-#    bundle's own releases have it, so the generator takes every capability as present. No issue
-#    is planned: it is a difference between the bundled copies and the releases the API serves, not
-#    between the two Sources.
 #  * HTTP. A refusal from the API Source carries what came over HTTP: `status`, `api_message` and
 #    `api_body`. A Local Source has no HTTP, so carries none of them, and carries the reason for a
 #    malformed request in `reason`, which the API gives only as "Malformed request". Permanent: the
@@ -127,7 +122,7 @@ generated_answer <- function(query, answers = parity_answers) {
 # Values compared across machines to within four ulps: log10_p is the libm's (erfc, erf, log,
 # log1p), which differs in the last bits between C libraries, so answers generated on one machine
 # and read on another (CI's) differ there. opengwasdb's contract compares it so (210e12c9,
-# a1c5aa36: CROSS_MACHINE_RTOL, relative 4 * 2^-52). Both Sources give pval as 10^log10_p, which
+# a1c5aa36: CROSS_MACHINE_RTOL, relative 4 * 2^-52). ogquery gives pval with log10_p, and it
 # carries log10_p's difference multiplied by ln(10) * |log10_p|: CI's 1-ulp difference in a
 # log10_p of -8.70 is 19 ulps of pval. So pval agrees when its log10_p does to within four ulps,
 # and never more tightly than four ulps of pval itself. Every other value is stored or exact
@@ -199,7 +194,7 @@ condition_differences <- function(here, api) {
 # Each Source against the generated answer ----------------------------------------------------------
 
 # The generated rows as the columns a Source's result has for them: rsID and EAF "." (or null) as
-# NA, non-finite numbers as numbers, and pval as 10^log10_p.
+# NA, and non-finite numbers as numbers. beta and pval are ogquery's, passed through.
 generated_frame <- function(rows, fields) {
   text <- function(name) vapply(rows, function(r) {
     v <- r[[name]]
@@ -213,8 +208,7 @@ generated_frame <- function(rows, fields) {
   for (name in fields) {
     out[[name]] <- switch(name,
       position = as.integer(number("position")),
-      eaf = , z = , se = number(name),
-      pval = 10^number("log10_p"),
+      eaf = , beta = , z = , se = , pval = number(name),
       text(name))
   }
   as.data.frame(out, stringsAsFactors = FALSE)
@@ -243,13 +237,13 @@ generated_differences <- function(result, query, answers = parity_answers) {
   if (inherits(value, "condition")) return(paste("expected rows, got", class(value)[[1]], conditionMessage(value)))
   lookup <- query$verb %in% c("og_variants_rsid", "og_variants_chrpos")
   fields <- if (lookup) {
-    c("store_id", "release_id", "alid", "chromosome", "position", "effect_allele", "other_allele", "rsid")
+    c("store_id", "release_id", "cpra", "chromosome", "position", "ref", "alt", "rsid")
   } else {
-    c("store_id", "release_id", "analysis_id", "alid", "chromosome", "position", "effect_allele", "other_allele",
-      "rsid", "eaf", "z", "se", "pval", "association_status")
+    c("store_id", "release_id", "analysis_id", "cpra", "chromosome", "position", "ref", "alt",
+      "rsid", "eaf", "beta", "z", "se", "pval", "association_status")
   }
   expected <- generated_frame(answer$rows, fields)
-  key <- function(x) paste(x$store_id, x$release_id, if (!lookup) x$analysis_id, x$alid)
+  key <- function(x) paste(x$store_id, x$release_id, if (!lookup) x$analysis_id, x$cpra)
   at <- match(key(expected), key(value))
   if (nrow(value) != nrow(expected) || anyNA(at)) {
     return(paste0(nrow(value), " rows, expected ", nrow(expected), "; missing: ",
@@ -303,9 +297,10 @@ test_that("the golden set covers every verb, with refusals, truncation and pins"
   keys <- vapply(parity_answers$answers, function(a) server_env$parity_key(a$endpoint, a$body), "")
   for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)
   # The header names what the answers were made from.
-  expect_identical(parity_answers$header$ogquery, "0.1.0")
-  expect_identical(parity_answers$header$ogdb_api_commit, "9d36e76")
-  expect_identical(parity_answers$header$bundle$commit, "f95f4ab1d64bbae2b54db56c5528c08f93f63e9a")
+  expect_identical(parity_answers$header$ogquery, "0.16.0")
+  expect_identical(parity_answers$header$ogdb_api_commit, "a3553ac")
+  expect_identical(parity_answers$header$bundle$commit, "b47550fed4dad959d46bb25907ca918df12e6078")
+  expect_identical(parity_answers$header$bundle$format_version, "0.4.0")
 })
 
 for (query in parity_queries) local({
@@ -389,37 +384,30 @@ test_that("the comparison takes pval to within four ulps, and every other value 
 
 test_that("one changed value in the generated answers fails the parity comparison", {
   query <- parity_queries[["tophits-truncated"]]
-  # z of the third top hit (X:2500:G:T, -8) becomes -7.5: still a top hit, in the same place.
+  # z of the third top hit (MT:5005:T:C, 7.2001953125) becomes 7: still a top hit, in the same
+  # place.
   mutate <- function(answers) {
     key <- server_env$parity_key(query$requests[[1]]$endpoint, query$requests[[1]]$body)
     for (i in seq_along(answers$answers)) {
       a <- answers$answers[[i]]
-      if (identical(server_env$parity_key(a$endpoint, a$body), key)) answers$answers[[i]]$rows[[3]]$z <- -7.5
+      if (identical(server_env$parity_key(a$endpoint, a$body), key)) answers$answers[[i]]$rows[[3]]$z <- 7
     }
     answers
   }
   mutated <- local_fake_api(n_synthetic = 0, parity = "three", parity_edit = mutate, env = environment())
   changed <- parity_run(query, fake_source(mutated))
-  expect_equal(changed$value$z[[3]], -7.5)
+  expect_equal(changed$value$z[[3]], 7)
   # The API Source still matches the answers it was served...
   expect_identical(generated_differences(changed, query, mutate(parity_answers)), character())
   # ...but neither the true generated answer nor the API Source over the true answers.
-  expect_identical(generated_differences(changed, query), "`z` of s r bmi_irn X:2500:G:T: -7.5, expected -8")
+  expect_identical(generated_differences(changed, query),
+                   "`z` of contract dense_completed a MT:5005:T:C: 7, expected 7.2001953125")
   expect_false(identical(comparable(changed$value), comparable(api_run(query)$value)))
-})
-
-# Known differences, asserted ------------------------------------------------------------------------
-
-test_that("known difference: s/r's infinite SE gives a NaN pval locally (the API's pinned reader: finite)", {
-  skip_if_no_local()
-  x <- og_associations(local_source_of(c("dense", "ragged", "hyb")), "1:1000:A:G", "s:bmi_irn")
-  expect_identical(x$se, Inf)
-  expect_true(is.nan(x$pval))
 })
 
 # The fake's own Job routes follow the real API ---------------------------------------------------
 # Where the golden set touches them, the fake's routes over its usual world make the real API's
-# cuts, order, refusals and counts (ogdb-api at 9d36e76), so the rest of the suite tests against
+# cuts, order, refusals and counts (ogdb-api's), so the rest of the suite tests against
 # the real rules. Each is checked here against a literal from the API's code or the generator.
 
 fake_plain <- local_fake_api(n_synthetic = 0)
@@ -437,7 +425,7 @@ plain_job <- function(endpoint, body) {
   lines <- strsplit(page$ndjson, "\n", fixed = TRUE)[[1]]
   list(rows = lapply(lines, jsonlite::parse_json), metadata = status$result$metadata)
 }
-alids_of <- function(job) vapply(job$rows, `[[`, "", "alid")
+cpras_of <- function(job) vapply(job$rows, `[[`, "", "cpra")
 
 test_that("the fake orders rows as the API does: GWAS Store, Release, Analysis, then genome order", {
   # ordering.py `row_key`: GCST003116 sorts before GCST90029007, whatever order they are asked in.
@@ -445,7 +433,7 @@ test_that("the fake orders rows as the API does: GWAS Store, Release, Analysis, 
                                             analyses = list(plain_bmi, plain_cad), observed_only = FALSE,
                                             releases = plain_releases))
   expect_identical(vapply(job$rows, `[[`, "", "analysis_id"), c("GCST003116", "GCST003116", "GCST90029007", "GCST90029007"))
-  expect_identical(alids_of(job), rep(c("5:75701728:A:AAAAT", "18:60161902:C:T"), 2))
+  expect_identical(cpras_of(job), rep(c("5:75701728:A:AAAAT", "18:60161902:C:T"), 2))
   # Top hits: each Analysis strongest first, ties in genome order (query_operations.py:202).
   job <- plain_job("api/tophits", list(analyses = list(plain_bmi, plain_cad), threshold = 5e-8, limit = 1000L,
                                        observed_only = FALSE, releases = plain_releases))
@@ -457,7 +445,7 @@ test_that("the fake cuts at |z| >= z_critical(threshold), as the API and the Top
   expect_equal(server_env$fake_z_critical(5e-8), parity_answers$header$z_critical[["5e-08"]], tolerance = 1e-12)
   # CAD's rs1333049 has z 5.6 (two-sided p 2.14e-8) but log10_p -7.5: |z| decides, not log10_p.
   top <- function(threshold) {
-    alids_of(plain_job("api/tophits", list(analyses = list(plain_cad), threshold = threshold, limit = 1000L,
+    cpras_of(plain_job("api/tophits", list(analyses = list(plain_cad), threshold = threshold, limit = 1000L,
                                            observed_only = FALSE, releases = plain_releases)))
   }
   expect_true("9:22115503:A:G" %in% top(2.2e-8))
@@ -491,7 +479,7 @@ test_that("the fake's PheWAS counts every match in `total` and cuts the ordered 
   }
   # CAD (z 3.08) and BMI (z 38) hold it; threshold 1 keeps both (top_hits.py `significant`).
   job <- phewas(1, 1L)
-  expect_identical(alids_of(job), "16:53767042:C:T")
+  expect_identical(cpras_of(job), "16:53767042:C:T")
   expect_identical(job$rows[[1]]$analysis_id, "GCST003116")
   expect_identical(job$metadata[c("variant", "total", "returned", "truncated")],
                    list(variant = "16:53767042:C:T", total = 2L, returned = 1L, truncated = TRUE))
@@ -513,14 +501,19 @@ test_that("the fake refuses a range on a chromosome other than 1-22, X, Y or MT,
   expect_null(range("23")$error)
 })
 
-test_that("the fake sends each Association once, and a missing one with NaN statistics and EAF \".\"", {
+test_that("the fake sends each Association once, and a missing one with null statistics and EAF \".\"", {
   # An Analysis named twice reads it once (releases.py `local_analysis_ids`, planner.py:259-266).
   job <- plain_job("api/associations", list(variants = list("18:60161902:C:T"), analyses = list(plain_cad, plain_cad),
                                             observed_only = FALSE, releases = plain_releases))
-  expect_identical(alids_of(job), "18:60161902:C:T")
-  # Through the API Source: the missing row's statistics are NaN, its EAF NA.
+  expect_identical(cpras_of(job), "18:60161902:C:T")
+  # As the API writes it (ndjson.py `finite`): the missing row's statistics null.
+  raw <- plain_job("api/associations", list(variants = list("21:5000:A:G"), analyses = list(plain_cad),
+                                            observed_only = FALSE, releases = plain_releases))
+  expect_null(raw$rows[[1]]$z)
+  expect_null(raw$rows[[1]]$se)
+  # Through the API Source: the missing row's statistics are NA, its EAF NA.
   x <- og_associations(fake_source(fake_plain), "21:5000:A:G", plain_cad, releases = "OGS-00011/OGS-00011-completed")
   expect_identical(x$association_status, "missing")
-  expect_true(is.nan(x$z) && is.nan(x$se) && is.nan(x$beta))
+  expect_identical(c(x$z, x$se, x$beta), rep(NA_real_, 3))
   expect_identical(x$eaf, NA_real_)
 })

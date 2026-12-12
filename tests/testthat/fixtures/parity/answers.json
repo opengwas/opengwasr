@@ -298,6 +298,14 @@
    ]},
   {"endpoint": "/api/associations/range",
    "body": {"analyses": ["contract:a"], "chromosome": "27", "start": 1, "end": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
-   "error": {"status": 400, "body": {"error": "invalid_request", "message": "Malformed request"}}}
+   "error": {"status": 400, "body": {"error": "invalid_request", "message": "Malformed request"}}},
+  {"endpoint": "/api/rho",
+   "body": {"releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"analyses": ["a", "b", "c"], "n_analyses": 3, "settings": {"method": "pleiodb-cml", "z_thresh": 2.0, "min_nulls": 2, "grid_n": 2000, "window_bp": 1, "n_variants_used": 332, "observed_only": true, "n_analyses": 3}},
+   "rows": [
+    {"analysis_id": "a", "n_null": [0, 148, 20], "release_id": "dense_completed", "rho": [1.0, 0.7036133, 0.6020508], "store_id": "contract"},
+    {"analysis_id": "b", "n_null": [148, 0, 17], "release_id": "dense_completed", "rho": [0.7036133, 1.0, 0.23059082], "store_id": "contract"},
+    {"analysis_id": "c", "n_null": [20, 17, 0], "release_id": "dense_completed", "rho": [0.6020508, 0.23059082, 1.0], "store_id": "contract"}
+   ]}
  ]
 }

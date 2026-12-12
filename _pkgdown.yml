@@ -14,6 +14,7 @@ reference:
   - og_variant_subset
   - og_variants_rsid
   - og_variants_chrpos
+  - og_rho
   - og_provenance
 - title: Large queries and Jobs
   desc: Run many queries at once, or collect them yourself.

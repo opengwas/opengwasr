@@ -50,6 +50,12 @@ copied <- list(
   ambiguous_analysis = from_source(409, detailed(list(error = "ambiguous_analysis",
     message = "analysis ID GCST90000001 is in several Stores; name one of: OGS-00011:GCST90000001, OGS-00012:GCST90000001")),
     "ogdb_api/registry.py, errors.py"),
+  # The dev Data API serves no Rho Matrix refusal yet (ogdb-api#221): copied from its branch's source, whose
+  # commit is the one the example message was taken from.
+  rho_unavailable = from_source(422, detailed(list(error = "rho_unavailable",
+    message = paste("OGS-00009 holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, or a",
+                    "Hybrid's Dense Component), and this ragged Store Release carries none"))),
+    "ogdb_api/main.py, query_operations.py"),
   analysis_retired = from_source(410, detailed(list(error = "analysis_retired", message = "OGS-00013:OLD1",
     superseded_by = list("OGS-00014:NEW1"))), "ogdb_api/registry.py, errors.py"),
   user_required = from_source(400, detailed(list(error = "user_required",

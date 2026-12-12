@@ -118,6 +118,22 @@ local_endpoints <- list(
     })
     list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)))
   },
+  # A GWAS Store's whole Rho Matrix (the API's `_rho`): ogquery's `rho_matrix()`, one row per Analysis
+  # with `analysis_id` (bare, as the API sends it), its `rho` and `n_null` over every column, and the
+  # Store Release. A Ragged one, or one with no Rho Matrix, is refused (local_read_rho()). og_rho()
+  # never sends `analyses`, so, unlike the API, this answers the whole matrix only.
+  "api/rho" = function(src, body, releases, call) {
+    release <- releases[[1]]
+    layout <- tolower(as.character(local_release(src, release$store_id, call)$manifest$primary_layout))
+    answer <- local_read_rho(local_facade(src, release$store_id, call), release$store_id, NULL, call, layout)
+    n <- length(answer$analysis_id)
+    rows <- data.frame(analysis_id = as.character(answer$analysis_id))
+    rows$n_null <- lapply(seq_len(n), function(i) as.integer(answer$n_null[i, ]))
+    rows$rho <- lapply(seq_len(n), function(i) as.numeric(answer$rho[i, ]))
+    rows$release_id <- release$release_id
+    rows$store_id <- release$store_id
+    list(rows = rows)
+  },
   # Each Analysis's top hits at p <= `threshold`, at most `limit` of them, strongest first:
   # ogquery's `top_hits(rank = "strength")`, which chooses the stored tier, cuts it at `threshold`
   # and ranks each Analysis's hits (ogquery#59), as the API's `_top_hits` asks it; the Analyses in

@@ -147,7 +147,7 @@ fake_bodies <- function() raw_api(fake$url(), fake_key, "_fake/bodies")
 # What the API says to `body` at `path`, asked directly, outside opengwasr.
 api_says <- function(src, path, body) raw_api(src$url, src$credentials()$key, path, body)
 
-refusals <- c("unsupported_threshold", "query_too_broad", "request_too_large", "ld_refusal")
+refusals <- c("unsupported_threshold", "query_too_broad", "request_too_large", "ld_refusal", "rho_unavailable")
 
 test_that("every code the class table names has a real body to test it with", {
   expect_true(all(names(api_error_parents) %in% names(errors)))

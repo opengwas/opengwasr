@@ -10,9 +10,9 @@ test_that("og_local() opens the Store Releases it is given, each named by its ma
   skip_if_no_local()
   src <- local_source_of()
   expect_s3_class(src, "og_local_source")
-  expect_equal(src$releases$store_id, c("s", "residual-rag", "hyb"))
-  expect_equal(src$releases$release_id, c("r", "comp", "v1"))
-  expect_equal(src$releases$format_version, rep("0.3.0", 3))
+  expect_equal(src$releases$store_id, c("contract", "contract-ragged", "contract-hybrid"))
+  expect_equal(src$releases$release_id, c("dense_completed", "ragged_completed", "hybrid_observed"))
+  expect_equal(src$releases$format_version, rep("0.4.0", 3))
   expect_equal(src$releases$path, example_releases("dense", "ragged", "hyb"))
 
   # print() and format() describe its Store Releases and their paths.
@@ -28,8 +28,8 @@ test_that("og_local() opens the Store Releases it is given, each named by its ma
 test_that("a Local Source keeps the opened Store Release for the queries that follow", {
   skip_if_no_local()
   src <- local_source_of()
-  release <- local_release(src, "hyb")
-  expect_identical(local_release(src, "hyb"), release)
+  release <- local_release(src, "contract-hybrid")
+  expect_identical(local_release(src, "contract-hybrid"), release)
 })
 
 test_that("og_local() refuses two Store Releases of one GWAS Store", {
@@ -37,43 +37,51 @@ test_that("og_local() refuses two Store Releases of one GWAS Store", {
   e <- expect_error(og_local(example_releases("dense", "hyb", "hyb-c")),
                     class = "opengwasr_duplicate_store")
   expect_s3_class(e, "opengwasr_refusal")
-  expect_equal(e$store_id, "hyb")
-  expect_equal(e$releases, c("hyb/v1", "hyb/v1-completed"))
+  expect_equal(e$store_id, "contract-hybrid")
+  expect_equal(e$releases, c("contract-hybrid/hybrid_observed", "contract-hybrid/hybrid_completed"))
   expect_equal(e$paths, example_releases("hyb", "hyb-c"))
+
+  # The bundle's own: dense_completed and ragged_completed, both of GWAS Store contract.
+  e <- expect_error(og_local(file.path(example_stores("dense"), c("dense_completed", "ragged_completed"))),
+                    class = "opengwasr_duplicate_store")
+  expect_equal(e$store_id, "contract")
+  expect_equal(e$releases, c("contract/dense_completed", "contract/ragged_completed"))
 })
 
 # GWAS Store directories (#38) -------------------------------------------------------------------
 
 test_that("og_local() given a GWAS Store directory opens its Store Release, as if given that Store Release", {
   skip_if_no_local()
-  by_store <- og_local(example_stores("dense", "ragged"))
-  by_release <- og_local(example_releases("dense", "ragged"))
+  by_store <- og_local(example_stores("ragged", "hyb"))
+  by_release <- og_local(example_releases("ragged", "hyb"))
   expect_equal(by_store$releases, by_release$releases)
-  expect_equal(by_store$releases$path, example_releases("dense", "ragged"))
+  expect_equal(by_store$releases$path, example_releases("ragged", "hyb"))
   expect_equal(og_analyses(by_store), og_analyses(by_release))
 
   # The two forms mix, one element each.
-  mixed <- og_local(c(example_stores("dense"), example_releases("hyb")))
-  expect_equal(mixed$releases$store_id, c("s", "hyb"))
-  expect_equal(mixed$releases$path, example_releases("dense", "hyb"))
+  mixed <- og_local(c(example_stores("ragged"), example_releases("dense")))
+  expect_equal(mixed$releases$store_id, c("contract-ragged", "contract"))
+  expect_equal(mixed$releases$path, example_releases("ragged", "dense"))
 })
 
 test_that("og_local() refuses a GWAS Store directory holding no Store Release, and one holding several", {
   skip_if_no_local()
   none <- withr::local_tempdir()
   dir.create(file.path(none, "work"))
-  e <- expect_error(og_local(c(example_stores("dense"), none)), class = "opengwasr_not_store_release")
+  e <- expect_error(og_local(c(example_stores("ragged"), none)), class = "opengwasr_not_store_release")
   expect_equal(e$paths, local_path(none))
   expect_length(e$reasons, 1)
 
-  # hyb holds v1 and v1c, two Store Releases of GWAS Store hyb.
-  e <- expect_error(og_local(example_stores("dense", "hyb")), class = "opengwasr_several_releases")
+  # The bundle's GWAS Store directory, contract, holds all six of its Store Releases.
+  six <- c("dense_completed", "dense_observed", "hybrid_completed", "hybrid_observed", "ragged_completed",
+           "ragged_observed")
+  e <- expect_error(og_local(example_stores("ragged", "dense")), class = "opengwasr_several_releases")
   expect_s3_class(e, "opengwasr_refusal")
-  expect_equal(e$directory, rep(example_stores("hyb"), 2))
-  expect_equal(e$store_id, c("hyb", "hyb"))
-  expect_equal(e$release_id, c("v1", "v1-completed"))
-  expect_equal(e$releases, c("hyb/v1", "hyb/v1-completed"))
-  expect_equal(e$paths, example_releases("hyb", "hyb-c"))
+  expect_equal(e$directory, rep(example_stores("dense"), 6))
+  expect_equal(e$store_id, rep("contract", 6))
+  expect_equal(e$release_id, six)
+  expect_equal(e$releases, paste0("contract/", six))
+  expect_equal(e$paths, local_path(file.path(example_stores("dense"), six)))
 })
 
 test_that("a GWAS Store directory is searched one level down, never deeper", {
@@ -81,14 +89,14 @@ test_that("a GWAS Store directory is searched one level down, never deeper", {
   # A Hybrid Store Release one level down is the Store Release, not its Dense Component below it.
   store <- withr::local_tempdir()
   file.copy(example_releases("hyb"), store, recursive = TRUE)
-  expect_true(file.exists(file.path(store, "v1", "dense", "manifest.json")))
+  expect_true(file.exists(file.path(store, "hybrid_observed", "dense", "manifest.json")))
   src <- og_local(store)
-  expect_equal(src$releases$path, local_path(file.path(store, "v1")))
-  expect_equal(src$releases$release_id, "v1")
+  expect_equal(src$releases$path, local_path(file.path(store, "hybrid_observed")))
+  expect_equal(src$releases$release_id, "hybrid_observed")
 
   # Without the Store Release's own manifest, only the Dense Component's is left, two levels down:
   # never found.
-  unlink(file.path(store, "v1", "manifest.json"))
+  unlink(file.path(store, "hybrid_observed", "manifest.json"))
   e <- expect_error(og_local(store), class = "opengwasr_not_store_release")
   expect_equal(e$paths, local_path(store))
   check <- og_local_check(store)
@@ -103,7 +111,7 @@ test_that("a GWAS Store directory laid out as this host's resolves to its one St
   # manifest.json one level down, some with one deeper.
   store <- withr::local_tempdir()
   file.copy(example_releases("dense"), store, recursive = TRUE)
-  file.rename(file.path(store, "r"), file.path(store, "store.opengwasdb"))
+  file.rename(file.path(store, "dense_completed"), file.path(store, "store.opengwasdb"))
   for (deeper in c("replaced/20261122T224238Z", "replaced/20261125T035841Z", "work/x", "tmp/partial")) {
     dir.create(file.path(store, deeper), recursive = TRUE)
     file.copy(example_releases("ragged"), file.path(store, deeper), recursive = TRUE)
@@ -114,7 +122,7 @@ test_that("a GWAS Store directory laid out as this host's resolves to its one St
 
   src <- og_local(store)
   expect_equal(src$releases$path, local_path(file.path(store, "store.opengwasdb")))
-  expect_equal(src$releases$store_id, "s")
+  expect_equal(src$releases$store_id, "contract")
   check <- og_local_check(store)
   expect_equal(check$releases$release_path, local_path(file.path(store, "store.opengwasdb")))
   expect_true(check$releases$readable)
@@ -144,16 +152,18 @@ test_that("a hidden directory, such as a build in progress, is never a GWAS Stor
   file.copy(list.files(example_releases("ragged"), full.names = TRUE), partial, recursive = TRUE)
   expect_true(file.exists(file.path(partial, "manifest.json")))
   src <- og_local(store)
-  expect_equal(src$releases$path, local_path(file.path(store, "r")))
-  expect_equal(og_local_check(store)$releases$release_path, local_path(file.path(store, "r")))
+  expect_equal(src$releases$path, local_path(file.path(store, "dense_completed")))
+  expect_equal(og_local_check(store)$releases$release_path, local_path(file.path(store, "dense_completed")))
 })
 
-test_that("a GWAS Store directory whose Store Release is format 0.2.x is refused by format", {
+test_that("a GWAS Store directory whose Store Release is of a format before 0.4.0 is refused by format", {
   skip_if_no_local()
-  old <- release_with_format("0.2.3")
-  e <- expect_error(og_local(dirname(old)), class = "opengwasr_format_unsupported")
-  expect_equal(e$paths, local_path(old))
-  expect_equal(e$format_version, "0.2.3")
+  for (version in c("0.3.0", "0.2.3")) {
+    old <- release_with_format(version)
+    e <- expect_error(og_local(dirname(old)), class = "opengwasr_format_unsupported")
+    expect_equal(e$paths, local_path(old))
+    expect_equal(e$format_version, version)
+  }
 })
 
 test_that("release_path is NA for a path that doesn't exist or is a file, with Python or without", {
@@ -177,11 +187,11 @@ test_that("release_path is NA for a path that doesn't exist or is a file, with P
 test_that("og_local_check() reports which Store Release each GWAS Store directory resolved to", {
   skip_if_no_local()
   none <- withr::local_tempdir()
-  check <- og_local_check(c(example_stores("dense", "hyb"), example_releases("ragged"), none))
+  check <- og_local_check(c(example_stores("ragged", "dense"), example_releases("hyb"), none))
   rows <- check$releases
-  expect_equal(rows$path, c(example_stores("dense", "hyb"), example_releases("ragged"), local_path(none)))
-  expect_equal(rows$release_path, c(example_releases("dense"), NA, example_releases("ragged"), NA))
-  expect_equal(rows$store_id, c("s", NA, "residual-rag", NA))
+  expect_equal(rows$path, c(example_stores("ragged", "dense"), example_releases("hyb"), local_path(none)))
+  expect_equal(rows$release_path, c(example_releases("ragged"), NA, example_releases("hyb"), NA))
+  expect_equal(rows$store_id, c("contract-ragged", NA, "contract-hybrid", NA))
   expect_equal(rows$problem, c(NA, "several", NA, "not_release"))
   expect_equal(rows$readable, c(TRUE, FALSE, TRUE, FALSE))
   expect_false(is.na(rows$reason[[2]]))
@@ -191,8 +201,8 @@ test_that("og_local_check() reports which Store Release each GWAS Store director
   local_fresh_python()
   local_mocked_bindings(local_reticulate_installed = function() FALSE,
                         local_install_reticulate = function() stop("not interactive"))
-  offline <- og_local_check(example_stores("dense", "hyb"))
-  expect_equal(offline$releases$release_path, c(example_releases("dense"), NA))
+  offline <- og_local_check(example_stores("ragged", "dense"))
+  expect_equal(offline$releases$release_path, c(example_releases("ragged"), NA))
   expect_equal(offline$releases$problem, c("unavailable", "unavailable"))
 })
 
@@ -222,51 +232,58 @@ test_that("a manifest ogquery can't parse isn't a Store Release, and the parse e
   expect_match(e$reasons, "JSONDecodeError", fixed = TRUE)  # Python's own error, carried on
 })
 
-test_that("og_local() refuses a Store Release ogquery can't read, naming each one's format", {
+test_that("og_local() refuses a Store Release of any format but 0.4.x, naming each one's format", {
   skip_if_no_local()
-  old <- release_with_format("0.2.3")
+  # Format 0.3.0, which ogquery 0.16 reads, but whose variants aren't CPRAs (ADR 0007): refused by
+  # its manifest's format_version, whatever its files hold.
+  old <- release_with_format("0.3.0")
   e <- expect_error(og_local(old), class = "opengwasr_format_unsupported")
   expect_s3_class(e, "opengwasr_refusal")
-  expect_equal(e$format_version, "0.2.3")
-  expect_equal(e$readable, "0.3")
+  expect_equal(e$format_version, "0.3.0")
+  expect_equal(e$readable, "0.4")
   expect_equal(e$paths, local_path(old))
+  # og_local_check() reports it as not readable, without stopping.
+  check <- og_local_check(old)
+  expect_false(check$releases$readable)
+  expect_equal(check$releases$problem, "format")
 
   # A series ogquery doesn't implement is refused as its manifest is read, and each Store Release
   # keeps its own version.
-  future <- release_with_format("0.4.0")
-  e <- expect_error(og_local(c(old, example_releases("ragged"), future)), class = "opengwasr_format_unsupported")
-  expect_equal(e$paths, local_path(c(old, future)))
-  expect_equal(e$format_version, c("0.2.3", "0.4.0"))
-  expect_equal(e$readable, "0.3")
+  older <- release_with_format("0.2.3")
+  future <- release_with_format("0.5.0")
+  e <- expect_error(og_local(c(older, old, example_releases("ragged"), future)), class = "opengwasr_format_unsupported")
+  expect_equal(e$paths, local_path(c(older, old, future)))
+  expect_equal(e$format_version, c("0.2.3", "0.3.0", "0.5.0"))
+  expect_equal(e$readable, "0.4")
 })
 
 test_that("a refused format's version comes from the manifest, whatever ogquery's refusal says", {
   skip_if_no_local()
-  future <- release_with_format("0.4.0")
+  future <- release_with_format("0.5.0")
   refuse <- function(message) {
     function(ogquery, path) stop(python_error("ogquery.format.UnsupportedFormatVersion", message))
   }
   # ogquery's wording today, a decoy version in it, and a rewording with none: the version, and the
   # Store Release's identity, are the manifest's each time.
-  for (message in c("release declares format_version='0.4.0', a release series this build does not implement",
+  for (message in c("release declares format_version='0.5.0', a release series this build does not implement",
                     "release declares format_version='9.9.9', a release series this build does not implement",
                     "this release's format is not one we read")) {
     local_mocked_bindings(local_load_manifest = refuse(message))
     e <- expect_error(og_local(future), class = "opengwasr_format_unsupported")
-    expect_equal(e$format_version, "0.4.0")
+    expect_equal(e$format_version, "0.5.0")
     check <- og_local_check(future)
-    expect_equal(check$releases$format_version, "0.4.0")
+    expect_equal(check$releases$format_version, "0.5.0")
     expect_equal(check$releases$problem, "format")
-    expect_equal(check$releases$store_id, "s")
-    expect_equal(check$releases$release_id, "r")
+    expect_equal(check$releases$store_id, "contract")
+    expect_equal(check$releases$release_id, "dense_completed")
   }
 
   # So a GWAS Store given twice is still named when one of its Store Releases is refused.
-  expect_equal(og_local_check(c(future, example_releases("dense")))$duplicates, "s")
+  expect_equal(og_local_check(c(future, example_releases("dense")))$duplicates, "contract")
 
   # NA only when manifest.json has no field to read.
   writeLines("{ not json", file.path(future, "manifest.json"))
-  local_mocked_bindings(local_load_manifest = refuse("format_version='0.4.0'"))
+  local_mocked_bindings(local_load_manifest = refuse("format_version='0.5.0'"))
   expect_true(is.na(og_local_check(future)$releases$format_version))
 })
 
@@ -571,14 +588,14 @@ test_that("with no `forced`, the Python started is compared with the one named",
 
 test_that("a stale handle is opened again the way og_local() opens it, probe and all", {
   local_fresh_python()
-  local_state$ogquery <- list(info = list(python = "/p", chosen_by = "RETICULATE_PYTHON", ogquery = "0.16.0", reads = "0.3"))
+  local_state$ogquery <- list(info = list(python = "/p", chosen_by = "RETICULATE_PYTHON", ogquery = "0.16.0", reads = "0.4"))
   dir <- local_path(withr::local_tempdir())
-  src <- unopened_source(data.frame(store_id = "s", release_id = "r", format_version = "0.3.0", path = dir))
+  src <- unopened_source(data.frame(store_id = "s", release_id = "r", format_version = "0.4.0", path = dir))
   assign(dir, "old", envir = src$handles)
   probed <- character()
   local_mocked_bindings(
     local_is_stale = function(object) identical(object, "old"),
-    local_load_manifest = function(ogquery, path) list(store_id = "s", release_id = "r", format_version = "0.3.0"),
+    local_load_manifest = function(ogquery, path) list(store_id = "s", release_id = "r", format_version = "0.4.0"),
     local_open_release = function(ogquery, path) "new",
     local_probe_release = function(release) probed <<- c(probed, release)
   )
@@ -602,7 +619,7 @@ test_that("a stale handle is opened again the way og_local() opens it, probe and
 
 test_that("og_local_check() reports the Python, the versions and every Store Release, raising nothing", {
   skip_if_no_local()
-  old <- release_with_format("0.2.3")
+  old <- release_with_format("0.3.0")
   empty <- withr::local_tempdir()
   check <- og_local_check(c(example_releases("dense", "hyb"), old, empty))
   expect_s3_class(check, "og_local_check")
@@ -610,15 +627,15 @@ test_that("og_local_check() reports the Python, the versions and every Store Rel
   expect_equal(check$chosen_by, "RETICULATE_PYTHON")
   expect_equal(check$reticulate, as.character(utils::packageVersion("reticulate")))
   expect_match(check$ogquery, "^[0-9]+\\.[0-9]+")
-  expect_equal(check$reads, "0.3")
+  expect_equal(check$reads, "0.4")
   expect_null(check$unavailable)
 
   rows <- check$releases
   expect_equal(nrow(rows), 4)
   expect_equal(rows$path, local_path(c(example_releases("dense", "hyb"), old, empty)))
-  expect_equal(rows$store_id, c("s", "hyb", "s", NA))
-  expect_equal(rows$release_id, c("r", "v1", "r", NA))
-  expect_equal(rows$format_version, c("0.3.0", "0.3.0", "0.2.3", NA))
+  expect_equal(rows$store_id, c("contract", "contract-hybrid", "contract", NA))
+  expect_equal(rows$release_id, c("dense_completed", "hybrid_observed", "dense_completed", NA))
+  expect_equal(rows$format_version, c("0.4.0", "0.4.0", "0.3.0", NA))
   expect_equal(rows$readable, c(TRUE, TRUE, FALSE, FALSE))
   expect_equal(rows$problem, c(NA, NA, "format", "not_release"))
   expect_equal(is.na(rows$reason), c(TRUE, TRUE, FALSE, FALSE))
@@ -630,14 +647,14 @@ test_that("og_local_check() reports the Python, the versions and every Store Rel
 test_that("og_local_check() takes a Local Source, and names two Store Releases of one GWAS Store", {
   skip_if_no_local()
   check <- og_local_check(local_source_of())
-  expect_equal(check$releases$store_id, c("s", "residual-rag", "hyb"))
+  expect_equal(check$releases$store_id, c("contract", "contract-ragged", "contract-hybrid"))
   expect_true(all(check$releases$readable))
   expect_length(check$duplicates, 0)
   expect_length(check$problems, 0)
 
   both <- og_local_check(example_releases("hyb", "hyb-c"))
   expect_true(all(both$releases$readable))
-  expect_equal(both$duplicates, "hyb")
+  expect_equal(both$duplicates, "contract-hybrid")
   expect_length(both$problems, 1)
 })
 

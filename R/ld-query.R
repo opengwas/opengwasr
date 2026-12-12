@@ -1,9 +1,9 @@
-# The LD query engine: the one pipeline of every LD operation (the call's deadline, variants to ALIDs,
+# The LD query engine: the one pipeline of every LD operation (the call's deadline, variants to CPRAs,
 # the LD Store chosen, one Job per piece, absent variants warned about, provenance; a PLINK Reference
 # read locally, R/plink.R). Its `spec` is described once, in CONTRIBUTING.md, "Adding a query".
 
-#' Run an LD query (CONTRIBUTING.md, "Adding a query"). `variants` is a character vector of ALIDs
-#' and rsIDs, or a data frame of Associations (its `alid`, and its `id` for matching by Assigned
+#' Run an LD query (CONTRIBUTING.md, "Adding a query"). `variants` is a character vector of CPRAs
+#' and rsIDs, or a data frame of Associations (its `cpra`, and its `id` for matching by Assigned
 #' Ancestry when the Source has no LD resource). The LD is the Source's (ld_resource()). A method
 #' calls it directly and never reassigns an argument first. `spec$sets`, if given, is a vector over
 #' the rows of a data frame `variants` (og_clump()'s `id`): the rows of each value are answered on
@@ -19,9 +19,9 @@ ld_query <- function(src, path, variants, spec) {
     # A PLINK Reference is read on this machine: no Job to run, the same preparation and provenance.
     if (!is.null(prep$plink)) return(ld_query_plink(prep, spec, method))
     sets <- prep$sets
-    # One Job per piece of each set's ALIDs, in the set's LD Store, pieces in set order.
+    # One Job per piece of each set's CPRAs, in the set's LD Store, pieces in set order.
     pieces <- unlist(lapply(seq_along(sets), function(k) {
-      n <- length(sets[[k]]$alids)
+      n <- length(sets[[k]]$cpras)
       lapply(if (n > 0) spec$pieces(n), function(idx) list(set = k, idx = idx))
     }), recursive = FALSE)
     # Jobs are submitted grouped by LD Store through the association engine's own hook (a `group`
@@ -30,9 +30,11 @@ ld_query <- function(src, path, variants, spec) {
     submitted <- submit_order(list(set = list(group = function(k) sets[[k]]$store$ld_store)), pieces)
     requests <- lapply(pieces[submitted], function(p) {
       set <- sets[[p$set]]
-      alids <- set$alids[p$idx]
-      own <- if (is.function(spec$body)) spec$body(alids, set$store, set$rows) else spec$body
-      list(path = path, body = c(list(store = set$store$ld_store, alids = as.list(alids)), own))
+      cpras <- set$cpras[p$idx]
+      own <- if (is.function(spec$body)) spec$body(cpras, set$store, set$rows) else spec$body
+      # The CPRAs go in the API's own field, which ogdb-api still names `alids` (ld_models.py, on
+      # ogdb-api#221's branch): its LD resources are keyed by CPRA.
+      list(path = path, body = c(list(store = set$store$ld_store, alids = as.list(cpras)), own))
     })
     list(requests = requests, releases = NULL, finish = function(results) {
       results[submitted] <- results
@@ -54,7 +56,7 @@ ld_query <- function(src, path, variants, spec) {
           if (length(left_out) > 0) warn_ld_absent(left_out, store, method)
         }
       }
-      ctx <- list(alids = prep$alids, absent = absent, variants = variants, rsid_map = prep$rsid_map,
+      ctx <- list(cpras = prep$cpras, absent = absent, variants = variants, rsid_map = prep$rsid_map,
                   unresolved = prep$unresolved, sets = sets)
       value <- spec$assemble(results, ctx)
       ld_jobs <- lapply(results, function(r) { r$job$releases <- character(); r$job })
@@ -75,7 +77,7 @@ ld_store_pairs <- function(stores, choices) {
   list(ld = stores[first], ld_choice = choices[first])
 }
 
-# The ALIDs to ask the LD Store about, and the sets to answer: `list(alids, from, unresolved, jobs,
+# The CPRAs to ask the LD Store about, and the sets to answer: `list(cpras, from, unresolved, jobs,
 # rsid_map, sets)`, each set with its LD Store and how it was chosen (ld_sets()). The LD Stores are
 # chosen before any Job runs, so a refusal costs none. The LD is the Source's LD resource
 # (ld_resource()): only with none is the Assigned Ancestry matched. `sets` has one set of every
@@ -83,10 +85,10 @@ ld_store_pairs <- function(stores, choices) {
 ld_prepare <- function(src, variants, deadline, call, by = NULL) {
   resource <- ld_resource(src, call)
   if (is.data.frame(variants)) {
-    if (!is.character(variants$alid)) {  # Kept: an R argument's shape
-      og_abort("A data frame of `variants` needs an `alid` column.", class = "opengwasr_argument", call = call)
+    if (!is.character(variants$cpra)) {  # Kept: an R argument's shape
+      og_abort("A data frame of `variants` needs a `cpra` column.", class = "opengwasr_argument", call = call)
     }
-    kinds <- classify_variants(variants$alid, "variants$alid", call)
+    kinds <- classify_variants(variants$cpra, "variants$cpra", call)
     ancestries <- if (resource$from == "ancestry" && "id" %in% names(variants)) associations_ancestries(src, variants, call)
   } else {
     kinds <- classify_variants(variants, call = call)
@@ -103,9 +105,9 @@ ld_prepare <- function(src, variants, deadline, call, by = NULL) {
                                deadline, call)
   for (k in seq_along(sets)) {
     rows <- sets[[k]]$rows
-    sets[[k]]$alids <- if (is.null(rows)) resolved$alids else resolved$alids[resolved$alids %in% variants$alid[rows]]
+    sets[[k]]$cpras <- if (is.null(rows)) resolved$cpras else resolved$cpras[resolved$cpras %in% variants$cpra[rows]]
   }
-  list(alids = resolved$alids, from = chosen$from, unresolved = resolved$unresolved, jobs = resolved$jobs,
+  list(cpras = resolved$cpras, from = chosen$from, unresolved = resolved$unresolved, jobs = resolved$jobs,
        rsid_map = resolved$map, sets = sets)
 }
 
@@ -126,7 +128,7 @@ ld_sets <- function(src, variants, by, ancestries, call) {
   lapply(seq_along(ids), function(k) set(ids[[k]], which(key == k), each$chosen[[each$of[[k]]]]))
 }
 
-# Kept: the API lists only the ALIDs the LD Store doesn't hold; an rsID that names none is as absent.
+# Kept: the API lists only the CPRAs the LD Store doesn't hold; an rsID that names none is as absent.
 warn_ld_absent <- function(ids, ld_store, call) {
   n <- length(ids)
   og_warn(

@@ -1,28 +1,68 @@
 # Local Sources in tests: the example Store Releases bundled with opengwasr, and the skip.
 #
-# `inst/stores/` holds four of ogquery's contract releases (format 0.3.0; SOURCE there names the
-# commit), laid out as three GWAS Store directories, each holding its Store Releases one level down.
-# Tests name a Store Release by its name below. Their store_id, release_id and format_version are
-# written in the tests as literals, read from each manifest.json by eye, never through the code
-# under test:
-#   name    directory     store_id      release_id    format_version
-#   dense   dense/r       s             r             0.3.0
-#   ragged  ragged/comp   residual-rag  comp          0.3.0
-#   hyb     hyb/v1        hyb           v1            0.3.0
-#   hyb-c   hyb/v1c       hyb           v1-completed  0.3.0
-example_layout <- c(dense = "dense/r", ragged = "ragged/comp", hyb = "hyb/v1", `hyb-c` = "hyb/v1c")
+# `inst/stores/contract/` holds opengwasdb's 0.4.0 contract bundle (SOURCE there names the commit):
+# six Store Releases of one GWAS Store, `contract`, each with Analyses `a`, `b` and `c`. Tests name
+# a Store Release by its name below. Their release_id and format_version are written in the tests
+# as literals, read from each manifest.json by eye, never through the code under test.
+#
+# A Local Source holds one Store Release of each GWAS Store, so the tests that federate several
+# GWAS Stores read a copy of a release under a store_id of its own (`store_id` below, where it isn't
+# `contract`), alone in a GWAS Store directory of its own: the copy's manifest.json differs in that
+# one field, which only labels the rows.
+# fixtures/parity/generate.py labels the same releases the same way.
+#   name       directory                  store_id         release_id        format_version
+#   dense      contract/dense_completed   contract         dense_completed   0.4.0
+#   dense-obs  contract/dense_observed    contract         dense_observed    0.4.0
+#   ragged     contract/ragged_completed  contract-ragged  ragged_completed  0.4.0
+#   ragged-obs contract/ragged_observed   contract-ragged  ragged_observed   0.4.0
+#   hyb        contract/hybrid_observed   contract-hybrid  hybrid_observed   0.4.0
+#   hyb-c      contract/hybrid_completed  contract-hybrid  hybrid_completed  0.4.0
+example_layout <- c(dense = "dense_completed", `dense-obs` = "dense_observed", ragged = "ragged_completed",
+                    `ragged-obs` = "ragged_observed", hyb = "hybrid_observed", `hyb-c` = "hybrid_completed")
+example_store_ids <- c(dense = "contract", `dense-obs` = "contract", ragged = "contract-ragged",
+                       `ragged-obs` = "contract-ragged", hyb = "contract-hybrid", `hyb-c` = "contract-hybrid")
 
-# The directory of each named example Store Release.
-example_releases <- function(...) {
-  names <- c(...)
-  stopifnot(all(names %in% names(example_layout)))
-  local_path(file.path(system.file("stores", package = "opengwasr", mustWork = TRUE), unname(example_layout[names])))
+# The directory of each named example Store Release: the bundle's own, or, for one read under a
+# store_id of its own, its copy, made once per test process.
+example_releases <- local({
+  copies <- NULL
+  function(...) {
+    names <- c(...)
+    stopifnot(all(names %in% names(example_layout)))
+    bundle <- system.file("stores", "contract", package = "opengwasr", mustWork = TRUE)
+    relabelled <- example_store_ids[names] != "contract"
+    if (any(relabelled) && is.null(copies)) {
+      copies <<- tempfile("opengwasr-stores-")
+      dir.create(copies)
+      for (name in names(example_layout)[example_store_ids != "contract"]) {
+        dir <- file.path(copies, name)
+        dir.create(dir)
+        file.copy(file.path(bundle, example_layout[[name]]), dir, recursive = TRUE)
+        set_manifest_field(file.path(dir, example_layout[[name]]), "store_id", "contract", example_store_ids[[name]])
+      }
+    }
+    paths <- ifelse(relabelled, file.path(copies %||% "", names, example_layout[names]),
+                    file.path(bundle, example_layout[names]))
+    local_path(unname(paths))
+  }
+})
+
+# Edit one string field of a Store Release's manifest.json, from `from` to `to`, on the JSON text
+# so nothing else changes.
+set_manifest_field <- function(path, field, from, to) {
+  manifest <- file.path(path, "manifest.json")
+  text <- readLines(manifest)
+  line <- paste0('"', field, '": "', from, '"')
+  at <- grep(line, text, fixed = TRUE)
+  stopifnot(length(at) == 1)
+  text[at] <- sub(line, paste0('"', field, '": "', to, '"'), text[at], fixed = TRUE)
+  writeLines(text, manifest)
 }
 
-# The example GWAS Store directories, by name: "dense", "ragged" or "hyb" (which holds two Store
-# Releases).
+# The GWAS Store directory of each named example Store Release: `contract`, the bundle's, which
+# holds all six, for dense and dense-obs; for a copy, the directory holding that one alone.
 example_stores <- function(...) {
-  local_path(file.path(system.file("stores", package = "opengwasr", mustWork = TRUE), c(...)))
+  local_path(dirname(example_releases(...)))
 }
 
 # A copy of the named example Store Release in a new temporary directory: the copy's path.
@@ -47,7 +87,7 @@ local_source_of <- local({
 
 # A Local Source object that was never opened, so no Python: for refusals, which never read it,
 # and for tests that mock the Python boundary. `releases` as og_local() keeps them.
-unopened_source <- function(releases = data.frame(store_id = "s", release_id = "r", format_version = "0.3.0",
+unopened_source <- function(releases = data.frame(store_id = "contract", release_id = "dense_completed", format_version = "0.4.0",
                                                   path = "/nowhere", stringsAsFactors = FALSE)) {
   structure(list(releases = releases, handles = new.env()), class = "og_local_source")
 }
@@ -73,15 +113,11 @@ skip_if_no_local <- function() {
 }
 
 # A copy of an example Store Release in a temporary directory, its manifest's format_version set to
-# `format_version` (the one edit, made on the JSON text so nothing else changes).
+# `format_version` (the one edit, made on the JSON text so nothing else changes): such as a
+# release of format 0.3.0, which opengwasr refuses whatever its files hold.
 release_with_format <- function(format_version, from = "dense", env = parent.frame()) {
   path <- copy_release(from, env)
-  manifest <- file.path(path, "manifest.json")
-  text <- readLines(manifest)
-  at <- grep('"format_version": "0.3.0"', text, fixed = TRUE)
-  stopifnot(length(at) == 1)
-  text[at] <- sub("0.3.0", format_version, text[at], fixed = TRUE)
-  writeLines(text, manifest)
+  set_manifest_field(path, "format_version", "0.4.0", format_version)
   path
 }
 
@@ -130,7 +166,7 @@ mock_python <- function(started = FALSE,
     },
     local_find_ogquery = function() if (inherits(import, "condition")) stop(import) else ogquery,
     local_import_ogquery = function() if (inherits(import, "condition")) stop(import) else import,
-    local_ogquery_reads = function(modules) "0.3",
+    local_ogquery_reads = function(modules) c("0.3", "0.4"),
     .env = env
   )
   calls

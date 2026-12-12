@@ -6,10 +6,11 @@
 
 withr::local_options(opengwasr.progress = FALSE)
 
-bmi <- "s:bmi_irn"
+bmi <- "contract:a"
 clump_cols <- c("clump_ld", "clump_ld_choice", "clump_r2", "clump_kb", "clump_size")
 
-# The example Store Release `dense` (GWAS Store `s`), with the bundled PLINK Reference or without
+# The example Store Release `dense` (dense_completed, GWAS Store `contract`), with the bundled PLINK
+# Reference or without
 # any: each opened once (local_source_of()).
 dense_plink <- function() local_source_of("dense", bfile = plink_fixture())
 dense_bare <- function() local_source_of("dense")
@@ -76,7 +77,7 @@ test_that("a Local Source with no LD resource refuses clumping, naming the LD fo
   expect_equal(nrow(top), 8)
   expect_false(any(clump_cols %in% names(top)))
   # The other LD verbs refuse it the same way, without the clumping advice.
-  e <- expect_error(og_ld_matrix(local, c("rs5000", "rs1000")), class = "opengwasr_ld_resource_required")
+  e <- expect_error(og_ld_matrix(local, c("rs5000", "rs10020")), class = "opengwasr_ld_resource_required")
   expect_false(e$clump_false)
   expect_equal(e$forms, c("bfile", "api_two_step"))
   expect_error(og_clump(local, top, r2 = 0.001, kb = 10000), class = "opengwasr_ld_resource_required")
@@ -99,19 +100,19 @@ test_that("og_tophits() on a Local Source with a PLINK Reference clumps on the f
   expect_error(og_tophits(og_local(inherit = dense_bare(), bfile = plink_fixture()), bmi), class = "opengwasr_plink_settings_required")
   hits <- og_tophits(src, bmi, clump = FALSE)
   e <- expect_message(top <- og_tophits(src, bmi, r2 = 0.001, kb = 10000), class = "opengwasr_plink_unmatched")
-  # 1:5000:C:T has no rsID and rs1007 isn't in the fileset: 6 of the 8 top hits are clumped.
-  expect_equal(c(e$count, e$total), c(2, 8))
+  # 1:621022:G:A has no rsID, and the fileset holds neither MT top hit (rs10254, rs10255): 5 of
+  # the 8 top hits are clumped.
+  expect_equal(c(e$count, e$total), c(3, 8))
   matched <- hits[!is.na(hits$rsid) & hits$rsid %in% fixture_bim()$rsid, ]
   rsids <- unique(matched$rsid)
   score <- vapply(rsids, function(r) max(abs(matched$z[matched$rsid == r])), 0)
   want <- expected_clump(rsids, score, 0.001, 10000)
-  # By hand: rs5000 takes rs1000 (r^2 about 0.39), rs1005 takes rs1006 (0.57), and rs1004 is alone
-  # (its r^2 with rs5000 is below 0.001).
-  expect_equal(want$lead, c("rs5000", "rs1005", "rs1004"))
-  expect_equal(want$size, c(2L, 2L, 1L))
+  # By hand: rs10020 takes rs5000 and rs10070 (one LD block), and rs10213 takes rs10214 (another).
+  expect_equal(want$lead, c("rs10020", "rs10213"))
+  expect_equal(want$size, c(3L, 2L))
   # Every Association of an index variant, in the top hits' own order.
-  expect_equal(top$alid, c("1:5000:C:G", "1:5000:A:C", "2:300:C:T", "1:9000:A:G"))
-  expect_equal(top$rsid, c("rs5000", "rs5000", "rs1005", "rs1004"))
+  expect_equal(top$cpra, c("1:619020:A:G", "X:96827:C:T"))
+  expect_equal(top$rsid, c("rs10020", "rs10213"))
   expect_equal(top$clump_size, want$size[match(top$rsid, want$lead)])
   expect_equal(unique(top$clump_ld), ref$path)
   expect_equal(unique(top$clump_ld_choice), "user")
@@ -121,11 +122,11 @@ test_that("og_tophits() on a Local Source with a PLINK Reference clumps on the f
   # Provenance: the configuration, and that the Clumps were computed on the fly.
   prov <- og_provenance(top)
   expect_equal(prov$clump, data.frame(id = bmi, ld = ref$path, ld_choice = "user", r2 = 0.001, kb = 10000,
-                                      hits = 8, absent = 2, leads = 3, clumps = "computed"))
+                                      hits = 8, absent = 3, leads = 2, clumps = "computed"))
   expect_equal(prov$plink_bin, ref$plink_bin)
   expect_equal(prov$ld_from, "source")
-  expect_equal(prov$store_releases, "s/r")
-  expect_match(format(prov), "3 index variants, computed", fixed = TRUE, all = FALSE)
+  expect_equal(prov$store_releases, "contract/dense_completed")
+  expect_match(format(prov), "2 index variants, computed", fixed = TRUE, all = FALSE)
 })
 
 test_that("the Local | PLINK and API | PLINK rows clump alike: og_tophits() on the Source, og_clump() on an LD-only Source", {
@@ -141,7 +142,7 @@ test_that("the Local | PLINK and API | PLINK rows clump alike: og_tophits() on t
   # anywhere take): the same index variants, columns and settings.
   hits <- og_tophits(dense_bare(), bmi, clump = FALSE)
   joint <- suppressMessages(og_clump(local_plink_source(), hits, r2 = 0.001, kb = 10000))
-  expect_equal(joint$alid, by_source$alid)
+  expect_equal(joint$cpra, by_source$cpra)
   expect_equal(joint[clump_cols], by_source[clump_cols])
   expect_equal(og_provenance(joint)$clump[c("ld", "ld_choice", "r2", "kb", "leads", "clumps")],
                og_provenance(by_source)$clump[c("ld", "ld_choice", "r2", "kb", "leads", "clumps")])
@@ -149,7 +150,7 @@ test_that("the Local | PLINK and API | PLINK rows clump alike: og_tophits() on t
   # `limit` counts index variants, strongest first, and says when it cut some off.
   w <- expect_warning(one <- suppressMessages(og_tophits(dense_plink(), bmi, limit = 1, r2 = 0.001, kb = 10000)),
                       class = "opengwasr_truncated")
-  expect_equal(unique(one$rsid), "rs5000")
+  expect_equal(unique(one$rsid), "rs10020")
   expect_true(og_provenance(one)$truncated)
 })
 
@@ -157,21 +158,22 @@ test_that("on a Local Source with PLINK, og_tophits(clump = TRUE) and og_clump()
   skip_if_no_local()
   ref <- local_plink_reference()
   src <- local_source_of(c("dense", "hyb"), bfile = plink_fixture())
-  ids <- c(bmi, "hyb:trait_a")  # each with several top hits in the PLINK Reference
+  ids <- c(bmi, "contract-hybrid:b")  # each with several top hits in the PLINK Reference
   by_tophits <- suppressMessages(og_tophits(src, ids, r2 = 0.001, kb = 10000))
   hits <- og_tophits(src, ids, clump = FALSE, limit = 10000)
   by_clump <- suppressMessages(og_clump(src, hits, r2 = 0.001, kb = 10000))
-  expect_equal(by_clump$id, c(rep(bmi, 4), "hyb:trait_a", "hyb:trait_a"))
-  expect_equal(by_clump$rsid, c("rs5000", "rs5000", "rs1005", "rs1004", "rs1050", "rs1200"))
-  # hyb:trait_a's, by PLINK's rule worked out in R: its 7 top hits with rsIDs, all |z| 8 (ties in
-  # order), in two LD blocks and two lone variants, all within 10,000 kb.
-  trait_a <- hits[hits$id == "hyb:trait_a" & !is.na(hits$rsid), ]
-  want <- expected_clump(trait_a$rsid, abs(trait_a$z), 0.001, 10000)
-  expect_equal(want$lead, c("rs1050", "rs1200"))
-  expect_equal(by_clump[c("id", "alid", clump_cols)], by_tophits[c("id", "alid", clump_cols)])
+  expect_equal(by_clump$id, c(bmi, bmi, "contract-hybrid:b"))
+  expect_equal(by_clump$rsid, c("rs10020", "rs10213", "rs10020"))
+  # contract-hybrid:b's, by PLINK's rule worked out in R: its 2 top hits, rs10020 and rs10110,
+  # whose r^2 (about 0.0024) is above 0.001, so one Clump.
+  b <- hits[hits$id == "contract-hybrid:b" & !is.na(hits$rsid), ]
+  want <- expected_clump(b$rsid, abs(b$z), 0.001, 10000)
+  expect_equal(want$lead, "rs10020")
+  expect_equal(want$size, 2L)
+  expect_equal(by_clump[c("id", "cpra", clump_cols)], by_tophits[c("id", "cpra", clump_cols)])
   expect_equal(og_provenance(by_clump)$clump, og_provenance(by_tophits)$clump)
   expect_equal(og_provenance(by_clump)$clump[c("id", "hits", "absent", "leads")],
-               data.frame(id = ids, hits = c(8, 8), absent = c(2, 1), leads = c(3, 2)))
+               data.frame(id = ids, hits = c(8, 2), absent = c(3, 0), leads = c(2, 1)))
 })
 
 test_that("og_clump() and og_ld_matrix() on a Local Source read its PLINK Reference, looking rsIDs up in its own Store Releases", {
@@ -181,15 +183,15 @@ test_that("og_clump() and og_ld_matrix() on a Local Source read its PLINK Refere
   hits <- og_tophits(src, bmi, clump = FALSE)
   expect_error(og_clump(src, hits), class = "opengwasr_plink_settings_required")
   joint <- suppressMessages(og_clump(src, hits, r2 = 0.001, kb = 10000))
-  expect_equal(joint$rsid, c("rs5000", "rs5000", "rs1005", "rs1004"))
-  expect_equal(joint$clump_size, c(2L, 2L, 2L, 1L))
+  expect_equal(joint$rsid, c("rs10020", "rs10213"))
+  expect_equal(joint$clump_size, c(3L, 2L))
   expect_equal(unique(joint$clump_ld), ref$path)
-  # ALIDs without an `rsid` column: their rsIDs come from the Local Source's variant table.
-  hits_no_rsid <- hits[c("id", "alid", "z")]
-  expect_equal(suppressMessages(og_clump(src, hits_no_rsid, r2 = 0.001, kb = 10000))$alid, joint$alid)
-  alids <- c("1:5000:C:G", "1:1000:A:G", "2:300:C:T", "2:7000:A:C")
-  rsids <- c("rs5000", "rs1000", "rs1005", "rs1006")
-  m <- og_ld_matrix(src, alids)
+  # CPRAs without an `rsid` column: their rsIDs come from the Local Source's variant table.
+  hits_no_rsid <- hits[c("id", "cpra", "z")]
+  expect_equal(suppressMessages(og_clump(src, hits_no_rsid, r2 = 0.001, kb = 10000))$cpra, joint$cpra)
+  cpras <- c("1:619020:A:G", "1:664065:T:C", "X:96827:C:T", "1:660561:T:A")
+  rsids <- c("rs10020", "rs10070", "rs10213", "rs5000")
+  m <- og_ld_matrix(src, cpras)
   bim <- fixture_bim()
   names <- paste(rsids, bim$a1[match(rsids, bim$rsid)], bim$a2[match(rsids, bim$rsid)], sep = "_")
   expect_equal(dimnames(m), list(names, names))
@@ -202,16 +204,38 @@ test_that("og_clump() and og_ld_matrix() on a Local Source read its PLINK Refere
   expect_equal(prov$ld_choice, "user")
   expect_equal(prov$ld_from, "source")
   expect_equal(prov$absent, character())
-  # The lookup read the Store Release `s/r`, and ran no Job.
-  expect_equal(prov$store_releases, "s/r")
+  # The lookup read the Store Release `contract/dense_completed`, and ran no Job.
+  expect_equal(prov$store_releases, "contract/dense_completed")
   expect_equal(prov$job_ids, character())
-  # A variant the fileset lacks (rs1007), and an rsID none holds, are left out with the message.
-  e <- expect_message(m2 <- og_ld_matrix(src, c("rs5000", "X:2500:G:T", "rs0")), class = "opengwasr_plink_unmatched")
+  # A variant the fileset lacks (MT:5005:T:C, rs10254), and an rsID none holds, are left out with
+  # the message.
+  e <- expect_message(m2 <- og_ld_matrix(src, c("rs10020", "MT:5005:T:C", "rs0")), class = "opengwasr_plink_unmatched")
   expect_equal(e$count, 2)
-  expect_equal(rownames(m2), "rs5000_C_G")
+  expect_equal(rownames(m2), "rs10020_G_A")
   # LD Stores only: a Local Source, whose LD is a PLINK Reference, is refused.
   expect_error(og_ld_proxies(src, "rs5000"), class = "opengwasr_local_unsupported")
   expect_error(og_ld_reflookup(src, "rs5000"), class = "opengwasr_local_unsupported")
+})
+
+test_that("og_ld_matrix()'s r on a Local Source's PLINK Reference is for ALT", {
+  skip_if_no_local()
+  src <- dense_plink()
+  # rs10020 is 1:619020:A:G, rs10070 1:664065:T:C, rs10213 X:96827:C:T: ALT G, C and T.
+  cpras <- c("1:619020:A:G", "1:664065:T:C", "X:96827:C:T")
+  alt <- c(rs10020 = "G", rs10070 = "C", rs10213 = "T")
+  m <- og_ld_matrix(src, cpras)
+  # Named by the reference's alleles, the first (PLINK's A1) the one r is for: ALT, in the bundled
+  # reference, as an Association's beta, z and eaf are for ALT.
+  expect_equal(rownames(m), c("rs10020_G_A", "rs10070_C_T", "rs10213_T_C"))
+  # r worked out in plain R from ALT counts: the decoded A1 count where A1 is ALT, else 2 minus it.
+  bim <- fixture_bim()
+  d <- fixture_dosage()[, names(alt)]
+  for (r in names(alt)) if (bim$a1[bim$rsid == r] != alt[[r]]) d[, r] <- 2 - d[, r]
+  plain <- unclass(m)
+  attr(plain, "og_provenance") <- NULL
+  expect_equal(plain, stats::cor(d), tolerance = 1e-5, ignore_attr = TRUE)
+  # rs10020 and rs10070 are in one LD block: their ALT alleles go together.
+  expect_gt(m[1, 2], 0.3)
 })
 
 test_that("og_local(inherit = local, bfile = ref) keeps the Store Releases and replaces the PLINK Reference", {
@@ -228,13 +252,13 @@ test_that("og_local(inherit = local, bfile = ref) keeps the Store Releases and r
   expect_identical(other_src$releases, src$releases)
   expect_identical(other_src$handles, src$handles)  # the releases as opened, not opened again
   reset_plink_unadjusted(other$path)
-  expect_warning(m <- og_ld_matrix(other_src, c("rs5000", "rs1000")), class = "opengwasr_plink_unadjusted")  # another reference
+  expect_warning(m <- og_ld_matrix(other_src, c("rs5000", "rs10020")), class = "opengwasr_plink_unadjusted")  # another reference
   expect_equal(og_provenance(m)$ld, other$path)
   expect_equal(og_provenance(m)$ld_from, "source")
-  expect_equal(og_provenance(og_ld_matrix(src, c("rs5000", "rs1000")))$ld, ref$path)
+  expect_equal(og_provenance(og_ld_matrix(src, c("rs5000", "rs10020")))$ld, ref$path)
   top <- suppressMessages(og_tophits(other_src, bmi, r2 = 0.001, kb = 10000))
   expect_equal(unique(top$clump_ld), other$path)
-  expect_equal(og_provenance(top)$store_releases, "s/r")
+  expect_equal(og_provenance(top)$store_releases, "contract/dense_completed")
   # The inherited Source is unchanged.
   expect_identical(og_ld_resource(src), ref)
   # Without an LD argument, the LD resource is inherited too; `bfile = NULL` drops it.
@@ -278,11 +302,11 @@ test_that("an LD-only Local Source with Store Releases inherited into it, or giv
   ref <- og_ld_resource(ld_only)
   full <- og_local(inherit = ld_only, gwas = example_releases("dense"))
   expect_identical(og_ld_resource(full), ref)
-  expect_equal(full$releases$store_id, "s")
+  expect_equal(full$releases$store_id, "contract")
   top <- suppressMessages(og_tophits(full, bmi, r2 = 0.001, kb = 10000))
-  expect_equal(top$rsid, c("rs5000", "rs5000", "rs1005", "rs1004"))
-  # ALIDs are looked up in its Store Releases now.
-  expect_equal(dim(og_ld_matrix(full, c("1:5000:C:G", "1:1000:A:G"))), c(2, 2))
+  expect_equal(top$rsid, c("rs10020", "rs10213"))
+  # CPRAs are looked up in its Store Releases now.
+  expect_equal(dim(og_ld_matrix(full, c("1:619020:A:G", "1:664065:T:C"))), c(2, 2))
   # Dropping the PLINK Reference from an LD-only Source leaves nothing.
   expect_error(og_local(inherit = ld_only, bfile = NULL), class = "opengwasr_argument")
 })
@@ -311,16 +335,16 @@ test_that("an LD-only Local Source refuses every GWAS verb with one class, and n
     og_associations = function() og_associations(ld_only, "rs5000", bmi),
     og_analyses = function() og_analyses(ld_only),
     og_analyses_ids = function() og_analyses(ld_only, bmi),
-    og_analyses_pinned = function() og_analyses(ld_only, releases = "s/r"),
-    og_phewas = function() og_phewas(ld_only, "1:1000:A:G"),
+    og_analyses_pinned = function() og_analyses(ld_only, releases = "contract/dense_completed"),
+    og_phewas = function() og_phewas(ld_only, "1:619020:A:G"),
     og_range = function() og_range(ld_only, bmi, chromosome = "1", start = 1, end = 10),
     og_variants_rsid = function() og_variants_rsid(ld_only, "rs5000"),
-    og_variants_chrpos = function() og_variants_chrpos(ld_only, "1:1000")
+    og_variants_chrpos = function() og_variants_chrpos(ld_only, "1:619020")
   )
   for (name in names(verbs)) {
     e <- expect_error(verbs[[name]](), class = "opengwasr_gwas_store_required", info = name)
     expect_s3_class(e, "opengwasr_refusal")
-    expect_null(e$alids)
+    expect_null(e$cpras)
     expect_equal(e$forms, "gwas")
     expect_equal(e$arg, "gwas")
     expect_match(conditionMessage(e), "og_local(gwas = , bfile = )", fixed = TRUE)
@@ -332,7 +356,7 @@ test_that("an LD-only Local Source refuses every GWAS verb with one class, and n
 
 # A Local Source with Store Releases, never opened (no Python), carrying `ref`.
 held_with <- function(ref) {
-  new_local_source(data.frame(store_id = "s", release_id = "r", format_version = "0.3.0", path = "/nowhere",
+  new_local_source(data.frame(store_id = "s", release_id = "r", format_version = "0.4.0", path = "/nowhere",
                               stringsAsFactors = FALSE), new.env(parent = emptyenv()), ref)
 }
 
@@ -406,7 +430,7 @@ test_that("og_local_check() on a Local Source with Store Releases and a PLINK Re
   src <- og_local(example_releases("dense"), bfile = plink_fixture())
   check <- og_local_check(src)
   expect_identical(check$ld, og_ld_resource(src))
-  expect_equal(check$releases$store_id, "s")
+  expect_equal(check$releases$store_id, "contract")
   shown <- format(check)
   expect_true("Store Releases:" %in% shown)
   expect_true(paste0("PLINK Reference: ", plink_fixture()) %in% shown)

@@ -89,7 +89,9 @@ test_that("a Job still running times out naming it, cancels, then names the canc
   raw <- og_job_result(src, ok$job_ids, raw = TRUE)
   expect_s3_class(raw, "og_job_raw")
   expect_true(nrow(raw) > 0)
-  expect_false("beta" %in% names(raw))   # unshaped, and not pretending otherwise
+  # Unshaped, and not pretending otherwise: the API's own fields, `log10_p` and `source_cpra` too.
+  expect_true(all(c("log10_p", "source_cpra") %in% names(raw)))
+  expect_false("effect_scale" %in% names(raw))
 })
 
 test_that("every Job function checks its Source and its job argument", {
@@ -162,7 +164,7 @@ test_that("og_submit() needs no marked function: lambdas and partial application
 test_that("og_associations() submits and collects like the synchronous call, rsID resolution included", {
   src <- fake_source(fake)
   clock <- local_virtual_clock()
-  # An rsID (resolved by a Job in preparation) and an ALID: the Associations Job is the one submitted.
+  # An rsID (resolved by a Job in preparation) and a CPRA: the Associations Job is the one submitted.
   jobs <- og_submit(src, og_associations, c("rs1421085", snv), cad, releases = rel)
   expect_length(jobs$job_ids, 1)
   expect_false(is.null(jobs$jobs[[1]]$cost_estimate))

@@ -3,9 +3,10 @@
 #' `og_ld_matrix()` returns the signed LD correlation r between every pair of `variants`, read from
 #' an LD Store. See `vignette("ld")`.
 #'
-#' The matrix is named by ALID, on both dimensions; the sign of r refers to the first allele in each
-#' name. `variants` are ALIDs or rsIDs (an rsID stands for every ALID it names), or a data frame of
-#' Associations, whose `alid` column names the variants and whose Analyses' Assigned Ancestry chooses
+#' The matrix is named by CPRA, on both dimensions, and r is for the ALT allele of each: a positive
+#' r means the ALT alleles of the two variants go together, as `beta`, `z` and `eaf` are for ALT on
+#' every Association (ADR 0007). `variants` are CPRAs or rsIDs (an rsID stands for every CPRA it names), or a data frame of
+#' Associations, whose `cpra` column names the variants and whose Analyses' Assigned Ancestry chooses
 #' the LD Store when the Source has no LD resource. A variant the LD Store doesn't hold is left out of the matrix,
 #' with a warning of class `opengwasr_ld_absent_variants` (`count`, `ids`); they are in
 #' `og_provenance(m)$absent`.
@@ -24,12 +25,12 @@
 #' such as `og_api(inherit = src, ld_store = "EUR")`.
 #'
 #' On a Local Source, PLINK computes the matrix on your machine from its PLINK Reference
-#' (`og_local(bfile = )`). Its LD isn't adjusted for principal components, so the first call in a session to read each PLINK Reference warns, with class `opengwasr_plink_unadjusted` (see [og_local()]). Variants are matched to the reference by rsID (an ALID by its `rsid`
+#' (`og_local(bfile = )`). Its LD isn't adjusted for principal components, so the first call in a session to read each PLINK Reference warns, with class `opengwasr_plink_unadjusted` (see [og_local()]). Variants are matched to the reference by rsID (a CPRA by its `rsid`
 #' column, if `variants` is a data frame that has one, else by the Source's Store Releases' variant
 #' table); those with no rsID, or not in the reference, are left out, with a message (class
 #' `opengwasr_plink_unmatched`, `count`). An LD-only Local Source (`og_local(bfile = )` with no
-#' `gwas`) has nothing to look an ALID up in, so ALIDs without an `rsid` column are refused (class
-#' `opengwasr_gwas_store_required`, with the ALIDs in `alids`, and the ways round in `forms`: see
+#' `gwas`) has nothing to look a CPRA up in, so CPRAs without an `rsid` column are refused (class
+#' `opengwasr_gwas_store_required`, with the CPRAs in `cpras`, and the ways round in `forms`: see
 #' [og_local()]). A Local Source with no LD resource is refused (`opengwasr_ld_resource_required`).
 #' The matrix holds every pair, in the order of `variants`, and is named
 #' `<rsid>_<allele>_<allele>` with the reference's alleles: the sign of r refers to the first one.
@@ -40,14 +41,14 @@
 #' refused by opengwasr (`opengwasr_ld_unmatched`, with the LD Stores in `ld_stores`).
 #'
 #' @param src A Source, from [og_api()] or [og_local()], which carries the LD resource.
-#' @param variants ALIDs and rsIDs, or a data frame of Associations.
+#' @param variants CPRAs and rsIDs, or a data frame of Associations.
 #' @param fill_below_t_far Set pairs below the Far Threshold to 0, as above.
 #' @return A numeric matrix (class `og_ld_matrix`, which is also a `matrix`) with [og_provenance()] attached: `ld` (the LD Store that answered),
 #'   `ld_choice` (`"user"`, `"ancestry_default"` or `"matched"`) and `absent`.
 #' @examples
 #' \dontrun{
 #' src <- og_api(ld_store = "EUR")
-#' m <- og_ld_matrix(src, c("16:53772541:A:G", "16:53767042:C:T"))
+#' m <- og_ld_matrix(src, c("16:53772541:A:G", "16:53767042:T:C"))
 #' og_provenance(m)$ld
 #' }
 #' @export
@@ -76,22 +77,22 @@ og_ld_matrix.og_api_source <- function(src, variants, fill_below_t_far = FALSE) 
 #' @export
 og_ld_matrix.og_local_source <- og_ld_matrix.og_api_source
 
-# The one matrix of every present variant, from the Jobs' rows. A row is `alid` and `r`, its r with
+# The one matrix of every present variant, from the Jobs' rows. A row is `cpra` and `r`, its r with
 # each of the rows' variants in the same order (null, where the LD Store holds no r, is NA).
 ld_matrix_assemble <- function(results, ctx, fill_below_t_far) {
-  alids <- ctx$alids
-  m <- matrix(NA_real_, length(alids), length(alids), dimnames = list(alids, alids))
+  cpras <- ctx$cpras
+  m <- matrix(NA_real_, length(cpras), length(cpras), dimnames = list(cpras, cpras))
   for (res in results) {
     rows <- res$rows
     if (nrow(rows) == 0) next
     r <- ld_r_matrix(rows$r, nrow(rows))
-    at <- match(rows$alid, alids)
+    at <- match(rows$cpra, cpras)
     if (is.null(r) || anyNA(at)) {
       job_invalid("Its rows aren't a square matrix of the variants asked for.", res$job$job_id)
     }
     m[at, at] <- r
   }
-  present <- !alids %in% ctx$absent
+  present <- !cpras %in% ctx$absent
   m <- m[present, present, drop = FALSE]
   if (fill_below_t_far) m <- ld_fill_below_t_far(m, ctx$sets[[1]]$store$far_bp)  # one set: one LD Store
   structure(m, class = c("og_ld_matrix", "matrix", "array"))
@@ -118,7 +119,7 @@ ld_r_matrix <- function(r, n) {
 # Kept on the client: the API's `fill` treats every null alike, and these are the ones the LD Store
 # knows are below its Far Threshold: within `far_bp` on one chromosome.
 ld_fill_below_t_far <- function(m, far_bp) {
-  at <- alid_parts(colnames(m))
+  at <- cpra_parts(colnames(m))
   position <- as.numeric(at$position)
   within <- outer(at$chromosome, at$chromosome, "==") & abs(outer(position, position, "-")) <= far_bp
   m[is.na(m) & within] <- 0

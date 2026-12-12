@@ -169,12 +169,10 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   # `many_stores`) each hold the variant every one of them shares (3:1000:A:C) and one of their own.
   # The same rows are their top hits.
   held <- function(a, i, own) {
-    one <- function(alid, z) {
-      parts <- strsplit(alid, ":", fixed = TRUE)[[1]]
-      list(alid = alid, analysis_id = a$analysis_id, analysis_label = a$analysis_label,
-           association_status = "observed", chromosome = parts[[1]], eaf = 0.3, effect_allele = parts[[3]],
-           log10_p = -9 - i / 100, other_allele = parts[[4]], position = as.integer(parts[[2]]),
-           release_id = a$release_id, rsid = ".", se = 0.01, store_id = a$store_id, z = z)
+    one <- function(cpra, z) {
+      fake_association(cpra, analysis_id = a$analysis_id, analysis_label = a$analysis_label,
+                       association_status = "observed", eaf = 0.3, log10_p = -9 - i / 100,
+                       release_id = a$release_id, rsid = ".", se = 0.01, store_id = a$store_id, z = z)
     }
     list(one(own, 6), one("3:1000:A:C", 7))
   }
@@ -189,7 +187,7 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   # Rows only `POST /api/associations/range` serves (so no other query's answer changes): each of
   # the first 25 synthetic Analyses and the first MANY Analysis hold two more variants on
   # chromosome 3, 12 Mb and 25 Mb along, and one on chromosome 4.
-  far <- function(a, i, alid) held(a, i, alid)[[1]]
+  far <- function(a, i, cpra) held(a, i, cpra)[[1]]
   for (i in seq_len(min(n_synthetic, 25))) {
     a <- synthetic[[i]]
     world$ranges[[a$id]] <- list(far(a, i, sprintf("3:%d:A:G", 12000000 + i)),
@@ -260,8 +258,8 @@ fake_ld_stores <- function() {
 # symmetric: 1 on the diagonal, else a signed value that decays with distance. The LD Store holds
 # it within `near_bp`, beyond that only where r^2 reaches `t_far`, and nothing beyond `far_bp` or
 # across chromosomes (`NA`, which the API sends as null).
-fake_ld_holds <- function(alid) {
-  parts <- strsplit(alid, ":", fixed = TRUE)[[1]]
+fake_ld_holds <- function(cpra) {
+  parts <- strsplit(cpra, ":", fixed = TRUE)[[1]]
   suppressWarnings(as.integer(parts[[1]])) %in% 1:22 && as.numeric(parts[[2]]) %% 1000 != 999
 }
 fake_ld_r <- function(a, b, store) {
@@ -278,15 +276,30 @@ fake_ld_r <- function(a, b, store) {
   round(r, 6)
 }
 
+# One Association as the API's result row (ogdb-api#221's branch: the rows ogquery's
+# `resolve(include_variant_info=True)` gives, with `store_id` and `release_id`): the variant's CPRA
+# and its parts, then the statistics, every one for ALT. `beta` and `pval` are ogquery's, which the
+# API passes through: z * se (NaN where the SE isn't finite, as ogquery stats.py
+# `association_statistics()` has it) and 10^log10_p. `source_cpra` is the CPRA the source reported,
+# "." for none. Fields in name order, as the API writes them (`json.dumps(sort_keys=True)`).
+fake_association <- function(cpra, z, se, log10_p, ...) {
+  parts <- strsplit(cpra, ":", fixed = TRUE)[[1]]
+  num <- function(x) suppressWarnings(as.numeric(x))
+  beta <- num(z) * num(se)
+  if (!is.finite(num(se))) beta <- NaN
+  row <- c(list(alt = parts[[4]], beta = beta, chromosome = parts[[1]], cpra = cpra, log10_p = log10_p,
+                position = as.integer(parts[[2]]), pval = 10^num(log10_p), ref = parts[[3]], se = se,
+                source_cpra = ".", z = z), list(...))
+  row[sort(names(row), method = "radix")]
+}
+
 # Top hits per Analysis, strongest |z| first, as the API's result rows. The numbers are literal so
 # tests can state their expectations by hand: beta = z * se, pval = 10^log10_p.
 fake_tophits <- function() {
-  hit <- function(store, release, analysis, label, alid, rsid, z, se, log10_p, status = "observed") {
-    parts <- strsplit(alid, ":", fixed = TRUE)[[1]]
-    list(alid = alid, analysis_id = analysis, analysis_label = label, association_status = status,
-         chromosome = parts[[1]], eaf = 0.5, effect_allele = parts[[3]], log10_p = log10_p,
-         other_allele = parts[[4]], position = as.integer(parts[[2]]), release_id = release,
-         rsid = rsid, se = se, store_id = store, z = z)
+  hit <- function(store, release, analysis, label, cpra, rsid, z, se, log10_p, status = "observed") {
+    fake_association(cpra, z, se, log10_p, analysis_id = analysis, analysis_label = label,
+                     association_status = status, eaf = 0.5, release_id = release, rsid = rsid,
+                     store_id = store)
   }
   cad <- function(...) hit("OGS-00011", "OGS-00011-completed", "GCST003116", "Coronary artery disease", ...)
   bmi <- function(...) hit("OGS-00011", "OGS-00011-completed", "GCST90029007", "Body mass index", ...)
@@ -326,20 +339,20 @@ fake_tophits <- function() {
 # Clumping as the API does it (plink's greedy rule): strongest score first, each lead takes every
 # weaker variant not yet clumped within `kb` whose r^2 with it (fake_ld_r()) is above `r2`. Returns
 # each variant's lead and r with it.
-fake_clump <- function(alids, scores, store, r2, kb) {
-  lead <- rep(NA_character_, length(alids))
-  r <- rep(NA_real_, length(alids))
+fake_clump <- function(cpras, scores, store, r2, kb) {
+  lead <- rep(NA_character_, length(cpras))
+  r <- rep(NA_real_, length(cpras))
   order <- order(-scores)
   position <- function(a) as.numeric(strsplit(a, ":", fixed = TRUE)[[1]][[2]])
   for (i in order) {
     if (!is.na(lead[i])) next
-    lead[i] <- alids[i]
+    lead[i] <- cpras[i]
     r[i] <- 1
     for (j in order) {
       if (!is.na(lead[j])) next
-      rr <- fake_ld_r(alids[i], alids[j], store)
-      if (!is.na(rr) && abs(position(alids[i]) - position(alids[j])) < kb * 1000 && rr^2 > r2) {
-        lead[j] <- alids[i]
+      rr <- fake_ld_r(cpras[i], cpras[j], store)
+      if (!is.na(rr) && abs(position(cpras[i]) - position(cpras[j])) < kb * 1000 && rr^2 > r2) {
+        lead[j] <- cpras[i]
         r[j] <- rr
       }
     }
@@ -347,14 +360,14 @@ fake_clump <- function(alids, scores, store, r2, kb) {
   list(lead = lead, r = r)
 }
 
-# The variant table of GWAS Store OGS-00011: one row per ALID an rsID names, as the dev Data API
-# answers `POST /api/variants/rsid`. rs34159589 and rs1421085 are multiallelic: each names two ALIDs.
+# The variant table of GWAS Store OGS-00011: one row per CPRA an rsID names, as the Data API
+# answers `POST /api/variants/rsid` (ogdb-api#221's `CPRA_VARIANT_FIELDS`, with `store_id` and
+# `release_id`, in name order). rs34159589 and rs1421085 are multiallelic: each names two CPRAs.
 fake_variants <- function() {
-  variant <- function(alid, rsid) {
-    parts <- strsplit(alid, ":", fixed = TRUE)[[1]]
-    list(alid = alid, chromosome = parts[[1]], effect_allele = parts[[3]], other_allele = parts[[4]],
-         position = as.integer(parts[[2]]), release_id = "OGS-00011-completed", rsid = rsid,
-         store_id = "OGS-00011")
+  variant <- function(cpra, rsid) {
+    parts <- strsplit(cpra, ":", fixed = TRUE)[[1]]
+    list(alt = parts[[4]], chromosome = parts[[1]], cpra = cpra, position = as.integer(parts[[2]]),
+         ref = parts[[3]], release_id = "OGS-00011-completed", rsid = rsid, store_id = "OGS-00011")
   }
   list(variant("5:75701728:A:AAAAT", "rs34159589"), variant("5:75701728:AAAAT:AAAATAAAT", "rs34159589"),
        variant("16:53767042:A:G", "rs1421085"), variant("16:53767042:C:T", "rs1421085"),
@@ -374,7 +387,8 @@ fake_chromosome_rank <- function(chromosome) {
 # each against the API's own literals).
 
 # Rows in the API's one order (ordering.py `row_key`, planner.py:258, query_operations.py:168): GWAS
-# Store, Store Release and Analysis, then genome order (chromosome, position, ALID). With
+# Store, Store Release and Analysis, then genome order (chromosome, position, REF, ALT: ogquery
+# ordering.py `genome_key`, which the CPRA's text orders the same way). With
 # `strongest`, |z| descending (a missing z last) before genome order: top hits
 # (query_operations.py:202).
 fake_api_order <- function(rows, strongest = FALSE) {
@@ -384,7 +398,7 @@ fake_api_order <- function(rows, strongest = FALSE) {
   order <- order(field("store_id"), field("release_id"), field("analysis_id"),
                  if (strongest) -strength else rep(0, length(rows)),
                  vapply(rows, function(r) fake_chromosome_rank(r$chromosome), 0),
-                 vapply(rows, function(r) as.numeric(r$position), 0), field("alid"), method = "radix")
+                 vapply(rows, function(r) as.numeric(r$position), 0), field("ref"), field("alt"), method = "radix")
   rows[order]
 }
 
@@ -409,9 +423,9 @@ fake_z_critical <- function(threshold) -stats::qnorm(threshold / 2)
 fake_top_hit_tiers <- c(5e-8, 5e-6, 5e-4)
 
 # Each Association once (planner.py:259-266): of rows with the same GWAS Store, Store Release,
-# Analysis and ALID, the first. The fake holds no two that differ, which the API would refuse.
+# Analysis and CPRA, the first. The fake holds no two that differ, which the API would refuse.
 fake_distinct <- function(rows) {
-  key <- vapply(rows, function(r) paste(r$store_id, r$release_id, r$analysis_id, r$alid), "")
+  key <- vapply(rows, function(r) paste(r$store_id, r$release_id, r$analysis_id, r$cpra), "")
   rows[!duplicated(key)]
 }
 
@@ -425,14 +439,12 @@ fake_primary_chromosome <- function(chromosome) {
 # Associations of the variants above, per Analysis, as the API's result rows. The numbers are
 # literal (the first of each Analysis as the dev Data API gave them), so tests state expectations by
 # hand: beta = z * se, pval = 10^log10_p. As in the vignette, no Analysis holds the second
-# 5:75701728 ALID, and only the BMI one holds 16:53767042:A:G (the dev Data API's holds neither).
+# 5:75701728 CPRA, and only the BMI one holds 16:53767042:A:G (the dev Data API's holds neither).
 fake_associations <- function() {
-  row <- function(analysis, label, alid, rsid, eaf, z, se, log10_p, status) {
-    parts <- strsplit(alid, ":", fixed = TRUE)[[1]]
-    list(alid = alid, analysis_id = analysis, analysis_label = label, association_status = status,
-         chromosome = parts[[1]], eaf = eaf, effect_allele = parts[[3]], log10_p = log10_p,
-         other_allele = parts[[4]], position = as.integer(parts[[2]]), release_id = "OGS-00011-completed",
-         rsid = rsid, se = se, store_id = "OGS-00011", z = z)
+  row <- function(analysis, label, cpra, rsid, eaf, z, se, log10_p, status) {
+    fake_association(cpra, z, se, log10_p, analysis_id = analysis, analysis_label = label,
+                     association_status = status, eaf = eaf, release_id = "OGS-00011-completed",
+                     rsid = rsid, store_id = "OGS-00011")
   }
   cad <- function(...) row("GCST003116", "Coronary artery disease", ...)
   bmi <- function(...) row("GCST90029007", "Body mass index", ...)
@@ -452,13 +464,13 @@ fake_associations <- function() {
       bmi("5:75701728:A:AAAAT", "rs34159589", 0.37, -12, 0.002, -33, "imputed"),
       bmi("16:53767042:C:T", "rs1421085", 0.38, 38, 0.002, -300, "observed"),
       bmi("18:60161902:C:T", "rs6567160", 0.25, 24, 0.002, -125, "observed"),
-      # Not in the dev Data API: the one Analysis that holds both ALIDs of a multiallelic rsID.
+      # Not in the dev Data API: the one Analysis that holds both CPRAs of a multiallelic rsID.
       # The API sends rsid "." where a variant has no rsID.
       bmi("16:53767042:A:G", ".", 0.62, -38, 0.002, -300, "observed"),
       # The API sends eaf "." where the Store Release has none (ogquery's marker).
       bmi("21:1000:A:G", "rs999021", ".", 7, 0.01, -11.6, "observed"),
-      # An infinite SE (a release before format 0.2.3 may hold one) with a finite log10_p, as the
-      # API's pinned reader computes log10_p from z alone. jsonlite writes Inf as "Inf"; the real API
+      # An infinite SE (a release before format 0.2.3 may hold one) with a finite log10_p, as
+      # ogquery computes log10_p from z alone, and a NaN beta. jsonlite writes Inf as "Inf"; the real API
       # would write `Infinity`, which isn't JSON (opengwas/ogdb-api#193).
       bmi("21:2000:A:G", "rs999022", 0.4, 6, Inf, -8.7, "observed"),
       # An EAF and a per-Association N with 17 significant digits, and a row with "." in both, so
@@ -690,11 +702,11 @@ fake_api <- function(world = fake_world()) {
       # Each Analysis's strongest first, ties in genome order, before `limit` (top_hits.py:18-37).
       hits <- fake_api_order(hits, strongest = TRUE)
       if (!is.null(clump)) {
-        held <- Filter(function(h) fake_ld_holds(h$alid), hits)
-        alids <- vapply(held, function(h) h$alid, "")
-        clumped <- fake_clump(alids, vapply(held, function(h) abs(h$z), 0), store, clump$r2, clump$kb)
-        leads <- held[clumped$lead == alids]
-        leads <- lapply(leads, function(h) c(h, list(clump_size = sum(clumped$lead == h$alid))))
+        held <- Filter(function(h) fake_ld_holds(h$cpra), hits)
+        cpras <- vapply(held, function(h) h$cpra, "")
+        clumped <- fake_clump(cpras, vapply(held, function(h) abs(h$z), 0), store, clump$r2, clump$kb)
+        leads <- held[clumped$lead == cpras]
+        leads <- lapply(leads, function(h) c(h, list(clump_size = sum(clumped$lead == h$cpra))))
         counts <- list(hits = counts$hits + length(hits), leads = counts$leads + length(leads),
                        absent = counts$absent + length(hits) - length(held))
         hits <- leads
@@ -711,8 +723,8 @@ fake_api <- function(world = fake_world()) {
     }
     submit_job(req, res, "/api/tophits", body, rows, metadata)
   })
-  # Variants in Analyses. `variants` are rsIDs or ALIDs, as the API takes them; an rsID stands for
-  # every ALID it names. Rows come in the API's order (fake_api_order()), each Association once.
+  # Variants in Analyses. `variants` are rsIDs or CPRAs, as the API takes them; an rsID stands for
+  # every CPRA it names. Rows come in the API's order (fake_api_order()), each Association once.
   app$post("/api/associations", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()
     world <- req$app$locals$world
@@ -722,18 +734,18 @@ fake_api <- function(world = fake_world()) {
     problems <- body_problems(req, body, "/api/associations")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     # The real API also expands rsIDs. The fake does not, so a client that skips resolving them gets
-    # no rows (and the tests that look at the submitted body see ALIDs only).
-    alids <- unlist(body$variants)
+    # no rows (and the tests that look at the submitted body see CPRAs only).
+    cpras <- unlist(body$variants)
     rows <- list()
     for (id in unique(unlist(body$analyses %||% body$ids))) {
-      hits <- Filter(function(h) h$alid %in% alids, world$associations[[id]] %||% list())
+      hits <- Filter(function(h) h$cpra %in% cpras, world$associations[[id]] %||% list())
       # The API's own default is to leave Imputed Associations out.
       hits <- Filter(function(h) h$association_status == "observed" || !isTRUE(body$observed_only %||% TRUE), hits)
       rows <- c(rows, hits)
     }
     submit_job(req, res, "/api/associations", body, fake_distinct(fake_api_order(rows)), NULL)
   })
-  # rsIDs to the variants they name, in each Store Release asked for; one row per ALID, so a
+  # rsIDs to the variants they name, in each Store Release asked for; one row per CPRA, so a
   # multiallelic rsID gives several. An rsID no variant table holds gives no row.
   app$post("/api/variants/rsid", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()
@@ -805,11 +817,12 @@ fake_api <- function(world = fake_world()) {
       return(fail(req, res, "invalid_request", problems = "at most 500 alids"))
     }
     if (endpoint %in% c("/api/ld/proxies", "/api/ld/clump") && ld_refusal(req, res, store, body)) return()
-    alids <- unlist(body$alids)
-    held <- alids[vapply(alids, fake_ld_holds, NA)]
+    # The CPRAs come in the API's field `alids` (ogdb-api#221's ld_models.py keeps its name).
+    cpras <- unlist(body$alids)
+    held <- cpras[vapply(cpras, fake_ld_holds, NA)]
     made <- make_rows(held, store, body)
     metadata <- c(list(store = store$store, ancestry = store$ancestry, t_far = store$t_far, near_bp = store$near_bp,
-                       far_bp = store$far_bp, absent = as.list(setdiff(alids, held))), made$metadata)
+                       far_bp = store$far_bp, absent = as.list(setdiff(cpras, held))), made$metadata)
     # The real API reports the LD Store as the Store Release a Job read.
     read <- list(list(store_id = store$store, release_id = store$store))
     submit_job(req, res, endpoint, c(body, list(releases = read)), made$rows, metadata)
@@ -818,7 +831,8 @@ fake_api <- function(world = fake_world()) {
     ld_job(req, res, "/api/ld/matrix", function(held, store, body) {
       rows <- lapply(held, function(a) {
         parts <- strsplit(a, ":", fixed = TRUE)[[1]]
-        list(a1 = parts[[3]], a2 = parts[[4]], alid = a, chromosome = parts[[1]], position = as.integer(parts[[2]]),
+        # ogdb-api#221 ld_operations.py `_matrix_rows`: the CPRA, REF and ALT, then position and r.
+        list(cpra = a, ref = parts[[3]], alt = parts[[4]], chromosome = parts[[1]], position = as.integer(parts[[2]]),
              r = lapply(held, function(b) { r <- fake_ld_r(a, b, store); if (is.na(r)) NULL else r }))
       })
       list(rows = rows, metadata = list(variants = length(held)))
@@ -827,12 +841,12 @@ fake_api <- function(world = fake_world()) {
   # Clumping a set of variants by their scores: every held variant's row, with its lead and r with it.
   app$post("/api/ld/clump", function(req, res) {
     ld_job(req, res, "/api/ld/clump", function(held, store, body) {
-      alids <- unlist(body$alids)
-      scores <- unlist(body$scores)[match(held, alids)]
+      cpras <- unlist(body$alids)
+      scores <- unlist(body$scores)[match(held, cpras)]
       clumped <- fake_clump(held, scores, store, body$r2, body$kb)
       rows <- lapply(seq_along(held), function(i) {
         parts <- strsplit(held[[i]], ":", fixed = TRUE)[[1]]
-        list(alid = held[[i]], chromosome = parts[[1]], lead = clumped$lead[[i]],
+        list(cpra = held[[i]], chromosome = parts[[1]], lead = clumped$lead[[i]],
              position = as.integer(parts[[2]]), r = clumped$r[[i]], score = scores[[i]])
       })
       list(rows = rows, metadata = list(r2 = body$r2, kb = body$kb, window_bp = body$kb * 1000,
@@ -857,14 +871,14 @@ fake_api <- function(world = fake_world()) {
       list(rows = rows, metadata = list(r2 = body$r2, window_bp = body$kb * 1000, variants = length(held)))
     })
   })
-  # Whether the LD Store holds each ALID asked: one row each, in the order asked.
+  # Whether the LD Store holds each CPRA asked: one row each, in the order asked.
   app$post("/api/ld/reflookup", function(req, res) {
     ld_job(req, res, "/api/ld/reflookup", function(held, store, body) {
-      list(rows = lapply(unlist(body$alids), function(a) list(alid = a, present = a %in% held)),
+      list(rows = lapply(unlist(body$alids), function(a) list(cpra = a, present = a %in% held)),
            metadata = list(variants = length(held)))
     })
   })
-  # One variant across Analyses (`variant` is an ALID: opengwasr resolves rsIDs itself). The rows are
+  # One variant across Analyses (`variant` is a CPRA: opengwasr resolves rsIDs itself). The rows are
   # the variant's Associations in the Analyses of the Store Releases asked for (or of `analyses`) at
   # p <= `threshold` (fake_clears()), at most `limit`, in the API's order; `total` counts those that
   # pass.
@@ -888,7 +902,7 @@ fake_api <- function(world = fake_world()) {
       found <- list()
       for (id in names(held)) {
         found <- c(found, Filter(function(h) {
-          h$alid == body$variant && identical(h$store_id, release$store_id) && identical(h$release_id, release$release_id) &&
+          h$cpra == body$variant && identical(h$store_id, release$store_id) && identical(h$release_id, release$release_id) &&
             fake_clears(h, threshold) && (h$association_status == "observed" || !isTRUE(body$observed_only %||% TRUE))
         }, held[[id]]))
       }
@@ -926,7 +940,7 @@ fake_api <- function(world = fake_world()) {
     submit_job(req, res, "/api/associations/range", body, fake_distinct(fake_api_order(rows)), NULL)
   })
   # Positions (`chromosome:position`, a `chr` prefix optional) to the variants there, in each Store
-  # Release asked for: one row per ALID, so a position holding two alleles gives several.
+  # Release asked for: one row per CPRA, so a position holding two alleles gives several.
   app$post("/api/variants/chrpos", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()
     world <- req$app$locals$world

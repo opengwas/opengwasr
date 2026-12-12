@@ -1,15 +1,11 @@
 # Shaping Association rows: the one place that turns the API's rows into what opengwasr returns.
 #
-# The API sends `z`, `se` and `log10_p` and no `beta` or `pval`. opengwasr derives them here, the
-# same way for every function that returns Associations (#6, #7, #8, #11 all call
-# `shape_associations()`):
+# Every row is keyed by its CPRA (`cpra`, `chromosome`, `position`, `ref`, `alt`), with its `rsid`,
+# and `beta`, `z` and `eaf` are for ALT (ADR 0007). The columns keep the names upstream gives them.
 #
-#   beta = z * se
-#   pval = 10^log10_p     (underflows to 0 above |z| of about 38.5; `z` stays exact)
-#
-# `beta` is NaN where `se` isn't finite, as ogquery derives it; `pval` is always the row's own
-# `log10_p`, whatever it is (opengwasr doesn't police the API's answer). `eaf` and `n` sent as "."
-# are NA.
+# `beta` (z * se) and `pval` are the Store Reader's own, sent by the API and given by ogquery to a
+# Local Source alike, so both Sources give the same numbers; opengwasr derives neither. `log10_p`
+# is dropped, so results carry one p-value. `eaf` and `n` sent as "." are NA.
 #
 # Sample size comes with every row: `n` is the row's own N where the API sends one (the dev API's
 # molecular Analyses, such as OGS-00027's, do; most GWAS Stores don't), otherwise the Analysis's
@@ -20,17 +16,22 @@
 # and sets `effect_scale` to "original" (`z` and `pval` don't change); log-odds Analyses pass through.
 # It refuses every other Analysis stored per SD (see `check_original_units()`).
 #
-# `log10_p` is then dropped, so results carry one p-value. If a later API sends `beta` or `pval`,
-# they pass through untouched (the epic's one exception). `effect_scale` always comes from the
-# Analysis's metadata (`stored_effect_scale`, "sd" or "log_or"), never from a row; `id` is the
-# Analysis's canonical id. `rsid` is NA for a variant with no rsID (the API sends ".").
+# `effect_scale` always comes from the Analysis's metadata (`stored_effect_scale`, "sd" or
+# "log_or"), never from a row; `id` is the Analysis's canonical id. `rsid` is NA for a variant with
+# no rsID (the API sends "."). The row fields that aren't columns of the row schema are left out
+# (`unshaped_fields`).
 
 # The columns every function that returns Associations leads with, in this order
 # (vignette: What the columns mean). Columns the API sends beyond these follow.
-association_columns <- c("id", "store_id", "analysis_id", "analysis_label", "alid", "rsid", "chromosome",
-                         "position", "effect_allele", "other_allele", "eaf", "beta", "se", "z", "pval",
-                         "effect_scale", "n", "sample_size_kind", "ncase", "ncontrol", "association_status",
-                         "release_id")
+association_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "chromosome", "position",
+                         "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "n",
+                         "sample_size_kind", "ncase", "ncontrol", "association_status", "release_id")
+
+# The fields of the API's rows (and ogquery's) that the row schema leaves out: `log10_p` (`pval`
+# is the one p-value); `source_cpra`, the CPRA a source reported, which #53 keeps out of the
+# Association row (ruling of 11 Dec 2026 on #55); and `r2_pred` and `effective_n`, which #57 adds to
+# the row schema.
+unshaped_fields <- c("log10_p", "source_cpra", "r2_pred", "effective_n")
 
 #' @param rows The API's result rows (a data frame, possibly with no rows or columns).
 #' @param analyses Analysis metadata for the Analyses in `rows`, from the Analysis owner: needs `id`
@@ -48,15 +49,7 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
   if (!is.null(rows$rsid)) rows$rsid <- rsid_or_na(rows$rsid)
   # Numbers from both Sources, with NA where ogquery wrote "." (a column of nulls only parses as logical).
   for (name in intersect(no_value_fields, names(rows))) rows[[name]] <- as.numeric(rows[[name]])
-  # `beta` as ogquery derives it (ogquery stats.py `association_statistics()`, ADR 0104, lines
-  # 155-161): NaN where the SE isn't finite (a missing Association, or an infinite SE a release
-  # before format 0.2.3 may hold), where z * Inf would read as a value. `pval` is the row's own.
-  if (is.null(rows$beta)) {
-    rows$beta <- rows$z * rows$se
-    rows$beta[!is.finite(rows$se)] <- NaN
-  }
-  if (is.null(rows$pval)) rows$pval <- 10^rows$log10_p
-  rows$log10_p <- NULL
+  rows <- rows[setdiff(names(rows), unshaped_fields)]
   at <- match(rows$id, analyses$id)
   field <- function(name, as) {
     x <- analyses[[name]]
@@ -81,18 +74,19 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
   rows
 }
 
-# The numbers ogquery's `resolve_rows` writes as "." when there is none (`_eaf_or_missing`,
-# `_n_or_missing`). Both Sources read "." as NA before shaping: the API Source in the page's text
-# (no_value_as_null()), a Local Source in ogquery's rows (api_association_rows()).
-no_value_fields <- c("eaf", "n")
+# The numbers ogquery's `resolve_rows` writes as "." when there is none (`eaf`, `n`, and on a
+# Reference-Completed release `r2_pred` and `effective_n`). Both Sources read "." as NA before
+# shaping: the API Source in the page's text (no_value_as_null()), a Local Source in ogquery's rows
+# (api_association_rows()).
+no_value_fields <- c("eaf", "n", "r2_pred", "effective_n")
 
 # No Associations, with the columns a result would have.
 empty_associations <- function() {
   chr <- character()
-  data.frame(store_id = chr, analysis_id = chr, analysis_label = chr, alid = chr, rsid = chr,
-             chromosome = chr, position = integer(), effect_allele = chr, other_allele = chr,
-             eaf = numeric(), se = numeric(), z = numeric(), log10_p = numeric(),
-             association_status = chr, release_id = chr, stringsAsFactors = FALSE)
+  data.frame(store_id = chr, analysis_id = chr, analysis_label = chr, cpra = chr, chromosome = chr,
+             position = integer(), ref = chr, alt = chr, rsid = chr, eaf = numeric(), beta = numeric(),
+             se = numeric(), z = numeric(), pval = numeric(), association_status = chr, release_id = chr,
+             stringsAsFactors = FALSE)
 }
 
 # The Analyses `original_units = TRUE` can't honour. Log-odds Analyses pass through; an Analysis
@@ -145,23 +139,29 @@ check_original_units_known <- function(ids, analyses, call = rlang::caller_env()
 
 # Put the Associations of a query back in one stable order, whether one Job or several answered:
 # Analyses in the order asked for, then chromosome (1-22, X, Y, MT, then others by name), position,
-# ALID. `ids` are the canonical Analysis ids as asked for.
+# REF, ALT. `ids` are the canonical Analysis ids as asked for. This merges what several Jobs (or
+# Store Releases) returned, which the engine owns (CONTRIBUTING, "Adding a query"); the API Source
+# has no Store Reader to call. Within an Analysis it is ogquery's own genome order
+# (`ogquery.ordering.genome_key`: chromosome, position, then REF and ALT compared bytewise, as radix
+# compares them), the order of each Store Release's rows, a multi-allelic site's included.
 order_associations <- function(rows, ids) {
   if (nrow(rows) < 2) return(rows)
-  o <- order(match(rows$id, ids), chromosome_rank(rows$chromosome), rows$position, rows$alid, method = "radix")
+  o <- order(match(rows$id, ids), chromosome_rank(rows$chromosome), rows$position, rows$ref, rows$alt,
+             method = "radix")
   rows <- rows[o, , drop = FALSE]
   rownames(rows) <- NULL
   rows
 }
 
-# Each chromosome's place in genome order: 1-22, X, Y, MT (and M), then any other name, by name.
+# Each chromosome's place in genome order: 1-22, X, Y, MT (and M), then any other name, by its text
+# (ogquery.identity `chromosome_sort_key`).
 chromosome_rank <- function(chromosome) {
   chr <- as.character(chromosome)
   rank <- suppressWarnings(as.numeric(chr))
   special <- match(chr, c("X", "Y", "MT", "M"))
   rank[is.na(rank)] <- 22 + special[is.na(rank)]
   other <- is.na(rank)
-  rank[other] <- 1000 + match(chr[other], sort(unique(chr[other])))
+  rank[other] <- 1000 + match(chr[other], sort(unique(chr[other]), method = "radix"))
   rank
 }
 

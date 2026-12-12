@@ -54,7 +54,7 @@ local_releases_held <- function(src, releases, call = rlang::caller_env()) {
 local_endpoints <- list(
   # rsIDs to the variants they name in each Store Release: one row per variant, so a multiallelic
   # rsID gives several, and an rsID the release lacks none. As the API (ogdb-api
-  # query_operations.py `variants_by_rsid`), an rsID is matched whole, never as an ALID.
+  # query_operations.py `variants_by_rsid`), an rsID is matched whole, never as a CPRA.
   "api/variants/rsid" = function(src, body, releases, call) {
     wanted <- as.character(unlist(body$rsids))
     local_variant_lookup(src, releases, call, function(facade) {
@@ -64,7 +64,7 @@ local_endpoints <- list(
   },
   # `chromosome:position` values (a `chr` prefix allowed) to the variants there, in each Store
   # Release, as the API (`variants_by_position`): a value that isn't `chromosome:position` names
-  # none, and a chromosome no ALID spells is refused (variants_at_positions()), as the API fails
+  # none, and a chromosome no CPRA spells is refused (variants_at_positions()), as the API fails
   # the Job.
   "api/variants/chrpos" = function(src, body, releases, call) {
     wanted <- sub("^chr", "", as.character(unlist(body$positions)))
@@ -78,7 +78,7 @@ local_endpoints <- list(
       rows[paste0(rows$chromosome, ":", rows$position) %in% wanted, , drop = FALSE]
     })
   },
-  # Associations of variants (ALIDs: the engine resolved rsIDs before) in Analyses, as the API
+  # Associations of variants (CPRAs: the engine resolved rsIDs before) in Analyses, as the API
   # (query_operations.py `execute_operation`): ogquery's `lookup()` in each Store Release, of the
   # Analyses it holds. The engine orders them (order_associations()).
   "api/associations" = function(src, body, releases, call) {
@@ -180,15 +180,14 @@ local_endpoints <- list(
 # the API's, in the order it sends them (name order).
 local_variant_lookup <- function(src, releases, call, read) {
   rows <- local_release_rows(src, releases, call, function(facade, release) read(facade), empty = lookup_fields())
-  list(rows = rows[c("alid", "chromosome", "effect_allele", "other_allele", "position", "release_id",
-                     "rsid", "store_id")])
+  list(rows = rows[names(empty_lookup())])
 }
 
-# The fields of ogquery's variant rows that a lookup reads, with none.
+# The fields of ogquery's variant rows that a lookup reads (ogdb-api query_operations.py
+# `CPRA_VARIANT_FIELDS`), with none.
 lookup_fields <- function() {
-  data.frame(variant_index = integer(), alid = character(), chromosome = character(), position = integer(),
-             effect_allele = character(), other_allele = character(), rsid = character(),
-             stringsAsFactors = FALSE)
+  data.frame(variant_index = integer(), cpra = character(), chromosome = character(), position = integer(),
+             ref = character(), alt = character(), rsid = character(), stringsAsFactors = FALSE)
 }
 
 # Rows read from each Store Release in turn, stamped with it, as the API stamps them
@@ -232,13 +231,17 @@ local_resolve_rows <- function(ogquery, facade, record, keep = NULL) {
   api_association_rows(local_resolve(ogquery, facade, record, keep))
 }
 
-# ogquery's resolved rows as the API sends them: the fields its reader gives (ogdb-api pins
-# opengwasdb, whose `resolve_rows` gives `log10_p` and no `beta`, `pval` or `source_alid`), each a
-# column of the type the API's JSON parses to. A field ogquery may write as "." (`no_value_fields`)
-# is numbers, NA for ".", as the API Source reads it (no_value_as_null()). A missing Association's z, se and log10_p are NaN, the API's
-# intended answer (its NDJSON can't carry NaN yet: opengwas/ogdb-api#193).
+# ogquery's resolved rows as the API sends them (ogdb-api resolve.py, `resolve_rows` with
+# `include_variant_info`, on ogdb-api#221's branch): every field ogquery's reader gives, each a
+# column of the type the API's JSON parses to, in name order, as the API writes them
+# (`json.dumps(sort_keys=True)`). A field ogquery may write as "." (`no_value_fields`) is numbers,
+# NA for ".", as the API Source reads it (no_value_as_null()); `rsid` and `source_cpra` keep "."
+# as text. A missing Association's z, se, beta, pval and log10_p are NaN, the API's intended answer
+# (its NDJSON can't carry NaN yet: opengwas/ogdb-api#193). `n` comes only from a Ragged release
+# with per-Association sample sizes (ogquery ADR 0067), and `r2_pred` and `effective_n` only from a
+# Reference-Completed one.
 api_association_rows <- function(fields) {
-  n <- length(fields$alid)
+  n <- length(fields$cpra)
   column <- function(name, empty = character(n)) {
     x <- fields[[name]]
     if (is.null(x)) return(empty)
@@ -252,23 +255,22 @@ api_association_rows <- function(fields) {
     if (is.character(x)) x[x == "."] <- NA
     as.numeric(x %||% numeric(n))
   }
-  rows <- data.frame(alid = column("alid"), analysis_id = column("analysis_id"),
+  real <- function(name) as.numeric(column(name, numeric(n)))
+  rows <- data.frame(alt = column("alt"), analysis_id = column("analysis_id"),
                      analysis_label = column("analysis_label"), association_status = column("association_status"),
-                     chromosome = column("chromosome"), eaf = number("eaf"),
-                     effect_allele = column("effect_allele"), log10_p = as.numeric(column("log10_p", numeric(n))),
-                     other_allele = column("other_allele"), position = as.integer(column("position", integer(n))),
-                     rsid = column("rsid"), se = as.numeric(column("se", numeric(n))),
-                     z = as.numeric(column("z", numeric(n))), stringsAsFactors = FALSE)
-  # A Ragged release with per-Association sample sizes sends `n` (ogquery ADR 0067); others don't.
-  if (!is.null(fields$n)) rows$n <- number("n")
-  rows
+                     beta = real("beta"), chromosome = column("chromosome"), cpra = column("cpra"), eaf = number("eaf"),
+                     log10_p = real("log10_p"), position = as.integer(column("position", integer(n))),
+                     pval = real("pval"), ref = column("ref"), rsid = column("rsid"), se = real("se"),
+                     source_cpra = column("source_cpra"), z = real("z"), stringsAsFactors = FALSE)
+  for (name in intersect(c("effective_n", "n", "r2_pred"), names(fields))) rows[[name]] <- number(name)
+  rows[sort(names(rows), method = "radix")]
 }
 
 # The rows of an endpoint the API's planner answers (`FederatedPlanner.run`, planner.py:255-266),
 # each Association once: rows with the same key that agree are one, and rows that disagree are
 # refused, as the API refuses them (`ConflictingRowsError`, code `conflicting_rows`).
 local_distinct_rows <- function(rows, call) {
-  key <- c("store_id", "release_id", "analysis_id", "alid")
+  key <- c("store_id", "release_id", "analysis_id", "cpra")
   repeated <- duplicated(rows[key])
   if (!any(repeated)) return(rows)
   distinct <- rows[!duplicated(rows), , drop = FALSE]
@@ -277,7 +279,7 @@ local_distinct_rows <- function(rows, call) {
     at <- distinct[which(clash)[[1]], key]
     og_abort(paste0("conflicting association rows for (", paste0("'", unlist(at), "'", collapse = ", "), ")"),
              class = api_error_class("conflicting_rows", 409L), api_error = "conflicting_rows",
-             store_id = at$store_id, release_id = at$release_id, analysis_id = at$analysis_id, alid = at$alid,
+             store_id = at$store_id, release_id = at$release_id, analysis_id = at$analysis_id, cpra = at$cpra,
              call = call)
   }
   rownames(distinct) <- NULL

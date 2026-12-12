@@ -18,8 +18,8 @@ og_phewas(
 \arguments{
 \item{src}{A Source, from \code{\link[=og_api]{og_api()}} or \code{\link[=og_local]{og_local()}}.}
 
-\item{variants}{rsIDs and ALIDs, such as \code{c("rs1421085", "16:53767042:C:T")}; an ALID must be in
-canonical form (see \code{\link[=og_alid]{og_alid()}}).}
+\item{variants}{rsIDs and CPRAs (GRCh38 \code{chromosome:position:REF:ALT}), such as
+\code{c("rs1421085", "16:53767042:T:C")}.}
 
 \item{threshold}{The largest p-value to return; \code{1} returns every Association.}
 
@@ -28,7 +28,7 @@ canonical form (see \code{\link[=og_alid]{og_alid()}}).}
 
 \item{releases}{Store Releases to use, as in \code{\link[=og_analyses]{og_analyses()}}.}
 
-\item{limit}{The most Associations to return per ALID and group of up to 10 GWAS Stores, at most
+\item{limit}{The most Associations to return per CPRA and group of up to 10 GWAS Stores, at most
 10,000.}
 
 \item{observed_only}{Leave out Imputed Associations.}
@@ -44,9 +44,9 @@ Releases (or the \code{analyses} you name). The query runs as Jobs on the API, a
 for them (see \code{vignette("large-queries-and-jobs")}).
 }
 \details{
-\code{variants} are rsIDs and ALIDs, mixed, as for \code{\link[=og_associations]{og_associations()}}. An rsID is resolved to every ALID
+\code{variants} are rsIDs and CPRAs, mixed, as for \code{\link[=og_associations]{og_associations()}}. An rsID is resolved to every CPRA
 it names in the Store Releases (a multiallelic site names several), and opengwasr runs one PheWAS per
-ALID and combines them: you get every match, in the order the variants were given (an rsID's ALIDs in
+CPRA and combines them: you get every match, in the order the variants were given (an rsID's CPRAs in
 the order the API gave them). An rsID no Store Release holds gives a warning of class
 \code{opengwasr_unresolved_variants}, as for \code{\link[=og_associations]{og_associations()}}. Every Job is in \code{\link[=og_provenance]{og_provenance()}}.
 
@@ -59,10 +59,10 @@ that the catalogue doesn't list yet is returned as the API sent it, with its met
 \code{analyses} and it is refused before any query runs.
 
 The columns are those of \code{\link[=og_associations]{og_associations()}}; rows are in the order the Jobs returned them (one per
-ALID, split by Store Release, each in the API's order). One Job takes at most 10 GWAS Stores and
+CPRA, split by Store Release, each in the API's order). One Job takes at most 10 GWAS Stores and
 100 Analyses, and a larger request is split and put back together as for \code{\link[=og_associations]{og_associations()}}.
 
-\code{limit} applies to each ALID (not to all the variants together), and to each group of up to 10 GWAS Stores searched (the Store Releases
+\code{limit} applies to each CPRA (not to all the variants together), and to each group of up to 10 GWAS Stores searched (the Store Releases
 are searched in groups of that size), so you can get more than \code{limit} rows in all. When it cuts any off you get a warning of class
 \code{opengwasr_truncated}, and \code{\link[=og_provenance]{og_provenance()}} has \code{truncated = TRUE}; \code{total} is the number of
 Associations that passed \code{threshold}. \code{observed_only} is always sent; opengwasr never relies on the
@@ -71,6 +71,6 @@ API's default.
 \examples{
 \dontrun{
 src <- og_api()
-ph <- og_phewas(src, c("rs1421085", "16:53767042:C:T"), releases = "OGS-00011")
+ph <- og_phewas(src, c("rs1421085", "16:53767042:T:C"), releases = "OGS-00011")
 }
 }

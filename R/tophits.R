@@ -36,7 +36,7 @@
 #' API Source's LD Store) has no such cap. `og_provenance(x)$clump` names the reference's path and the `r2`
 #' and `kb`.
 #'
-#' The columns are those the vignette section "What the columns mean" lists: the Analysis `id`, the variant, `beta` (`z * se`), `se`, `z`, `pval`, `effect_scale`
+#' The columns are those the vignette section "What the columns mean" lists: the Analysis `id`, the variant (`cpra`, `chromosome`, `position`, `ref`, `alt` and `rsid`), `eaf`, `beta`, `se`, `z` and `pval`, all for ALT, `effect_scale`
 #' (`"sd"` or `"log_or"` from the Analysis's stored effect scale, or `"original"` with
 #' `original_units = TRUE`), `n`, `sample_size_kind`, `ncase` and `ncontrol`, `association_status` and
 #' the `store_id` and `release_id` each Association came from. `n` is the Association's own sample size

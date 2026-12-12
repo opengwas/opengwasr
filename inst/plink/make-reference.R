@@ -3,18 +3,20 @@
 #
 #   Rscript inst/plink/make-reference.R      # PLINK 1.9 from genetics.binaRies, else on the PATH
 #
-# 300 individuals, 49 variants. Genotypes come from haplotypes drawn with a shared latent factor per
-# LD block, so each block's variants are in LD with each other and blocks are independent. The
-# rsIDs of the fake Data API's coronary artery disease and BMI top hits (tests/testthat/fake-server.R)
-# are among the variants, in two blocks on chromosomes 9 and 16; rs10738610 is deliberately left out,
-# so a top hit the reference lacks exists. So are the rsIDs of the bundled example Store Releases'
-# `s:bmi_irn` top hits (inst/stores), on chromosomes 1 and 2, appended last so the variants before
-# them keep their genotypes; rs1007 (on X) is left out, for the same reason. Appended after them
-# (#45), so that two Analyses each have several variants in it: the example `hyb:trait_a` top hits'
-# rsIDs (two LD blocks and two lone variants on chromosome 1), and a few of the real CAD and BMI
-# index variants the LD vignette clumps (each alone). Tests never read this
-# script's numbers: they decode the `.bed` themselves (helper-plink.R) and compute r and the clumps
-# in plain R.
+# 300 individuals (all female, so chromosome X is diploid), 46 variants. Genotypes come from
+# haplotypes drawn with a shared latent factor per LD block, so each block's variants are in LD with
+# each other and blocks are independent. The rsIDs of the fake Data API's coronary artery disease
+# and BMI top hits (tests/testthat/fake-server.R) are among the variants, in two blocks on
+# chromosomes 9 and 16; rs10738610 is deliberately left out, so a top hit the reference lacks
+# exists. So are a few of the real CAD and BMI index variants the LD vignette clumps (each alone).
+# Appended last (#55): the rsIDs of the top hits of the bundled 0.4.0 contract Store Releases
+# (inst/stores/contract, Analyses a, b and c, at 5e-8 and b's at 5e-4), at their GRCh38 positions,
+# with the CPRA's ALT as A1 and its REF as A2, so the sign of r is for ALT (ADR 0007). rs10020,
+# rs5000 and rs10070 are one LD block, rs10213 and rs10214 another; the rest are alone. a's
+# MT:5005:T:C (rs10254) and MT:6006:G:T (rs10255) are left out, so top hits the reference lacks
+# exist, as is a's 1:621022:G:A, which has no rsID. rs5000 names two CPRAs (1:660561:T:A and
+# 1:660561:T:C); the reference holds it as 1:660561:T:A. Tests never read this script's numbers:
+# they decode the `.bed` themselves (helper-plink.R) and compute r and the clumps in plain R.
 plink <- if (requireNamespace("genetics.binaRies", quietly = TRUE)) {
   genetics.binaRies::get_plink_binary()
 } else {
@@ -45,21 +47,6 @@ v <- rbind(
   variant("rs1558902",  16, 53767100, "T", "A", "D", 0.85, 0.40),
   variant("rs9939609",  16, 53800000, "A", "T", "D", 0.60, 0.35),
   variant(sprintf("rs16%02d", 1:10), 16, 60000000 + (1:10) * 200000, "G", "C", paste0("far16", 1:10), 0, 0.3),
-  # the example Store Releases' s:bmi_irn top hits: rs5000 and rs1000 in one block, rs1004 alone,
-  # rs1005 and rs1006 in another block on chromosome 2
-  variant("rs1000", 1, 1000, "A", "G", "E", 0.90, 0.40),
-  variant("rs5000", 1, 5000, "C", "G", "E", 0.90, 0.42),
-  variant("rs1004", 1, 9000, "A", "G", "F", 0.00, 0.35),
-  variant("rs1005", 2, 300, "C", "T", "G", 0.85, 0.38),
-  variant("rs1006", 2, 7000, "A", "C", "G", 0.85, 0.36),
-  # the example Store Releases' hyb:trait_a top hits (its 1:1000:A:G has no rsID)
-  variant("rs1050", 1, 51000, "A", "G", "H", 0.90, 0.40),
-  variant("rs1100", 1, 101000, "C", "T", "H", 0.90, 0.38),
-  variant("rs1150", 1, 151000, "A", "C", "H", 0.80, 0.42),
-  variant("rs1200", 1, 300000, "G", "T", "I", 0.85, 0.35),
-  variant("rs1250", 1, 350000, "A", "G", "I", 0.85, 0.37),
-  variant("rs1300", 1, 400000, "C", "G", "J", 0.00, 0.33),
-  variant("rs1350", 1, 450000, "A", "T", "K", 0.00, 0.36),
   # real CAD index variants (vignette("ld")), each alone
   variant("rs55730499", 6, 160584578, "C", "T", "L", 0, 0.30),
   variant("rs7528419", 1, 109274570, "A", "G", "M", 0, 0.30),
@@ -67,9 +54,19 @@ v <- rbind(
   # real BMI index variants (vignette("ld")), each alone
   variant("rs56094641", 16, 53772541, "A", "G", "O", 0, 0.40),
   variant("rs6567160", 18, 60161902, "C", "T", "P", 0, 0.30),
-  variant("rs539515", 1, 177919890, "A", "C", "Q", 0, 0.30)
+  variant("rs539515", 1, 177919890, "A", "C", "Q", 0, 0.30),
+  # the contract Store Releases' top hits: A1 is the CPRA's ALT, A2 its REF
+  variant("rs10020", 1, 619020, "G", "A", "R", 0.90, 0.34),   # 1:619020:A:G, a and b
+  variant("rs10042", 1, 640041, "C", "T", "S", 0.00, 0.47),   # 1:640041:T:C, c
+  variant("rs5000", 1, 660561, "A", "T", "R", 0.85, 0.40),    # 1:660561:T:A, a
+  variant("rs10070", 1, 664065, "C", "T", "R", 0.80, 0.14),   # 1:664065:T:C, a
+  variant("rs10110", 1, 701102, "T", "G", "T", 0.00, 0.29),   # 1:701102:G:T, b
+  variant("rs10205", 2, 44035, "G", "C", "U", 0.00, 0.25),    # 2:44035:C:G, b at 5e-4
+  variant("rs10213", 23, 96827, "T", "C", "V", 0.85, 0.45),   # X:96827:C:T, a
+  variant("rs10214", 23, 97828, "C", "A", "V", 0.85, 0.07),   # X:97828:A:C, a
+  variant("rs10230", 23, 113844, "G", "A", "W", 0.00, 0.39)   # X:113844:A:G, b at 5e-4
 )
-stopifnot(nrow(v) == 49, !anyDuplicated(v$rsid))
+stopifnot(nrow(v) == 46, !anyDuplicated(v$rsid))
 
 latent <- list()
 haplotype <- function(v) {
@@ -81,7 +78,7 @@ haplotype <- function(v) {
 dosage <- sapply(seq_len(nrow(v)), function(i) { h <- haplotype(v[i, ]); h[, 1] + h[, 2] })
 
 dir <- tempfile("ref"); dir.create(dir)
-ped <- data.frame(fid = sprintf("F%03d", 1:n), iid = sprintf("I%03d", 1:n), pat = 0, mat = 0, sex = 0, pheno = -9)
+ped <- data.frame(fid = sprintf("F%03d", 1:n), iid = sprintf("I%03d", 1:n), pat = 0, mat = 0, sex = 2, pheno = -9)
 alleles <- function(i, d) {
   a1 <- v$a1[[i]]; a2 <- v$a2[[i]]
   c(paste(a2, a2), paste(a1, a2), paste(a1, a1))[d + 1]

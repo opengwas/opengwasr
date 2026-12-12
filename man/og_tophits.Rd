@@ -84,7 +84,7 @@ to its index variants. If the API cut an Analysis's top hits off at 10,000, you 
 API Source's LD Store) has no such cap. \code{og_provenance(x)$clump} names the reference's path and the \code{r2}
 and \code{kb}.
 
-The columns are those the vignette section "What the columns mean" lists: the Analysis \code{id}, the variant, \code{beta} (\code{z * se}), \code{se}, \code{z}, \code{pval}, \code{effect_scale}
+The columns are those the vignette section "What the columns mean" lists: the Analysis \code{id}, the variant (\code{cpra}, \code{chromosome}, \code{position}, \code{ref}, \code{alt} and \code{rsid}), \code{eaf}, \code{beta}, \code{se}, \code{z} and \code{pval}, all for ALT, \code{effect_scale}
 (\code{"sd"} or \code{"log_or"} from the Analysis's stored effect scale, or \code{"original"} with
 \code{original_units = TRUE}), \code{n}, \code{sample_size_kind}, \code{ncase} and \code{ncontrol}, \code{association_status} and
 the \code{store_id} and \code{release_id} each Association came from. \code{n} is the Association's own sample size

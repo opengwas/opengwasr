@@ -24,8 +24,8 @@
 #' Source holds at most one Store Release of each GWAS Store, so no query ever chooses between
 #' Store Releases.
 #'
-#' `og_local()` reads no Associations. It checks that each path is, or holds, a Store Release that
-#' the installed ogquery can read, and refuses the Source otherwise:
+#' `og_local()` reads no Associations. It checks that each path is, or holds, a Store Release of
+#' format 0.4.0 that the installed ogquery can read, and refuses the Source otherwise:
 #'
 #' * a path that doesn't exist, or holds no Store Release (no manifest in it or one level down, or
 #'   one ogquery can't parse): `opengwasr_not_store_release`, with `e$paths` and why each was
@@ -34,9 +34,10 @@
 #'   element per Store Release found in `e$directory` (the GWAS Store directory given),
 #'   `e$store_id`, `e$release_id`, `e$releases` (`<store_id>/<release_id>`) and `e$paths`, so you
 #'   can give the one you want;
-#' * a Store Release whose format version ogquery can't read: `opengwasr_format_unsupported`,
-#'   with `e$paths`, each one's version (`e$format_version`) and the format series ogquery reads
-#'   (`e$readable`);
+#' * a Store Release of a format other than 0.4.0, whose variants aren't CPRAs, or that the installed
+#'   ogquery can't read: `opengwasr_format_unsupported`, a kind of `opengwasr_refusal`, with
+#'   `e$paths`, each one's version (`e$format_version`) and the format series opengwasr reads
+#'   (`e$readable`, `"0.4"`);
 #' * two Store Releases of one GWAS Store: `opengwasr_duplicate_store`.
 #'
 #' @section Python:
@@ -89,7 +90,7 @@
 #' clumping, `clump = FALSE` (`e$clump_false`): a Local Source never calls the API itself.
 #'
 #' Variants are matched to a PLINK Reference by rsID, because PLINK References are usually on GRCh37
-#' while ALIDs are on GRCh38: from a data frame's `rsid` column, else looked up in the Source's Store
+#' while CPRAs are on GRCh38: from a data frame's `rsid` column, else looked up in the Source's Store
 #' Releases. A variant with no rsID, or whose rsID isn't in the `.bim`, is left out, and a message
 #' (class `opengwasr_plink_unmatched`, with `count`) says how many. PLINK 1.9 and PLINK 2
 #' (2.0.0-a.6.0 or later) both work, and give the same answer: each is asked for the same thing in its
@@ -105,8 +106,8 @@
 #' **An LD-only Local Source.** `og_local(bfile = )` with no `gwas` holds no Store Releases and
 #' needs no Python. It answers [og_clump()] and [og_ld_matrix()] for data you already have, such as
 #' top hits from the API Source, when PLINK can match the variants by rsID: a data frame with an
-#' `rsid` column, or rsIDs. ALIDs would need a GWAS Store to look up their rsIDs, so they are refused
-#' (class `opengwasr_gwas_store_required`, with the ALIDs in `e$alids`), naming the ways round in
+#' `rsid` column, or rsIDs. CPRAs would need a GWAS Store to look up their rsIDs, so they are refused
+#' (class `opengwasr_gwas_store_required`, with the CPRAs in `e$cpras`), naming the ways round in
 #' `e$forms`: `"gwas"` (`og_local(gwas = , bfile = )`), `"rsid_column"` (a data frame with an `rsid`
 #' column) and `"api_rsids"` (their rsIDs looked up first with `og_variants_chrpos(og_api(),
 #' positions)`). Every verb that reads Associations or Analyses refuses it with the same class, and
@@ -155,16 +156,16 @@
 #' @seealso [og_local_check()], [og_api()].
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
-#' # GWAS Store directories, and, for hyb, which holds two, a Store Release directory
-#' src <- og_local(c(file.path(stores, c("dense", "ragged")), file.path(stores, "hyb", "v1")))
+#' # The example GWAS Store, contract, holds six Store Releases: name one by its own directory.
+#' src <- og_local(file.path(stores, "contract", "dense_completed"))
 #' src
 #' # With a PLINK Reference as its LD resource, where PLINK is installed:
 #' bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
 #' ld_only <- tryCatch(og_local(bfile = bfile), error = function(e) NULL)
 #' if (!is.null(ld_only)) {
-#'   og_ld_matrix(ld_only, c("rs5000", "rs1000"))
+#'   og_ld_matrix(ld_only, c("rs10020", "rs10070"))
 #'   src <- og_local(inherit = src, bfile = bfile)
-#'   og_tophits(src, "s:bmi_irn", r2 = 0.001, kb = 10000)
+#'   og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)
 #' }
 #' @export
 og_local <- function(gwas = NULL, plink = NULL, bfile = NULL, ld_store = NULL, geno_store = NULL,
@@ -287,7 +288,7 @@ print.og_local_source <- print_formatted
 #' Reports the Python a Local Source uses and how it was chosen, the reticulate and ogquery
 #' versions, the format series ogquery reads, and, for each path, the Store Release found there
 #' (for a GWAS Store directory, the one it resolved to), its `store_id`, `release_id` and
-#' `format_version`, and whether ogquery can read it. It reports problems instead
+#' `format_version`, and whether opengwasr can read it. It reports problems instead
 #' of raising them, so it is the place to start when [og_local()] refuses: only a `path` that
 #' isn't a character vector of paths, or a Local Source, is an error.
 #'
@@ -303,7 +304,7 @@ print.og_local_source <- print_formatted
 #'     doesn't support it);
 #'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.16,<0.17"`), and
 #'     `ogquery_in_range`, whether the ogquery found is one of them (`NA` when none is found);
-#'   * `reads`, the format series ogquery reads, such as `"0.3"` (any 0.3.x);
+#'   * `reads`, the format series opengwasr reads with that ogquery: `"0.4"` (any 0.4.x);
 #'   * `releases`, a data frame with one row per path: `path` (as given), `release_path` (the
 #'     Store Release directory it resolved to: itself for a Store Release directory, the one a GWAS
 #'     Store directory holds, or `NA` when it holds none or several, or the path doesn't exist or
@@ -322,7 +323,7 @@ print.og_local_source <- print_formatted
 #'   it reports its PLINK Reference (its fileset, and the PLINK binary and version).
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
-#' og_local_check(file.path(stores, c("dense", "hyb")))
+#' og_local_check(file.path(stores, "contract", c("dense_completed", "ragged_completed")))
 #' @export
 og_local_check <- function(path) {
   ld <- NULL
@@ -482,7 +483,7 @@ local_facade <- function(src, store_id, call = rlang::caller_env()) {
 }
 
 # The variants at each `chromosome[i]:position[i]`, in variant-index order, each once. A chromosome
-# ogquery can't normalise, one no ALID spells, such as "27" or "NA", is refused, naming each, as the
+# ogquery can't normalise, one no CPRA spells, such as "27" or "NA", is refused, naming each, as the
 # API fails the Job.
 variants_at_positions <- function(facade, chromosome, position, call = rlang::caller_env()) {
   found <- lapply(seq_along(chromosome), function(i) local_read_variants_at(facade, chromosome[[i]], position[[i]]))
@@ -509,27 +510,27 @@ local_unsupported <- function(message, advice, call = rlang::caller_env()) {
 
 # An LD-only Local Source (`og_local(bfile = )`, #43) holds no Store Releases: every verb that reads
 # them refuses it (resolve_releases(), the one place every such verb names its Store Releases, and
-# og_tophits() before its clumping checks), and so does matching ALIDs to a PLINK Reference, which
-# looks their rsIDs up there (`alids`, those that needed it). Any other Source passes.
-check_gwas_source <- function(src, call = rlang::caller_env(), alids = NULL) {
+# og_tophits() before its clumping checks), and so does matching CPRAs to a PLINK Reference, which
+# looks their rsIDs up there (`cpras`, those that needed it). Any other Source passes.
+check_gwas_source <- function(src, call = rlang::caller_env(), cpras = NULL) {
   if (!inherits(src, "og_local_source") || nrow(src$releases) > 0) return(invisible())
-  what <- if (is.null(alids)) {
+  what <- if (is.null(cpras)) {
     "This Local Source holds no Store Releases: it was made with only a PLINK Reference (`og_local(bfile = )`), for LD."
   } else {
     paste0("This Local Source holds no Store Releases to look up the rsIDs of ",
-           big_number(length(alids)), if (length(alids) == 1) " ALID" else " ALIDs",
-           " (", some_ids(alids, 3), "), which its PLINK Reference matches by rsID.")
+           big_number(length(cpras)), if (length(cpras) == 1) " CPRA" else " CPRAs",
+           " (", some_ids(cpras, 3), "), which its PLINK Reference matches by rsID.")
   }
   # `forms`: the ways round, as the error names them (vignette("ld"), "An LD-only Local Source").
   og_abort(c(what,
              i = "Give it the Store Releases too: `og_local(gwas = , bfile = )`, or `og_local(inherit = src, gwas = )`.",
-             if (!is.null(alids)) {
+             if (!is.null(cpras)) {
                c(i = "Or pass a data frame with an `rsid` column, such as top hits or Associations, or rsIDs.",
-                 i = paste0("Or look the rsIDs up on the API first: `og_variants_chrpos(og_api(), positions)` gives each ALID's ",
+                 i = paste0("Or look the rsIDs up on the API first: `og_variants_chrpos(og_api(), positions)` gives each CPRA's ",
                             "`rsid`, for `positions` its \"chromosome:position\"."))
              }),
-           class = "opengwasr_gwas_store_required", refusal = TRUE, alids = alids,
-           forms = if (is.null(alids)) "gwas" else c("gwas", "rsid_column", "api_rsids"), arg = "gwas", call = call)
+           class = "opengwasr_gwas_store_required", refusal = TRUE, cpras = cpras,
+           forms = if (is.null(cpras)) "gwas" else c("gwas", "rsid_column", "api_rsids"), arg = "gwas", call = call)
 }
 
 #' @export
@@ -680,11 +681,11 @@ manifest_identity <- function(dir, ogquery) {
 
 # What ogquery makes of one path: its manifest's identity, the opened release, and its `problem`
 # and `reason`. The manifest is read first, with ogquery's StoreManifest.load(): a path with none
-# isn't a Store Release, nor is one whose manifest ogquery can't parse. A format ogquery can't
-# read is found the ways ogquery finds it: the manifest declares a series ogquery doesn't
-# implement (`UnsupportedFormatVersion`), or the Variant Axis refuses a 0.2.x release opened
-# without a reader for its Store Variant Table (`VariantTableReaderRequired`), which opengwasr
-# doesn't have.
+# isn't a Store Release, nor is one whose manifest ogquery can't parse. A format opengwasr doesn't
+# read is found by its manifest's series, which must be one of `ogquery$info$reads` (the 0.4
+# series, ADR 0007), and the ways ogquery finds one it can't read: the manifest declares a series
+# ogquery doesn't implement (`UnsupportedFormatVersion`), or the Variant Axis refuses a 0.2.x
+# release opened without a reader for its Store Variant Table (`VariantTableReaderRequired`).
 read_release <- function(path, ogquery) {
   row <- function(manifest = list(), release = NULL, problem = NA_character_, reason = NA_character_) {
     list(path = path, release_path = path, store_id = manifest$store_id %||% NA_character_,
@@ -706,6 +707,11 @@ read_release <- function(path, ogquery) {
   if (!is.null(read$error)) {
     return(row(problem = problem$not_release,
                reason = paste0("not a Store Release (its manifest can't be read: ", python_message(read$error), ")")))
+  }
+  # A format ogquery reads but opengwasr doesn't (ADR 0007: 0.4.0 only) is refused before it is
+  # opened, by the series its manifest declares.
+  if (!format_series(manifest$format_version) %in% ogquery$info$reads) {
+    return(row(manifest, problem = problem$format, reason = format_reason(ogquery$info)))
   }
   release <- tryCatch(local_open_release(ogquery, path), error = identity)
   if (!inherits(release, "error")) {
@@ -773,13 +779,23 @@ refuse_not_store_release <- function(paths, reasons, call = rlang::caller_env())
 
 series_text <- function(series) paste0(series, ".x", collapse = ", ")
 
-format_reason <- function(info) paste0("ogquery ", info$ogquery, " reads format ", series_text(info$reads))
+# The format series of Store Releases opengwasr reads: 0.4, whose variants are CPRAs with effects
+# for ALT (ADR 0007). ogquery may read others; opengwasr refuses them.
+store_formats <- "0.4"
+
+# The series of a format version ("0.4" of "0.4.0"), NA for none.
+format_series <- function(version) {
+  ifelse(is.na(version), NA_character_, sub("^([0-9]+\\.[0-9]+).*$", "\\1", version))
+}
+
+format_reason <- function(info) paste0("opengwasr reads format ", series_text(info$reads))
 
 refuse_format <- function(paths, format_versions, info, call = rlang::caller_env()) {
-  og_abort(c(paste0("ogquery ", info$ogquery, " can't read the format of ",
-                    if (length(paths) == 1) "this Store Release:" else "these Store Releases:"),
+  current <- paste0(info$reads, ".0", collapse = " or ")
+  og_abort(c(paste0("opengwasr reads Store Releases of format ", current, ", not ",
+                    if (length(paths) == 1) "this one:" else "these:"),
              stats::setNames(paste0(paths, " (format ", na_as(format_versions, "unknown"), ")"), rep("x", length(paths))),
-             i = paste0(format_reason(info), ". Use Store Releases of that format, or a newer ogquery that reads theirs.")),
+             i = paste0("Download the GWAS Store's current Store Release, of format ", current, ".")),
            class = "opengwasr_format_unsupported", refusal = TRUE, format_version = format_versions,
            readable = info$reads, ogquery = info$ogquery, paths = paths, call = call)
 }
@@ -866,8 +882,10 @@ local_ogquery <- function(call = rlang::caller_env()) {
   }
   modules <- tryCatch(local_import_ogquery(), error = identity)
   if (inherits(modules, "error")) python_unavailable(modules, python, chosen_by, choice, found$pip, call)
+  # The format series read are those ogquery reads that opengwasr reads too (store_formats).
+  reads <- intersect(local_ogquery_reads(modules), store_formats)
   local_state$ogquery <- c(modules, list(info = list(python = python, chosen_by = chosen_by,
-                                                      ogquery = version, reads = local_ogquery_reads(modules))))
+                                                      ogquery = version, reads = reads)))
   local_state$ogquery
 }
 
@@ -1217,13 +1235,12 @@ local_variant_frame <- function(found) {
   if (!length(found)) return(lookup_fields())
   found <- found[order(as.integer(names(found)))]
   text <- function(name) vapply(found, function(row) as.character(row[[name]] %||% NA_character_), "", USE.NAMES = FALSE)
-  data.frame(variant_index = as.integer(names(found)), alid = text("alid"), chromosome = text("chromosome"),
+  data.frame(variant_index = as.integer(names(found)), cpra = text("cpra"), chromosome = text("chromosome"),
              position = vapply(found, function(row) as.integer(row$position), 0L, USE.NAMES = FALSE),
-             effect_allele = text("effect_allele"), other_allele = text("other_allele"), rsid = text("rsid"),
-             stringsAsFactors = FALSE)
+             ref = text("ref"), alt = text("alt"), rsid = text("rsid"), stringsAsFactors = FALSE)
 }
 
-# The variants rsIDs or ALIDs name in a Store Release (`variants()`): every variant a multiallelic
+# The variants rsIDs or CPRAs name in a Store Release (`variants()`): every variant a multiallelic
 # rsID names; an identifier the release lacks has none.
 local_read_variants <- function(facade, identifiers) {
   local_variant_frame(facade$variants(as.list(identifiers)))

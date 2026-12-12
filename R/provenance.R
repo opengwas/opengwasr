@@ -104,8 +104,8 @@ attach_provenance <- function(x, query, args, jobs, ...) {
 # The number of rows and a hash of their identity columns, so provenance can tell the rows it
 # describes from other rows.
 provenance_fingerprint <- function(x) {
-  if (is.matrix(x)) return(rlang::hash(list(dim(x), dimnames(x))))  # an LD matrix: named by ALID
-  rlang::hash(list(nrow(x), x$id, x$alid))
+  if (is.matrix(x)) return(rlang::hash(list(dim(x), dimnames(x))))  # an LD matrix: named by CPRA
+  rlang::hash(list(nrow(x), x$id, x$cpra))
 }
 
 # "og_tophits(threshold = 5e-08, limit = 3)" from a function name and arguments (named or not),

@@ -9,7 +9,7 @@ og_ld_proxies(src, variants, r2 = 0.8, kb = 10000)
 \arguments{
 \item{src}{A Source, from \code{\link[=og_api]{og_api()}}.}
 
-\item{variants}{ALIDs and rsIDs, or a data frame of Associations.}
+\item{variants}{CPRAs and rsIDs, or a data frame of Associations.}
 
 \item{r2}{The smallest r² of a proxy.}
 
@@ -17,8 +17,9 @@ og_ld_proxies(src, variants, r2 = 0.8, kb = 10000)
 }
 \value{
 A data frame with \code{\link[=og_provenance]{og_provenance()}} attached (\code{ld}, \code{ld_choice}, \code{absent}), one row per
-proxy: \code{alid}, \code{proxy_alid}, \code{r} (signed, for the first alleles of both), \code{r2} and \code{distance}
-(base pairs). Ordered by \code{alid} as asked, then by r² (strongest first).
+proxy: \code{query} (the variant given) and \code{proxy} (its LD proxy), both CPRAs, as the API names
+them; \code{r} (signed, for the ALT of both), \code{r2} and \code{distance} (base pairs). Ordered by \code{query}
+as asked, then by r² (strongest first).
 }
 \description{
 \code{og_ld_proxies()} finds the variants in LD with each of \code{variants}: every variant within \code{kb}
@@ -37,7 +38,7 @@ Analyses. A Local Source is refused: it reads no LD Stores. Variants the LD Stor
 \examples{
 \dontrun{
 src <- og_api(ld_store = "EUR")
-px <- og_ld_proxies(src, "16:53767042:C:T")
+px <- og_ld_proxies(src, "16:53767042:T:C")
 head(px)
 }
 }

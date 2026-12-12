@@ -400,6 +400,11 @@ analysis_columns <- c(
 # correlation, a median r and a dispersion are numbers; a vocabulary (`eaf_scope`,
 # `eaf_orientation`'s EafOrientationOutcome) or a reference name (`completed_against`) is text.
 # Blank is none (NA), never 0 (§7a). Any other column is text.
+# The completion's MAF floor (`completion_observed_maf_floor`), an observed build's own
+# (`observed_maf_floor`) and `completion_n_below_floor_total` are typed from the same spec: the
+# floors are frequencies (§7a, §12.2) and the below-floor total a count. No upstream publishes
+# these types (ogquery's `analyses_table()` returns strings, the stores' schema types every column
+# as text; contract map, "Typing"), so they stay in this table.
 release_analysis_columns <- c(
   eaf_scope = "text", original_sd_dispersion = "real", completed_against = "text",
   completion_median_pearson_r = "real", completion_n_imputed_total = "count",

@@ -450,11 +450,10 @@ test_that("the completion's MAF floor and below-floor count are typed (a number,
   table <- data.frame(analysis_index = c("0", "1", "2"), analysis_id = c("a", "b", "c"),
                       completion_observed_maf_floor = c("0.05000000074505806", "", "0.01"),
                       completion_n_below_floor_total = c("0", "", "12"),
-                      observed_maf_floor = c("0.05000000074505806", "", ""), stringsAsFactors = FALSE)
+                      stringsAsFactors = FALSE)
   rows <- finish_analyses(local_analysis_rows(table, "s", "r"), c("s:a", "s:b", "s:c"))
   expect_identical(rows$completion_observed_maf_floor, c(0.05000000074505806, NA, 0.01))
   expect_identical(rows$completion_n_below_floor_total, c(0L, NA, 12L))
-  expect_identical(rows$observed_maf_floor, c(0.05000000074505806, NA, NA))
   table$completion_n_below_floor_total <- c("1.5", "", "")
   e <- expect_error(local_analysis_rows(table, "s", "r"), class = "opengwasr_invalid_analyses")
   expect_equal(e$column, "completion_n_below_floor_total")
@@ -467,4 +466,10 @@ test_that("og_analyses() on a Local Source types the bundle's new columns (dense
   expect_identical(x$completion_n_below_floor_total, c(0L, 0L))
   expect_identical(x$n_loci_5e8, c(4L, NA))
   expect_identical(x$n_unclumped_5e8, c(1L, NA))
+})
+
+test_that("og_analyses() types an observed Store Release's observed_maf_floor as a double (dense_observed)", {
+  skip_if_no_local()
+  x <- og_analyses(local_source_of("dense-obs"), c("contract:a", "contract:b"))
+  expect_identical(x$observed_maf_floor, c(0.05000000074505806, 0.05000000074505806))
 })

@@ -1146,7 +1146,7 @@ local_uv_cache_clean <- function() {
 local_import_ogquery <- function() {
   list(release = reticulate::import("ogquery.release"), manifest = reticulate::import("ogquery.manifest"),
        format = reticulate::import("ogquery.format"), json = reticulate::import("json"), identity = reticulate::import("ogquery.identity"),
-       by_variant = reticulate::import("ogquery.by_variant"),
+       by_variant = reticulate::import("ogquery.by_variant"), ordering = reticulate::import("ogquery.ordering"),
        columns = reticulate::py_run_string(local_python_columns, local = TRUE))
 }
 
@@ -1164,6 +1164,12 @@ def resolved(query, record, keep):
     rows = list(query.resolve(record, include_variant_info=True))
     names = list(rows[0]) if rows else []
     return {name: [row[name] for row in rows] for name in names}
+
+def genome_places(key, cpra, chromosome, position, ref, alt):
+    keys = [key({'cpra': c, 'chromosome': ch, 'position': p, 'ref': r, 'alt': a})
+            for c, ch, p, r, a in zip(cpra, chromosome, position, ref, alt)]
+    places = {k: i for i, k in enumerate(sorted(set(keys)))}
+    return [places[k] for k in keys]
 "
 
 # A Store Release's manifest, read with ogquery's StoreManifest.load(), which refuses a format

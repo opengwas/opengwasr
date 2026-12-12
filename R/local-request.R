@@ -83,7 +83,7 @@ local_endpoints <- list(
   },
   # Associations of variants (CPRAs: the engine resolved rsIDs before) in Analyses, as the API
   # (query_operations.py `execute_operation`): ogquery's `lookup()` in each Store Release, of the
-  # Analyses it holds. The engine orders them (order_associations()).
+  # Analyses it holds, in the API's order (local_source_order()).
   "api/associations" = function(src, body, releases, call) {
     local_require_associations(src, releases, call)
     ogquery <- local_ogquery(call)
@@ -95,12 +95,12 @@ local_endpoints <- list(
                                                                observed_only = body$observed_only), call)
       local_resolve_rows(ogquery, facade, record)
     })
-    list(rows = local_distinct_rows(rows, call))
+    list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)))
   },
   # Every Association of a window of one chromosome, in the Analyses named, as the API
   # (`execute_operation`): ogquery's `range_phewas()`, cut to those Analyses before any row is
   # resolved (`keep_analyses`). A chromosome other than 1-22, X, Y or MT is refused, as the API's
-  # body model refuses it (schemas.py `check_chromosome`). The engine orders the rows.
+  # body model refuses it (schemas.py `check_chromosome`). In the API's order (local_source_order()).
   "api/associations/range" = function(src, body, releases, call) {
     ogquery <- local_ogquery(call)
     if (!local_primary_chromosome(ogquery, body$chromosome)) {
@@ -117,7 +117,7 @@ local_endpoints <- list(
       if (!is.null(here)) keep <- keep[analysis %in% here$analysis_index]
       local_resolve_rows(ogquery, facade, record, keep)
     })
-    list(rows = local_distinct_rows(rows, call))
+    list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)))
   },
   # Each Analysis's top hits at p <= `threshold`, at most `limit` of them, strongest first:
   # ogquery's `top_hits(rank = "strength")`, which chooses the stored tier, cuts it at `threshold`
@@ -170,7 +170,7 @@ local_endpoints <- list(
       total <<- total + length(keep)
       local_resolve_rows(ogquery, facade, record, utils::head(keep, limit))
     })
-    rows <- utils::head(local_source_order(rows), limit)
+    rows <- utils::head(local_source_order(ogquery, rows), limit)
     rownames(rows) <- NULL
     list(rows = rows, total = total, truncated = total > nrow(rows),
          metadata = list(variant = body$variant, threshold = threshold, observed_only = body$observed_only,
@@ -289,16 +289,36 @@ local_distinct_rows <- function(rows, call) {
   distinct
 }
 
-# PheWAS rows of several Store Releases in the API's order (ogdb-api planner.py, `row_key`): by
-# GWAS Store, Store Release and Analysis, the part of the key that is the API's. The rest of its
-# key is ogquery's genome order (ogquery.ordering.genome_key), which is the same on every row of
-# a PheWAS, all of one variant, so it leaves the order as it is.
-local_source_order <- function(rows) {
-  if (nrow(rows) > 1) {
-    rows <- rows[order(rows$store_id, rows$release_id, rows$analysis_id, method = "radix"), , drop = FALSE]
+# A Job's rows in the API's order (ogdb-api ordering.py `row_key`): its `source_key`, the plain
+# identifiers GWAS Store, Store Release and Analysis, compared as text, then the row's place in
+# genome order, which ogquery decides (local_genome_place()).
+local_source_order <- function(ogquery, rows) {
+  if (NROW(rows) > 1) {
+    place <- local_genome_place(ogquery, rows)
+    rows <- rows[order(rows$store_id, rows$release_id, rows$analysis_id, place, method = "radix"), , drop = FALSE]
   }
   rownames(rows) <- NULL
   rows
+}
+
+# The rows of several Jobs of a Local Source merged: Analyses in the order asked for (`ids`), then
+# genome order, as ogquery decides it. The API Source merges with order_associations() instead.
+local_order_associations <- function(rows, ids, call = rlang::caller_env()) {
+  if (nrow(rows) < 2) return(rows)
+  place <- local_genome_place(local_ogquery(call), rows)
+  rows <- rows[order(match(rows$id, ids), place, method = "radix"), , drop = FALSE]
+  rownames(rows) <- NULL
+  rows
+}
+
+# Each row's place in genome order, as `ogquery.ordering.genome_key` decides it (it owns the
+# order): 0 for the first; rows of one variant share a place. ogquery reads each row's `cpra`,
+# `chromosome`, `position`, `ref` and `alt`.
+local_genome_place <- function(ogquery, rows) {
+  column <- function(x) as.list(as.character(x))
+  as.integer(unlist(ogquery$columns$genome_places(ogquery$ordering$genome_key, column(rows$cpra),
+                                                  column(rows$chromosome), as.list(as.integer(rows$position)),
+                                                  column(rows$ref), column(rows$alt))))
 }
 
 # The API serves Associations only from a Store Release that holds them, and a PheWAS only from one

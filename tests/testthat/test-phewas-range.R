@@ -220,11 +220,13 @@ test_that("og_range() over more than 10 Mb and 10 Analyses equals the windows fe
   expect_equal(length(og_provenance(split)$job_ids), 6)
   # Every Analysis holds 3:1000 and 3:2000+i, and 3:12e6+i and 3:25e6+i: four rows each.
   expect_equal(nrow(split), 11 * 4)
-  expect_equal(split$id, rep(ids, each = 4))   # Analyses in the order asked, not sorted
+  expect_equal(split$id, rep(ids, each = 4))   # merged: Analyses in the order asked, not sorted
   expect_equal(split$position[1:4], c(1000, 2011, 12000011, 25000011))
   whole <- lifted(og_range(src, ids, "3", 1, 30000000, releases = syn_rel))
   expect_equal(length(og_provenance(whole)$job_ids), 1)
-  expect_equal(bare(split), bare(whole))
+  # One Job's rows keep the API's order (Analyses by id); the same rows as the split's.
+  expect_equal(unique(whole$id), sort(ids, method = "radix"))
+  expect_equal(bare(split), bare(order_associations(whole, ids)))
   # Windows are at most 10 Mb and inclusive; the last is cut short.
   windows <- lapply(sent, function(b) c(b$body$start, b$body$end))
   expect_equal(unique(windows), list(c(1, 1e7), c(1e7 + 1, 2e7), c(2e7 + 1, 3e7)))

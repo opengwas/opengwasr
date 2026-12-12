@@ -252,3 +252,18 @@ test_that("variants that aren't a character vector, and bad arguments, are argum
   expect_equal(kinds$cpras, c("1:827587:GGGGCC:G", "16:53767042:C:T", "16:53767042:T:C", "X:100:ac:gt", "banana"))
   expect_equal(kinds$rsids, "rs1421085")
 })
+
+test_that("order_associations() merges Jobs in ogquery's genome order (genome_key)", {
+  # Bundle CPRAs (inst/stores) with every tie genome_key breaks: chromosomes 1, 2, X and MT, a
+  # position gaining a digit, a three-allele site and an indel. `expected` is the order
+  # `sorted(rows, key=ogquery.ordering.genome_key)` gave once (ogquery 0.16), kept as a literal.
+  expected <- c("1:600001:T:A", "1:660561:T:A", "1:660561:T:C", "1:660561:T:G", "1:690591:CATG:C",
+                "1:759410:G:C", "2:10001:T:A", "2:49290:G:C", "X:94825:T:A", "X:99830:G:T", "X:100831:C:A",
+                "X:132863:C:T", "MT:1001:T:A", "MT:9009:T:G", "MT:10010:G:A", "MT:12012:A:T")
+  parts <- do.call(rbind, strsplit(rev(expected), ":", fixed = TRUE))
+  rows <- data.frame(id = rep(c("s:b", "s:a"), each = length(expected)), cpra = rev(expected),
+                     chromosome = parts[, 1], position = as.integer(parts[, 2]), ref = parts[, 3], alt = parts[, 4])
+  merged <- order_associations(rows, c("s:b", "s:a"))
+  expect_equal(merged$id, rep(c("s:b", "s:a"), each = length(expected)))
+  expect_equal(merged$cpra, rep(expected, 2))
+})

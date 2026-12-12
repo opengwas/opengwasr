@@ -148,13 +148,14 @@ check_original_units_known <- function(ids, analyses, call = rlang::caller_env()
   )
 }
 
-# Put the Associations of a query back in one stable order, whether one Job or several answered:
-# Analyses in the order asked for, then chromosome (1-22, X, Y, MT, then others by name), position,
-# REF, ALT. `ids` are the canonical Analysis ids as asked for. This merges what several Jobs (or
-# Store Releases) returned, which the engine owns (CONTRIBUTING, "Adding a query"); the API Source
-# has no Store Reader to call. Within an Analysis it is ogquery's own genome order
-# (`ogquery.ordering.genome_key`: chromosome, position, then REF and ALT compared bytewise, as radix
-# compares them), the order of each Store Release's rows, a multi-allelic site's included.
+# The rows of several API Source Jobs merged into one order: Analyses in the order asked for (`ids`,
+# canonical), then genome order. The rows of one Job keep the API's order, and a Local Source merges
+# with ogquery (local_order_associations()).
+#
+# This is the one place R orders rows by genome, because the API Source must not need Python to
+# merge Jobs. It must equal `ogquery.ordering.genome_key`, which owns the order: chromosome (1-22,
+# X, Y, MT, then others by name), position, then REF and ALT compared bytewise, as radix compares
+# them. test-associations.R pins it to genome_key's order of the bundle's CPRAs.
 order_associations <- function(rows, ids) {
   if (nrow(rows) < 2) return(rows)
   o <- order(match(rows$id, ids), chromosome_rank(rows$chromosome), rows$position, rows$ref, rows$alt,

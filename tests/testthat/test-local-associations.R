@@ -233,11 +233,34 @@ test_that("og_range() on a Local Source returns ogquery's range, in genome order
   # 1:660561 holds three variants: REF then ALT, as ogquery orders them.
   expect_equal(x$cpra, c("1:660061:T:A", "1:660561:T:A", "1:660561:T:C", "1:660561:T:G"))
   expect_equal(x$z, c(1.9736328125, 6.599609375, 0.025390625, -1.69921875))
-  # Every Analysis asked, in the order asked; a range none holds has no rows.
+  # Every Analysis asked, one Job's rows in the API's order (GWAS Store first); a range none holds
+  # has no rows.
   both <- og_range(local_source_of(), c("contract-hybrid:a", "contract:a"), chromosome = "X", start = 96827, end = 96827)
-  expect_equal(both$id, c("contract-hybrid:a", "contract:a"))
+  expect_equal(both$id, c("contract:a", "contract-hybrid:a"))
   expect_equal(nrow(og_range(local_source_of(), "contract:a", chromosome = "2", start = 1, end = 10)), 0)
   expect_setequal(og_provenance(both)$store_releases, c("contract-hybrid/hybrid_observed", "contract/dense_completed"))
+})
+
+test_that("ogquery's genome_key orders a Local Source's rows, never R's chromosome_rank()", {
+  skip_if_no_local()
+  merges <- 0
+  merge <- local_order_associations
+  local_mocked_bindings(chromosome_rank = function(...) stop("R ordered a Local Source's rows"),
+                        order_associations = function(...) stop("R ordered a Local Source's rows"),
+                        local_order_associations = function(...) { merges <<- merges + 1; merge(...) })
+  # One Job: the API's order, GWAS Store, Store Release and Analysis, then genome order.
+  one <- og_range(local_source_of(), c("contract:b", "contract:a"), chromosome = "1", start = 660000, end = 661000)
+  expect_equal(merges, 0)
+  expect_equal(unique(one$id), c("contract:a", "contract:b"))
+  a <- c("1:660061:T:A", "1:660561:T:A", "1:660561:T:C", "1:660561:T:G")
+  expect_equal(one$cpra[one$id == "contract:a"], a)
+  # Several Jobs (400-position windows, one Analysis each): merged in the order asked, then genome
+  # order, as ogquery orders it.
+  withr::local_options(opengwasr.job_limits = list(range_window = 400, range_analyses = 1))
+  split <- og_range(local_source_of(), c("contract:b", "contract:a"), chromosome = "1", start = 660000, end = 661000)
+  expect_equal(merges, 1)
+  expect_equal(unique(split$id), c("contract:b", "contract:a"))
+  expect_equal(split$cpra[split$id == "contract:a"], a)
 })
 
 test_that("a local range takes observed_only, and refuses a chromosome the API refuses", {

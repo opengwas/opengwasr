@@ -32,6 +32,8 @@ This vignette follows one journey: set up Python, open your Store Releases, run 
 >
 > Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: #59's and #60's chunks clump with `og_clump()` on top hits fetched unclumped, so they don't need #61's stored Clumps.
 >
+> #62's `local-rho` is on, with real output; its `local-rho-parity` and `opengwasr.Rmd`'s `rho-matrix` call the API, so they stay off until #66 records them.
+>
 > These stay `eval = FALSE` once their ticket is done, and say why: `local-python-hpc-shell`, `local-python-conda-shell`, `local-python-conda` and `local-genotype-extra-shell` set up Python on your machine; `local-translate`, `local-ld-api`, `local-rho-parity` and `local-subset-parity` call the OpenGWAS API, and this vignette never touches the network (the parity tests compare the two Sources on the example Store Releases); `local-format-refused` needs a Store Release of format 0.3.0, which the package doesn't carry.
 
 ```{r setup, include = FALSE}
@@ -596,17 +598,11 @@ top <- og_clump(og_api(ld = "EUR"), hits)     # or each in EUR's
 
 `og_rho()` and `og_variant_subset()` work on a Local Source as on the API Source, from the same Store Release, with the same answers. The example Dense Store Release carries a Rho Matrix and an Indexed Variant Subset named `contract`:
 
-```{r local-rho, eval = FALSE}
+```{r local-rho, eval = local_ready}
 og_rho(local, store = "contract")
 ```
 
-```text
-# illustrative
-           contract:a contract:b contract:c
-contract:a  1.0000000  0.7012291  0.2310573
-contract:b  0.7012291  1.0000000  0.6004810
-contract:c  0.2310573  0.6004810  1.0000000
-```
+`og_provenance()` of the matrix gives the Store Release it came from, `contract/dense_completed`, and `n_null`, how many null variants supported each pair.
 
 ```{r local-variant-subset, eval = FALSE, error = TRUE}
 sub <- og_variant_subset(local, "contract:a", subset = "contract")

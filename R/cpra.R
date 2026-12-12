@@ -45,25 +45,29 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
   if (!is.null(ref)) columns$ref <- ref
   cpra_check_columns(data, columns, call)
   if (is.null(genome)) {
-    og_abort(c("`og_cpra()` without a `genome` aligns through the OpenGWAS API, which isn't built yet.",
-               i = "Give `genome`, the path of a Byte Genome, to align offline."))
+    # Plain stop(): no class is public before the API path (#65) exists.
+    stop("`og_cpra()` without a `genome` aligns through the OpenGWAS API, which isn't built yet (#65). ",
+         "Give `genome`, the path of a Byte Genome, to align offline.", call. = FALSE)
   }
   if (!is.character(genome) || length(genome) != 1 || is.na(genome) || !file.exists(genome)) {
     og_abort("`genome` must be the path of a Byte Genome file.", class = "opengwasr_argument")
   }
   positions <- data[[pos]]
+  # Until ogquery accepts a missing position (ogquery#68): `align` needs an integer array.
   if (!is.numeric(positions) || anyNA(positions) || any(positions != round(positions))) {
-    og_abort(paste0("`", pos, "` must hold whole numbers, with none missing."), class = "opengwasr_argument")
-  }
-  for (name in c(chr, a1, a2)) {
-    if (anyNA(data[[name]])) og_abort(paste0("`", name, "` has missing values."), class = "opengwasr_argument")
+    og_abort(c(paste0("`", pos, "` must hold whole numbers, with none missing."),
+               i = "ogquery's alignment needs every position; it can't take a missing one."),
+             class = "opengwasr_argument")
   }
   ogquery <- local_ogquery(call)
-  handle <- ogquery$genome$ByteGenome$open(normalise_path(genome, resolve = FALSE))
+  handle <- byte_genome_open(ogquery, genome)
   on.exit(handle$close(), add = TRUE)
-  declared <- if (!is.null(ref)) lapply(as.character(data[[ref]]), function(x) if (is.na(x)) NULL else x)
-  found <- ogquery$align$align(handle, as.character(data[[chr]]), reticulate::np_array(positions, dtype = "int64"),
-                               as.character(data[[a1]]), as.character(data[[a2]]), declared)
+  # Every column goes to Python as a list (a length-one vector would become a str), with a
+  # missing value as None: ogquery answers contig_not_primary or invalid_allele for it.
+  as_list <- function(x) lapply(as.character(x), function(v) if (is.na(v)) NULL else v)
+  declared <- if (!is.null(ref)) as_list(data[[ref]])
+  found <- ogquery$align$align(handle, as_list(data[[chr]]), reticulate::np_array(as.numeric(positions), dtype = "int64"),
+                               as_list(data[[a1]]), as_list(data[[a2]]), declared)
   # reticulate has converted the columns: strings (None is NA) and a list for effect_is_alt.
   text <- function(x) as.character(as.vector(x))
   status <- text(found$status)
@@ -75,14 +79,12 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
   out$effect_is_alt <- alt
   out$status <- status
   digest <- as.character(handle$digest())
-  failed <- status != "ok"
-  if (any(failed)) {
-    levels <- c("ref_mismatch", "allele_not_reference", "indel_unresolved", "off_sequence",
-                "contig_not_primary", "invalid_allele")
-    counts <- table(factor(status[failed], levels = union(levels, unique(status[failed]))))
+  # The counts are ogquery's (`Alignment.counts()`), the unaligned ones only.
+  counts <- unlist(found$counts())
+  counts <- counts[names(counts) != "ok" & counts > 0]
+  if (length(counts)) {
     counts <- stats::setNames(as.integer(counts), names(counts))
-    counts <- counts[counts > 0]
-    og_warn(c(paste0(sum(failed), " of ", length(status), " rows weren't aligned: ",
+    og_warn(c(paste0(sum(counts), " of ", length(status), " rows weren't aligned: ",
                      paste0(counts, " `", names(counts), "`", collapse = ", "), "."),
               i = "Their `cpra`, `ref`, `alt` and `effect_is_alt` are `NA`; `status` says why."),
             class = "opengwasr_cpra_unaligned", counts = counts, call = call)
@@ -101,7 +103,8 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
 #' @param data A data frame.
 #' @param flip A logical vector, one per row of `data`.
 #' @param beta,z,eaf,a1,a2 The names of the columns to re-sign, or `NULL` to skip one.
-#' @return `data`, with those rows re-signed.
+#' @return `data`, with those rows re-signed. `a1` and `a2` keep their type: a factor stays a factor,
+#'   with its levels extended by any allele the swap brings in.
 #' @seealso [og_cpra()]
 #' @examples
 #' x <- data.frame(a1 = c("G", "T"), a2 = c("A", "C"), beta = c(0.5, -0.25), eaf = c(0.2, 0.9))
@@ -119,11 +122,34 @@ og_flip <- function(data, flip, beta = "beta", z = NULL, eaf = "eaf", a1 = "a1",
   for (name in c(beta, z)) data[[name]][rows] <- -data[[name]][rows]
   if (!is.null(eaf)) data[[eaf]][rows] <- 1 - data[[eaf]][rows]
   if (!is.null(a1) && !is.null(a2)) {
-    first <- data[[a1]][rows]
-    data[[a1]][rows] <- data[[a2]][rows]
-    data[[a2]][rows] <- first
+    # Swapped as character, so factors whose levels differ keep their values; a factor stays one,
+    # with the levels of both columns.
+    first <- as.character(data[[a1]])
+    second <- as.character(data[[a2]])
+    swapped <- list(first, second)
+    swapped[[1]][rows] <- second[rows]
+    swapped[[2]][rows] <- first[rows]
+    for (i in 1:2) {
+      column <- c(a1, a2)[i]
+      old <- data[[column]]
+      data[[column]] <- if (is.factor(old)) factor(swapped[[i]], levels = union(levels(old), swapped[[i]][!is.na(swapped[[i]])]))
+                        else swapped[[i]]
+    }
   }
   data
+}
+
+# Opens a Byte Genome; ogquery's ByteGenomeError family (unreadable, mismatched, a refused contig)
+# is passed on as a refusal with ogquery's reason.
+byte_genome_open <- function(ogquery, path) {
+  tryCatch(ogquery$genome$ByteGenome$open(normalise_path(path, resolve = FALSE)),
+           ogquery.genome.ByteGenomeError = function(e) {
+             reason <- sub("^ogquery\\.genome\\.\\w+: ", "", strsplit(conditionMessage(e), "\n", fixed = TRUE)[[1]][1])
+             og_abort(c(paste0("`genome` can't be used as a Byte Genome: ", reason),
+                        i = "Build one from a GRCh38 FASTA, or use the Byte Genome opengwasr comes with."),
+                      class = "opengwasr_byte_genome_refused", reason = reason, refusal = TRUE,
+                      call = rlang::caller_env(2))
+           })
 }
 
 cpra_check_table <- function(data, call) {
@@ -135,7 +161,9 @@ cpra_check_columns <- function(data, columns, call) {
   for (arg in names(columns)) {
     name <- columns[[arg]]
     if (!is.character(name) || length(name) != 1 || !name %in% names(data)) {
-      og_abort(paste0("`", arg, "` must name a column of `data`."), class = "opengwasr_argument", call = call)
+      og_abort(c(paste0("`", arg, "` must name a column of `data`, and `", format(name), "` isn't one."),
+                 i = paste0("`data` has columns ", cpra_and(names(data)), ".")),
+               class = "opengwasr_argument", call = call)
     }
   }
 }

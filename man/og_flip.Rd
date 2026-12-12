@@ -14,7 +14,8 @@ og_flip(data, flip, beta = "beta", z = NULL, eaf = "eaf", a1 = "a1", a2 = "a2")
 \item{beta, z, eaf, a1, a2}{The names of the columns to re-sign, or \code{NULL} to skip one.}
 }
 \value{
-\code{data}, with those rows re-signed.
+\code{data}, with those rows re-signed. \code{a1} and \code{a2} keep their type: a factor stays a factor,
+with its levels extended by any allele the swap brings in.
 }
 \description{
 \code{og_flip()} re-signs the rows where \code{flip} is \code{TRUE}: it negates \code{beta} (and \code{z}, if you name

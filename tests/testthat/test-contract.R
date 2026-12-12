@@ -26,6 +26,27 @@ test_that("the fake's responses carry every key the real API's do", {
   expect_equal(problems, lapply(problems, function(p) character()))
 })
 
+# The rows of a fake Job's first result page.
+job_rows <- function(endpoint, body) {
+  submitted <- raw_api(fake$url(), fake_key, endpoint, body)
+  page <- raw_api(fake$url(), fake_key, paste0("api/jobs/", submitted$job_id, "/result"))
+  lapply(strsplit(page$ndjson, "\n", fixed = TRUE)[[1]], jsonlite::parse_json)
+}
+
+test_that("the fake's Association and variant rows carry every key the CPRA API's do", {
+  # shapes.json `association_row` and `variant_row`: the keys every row of every bundled Store
+  # Release carries, from ogdb-api#221's branch (record-fixtures.R says how).
+  releases <- list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed"))
+  associations <- job_rows("api/associations", list(variants = list("16:53767042:C:T", "21:5000:A:G"),
+                                                     analyses = list("OGS-00011:GCST003116"),
+                                                     observed_only = FALSE, releases = releases))
+  variants <- job_rows("api/variants/chrpos", list(positions = list("16:53767042"), releases = releases))
+  expect_gt(length(associations), 0)
+  expect_gt(length(variants), 0)
+  for (row in associations) expect_equal(missing_keys(row, "association_row"), character())
+  for (row in variants) expect_equal(missing_keys(row, "variant_row"), character())
+})
+
 test_that("the fake's retired entries carry the keys the real API's do", {
   retired <- raw_api(fake$url(), fake_key, "api/gwasinfo", list(id = list("OGS-00013:OLD1")))$retired[[1]]
   expect_equal(missing_keys(retired, "retired_entry"), character())

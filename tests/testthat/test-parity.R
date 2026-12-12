@@ -50,6 +50,12 @@
 #    label_from_source) are NA on a Local Source (#32's ruling): compared only on the shared
 #    columns, and those five asserted NA. A Local Source's further analyses.tsv columns follow
 #    the API's and aren't compared.
+#  * Rho values. ogdb-api writes a Rho Matrix's float32 values as the shortest decimals that read back
+#    as the same float32 (`float32_values`: 0.70361328125 is sent as 0.7036133), and ogquery, which a
+#    Local Source reads, gives the float32's own double. The two Sources' matrices agree to float32's
+#    precision (rho_agrees(): half a float32 ulp, 2^-24 relative), never to the last bit of the double.
+#    ogdb-api's to resolve (sent as the float32's double, or the Local Source rounds the same way); the
+#    comparison and the vignette's parity chunk follow it.
 #  * HTTP. A refusal from the API Source carries what came over HTTP: `status`, `api_message` and
 #    `api_body`. A Local Source has no HTTP, so carries none of them, and carries the reason for a
 #    malformed request in `reason`, which the API gives only as "Malformed request". Permanent: the
@@ -147,10 +153,22 @@ column_agrees <- function(name, x, y) {
   all(abs(x[finite] - y[finite]) <= cross_machine_rtol * scale * larger)
 }
 
+# Whether two Rho values agree as ogdb-api and ogquery give them: NA at the same places, and each pair
+# within half a float32 ulp of the larger (2^-24 relative), the precision ogdb-api's decimals keep.
+rho_agrees <- function(x, y) {
+  if (!identical(dim(x), dim(y)) || !identical(is.na(x), is.na(y))) return(FALSE)
+  both <- !is.na(x)
+  all(abs(x[both] - y[both]) <= 2^-24 * pmax(abs(x[both]), abs(y[both])))
+}
+
 # A Local Source's data frame as compared with the API Source's: a libm column that agrees to
 # within four ulps (column_agrees()) takes the API Source's values, so everything else, the
 # columns' types, the rows' order and every other value, is compared exactly.
 within_ulps <- function(here, api) {
+  if (is.matrix(here) && is.matrix(api)) {
+    if (identical(dimnames(here), dimnames(api)) && rho_agrees(here, api)) here[] <- api
+    return(here)
+  }
   if (!is.data.frame(here) || !is.data.frame(api)) return(here)
   for (name in intersect(libm_columns, intersect(names(here), names(api)))) {
     if (column_agrees(name, here[[name]], api[[name]])) here[[name]] <- api[[name]]
@@ -235,6 +253,7 @@ generated_differences <- function(result, query, answers = parity_answers) {
     return(found)
   }
   if (inherits(value, "condition")) return(paste("expected rows, got", class(value)[[1]], conditionMessage(value)))
+  if (query$verb == "og_rho") return(rho_differences(value, answer))
   lookup <- query$verb %in% c("og_variants_rsid", "og_variants_chrpos")
   fields <- if (lookup) {
     c("store_id", "release_id", "cpra", "chromosome", "position", "ref", "alt", "rsid")
@@ -269,6 +288,25 @@ generated_differences <- function(result, query, answers = parity_answers) {
   found
 }
 
+# How a Rho Matrix differs from the generated one: the Analyses (named `<store_id>:<analysis_id>`), Rho to
+# float32's precision (rho_agrees()), `n_null` exactly, and the Store Release in provenance.
+rho_differences <- function(value, answer) {
+  ids <- paste0(answer$rows[[1]]$store_id, ":", vapply(answer$rows, `[[`, "", "analysis_id"))
+  numbers <- function(field) {
+    do.call(rbind, lapply(answer$rows, function(r) vapply(r[[field]], function(v) if (is.null(v)) NA_real_ else as.numeric(v), 0)))
+  }
+  found <- character()
+  if (!identical(dimnames(value), list(ids, ids))) found <- c(found, "Analyses")
+  if (!rho_agrees(unname(unclass(value)[, ]), numbers("rho"))) found <- c(found, "rho")
+  prov <- og_provenance(value)
+  expected_n_null <- numbers("n_null")
+  storage.mode(expected_n_null) <- "integer"
+  if (!identical(unname(prov$n_null), expected_n_null)) found <- c(found, "n_null")
+  release <- paste0(answer$rows[[1]]$store_id, "/", answer$rows[[1]]$release_id)
+  if (!identical(prov$store_releases, release)) found <- c(found, paste("Store Release", prov$store_releases))
+  found
+}
+
 # og_analyses(): the generated catalogue rows of the Analyses the result names, on the shared
 # columns, in the result's order.
 expect_generated_analyses <- function(result, query) {
@@ -292,7 +330,7 @@ expect_generated_analyses <- function(result, query) {
 test_that("the golden set covers every verb, with refusals, truncation and pins", {
   verbs <- table(vapply(parity_queries, `[[`, "", "verb"))
   expect_setequal(names(verbs), c("og_analyses", "og_variants_rsid", "og_variants_chrpos", "og_associations",
-                                  "og_tophits", "og_phewas", "og_range"))
+                                  "og_tophits", "og_phewas", "og_range", "og_rho"))
   # Every request of every query has a generated answer.
   keys <- vapply(parity_answers$answers, function(a) server_env$parity_key(a$endpoint, a$body), "")
   for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)

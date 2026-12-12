@@ -47,6 +47,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import numpy as np
+
 from ogquery.identity import VariantNormalisationError, chromosome_sort_key, normalise_chromosome
 from ogquery.release import open_release
 from ogquery.stats import z_critical
@@ -421,6 +423,53 @@ def variants_chrpos(body):
     return rows, {}
 
 
+# ogdb_api/rho.py SETTINGS_KEYS: the estimation settings a Rho result reports.
+RHO_SETTINGS_KEYS = ("method", "z_thresh", "min_nulls", "grid_n", "window_bp", "n_variants_used", "observed_only",
+                     "n_analyses")
+
+
+def rho_group(release: Release):
+    """rho.py `_rho_group`: the Rho Matrix group of a Dense release, or of a Hybrid's Dense Component; None without."""
+    handle = release.handle
+    layout = str(getattr(handle.manifest.primary_layout, "value", handle.manifest.primary_layout)).lower()
+    if layout == "hybrid":
+        handle = handle.dense_component()
+    root = handle.arrays()
+    return root["rho"] if "rho" in root else None
+
+
+def float32_values(values) -> list[float]:
+    """query_operations.py `float32_values`: float32 values as the shortest decimals that read back as the same
+    float32. Not the float32's own double: 0.70361328125 is written 0.7036133."""
+    return [float(text) for text in np.asarray(values, dtype=np.float32).astype(str)]
+
+
+def rho(body):
+    """`_check_rho` and `_rho`: the one release's Rho Matrix as one row per Analysis (`analysis_id`, `rho` and
+    `n_null` over every column, the columns being `metadata.analyses`), the whole matrix when no Analyses
+    are named. A release with none is refused, 422 `rho_unavailable`, with the API's message."""
+    [release] = select(body)
+    try:
+        group = rho_group(release)
+    except Exception:  # a layout without a Dense grid (rho.py `has_rho`)
+        group = None
+    if group is None:
+        layout = str(getattr(release.handle.manifest.primary_layout, "value",
+                             release.handle.manifest.primary_layout)).lower()
+        raise Refusal(422, "rho_unavailable",
+                      f"{release.store_id} holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, "
+                      f"or a Hybrid's Dense Component), and this {layout} Store Release carries none")
+    validate_analysis_membership([release], body.get("analyses"))
+    local = local_analysis_ids(release, body["analyses"]) if body.get("analyses") else None
+    answer = release.query.rho_matrix(local)
+    ids = [str(value) for value in answer["analysis_id"]]
+    rho_values, n_null = answer["rho"], answer["n_null"]
+    rows = [{"analysis_id": ids[i], "rho": float32_values(rho_values[i]), "n_null": n_null[i].tolist()}
+            for i in range(len(ids))]
+    settings = {key: group.attrs[key] for key in RHO_SETTINGS_KEYS if key in group.attrs}
+    return provenance(release, rows), {"analyses": ids, "n_analyses": len(ids), "settings": settings}
+
+
 ENDPOINTS = {
     "/api/associations": associations,
     "/api/associations/range": associations_range,
@@ -428,6 +477,7 @@ ENDPOINTS = {
     "/api/phewas": phewas,
     "/api/variants/rsid": variants_rsid,
     "/api/variants/chrpos": variants_chrpos,
+    "/api/rho": rho,
 }
 
 

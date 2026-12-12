@@ -130,6 +130,11 @@
    "args": {"analyses":["contract:a"],"chromosome":"27","start":1,"end":1000},
    "requests": [
     {"endpoint":"/api/associations/range","body":{"analyses":["contract:a"],"chromosome":"27","start":1,"end":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "rho-dense", "source": "three", "verb": "og_rho",
+   "args": {"store":"contract"},
+   "requests": [
+    {"endpoint":"/api/rho","body":{"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]}
  ]
 }

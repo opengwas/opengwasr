@@ -132,7 +132,7 @@ local_endpoints <- list(
         record <- local_read_associations(facade, "top_hits", list(
           analysis_id = analysis_id, threshold = threshold, limit = as.integer(body$limit), rank = "strength",
           observed_only = body$observed_only), call, store_id = release$store_id)
-        capped <<- capped || local_truncated(record)
+        capped <<- capped || isTRUE(record$truncated)
         local_resolve_rows(ogquery, facade, record)
       })
       found <- Filter(function(rows) !is.null(rows) && nrow(rows) > 0, found)
@@ -238,8 +238,8 @@ local_resolve_rows <- function(ogquery, facade, record, keep = NULL) {
 # NA for ".", as the API Source reads it (no_value_as_null()); `rsid` and `source_cpra` keep "."
 # as text. A missing Association's z, se, beta, pval and log10_p are NaN, the API's intended answer
 # (its NDJSON can't carry NaN yet: opengwas/ogdb-api#193). `n` comes only from a Ragged release
-# with per-Association sample sizes (ogquery ADR 0067), and `r2_pred` and `effective_n` only from a
-# Reference-Completed one.
+# with per-Association sample sizes (ogquery ADR 0067). `r2_pred` and `effective_n` are left out:
+# #57 adds them.
 api_association_rows <- function(fields) {
   n <- length(fields$cpra)
   column <- function(name, empty = character(n)) {
@@ -262,7 +262,7 @@ api_association_rows <- function(fields) {
                      log10_p = real("log10_p"), position = as.integer(column("position", integer(n))),
                      pval = real("pval"), ref = column("ref"), rsid = column("rsid"), se = real("se"),
                      source_cpra = column("source_cpra"), z = real("z"), stringsAsFactors = FALSE)
-  for (name in intersect(c("effective_n", "n", "r2_pred"), names(fields))) rows[[name]] <- number(name)
+  if (!is.null(fields$n)) rows$n <- number("n")
   rows[sort(names(rows), method = "radix")]
 }
 

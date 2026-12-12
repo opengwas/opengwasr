@@ -1268,8 +1268,8 @@ local_read_analysis_ids <- function(facade) {
 
 # A read of Associations through ogquery's facade, the one the Data API makes for the same query:
 # `read` is the facade method (`lookup`, `top_hits`, `phewas` or `range_phewas`) and `args` its
-# arguments. Returns ogquery's Associations record, which only local_record_analyses(),
-# local_truncated() and local_resolve() look into. ogquery's refusals become the API's: an
+# arguments. Returns ogquery's Associations record, which only local_record_analyses(), its
+# `truncated` and local_resolve() look into. ogquery's refusals become the API's: an
 # Analysis the release doesn't hold; a top-hits threshold looser than every tier a Dense or Hybrid
 # release stores, refused as the API refuses it (`unsupported_threshold`, naming the GWAS Store
 # `store_id` and its tiers, ogdb-api query_operations.py `_top_hit_tiers`), or, for a release with
@@ -1302,9 +1302,6 @@ local_read_associations <- function(facade, read, args, call = rlang::caller_env
 # A record's `analysis_index` of each row (integers), which the API's cut to the Analyses named
 # reads before any row is resolved.
 local_record_analyses <- function(ogquery, record) as.integer(unlist(ogquery$columns$analyses(record)))
-
-# Whether ogquery's `limit` left any hit of a top-hits read out (its record's `truncated`).
-local_truncated <- function(record) isTRUE(record$truncated)
 
 # Rows `keep` of a record (0-based, in that order; NULL for all), resolved as the API resolves
 # them: a named list with one vector per field of ogquery's row, numbers as numbers, text as text.

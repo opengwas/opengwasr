@@ -74,11 +74,11 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
   rows
 }
 
-# The numbers ogquery's `resolve_rows` writes as "." when there is none (`eaf`, `n`, and on a
-# Reference-Completed release `r2_pred` and `effective_n`). Both Sources read "." as NA before
+# The numbers ogquery's `resolve_rows` writes as "." when there is none that the row schema keeps
+# (`eaf` and `n`; #57 adds `r2_pred` and `effective_n`). Both Sources read "." as NA before
 # shaping: the API Source in the page's text (no_value_as_null()), a Local Source in ogquery's rows
 # (api_association_rows()).
-no_value_fields <- c("eaf", "n", "r2_pred", "effective_n")
+no_value_fields <- c("eaf", "n")
 
 # No Associations, with the columns a result would have.
 empty_associations <- function() {

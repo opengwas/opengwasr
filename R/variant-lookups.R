@@ -12,8 +12,9 @@
 #'
 #' @param src A Source, from [og_api()] or [og_local()].
 #' @param rsids rsIDs, such as `"rs1421085"`.
-#' @param positions GRCh38 positions as `"chromosome:position"`, such as `"16:53767042"` (a `chr`
-#'   prefix is allowed).
+#' @param positions GRCh38 positions as `"chromosome:position"`, such as `"16:53767042"`. A
+#'   lowercase `chr` prefix is dropped (`"chr16:53767042"`); any other spelling (`"CHR16"`, `"chr23"`)
+#'   names no variant.
 #' @param releases Store Releases to use, as in [og_analyses()].
 #' @return A data frame with `alt`, `chromosome`, `cpra`, `position`, `ref`, `release_id`, `rsid` and
 #'   `store_id`, the API's fields in the order it sends them, with [og_provenance()] attached.

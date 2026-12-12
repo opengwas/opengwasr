@@ -16,8 +16,9 @@ og_variants_chrpos(src, positions, releases = NULL)
 
 \item{releases}{Store Releases to use, as in \code{\link[=og_analyses]{og_analyses()}}.}
 
-\item{positions}{GRCh38 positions as \code{"chromosome:position"}, such as \code{"16:53767042"} (a \code{chr}
-prefix is allowed).}
+\item{positions}{GRCh38 positions as \code{"chromosome:position"}, such as \code{"16:53767042"}. A
+lowercase \code{chr} prefix is dropped (\code{"chr16:53767042"}); any other spelling (\code{"CHR16"}, \code{"chr23"})
+names no variant.}
 }
 \value{
 A data frame with \code{alt}, \code{chromosome}, \code{cpra}, \code{position}, \code{ref}, \code{release_id}, \code{rsid} and

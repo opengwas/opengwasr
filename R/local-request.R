@@ -62,10 +62,13 @@ local_endpoints <- list(
       rows[rows$rsid %in% wanted, , drop = FALSE]
     })
   },
-  # `chromosome:position` values (a `chr` prefix allowed) to the variants there, in each Store
-  # Release, as the API (`variants_by_position`): a value that isn't `chromosome:position` names
-  # none, and a chromosome no CPRA spells is refused (variants_at_positions()), as the API fails
-  # the Job.
+  # `chromosome:position` values to the variants there, in each Store Release, as the API: its
+  # endpoint drops a lowercase `chr` prefix (ogdb-api query_operations.py `run_operation`,
+  # `removeprefix("chr")`), and `variants_by_position` keeps a variant only where its own
+  # `chromosome:position` is one asked for, so `CHR1` or `chr23` names none. The prefix rule is the
+  # API's, not ogquery's (an upstream gap: ogquery could own it for both). A value that isn't
+  # `chromosome:position` names none, and a chromosome no CPRA spells is refused
+  # (variants_at_positions()), as the API fails the Job.
   "api/variants/chrpos" = function(src, body, releases, call) {
     wanted <- sub("^chr", "", as.character(unlist(body$positions)))
     at <- unique(Filter(function(m) length(m) == 3, regmatches(wanted, regexec("^(.+):([0-9]+)$", wanted))))

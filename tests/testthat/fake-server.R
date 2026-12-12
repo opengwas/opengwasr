@@ -962,6 +962,7 @@ fake_api <- function(world = fake_world()) {
     problems <- body_problems(req, body, "/api/variants/chrpos")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")
+    # A lowercase `chr` is dropped, as the API's endpoint drops it (query_operations.py `run_operation`).
     positions <- sub("^chr", "", unlist(body$positions))
     rows <- Filter(function(v) paste0(v$chromosome, ":", v$position) %in% positions &&
                      paste0(v$store_id, "/", v$release_id) %in% wanted, world$variants)

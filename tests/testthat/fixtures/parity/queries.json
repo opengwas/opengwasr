@@ -23,6 +23,11 @@
    "requests": [
     {"endpoint":"/api/variants/chrpos","body":{"positions":["1:660561","chrX:96827","1:619020","2:999"],"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
+  {"name": "variants-chrpos-prefix", "source": "three", "verb": "og_variants_chrpos",
+   "args": {"positions":["chr1:619020","CHR1:660561","Chr1:690591","chr23:96827"]},
+   "requests": [
+    {"endpoint":"/api/variants/chrpos","body":{"positions":["chr1:619020","CHR1:660561","Chr1:690591","chr23:96827"],"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
+   ]},
   {"name": "associations-rsids", "source": "three", "verb": "og_associations",
    "args": {"variants":["1:619020:A:G","rs10070","rs424242"],"analyses":["contract:a","contract-ragged:b"]},
    "requests": [

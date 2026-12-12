@@ -404,7 +404,8 @@ def variants_rsid(body):
 
 
 def variants_chrpos(body):
-    """`run_operation` and `variants_by_position`: `chr` dropped, values not
+    """`run_operation` and `variants_by_position`: a lowercase `chr` dropped (by `run_operation`,
+    not by `variants_by_position` or ogquery: `CHR1` and `chr23` name nothing), values not
     `chromosome:position` skipped, and a variant kept only where its own `chromosome:position` is
     one asked for."""
     wanted = {str(value).removeprefix("chr") for value in body["positions"]}

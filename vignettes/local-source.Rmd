@@ -629,7 +629,7 @@ rho_api <- og_rho(og_api(), store = "OGS-00009")
 rho_local <- og_rho(mine, store = "OGS-00009")
 og_provenance(rho_api)$store_releases
 og_provenance(rho_local)$store_releases
-isTRUE(all.equal(rho_api[, ], rho_local[, ], tolerance = 1e-7))
+identical(rho_api[, ], rho_local[, ])
 ```
 
 ```text
@@ -639,7 +639,7 @@ isTRUE(all.equal(rho_api[, ], rho_local[, ], tolerance = 1e-7))
 [1] TRUE
 ```
 
-`rho_api[, ]` keeps only the matrix's values and its row and column names, so the comparison covers those, and not the provenance, which differs: the API Source's names its Jobs, and the Local Source's the directory it read. It compares to a tolerance because the API writes each Rho as the shortest decimal that reads back as the same 32-bit float (`0.7036133`), and the Store Reader gives the 32-bit float's own value (`0.70361328125`): they agree to float32 precision, not to the last bit of a double. The same for the HapMap3 Associations of one of its Analyses, whose `release_id` column names the Store Release on every row:
+`rho_api[, ]` keeps only the matrix's values and its row and column names, so `identical()` compares those, and not the provenance, which differs: the API Source's names its Jobs, and the Local Source's the directory it read. The same for the HapMap3 Associations of one of its Analyses, whose `release_id` column names the Store Release on every row:
 
 ```{r local-subset-parity, eval = FALSE}
 mine <- og_local("/data/opengwas/OGS-00009")

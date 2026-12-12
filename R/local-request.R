@@ -125,12 +125,9 @@ local_endpoints <- list(
     layout <- tolower(as.character(local_release(src, release$store_id, call)$manifest$primary_layout))
     answer <- local_read_rho(local_facade(src, release$store_id, call), release$store_id, NULL, call, layout)
     n <- length(answer$analysis_id)
-    row <- function(i) list(analysis_id = as.character(answer$analysis_id)[[i]],
-                            n_null = as.integer(answer$n_null[i, ]), rho = as.numeric(answer$rho[i, ]),
-                            release_id = release$release_id, store_id = release$store_id)
-    rows <- data.frame(analysis_id = vapply(seq_len(n), function(i) row(i)$analysis_id, ""))
-    rows$n_null <- lapply(seq_len(n), function(i) row(i)$n_null)
-    rows$rho <- lapply(seq_len(n), function(i) row(i)$rho)
+    rows <- data.frame(analysis_id = as.character(answer$analysis_id))
+    rows$n_null <- lapply(seq_len(n), function(i) as.integer(answer$n_null[i, ]))
+    rows$rho <- lapply(seq_len(n), function(i) as.numeric(answer$rho[i, ]))
     rows$release_id <- release$release_id
     rows$store_id <- release$store_id
     list(rows = rows)

@@ -35,7 +35,7 @@ og_rho.og_api_source <- function(src, store) {
     list(requests = list(list(path = "api/rho", body = list(releases = releases))), releases = releases,
          finish = function(results) {
            job <- job_counts(results, FALSE, method)
-           matrices <- rho_matrices(results[[1]]$rows, releases[[1]]$store_id, job[[1]], method)
+           matrices <- rho_matrices(results[[1]]$rows, job[[1]], method)
            list(value = matrices$rho, jobs = job, provenance = list(n_null = matrices$n_null))
          })
   })
@@ -53,8 +53,8 @@ check_rho_store <- function(store, call = rlang::caller_env()) {
 }
 
 # The API's rows (one per Analysis: `analysis_id`, then `rho` and `n_null` over every column, in the
-# rows' order) as the two matrices, named by Analysis `id`. Only shaping.
-rho_matrices <- function(rows, store_id, job, call) {
+# rows' order) as the two matrices, named by Analysis `id`. Only shaping: a missing Rho is `NA`.
+rho_matrices <- function(rows, job, call) {
   n <- nrow(rows)
   matrix_of <- function(column, mode) {
     values <- lapply(rows[[column]], function(v) as.vector(as.numeric(v)))
@@ -64,38 +64,38 @@ rho_matrices <- function(rows, store_id, job, call) {
     }
     out <- matrix(unlist(values, use.names = FALSE), nrow = n, ncol = n, byrow = TRUE)
     storage.mode(out) <- mode
+    # A pair too sparse to estimate is NA, as the API's null is: ogquery's NaN is shaped to it.
+    out[is.nan(out)] <- NA
     out
   }
-  ids <- paste0(store_id, ":", sub(paste0("^", store_id, ":"), "", rows$analysis_id))
+  ids <- canonical_ids(rows)
   named <- function(x) structure(x, dimnames = list(ids, ids))
   list(rho = named(matrix_of("rho", "double")), n_null = named(matrix_of("n_null", "integer")))
 }
 
 # Refused as the API refuses a Store Release with no Rho Matrix (422 `rho_unavailable`, ogdb-api
-# query_operations.py `_check_rho`): its message exactly. `layout` is the Store Release's primary Layout;
-# `reason_code` says why, for a Local Source.
-local_rho_unavailable <- function(store_id, layout, call, reason_code = "no_rho_matrix", reason = NULL) {
+# query_operations.py `_check_rho`): its message exactly. `layout` is the Store Release's primary Layout.
+local_rho_unavailable <- function(store_id, layout, call) {
   og_abort(paste0(store_id, " holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, or a ",
                   "Hybrid's Dense Component), and this ", layout, " Store Release carries none"),
            class = api_error_class("rho_unavailable", 422L), api_error = "rho_unavailable",
-           reason = reason %||% paste0("A ", layout, " Store Release has no Rho Matrix."),
-           reason_code = reason_code, call = call)
+           reason = paste0("A ", layout, " Store Release has no Rho Matrix."),
+           reason_code = "no_rho_matrix", call = call)
 }
 
 # ogquery's Rho Matrix of a Store Release's query facade (`rho_matrix(ids)`, every Analysis it holds
 # when `ids` is NULL): a named list, `analysis_id`, `rho` and `n_null`. A Ragged Store Release has no
-# Rho reader, and a Dense or Hybrid one without a Rho Matrix answers an empty one: both refused. Naming
-# an Overflow-only Analysis of a Hybrid is refused too (og_rho() never names one).
+# Rho reader, and a Dense or Hybrid one without a Rho Matrix answers an empty one: both refused. A
+# Hybrid's matrix has no row for an Overflow-only Analysis, and ogquery refuses a read that names one
+# (og_rho() never does): the same class, `reason` being ogquery's.
 local_read_rho <- function(facade, store_id, ids, call, layout = "ragged") {
   if (!reticulate::py_has_attr(facade, "rho_matrix")) local_rho_unavailable(store_id, layout, call)
   answer <- tryCatch(
     facade$rho_matrix(ids),
     ogquery.rho.OverflowOnlyAnalysisError = function(e) {
-      local_rho_unavailable(store_id, layout, call, "overflow_only", conditionMessage(e))
-    },
-    ogquery.analyses.UnknownAnalysisError = function(e) {
-      og_abort(conditionMessage(e), class = api_error_class("analysis_not_found", 404L),
-               api_error = "analysis_not_found", call = call)
+      og_abort(paste0(store_id, " holds no Rho for an Analysis you named: it is Overflow-only, so its Rho Matrix has no row for it."),
+               class = api_error_class("rho_unavailable", 422L), api_error = "rho_unavailable",
+               reason = conditionMessage(e), reason_code = "overflow_only", call = call)
     }
   )
   if (length(answer$analysis_id) == 0) local_rho_unavailable(store_id, layout, call)

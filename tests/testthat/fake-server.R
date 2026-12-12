@@ -162,13 +162,17 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   })
   world$many_releases <- lapply(world$many_analyses, function(a) list(store_id = a$store_id, release_id = a$release_id))
   world$tophits <- fake_tophits()
-  # Rho Matrices, by `<store_id>/<release_id>`: the Analyses (bare ids, as ogdb-api's `_rho` sends them) and
-  # their Rho and `n_null`. Only OGS-00011's Store Release holds one; the pair of the second and third
+  # Rho Matrices, by `<store_id>/<release_id>`: the Analyses (bare ids, as ogdb-api's `_rho` sends them), their
+  # Rho and `n_null`, and the estimation `settings`. Only OGS-00011's Store Release holds one; the pair of the second and third
   # Analyses has too few shared nulls to estimate, so its Rho is NaN (sent null, ogdb-api#193).
   world$rho <- list("OGS-00011/OGS-00011-completed" = list(
     ids = c("GCST003116", "GCST90029007", "GCST90000001"),
     rho = rbind(c(1, 0.5, -0.25), c(0.5, 1, NaN), c(-0.25, NaN, 1)),
-    n_null = rbind(c(0L, 120L, 40L), c(120L, 0L, 3L), c(40L, 3L, 0L))))
+    n_null = rbind(c(0L, 120L, 40L), c(120L, 0L, 3L), c(40L, 3L, 0L)),
+    settings = list(method = "pleiodb-cml", z_thresh = 2, min_nulls = 5L, n_analyses = 3L)),
+    "OGS-00012/OGS-00012-completed" = list(
+      ids = "GCST90000001", rho = matrix(1, 1, 1), n_null = matrix(0L, 1, 1),
+      settings = list(method = "pleiodb-cml", z_thresh = 2, min_nulls = 5L, n_analyses = 1L)))
   world$variants <- fake_variants()
   world$associations <- fake_associations()
   world$ranges <- list()
@@ -689,7 +693,11 @@ fake_api <- function(world = fake_world()) {
     problems <- body_problems(req, body, "/api/rho")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     release <- body$releases[[1]]
-    held <- world$rho[[paste0(release$store_id, "/", release$release_id)]]
+    # The release is selected first (an unserved one is `release_not_found`), then checked for a Rho Matrix.
+    served <- vapply(served_releases(world), function(r) paste0(r$store_id, "/", r$release_id), "")
+    name <- paste0(release$store_id, "/", release$release_id)
+    if (!name %in% served) return(fail(req, res, "release_not_found"))
+    held <- world$rho[[name]]
     if (is.null(held)) {
       message <- paste0(release$store_id, " holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, ",
                         "or a Hybrid's Dense Component), and this ragged Store Release carries none")
@@ -698,15 +706,13 @@ fake_api <- function(world = fake_world()) {
         b
       }))
     }
-    ids <- unlist(body$analyses) %||% held$ids
-    ids <- sub(paste0("^", release$store_id, ":"), "", ids)
-    if (!all(ids %in% held$ids)) return(fail(req, res, "analysis_not_found"))
-    at <- match(ids, held$ids)
-    rows <- lapply(seq_along(at), function(i) {
-      list(analysis_id = ids[[i]], n_null = held$n_null[at[[i]], at], rho = held$rho[at[[i]], at],
+    # The whole matrix: og_rho() never names Analyses. Each row's `rho` and `n_null` are arrays, even for one Analysis.
+    rows <- lapply(seq_along(held$ids), function(i) {
+      list(analysis_id = held$ids[[i]], n_null = as.list(held$n_null[i, ]), rho = as.list(held$rho[i, ]),
            release_id = release$release_id, store_id = release$store_id)
     })
-    submit_job(req, res, "/api/rho", body, rows, list(analyses = as.list(ids), total = length(rows), truncated = FALSE))
+    submit_job(req, res, "/api/rho", body, rows,
+               list(analyses = as.list(held$ids), n_analyses = length(held$ids), settings = held$settings))
   })
   app$post("/api/tophits", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()

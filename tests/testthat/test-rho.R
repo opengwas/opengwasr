@@ -32,7 +32,19 @@ test_api("og_rho() returns a symmetric matrix named by Analysis id, NA where Rho
   expect_true(isSymmetric(unclass(rho)[, ]))
   expect_identical(unname(diag(rho)), c(1, 1, 1))
   expect_true(is.na(rho[2, 3]))
+  expect_false(is.nan(rho[2, 3]))
 }, live = FALSE)
+
+test_api("a GWAS Store with one Analysis gives a 1 x 1 matrix", {
+  rho <- og_rho(src, "OGS-00012")
+  expect_identical(dimnames(rho), list("OGS-00012:GCST90000001", "OGS-00012:GCST90000001"))
+  expect_identical(unclass(rho)[, ], matrix(1, 1, 1), ignore_attr = TRUE)
+}, live = FALSE)
+
+test_that("the fake answers a Store Release it doesn't serve as the API does, before checking for Rho", {
+  body <- list(releases = list(list(store_id = "OGS-77777", release_id = "OGS-77777-x")))
+  expect_identical(raw_api(fake$url(), fake_key, "api/rho", body)$error, "release_not_found")
+})
 
 test_api("og_rho() provenance names the Store Release and gives the n_null matrix", {
   prov <- og_provenance(og_rho(src, "OGS-00011"))
@@ -103,7 +115,24 @@ test_that("a Dense Store Release with no Rho Matrix is refused, as a Ragged one 
   path <- copy_release("dense", environment())
   unlink(file.path(path, "data.zarr", "rho"), recursive = TRUE)
   e <- expect_error(og_rho(og_local(path), "contract"), class = "opengwasr_rho_unavailable")
-  expect_match(conditionMessage(e), "contract holds no Rho Matrix", fixed = TRUE)
+  expect_s3_class(e, "opengwasr_refusal")
+})
+
+test_that("a Local Source gives NA, not NaN, for a pair whose Rho wasn't estimated, as the API does", {
+  skip_if_no_local()
+  path <- copy_release("dense", environment())
+  # The packed triangle of the example matrix holds a, b; a, c; b, c. Make a, c missing.
+  reticulate::py_run_string(sprintf(paste0(
+    "import zarr, numpy as np\n",
+    "zarr.open_group(r'%s', mode='r+')['rho'][1] = np.float16('nan')"), file.path(path, "data.zarr", "rho")))
+  rho <- og_rho(og_local(path), "contract")
+  expect_true(is.na(rho[1, 3]) && is.na(rho[3, 1]))
+  expect_false(is.nan(rho[1, 3]))
+  expect_false(anyNA(rho[1, 2]))
+})
+
+test_that("a missing Source is refused with the class every verb gives", {
+  expect_error(og_rho(NULL, "contract"), class = "opengwasr_source_required")
 })
 
 test_that("an Overflow-only Analysis named to ogquery is passed on as a refusal with its reason", {
@@ -116,4 +145,7 @@ test_that("an Overflow-only Analysis named to ogquery is passed on as a refusal 
                     class = "opengwasr_rho_unavailable")
   expect_s3_class(e, "opengwasr_refusal")
   expect_identical(e$reason_code, "overflow_only")
+  # The Hybrid has a Rho Matrix; it is the named Analysis that has no row in it.
+  expect_no_match(conditionMessage(e), "holds no Rho Matrix", fixed = TRUE)
+  expect_match(conditionMessage(e), "Overflow-only", fixed = TRUE)
 })

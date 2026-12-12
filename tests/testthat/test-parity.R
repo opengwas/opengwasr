@@ -52,10 +52,11 @@
 #    the API's and aren't compared.
 #  * Rho values. ogdb-api writes a Rho Matrix's float32 values as the shortest decimals that read back
 #    as the same float32 (`float32_values`: 0.70361328125 is sent as 0.7036133), and ogquery, which a
-#    Local Source reads, gives the float32's own double. The two Sources' matrices agree to float32's
-#    precision (rho_agrees(): half a float32 ulp, 2^-24 relative), never to the last bit of the double.
-#    ogdb-api's to resolve (sent as the float32's double, or the Local Source rounds the same way); the
-#    comparison and the vignette's parity chunk follow it.
+#    Local Source reads, gives the float32's own double. The two Sources' Rho agree as float32 values
+#    (rho_agrees(): equal once both are rounded to float32), not as doubles. opengwas/ogdb-api#255 asks
+#    the API to send the float32's exact double, as it does for Association statistics; until then the
+#    comparison of Rho, and only of Rho, is made at float32 precision. A missing pair is `NA` on both
+#    (not `NaN`): rho_agrees() tells them apart.
 #  * HTTP. A refusal from the API Source carries what came over HTTP: `status`, `api_message` and
 #    `api_body`. A Local Source has no HTTP, so carries none of them, and carries the reason for a
 #    malformed request in `reason`, which the API gives only as "Malformed request". Permanent: the
@@ -153,19 +154,20 @@ column_agrees <- function(name, x, y) {
   all(abs(x[finite] - y[finite]) <= cross_machine_rtol * scale * larger)
 }
 
-# Whether two Rho values agree as ogdb-api and ogquery give them: NA at the same places, and each pair
-# within half a float32 ulp of the larger (2^-24 relative), the precision ogdb-api's decimals keep.
+# Whether two Rho matrices agree as ogdb-api and ogquery give them (the known difference "Rho values"):
+# the same dimensions, `NA` and `NaN` at the same places, and every value equal once rounded to float32.
 rho_agrees <- function(x, y) {
-  if (!identical(dim(x), dim(y)) || !identical(is.na(x), is.na(y))) return(FALSE)
-  both <- !is.na(x)
-  all(abs(x[both] - y[both]) <= 2^-24 * pmax(abs(x[both]), abs(y[both])))
+  if (!identical(dim(x), dim(y)) || !identical(is.na(x), is.na(y)) || !identical(is.nan(x), is.nan(y))) return(FALSE)
+  as_float32 <- function(v) readBin(writeBin(as.numeric(v[!is.na(v)]), raw(), size = 4), "numeric", n = sum(!is.na(v)), size = 4)
+  identical(as_float32(x), as_float32(y))
 }
 
 # A Local Source's data frame as compared with the API Source's: a libm column that agrees to
 # within four ulps (column_agrees()) takes the API Source's values, so everything else, the
 # columns' types, the rows' order and every other value, is compared exactly.
 within_ulps <- function(here, api) {
-  if (is.matrix(here) && is.matrix(api)) {
+  # Only a Rho Matrix is compared at float32 precision (the known difference "Rho values").
+  if (is.matrix(here) && is.matrix(api) && !is.null(attr(here, "og_provenance")$n_null)) {
     if (identical(dimnames(here), dimnames(api)) && rho_agrees(here, api)) here[] <- api
     return(here)
   }
@@ -416,6 +418,18 @@ test_that("the comparison takes pval to within four ulps, and every other value 
   expect_false(column_agrees("pval", NA_real_, NaN))
   expect_false(column_agrees("pval", Inf, .Machine$double.xmax))
   expect_true(column_agrees("pval", c(NaN, 1), c(NaN, 1 + 2^-52)))
+})
+
+test_that("Rho is compared as float32 values, with NA told from NaN", {
+  # The same float32 as ogdb-api's decimal and as ogquery's double.
+  expect_true(rho_agrees(matrix(0.7036133, 1, 1), matrix(0.70361328125, 1, 1)))
+  # Two different float32 values, 0.943489 and the float32 nearest 0.94348896.
+  expect_false(rho_agrees(matrix(0.943489, 1, 1), matrix(0.9434889554977417, 1, 1)))
+  expect_false(rho_agrees(matrix(c(1, NA), 1, 2), matrix(c(1, NaN), 1, 2)))
+  expect_true(rho_agrees(matrix(c(1, NA), 1, 2), matrix(c(1, NA), 1, 2)))
+  # Only Rho gets the float32 comparison: a matrix without n_null in provenance is compared exactly.
+  plain <- matrix(0.7036133, 1, 1)
+  expect_false(identical(within_ulps(matrix(0.70361328125, 1, 1), plain), plain))
 })
 
 # The parity tests fail when one generated value changes --------------------------------------------

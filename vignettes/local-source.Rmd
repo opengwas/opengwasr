@@ -11,7 +11,7 @@ A **Local Source** answers your queries from **Store Releases** you have downloa
 
 This vignette follows one journey: set up Python, open your Store Releases, run your script against them, clump what you fetched, and give the Source LD of its own.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on (as `eval = local_ready`, or `eval = plink_ready` for the PLINK chunks); until then its output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. #55's chunks are on, with real output, except those named below that stay off. The setup chunks always run (`setup`, `library`). The examples read opengwasdb's 0.4.0 contract bundle: its six Store Releases, of one GWAS Store, `contract`, with Analyses `a`, `b` and `c`, which #55 bundles with the package; and its Byte Genome, LD Store and Genotype Store, which the tickets that read them bundle.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on (as `eval = local_ready`, or `eval = plink_ready` for the PLINK chunks); until then its output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. #55's and #57's chunks are on, with real output, except those named below that stay off. The setup chunks always run (`setup`, `library`). The examples read opengwasdb's 0.4.0 contract bundle: its six Store Releases, of one GWAS Store, `contract`, with Analyses `a`, `b` and `c`, which #55 bundles with the package; and its Byte Genome, LD Store and Genotype Store, which the tickets that read them bundle.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -181,18 +181,8 @@ head(top[, c("cpra", "rsid", "beta", "se", "pval", "association_status")], 4)
 
 With your own, give their GWAS Store directories, such as `og_local("/data/opengwas/OGS-00011")`, and name your Analyses, such as `"OGS-00011:GCST003116"`. The data frame has the columns of the API Source's, in the same order (see [What the columns mean](opengwasr.html#columns)):
 
-```{r local-switch-columns, eval = FALSE}
+```{r local-switch-columns, eval = local_ready}
 names(top)
-```
-
-```text
-# illustrative
- [1] "id"                 "store_id"           "analysis_id"        "analysis_label"
- [5] "cpra"               "chromosome"         "position"           "ref"
- [9] "alt"                "rsid"               "eaf"                "beta"
-[13] "se"                 "z"                  "pval"               "effect_scale"
-[17] "n"                  "sample_size_kind"   "ncase"              "ncontrol"
-[21] "r2_pred"            "effective_n"        "association_status" "release_id"
 ```
 
 `beta`, `z` and `eaf` are for `alt`. The numbers, the choice of top hits and their order all come from the same Store Reader the API uses, so a Store Release gives the same answer from either Source.
@@ -269,17 +259,9 @@ og_status(local)
 
 `dense_completed` is a Reference-Completed Store Release, so its Imputed Associations carry an r2_pred Score and an Effective N, as on the API Source ([Imputed Associations](opengwasr.html#imputed-associations)). The Analysis's sample size is 10,000, so `effective_n` is 10,000 times `r2_pred`:
 
-```{r local-r2-pred, eval = FALSE}
+```{r local-r2-pred, eval = local_ready}
 near <- og_range(local, "contract:a", chromosome = "1", start = 630000, end = 637000)
 near[, c("cpra", "n", "r2_pred", "effective_n", "association_status")]
-```
-
-```text
-# illustrative
-          cpra     n   r2_pred effective_n association_status
-1 1:630281:T:C 10000 0.7204724    7204.724           imputed
-2 1:633284:A:G 10000 0.7125984    7125.984           imputed
-3 1:636287:C:G 10000 0.6929134    6929.134           imputed
 ```
 
 ## Naming Analyses {#local-names}
@@ -292,20 +274,9 @@ og_analyses(local)[, c("id", "analysis_label", "assigned_ancestry", "sample_size
 
 The rows have the catalogue's columns, the same on either Source and in the same order, read from each Store Release's `analyses.tsv` with their types as opengwasdb defines them ([Browsing the catalogue](opengwasr.html#browsing-the-catalogue)). Among them are the completion's MAF floor and how many variants fell below it (`completion_observed_maf_floor`, a number from 0 to 1, and `completion_n_below_floor_total`, a whole number), and the clumping counts of the 5e-8 top hits: `n_loci_5e8`, the Clumps, and `n_unclumped_5e8`, the top hits the LD resource didn't hold, both whole numbers. A blank is `NA` of its column's type. The API Source will return the same columns once its catalogue carries them (opengwasdb-stores#616):
 
-```{r local-release-columns, eval = FALSE}
+```{r local-release-columns, eval = local_ready}
 str(og_analyses(local)[, c("id", "completion_observed_maf_floor", "completion_n_below_floor_total",
                            "n_hits_5e8", "n_loci_5e8", "n_unclumped_5e8")])
-```
-
-```text
-# illustrative
-'data.frame':	3 obs. of  6 variables:
- $ id                            : chr  "contract:a" "contract:b" "contract:c"
- $ completion_observed_maf_floor : num  0.05 0.05 NA
- $ completion_n_below_floor_total: int  0 0 0
- $ n_hits_5e8                    : int  8 2 1
- $ n_loci_5e8                    : int  4 2 NA
- $ n_unclumped_5e8               : int  1 0 NA
 ```
 
 `contract:c` is Unassigned, so the completion didn't impute it and the Store Release didn't clump it.

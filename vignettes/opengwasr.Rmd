@@ -235,7 +235,7 @@ opengwasr names every variant by its **CPRA**, `chromosome:position:REF:ALT`, as
 - Indels are normalised as VCF normalises them: alleles trimmed of the bases they share, and the indel moved as far left as it can go. An indel's position is that of the first base of its alleles, such as the insertion `5:75701728:A:AAAAT`.
 - A CPRA names one ALT. A site with several ALTs is several CPRAs at one position, and one rsID can name several of them.
 
-**Every effect and allele frequency is for ALT.** `beta`, `z` and `eaf` on every Association are for the `alt` allele of its `cpra`, and the sign of an LD r is for ALT too. A CPRA is the same in every GWAS Store and LD resource, so the same variant joins across Analyses, Store Releases and LD.
+**Every effect and allele frequency is for ALT.** `beta`, `z` and `eaf` on every Association are for the `alt` allele of its `cpra`, and the sign of an LD r from an LD Store is for ALT too. From a PLINK Reference, r is for each variant's `.bim` A1 allele instead (see `og_ld_matrix()`). A CPRA is the same in every GWAS Store and LD resource, so the same variant joins across Analyses, Store Releases and LD.
 
 Every Association also carries an `rsid` where dbSNP names the variant. You can ask for variants by CPRA or by rsID, mixed. `og_variants_rsid()` gives the CPRAs an rsID names:
 

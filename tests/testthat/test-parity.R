@@ -33,7 +33,7 @@
 #  * Variant Misses (#56). A Local Source reports an rsID no Store Release holds as a Variant Miss
 #    (`opengwasr_variant_misses`, `og_misses()`); the API Source reports none until ogdb-api#251, and
 #    still warns `opengwasr_unresolved_variants`. The golden query that asks such an rsID
-#    (associations-rsids, `rs424242`) is compared without that reporting: `miss_queries` below.
+#    (associations-rsids, `rs424242`; variants-rsid) is compared without that reporting: `miss_queries` below.
 #  * Missing Top-Hit Index. The API answers a release without one with an untyped 501
 #    (`opengwasr_api_error`); a Local Source refuses with `opengwasr_local_unsupported`. No issue
 #    resolves it, and none is planned: the API's 501 "Not yet implemented" is its one answer for a
@@ -372,7 +372,7 @@ for (query in parity_queries) local({
 })
 
 # The golden queries whose Local and API Sources differ in reporting Variant Misses (ogdb-api#251).
-miss_queries <- "associations-rsids"
+miss_queries <- c("associations-rsids", "variants-rsid")
 
 for (query in parity_queries) local({
   query <- query

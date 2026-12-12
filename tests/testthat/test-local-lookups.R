@@ -325,7 +325,7 @@ test_that("outcome_type follows the catalogue's rule", {
 
 test_that("og_variants_rsid() on a Local Source returns the API Source's rows", {
   skip_if_no_local()
-  x <- og_variants_rsid(local_source_of(), c("rs5000", "RS10172", "rs99999999"))
+  x <- suppressWarnings(og_variants_rsid(local_source_of(), c("rs5000", "RS10172", "rs99999999")))
   # The API's fields, in the order it sends them (ogdb-api#221's CPRA_VARIANT_FIELDS, with the
   # Store Release, by name: fake-server.R fake_variants()).
   expect_equal(names(x), c("alt", "chromosome", "cpra", "position", "ref", "release_id", "rsid", "store_id"))

@@ -19,30 +19,67 @@ test_that("og_api() takes the URL from the option, then the environment", {
   expect_match(shown_source(og_api(url = "http://from-arg.test")), "http://from-arg.test", fixed = TRUE)
 })
 
-test_that("a missing key raises opengwasr_auth, with advice", {
-  withr::local_envvar(OPENGWAS_URL = "http://example.test", OPENGWAS_DEV_KEY = NA)
-  err <- expect_error(og_api(), class = "opengwasr_auth")
-  expect_s3_class(err, "opengwasr_error")
-  expect_equal(err$setting, "OPENGWAS_DEV_KEY")
+test_that("OPENGWAS_JWT alone signs in to the Gateway, with no user named; a developer key, when set, wins", {
+  withr::local_envvar(OPENGWAS_URL = NA, OPENGWAS_JWT = fake_token, OPENGWAS_DEV_KEY = NA, OPENGWAS_DEV_USER = NA)
+  withr::local_options(opengwasr.url = NULL)
+  src <- og_api()
+  expect_equal(c(src$url, src$signed_in_with), c("https://api.opengwas.io/ogdb", "OPENGWAS_JWT"))
+  expect_null(src$user)
+  expect_null(src$credentials()$user)
+  # fake_token's `exp`: 2030-01-02 03:04:00 UTC.
+  expect_equal(src$token_expires, as.POSIXct("2030-01-02 03:04:00", tz = "UTC"))
+  expect_match(shown_source(src), "Signed in with: OPENGWAS_JWT, valid until 2030-01-02 03:04 UTC", fixed = TRUE)
+  expect_equal(og_api(url = "http://gateway.test/ogdb/")$url, "http://gateway.test/ogdb")
+  withr::local_envvar(OPENGWAS_URL = "http://dev.test", OPENGWAS_DEV_KEY = "k")
+  dev <- og_api()
+  expect_equal(c(dev$url, dev$signed_in_with, dev$credentials()$key), c("http://dev.test", "OPENGWAS_DEV_KEY", "k"))
+  expect_null(dev$token_expires)
 })
 
-test_that("a missing URL raises opengwasr_auth, with advice", {
-  withr::local_envvar(OPENGWAS_URL = NA, OPENGWAS_DEV_KEY = "k")
+test_that("a missing key raises opengwasr_auth, with advice", {
+  withr::local_envvar(OPENGWAS_URL = "http://example.test", OPENGWAS_DEV_KEY = NA, OPENGWAS_JWT = NA)
+  err <- expect_error(og_api(), class = "opengwasr_auth")
+  expect_s3_class(err, "opengwasr_error")
+  expect_equal(err$setting, "OPENGWAS_JWT")
+})
+
+test_that("an expired token is refused before any request; one that doesn't say when it expires is used", {
+  # A JWT whose `exp` has passed: built here, so the test needs no clock but the real one.
+  part <- function(x) gsub("=+$", "", chartr("+/", "-_", jsonlite::base64_enc(jsonlite::toJSON(x, auto_unbox = TRUE))))
+  expired <- paste(part(list(alg = "RS256")), part(list(sub = "u", exp = floor(as.numeric(Sys.time())) - 60)), "sig", sep = ".")
+  expect_equal(as.numeric(token_expiry(expired)), floor(as.numeric(Sys.time())) - 60, tolerance = 5)  # the fixture is what it says
+  withr::local_envvar(OPENGWAS_URL = NA, OPENGWAS_JWT = expired, OPENGWAS_DEV_KEY = NA)
+  err <- expect_error(og_api(), class = "opengwasr_auth")
+  expect_equal(err$setting, "OPENGWAS_JWT")
+  expect_false(grepl(expired, paste(c(conditionMessage(err), capture.output(str(err))), collapse = "\n"), fixed = TRUE))
+  withr::local_envvar(OPENGWAS_JWT = "not-a-jwt")
+  src <- og_api()
+  expect_true(is.na(src$token_expires))
+  expect_match(shown_source(src), "Signed in with: OPENGWAS_JWT, expiry unknown", fixed = TRUE)
+})
+
+test_that("a missing URL raises opengwasr_auth, with advice; a developer key never goes to the Gateway", {
+  withr::local_envvar(OPENGWAS_URL = NA, OPENGWAS_DEV_KEY = "k", OPENGWAS_JWT = fake_token)
   withr::local_options(opengwasr.url = NULL)
   err <- expect_error(og_api(), class = "opengwasr_auth")
   expect_equal(err$setting, "OPENGWAS_URL")
 })
 
-test_that("printing a Source never shows the key", {
+test_that("printing a Source never shows the key or the token", {
   key <- "k-123456789012-secret"
   src <- withr::with_envvar(
     c(OPENGWAS_URL = "http://example.test:1", OPENGWAS_DEV_KEY = key, OPENGWAS_DEV_USER = NA),
     og_api(timeout = 600, max_in_flight = 2)
   )
-  shown <- paste(c(format(src), capture.output(print(src)), capture.output(str(src)), deparse(src)), collapse = "\n")
+  shown_all <- function(src) paste(c(format(src), capture.output(print(src)), capture.output(str(src)), deparse(src)), collapse = "\n")
+  shown <- shown_all(src)
   expect_false(grepl(key, shown, fixed = TRUE))
   expect_match(shown, "http://example.test:1", fixed = TRUE)
   expect_match(shown, "600")
+  src <- withr::with_envvar(c(OPENGWAS_URL = NA, OPENGWAS_JWT = fake_token, OPENGWAS_DEV_KEY = NA), og_api())
+  shown <- shown_all(src)
+  # Every part of the token, signature included, is kept out.
+  for (part in strsplit(fake_token, ".", fixed = TRUE)[[1]]) expect_false(grepl(part, shown, fixed = TRUE))
 })
 
 test_that("an options-set timeout and max_in_flight reach the Source", {
@@ -114,6 +151,35 @@ test_that("the dev user is sent in X-OGDB-User, defaulting to opengwasr-dev", {
     og_api()
   )
   expect_equal(og_user(src)$user, "user:someone-else")
+  # Through the Gateway no user is sent: the fake Gateway names its own unless the client sent one.
+  fake_set(fake, "gateway", "true", "false")
+  expect_equal(og_user(gateway_source(fake))$user, "user:gateway-user")
+})
+
+test_that("through the Gateway, og_user() reports the Gateway's allowance and when the token expires", {
+  fake_set(fake, "gateway", "true", "false")
+  user <- og_user(gateway_source(fake))
+  # The fake Gateway's headers: 99,999 of 100,000 left, resetting at 1797634005 (2026-12-18 22:46:45 UTC).
+  expect_equal(c(user$allowance_limit, user$allowance_remaining), c(100000, 99999))
+  expect_equal(user$allowance_reset, as.POSIXct("2026-12-18 22:46:45", tz = "UTC"))
+  expect_equal(user$token_expires, as.POSIXct("2030-01-02 03:04:00", tz = "UTC"))
+  shown <- capture.output(print(user))
+  expect_true("\u2022 Requests left: 99,999 of 100,000, until 2026-12-18 22:46 UTC." %in% shown)
+  expect_true("\u2022 Token valid until 2030-01-02 03:04 UTC" %in% shown)
+  # The Data API's own tier and allowance are the Gateway key's, so they aren't shown as yours.
+  expect_false(any(grepl("^\u2022 (Tier|Allowance):", shown)))
+  # Reached directly, with a developer key: no Gateway allowance, no token.
+  fake_set(fake, "gateway", "false", "false")
+  direct <- og_user(fake_source(fake))
+  expect_null(direct$allowance_limit)
+  expect_null(direct$token_expires)
+})
+
+test_that("a whole query runs through the Gateway as it does on the Data API", {
+  direct <- og_tophits(fake_source(fake), "OGS-00011:GCST003116", clump = FALSE)
+  fake_set(fake, "gateway", "true", "false")
+  expect_gt(nrow(direct), 0)   # the comparison means something
+  expect_equal(og_tophits(gateway_source(fake), "OGS-00011:GCST003116", clump = FALSE), direct, ignore_attr = TRUE)
 })
 
 test_api("og_status() reports whether the API is ready, and its limits", {
@@ -164,10 +230,13 @@ test_that("every API error surfaces with the API's message, a class from its cod
          message = conditionMessage(e), api_error = e$api_error, api_message = e$api_message, status = e$status,
          fields = e[fields])
   }
-  got <- lapply(names(errors), function(code) {
+  # Each body under its own code; the Gateway's own 401 (`gateway_unauthorized`) is tested below.
+  codes <- Filter(function(code) identical(errors[[code]]$body$error, code), names(errors))
+  expect_true("rate_limited" %in% codes)
+  got <- lapply(codes, function(code) {
     seen(code, tryCatch(og_job_status(src, paste0("refuse-", code)), error = identity))
   })
-  want <- lapply(names(errors), function(code) {
+  want <- lapply(codes, function(code) {
     body <- errors[[code]]$body
     status <- errors[[code]]$status
     list(class = c(paste0("opengwasr_", code), if (code %in% refusals) "opengwasr_refusal",
@@ -175,7 +244,7 @@ test_that("every API error surfaces with the API's message, a class from its cod
          message = body$message, api_error = code, api_message = body$message, status = status,
          fields = body[setdiff(names(body), c("error", "message", "detail"))])
   })
-  expect_equal(stats::setNames(got, names(errors)), stats::setNames(want, names(errors)))
+  expect_equal(stats::setNames(got, codes), stats::setNames(want, codes))
 })
 
 test_that("a retired Analysis is also one that names no Analysis; an ambiguous one lists its candidates", {
@@ -242,6 +311,28 @@ test_that("lookup-side errors carry the API's code in `api_error`, as API errors
   expect_equal(unname(codes), names(codes))
 })
 
+test_that("the Gateway's refusals: a refused token says where to get one; a used-up allowance is reported", {
+  fake_set(fake, "gateway", "true", "false")
+  e <- expect_error(og_user(gateway_source(fake, key = "the-wrong-token")), class = "opengwasr_unauthorized")
+  body <- errors$gateway_unauthorized$body
+  expect_equal(c(e$status, e$api_error, e$api_message), c("401", "unauthorized", body$message))
+  # The Gateway's message, then where a new token comes from and where it goes.
+  expect_match(conditionMessage(e), body$message, fixed = TRUE)
+  expect_match(conditionMessage(e), "https://api.opengwas.io/profile/", fixed = TRUE)
+  expect_match(conditionMessage(e), "`OPENGWAS_JWT`", fixed = TRUE)
+  # A developer key's 401 is the API's message alone (`removed messages`, below).
+
+  fake_set(fake, "gateway", "rate_limited", "false")
+  e <- expect_error(og_tophits(gateway_source(fake), "OGS-00011:GCST003116", clump = FALSE),
+                    class = "opengwasr_rate_limited")
+  expect_s3_class(e, "opengwasr_busy")
+  expect_equal(c(e$status, e$api_message), c("429", errors$rate_limited$body$message))
+  expect_equal(c(e$allowance_limit, e$allowance_remaining), c(100000, 0))
+  expect_equal(e$allowance_reset, as.POSIXct("2026-12-18 22:46:45", tz = "UTC"))
+  expect_match(conditionMessage(e), "Requests left: 0 of 100,000, until 2026-12-18 22:46 UTC.", fixed = TRUE)
+  expect_gte(e$retry_after, 1)
+})
+
 test_that("removed messages: a refused key and a failed Job say what the API said", {
   e <- expect_error(og_user(fake_source(fake, key = "the-wrong-key")), class = "opengwasr_unauthorized")
   expect_equal(conditionMessage(e), errors$unauthorized$body$message)
@@ -268,7 +359,7 @@ test_that("each kept client check raises before any request", {
     argument = quote(og_analyses(src, "x", releases = 7)),
     argument = quote(og_associations(src, NA_character_, cad)),
     argument = quote(og_tophits(src, cad, r2 = "0.1")),
-    auth = quote(withr::with_envvar(c(OPENGWAS_DEV_KEY = NA), og_api(url = "http://x.test")))
+    auth = quote(withr::with_envvar(c(OPENGWAS_DEV_KEY = NA, OPENGWAS_JWT = NA), og_api(url = "http://x.test")))
   )
   for (i in seq_along(kept)) {
     expect_error(eval(kept[[i]]), class = paste0("opengwasr_", names(kept)[[i]]), info = deparse(kept[[i]]))

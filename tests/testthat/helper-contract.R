@@ -4,13 +4,14 @@
 # `fixtures/record-fixtures.R` (until the dev API serves ogdb-api#221, from that branch: see there).
 # Its request bodies are typed, so the fake rejects any request that
 # breaks them. Its response schemas are open objects, so `fixtures/shapes.json` records the keys of
-# real responses and the fake must keep them. When credentials are present, `contract_openapi()`
-# fetches the live document instead of using the snapshot.
+# real responses and the fake must keep them. With a developer key for the dev Data API,
+# `contract_openapi()` fetches its live document instead of using the snapshot; never through the
+# Gateway, which may serve a stale copy (see test-contract.R).
 
 source(testthat::test_path("raw-api.R"), local = TRUE)
 
 contract_openapi <- function() {
-  if (live_available()) {
+  if (live_available() && nzchar(Sys.getenv("OPENGWAS_DEV_KEY"))) {
     live <- live_credentials()
     return(raw_api(live$url, live$key, "openapi.json"))
   }

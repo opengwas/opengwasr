@@ -2,10 +2,12 @@
 # contract checks and fixture recording stay independent of the package's own decoding. Self-contained
 # (httr2 only); sourced by helper-contract.R and fixtures/record-fixtures.R.
 
-# The dev Data API's URL and key from the environment: the only reader the tests and the fixture
-# script share.
+# The live API's URL and key from the environment: the only reader the tests and the fixture script
+# share. The developer key when there is one (the dev Data API), as og_api() chooses; else the
+# user's token, for the Gateway at OPENGWAS_URL, which ignores the X-OGDB-User sent below.
 live_credentials <- function() {
-  list(url = Sys.getenv("OPENGWAS_URL"), key = Sys.getenv("OPENGWAS_DEV_KEY"))
+  dev_key <- Sys.getenv("OPENGWAS_DEV_KEY")
+  list(url = Sys.getenv("OPENGWAS_URL"), key = if (nzchar(dev_key)) dev_key else Sys.getenv("OPENGWAS_JWT"))
 }
 
 # `parse = FALSE` returns the body text, for fixtures kept verbatim.

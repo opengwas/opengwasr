@@ -9,7 +9,11 @@
 #' @param src A Source, from [og_api()].
 #' @return A list (class `og_status` or `og_user`, with a print method). Read its fields in scripts:
 #'   `status$ready`, `status$execution$limits`; `user$user`, `user$tier`, `user$allowance`,
-#'   `user$concurrency_budget`.
+#'   `user$concurrency_budget`. Through the OpenGWAS Gateway, `user$allowance_limit` and
+#'   `user$allowance_remaining` are the requests your allowance holds and has left, and
+#'   `user$allowance_reset` when it resets; an error for a used-up allowance (class
+#'   `opengwasr_rate_limited`) carries the same three fields. Signed in with `OPENGWAS_JWT`,
+#'   `user$token_expires` is when your token expires, read from the token (`NA` if it doesn't say).
 #' @examples
 #' \dontrun{
 #' src <- og_api()
@@ -30,7 +34,11 @@ og_status.og_api_source <- function(src) {
 
 #' @export
 og_user.og_api_source <- function(src) {
-  structure(api_perform(src, "api/user"), class = c("og_user", "list"))
+  resp <- api_response(src, "api/user")
+  # Through the Gateway, the allowance that limits you is the Gateway's, in its X-Allowance-* headers;
+  # when your token expires is the token's own.
+  structure(c(api_parse(resp), resp_allowance(resp), if (!is.null(src$token_expires)) list(token_expires = src$token_expires)),
+            class = c("og_user", "list"))
 }
 
 #' @export
@@ -53,10 +61,21 @@ print.og_status <- function(x, ...) {
 print.og_user <- function(x, ...) {
   cat("\u2500\u2500 Signed in \u2500\u2500\n")
   cat("\u2022 User: ", sub("^user:", "", x$user), "\n", sep = "")
-  cat("\u2022 Tier: ", x$tier, "\n", sep = "")
-  cat("\u2022 Allowance: ", big_number(x$allowance), "\n", sep = "")
+  # Through the Gateway, the Data API's tier and allowance are the Gateway's own, not yours.
+  if (is.null(x$allowance_limit)) {
+    cat("\u2022 Tier: ", x$tier, "\n", sep = "")
+    cat("\u2022 Allowance: ", big_number(x$allowance), "\n", sep = "")
+  } else {
+    cat("\u2022 ", allowance_text(x), "\n", sep = "")
+  }
   cat("\u2022 Jobs running at once: ", x$concurrency_budget, "\n", sep = "")
+  if (!is.null(x$token_expires)) cat("\u2022 Token ", token_validity(x$token_expires), "\n", sep = "")
   invisible(x)
+}
+
+# "valid until <time>", or that the token doesn't say.
+token_validity <- function(expires) {
+  if (is.na(expires)) "expiry unknown (the token doesn't say)" else paste0("valid until ", format_utc(expires))
 }
 
 format_duration <- function(seconds) {

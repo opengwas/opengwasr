@@ -80,11 +80,16 @@ test_that("the committed OpenAPI snapshot describes the endpoints og_analyses() 
 test_that("the live API still matches the contract the fake keeps", {
   skip_on_cran()
   skip_if_not(live_available(), "no dev Data API credentials")
-  live_doc <- contract_openapi()
-  snapshot <- read_fixture("openapi.json")
-  expect_equal(live_doc$components$schemas$GwasInfoBody, snapshot$components$schemas$GwasInfoBody)
-  expect_equal(live_doc$components$schemas$ReleaseReference, snapshot$components$schemas$ReleaseReference)
-  expect_equal(live_doc$components$schemas$ErrorBody, snapshot$components$schemas$ErrorBody)
+  # The contract is the Data API's own document. The Gateway caches it in each of its processes from
+  # that process's first fetch and never refreshes it (opengwas-gateway app/main.py `service_spec`),
+  # so through the Gateway a stale contract could pass: compared only with a developer key.
+  if (nzchar(Sys.getenv("OPENGWAS_DEV_KEY"))) {
+    live_doc <- contract_openapi()
+    snapshot <- read_fixture("openapi.json")
+    expect_equal(live_doc$components$schemas$GwasInfoBody, snapshot$components$schemas$GwasInfoBody)
+    expect_equal(live_doc$components$schemas$ReleaseReference, snapshot$components$schemas$ReleaseReference)
+    expect_equal(live_doc$components$schemas$ErrorBody, snapshot$components$schemas$ErrorBody)
+  }
   live <- live_credentials()
   problems <- check_responses(live$url, live$key)
   expect_equal(problems, lapply(problems, function(p) character()))

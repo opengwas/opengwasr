@@ -80,6 +80,10 @@ request_body_problems <- function(body, path, method, openapi) {
 }
 
 fake_key <- "fake-key-not-a-secret"
+# The token of a user signing in through the fake Gateway (mode `gateway`), which takes users' tokens,
+# never the developer key. A JWT whose payload is {"sub":"fake-user","exp":1893553440}: it expires at
+# 2030-01-02 03:04:00 UTC. Its signature is a placeholder; only the Gateway checks signatures.
+fake_token <- "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLXVzZXIiLCJleHAiOjE4OTM1NTM0NDB9.fake-signature"
 
 # The world the fake serves: real Analysis rows recorded from the dev Data API
 # (fixtures/world.json) plus hand-written scenarios the dev catalogue can't produce today.
@@ -527,6 +531,9 @@ served_releases <- function(world) {
     if (isTRUE(world$mode$many_stores)) world$many_releases)
 }
 
+# When the fake Gateway's allowance window resets, in Unix seconds (2026-12-18 22:46:45 UTC).
+gateway_allowance_reset <- "1797634005"
+
 fake_api <- function(world = fake_world()) {
   app <- webfakes::new_app()
   app$use(webfakes::mw_json(simplifyVector = FALSE))
@@ -545,20 +552,37 @@ fake_api <- function(world = fake_world()) {
   authorised <- function(req, res) {
     token <- sub("^Bearer ", "", req$get_header("Authorization") %||% "")
     mode <- req$app$locals$world$mode
-    if (isTRUE(mode$plain401) && !identical(token, req$app$locals$world$key)) {
+    accepted <- if (as_gateway(req)) fake_token else req$app$locals$world$key
+    if (isTRUE(mode$plain401) && !identical(token, accepted)) {
       res$set_status(401)$set_type("text/plain")$send("Unauthorized")
       return(FALSE)
     }
-    if (!identical(token, req$app$locals$world$key)) {
+    if (!identical(token, accepted)) {
       # `leak`: a careless server echoes the token in the message and as a member name.
       echo <- function(body) c(utils::modifyList(body, list(message = paste(body$message, token))),
                                stats::setNames(list("x"), token))
-      fail(req, res, "unauthorized", if (isTRUE(mode$leak)) echo else identity)
+      fail(req, res, if (as_gateway(req)) "gateway_unauthorized" else "unauthorized",
+           if (isTRUE(mode$leak)) echo else identity)
       return(FALSE)
     }
     TRUE
   }
+  # `gateway`: the fake plays the OpenGWAS Gateway in front of the Data API (#18). The Gateway names
+  # the user to the Data API itself, so no X-OGDB-User is needed; it refuses a token with its own
+  # 401; and every answer carries the user's allowance (X-Allowance-*). `gateway = "rate_limited"`:
+  # the allowance is used up, and every request gets the Gateway's 429.
+  as_gateway <- function(req) !is.null(req$app$locals$world$mode$gateway) && !isFALSE(req$app$locals$world$mode$gateway)
+  app$use(function(req, res) {
+    if (!as_gateway(req) || startsWith(req$path, "/_fake")) return("next")
+    limited <- identical(req$app$locals$world$mode$gateway, "rate_limited")
+    res$set_header("X-Allowance-Limit", "100000")
+    res$set_header("X-Allowance-Remaining", if (limited) "0" else "99999")
+    res$set_header("X-Allowance-Reset", gateway_allowance_reset)
+    if (limited) return(fail(req, res, "rate_limited"))
+    "next"
+  })
   needs_user <- function(req, res) {
+    if (as_gateway(req)) return(TRUE)
     if (is.null(req$get_header("X-OGDB-User"))) {
       fail(req, res, "user_required")
       return(FALSE)
@@ -1126,7 +1150,8 @@ fake_api <- function(world = fake_world()) {
   app$get("/api/user", function(req, res) {
     if (!authorised(req, res)) return()
     user <- req$app$locals$world$user
-    user$user <- paste0("user:", req$get_header("X-OGDB-User") %||% "unknown")
+    # Through the Gateway, the user it names, unless the client sent one of its own (which it never may).
+    user$user <- paste0("user:", req$get_header("X-OGDB-User") %||% if (as_gateway(req)) "gateway-user" else "unknown")
     if (isTRUE(req$app$locals$world$mode$malformed)) return(res$set_type("application/json")$send("{not json"))
     res$send_json(user, auto_unbox = TRUE, null = "null")
   })

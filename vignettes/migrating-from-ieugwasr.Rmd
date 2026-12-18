@@ -26,7 +26,7 @@ opengwasr is not a drop-in replacement for ieugwasr. Its functions are named aft
 >
 > Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: the #55 chunks fetch their own top hits, unclumped, rather than read `workflow`'s stored Clumps (#61).
 >
-> *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18), re-record through it, so the vignettes show the access users will have.
+> *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
 ```{r recordings, include = FALSE}
 source("recordings.R")

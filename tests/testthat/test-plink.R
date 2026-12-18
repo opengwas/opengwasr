@@ -343,7 +343,7 @@ test_api("the API's top hits clumped by a PLINK Reference, and an LD matrix of A
 test_that("an LD-only Local Source needs no credentials, and answers as from any Source", {
   ld_src <- local_plink_source()
   ref <- og_ld_resource(ld_src)
-  withr::local_envvar(OPENGWAS_URL = NA, OPENGWAS_DEV_KEY = NA, OPENGWAS_DEV_USER = NA)
+  withr::local_envvar(OPENGWAS_URL = NA, OPENGWAS_DEV_KEY = NA, OPENGWAS_DEV_USER = NA, OPENGWAS_JWT = NA)
   withr::local_options(opengwasr.url = NULL, opengwasr.progress = FALSE)
   expect_error(og_api(), class = "opengwasr_auth")
   rsids <- c("rs1333049", "rs4977574", "rs2891168")

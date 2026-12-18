@@ -3,11 +3,18 @@
 #' The API Source answers queries through the OpenGWAS API. Every query function takes a Source as
 #' its first argument.
 #'
-#' Credentials come from the environment: `OPENGWAS_URL` and `OPENGWAS_DEV_KEY`, with
-#' `OPENGWAS_DEV_USER` naming the user (default `opengwasr-dev`). This developer access reaches the
-#' Data API directly and is for developing opengwasr, not for analyses. The key is never printed.
+#' Credentials come from the environment. `OPENGWAS_JWT`, your OpenGWAS token (from your
+#' [OpenGWAS profile](https://api.opengwas.io/profile/)), signs you in to the OpenGWAS Gateway,
+#' `https://api.opengwas.io/ogdb`. The token is never printed; when it expires is (read from the
+#' token), and a token that has expired is refused at once (class `opengwasr_auth`).
 #'
-#' @param url The API's base URL. Defaults to the `opengwasr.url` option, then `OPENGWAS_URL`.
+#' Developer access, for developing opengwasr, its live tests and its recordings, and not for
+#' analyses: `OPENGWAS_DEV_KEY` reaches the Data API at `OPENGWAS_URL` directly, with
+#' `OPENGWAS_DEV_USER` naming the user (default `opengwasr-dev`). When it is set, it is used instead
+#' of `OPENGWAS_JWT`.
+#'
+#' @param url The API's base URL. Defaults to the `opengwasr.url` option, then `OPENGWAS_URL`, then
+#'   the Gateway's.
 #' @param timeout Seconds to wait for any one call before giving up. Defaults to the
 #'   `opengwasr.timeout` option, then 3600.
 #' @param max_in_flight How many Jobs one call may run at once. Defaults to the
@@ -70,7 +77,7 @@ og_api <- function(url = getOption("opengwasr.url"),
   }
   # The key the inherited Source was made with, unless another URL is given.
   creds <- if (!is.null(inherit) && missing(url)) {
-    c(list(url = inherit$url, scheme = inherit$signed_in_with), inherit$credentials())
+    c(list(url = inherit$url, scheme = inherit$signed_in_with, expires = inherit$token_expires), inherit$credentials())
   } else {
     api_credentials(url)
   }
@@ -99,6 +106,8 @@ og_api <- function(url = getOption("opengwasr.url"),
       ld = ld_store,
       signed_in_with = creds$scheme,
       user = creds$user,
+      # When the token expires, from the token itself (OPENGWAS_JWT only): shown, never a secret.
+      token_expires = creds$expires,
       # A closure, so the key is not a visible field: str(), dput() and print() never show it.
       credentials = local({
         key <- creds$key
@@ -114,7 +123,8 @@ format.og_api_source <- function(x, ...) {
   c(
     "<og_api_source>",
     paste0("\u2022 URL: ", x$url),
-    paste0("\u2022 Signed in with: ", x$signed_in_with, " (as ", x$user, ")"),
+    paste0("\u2022 Signed in with: ", x$signed_in_with, if (!is.null(x$user)) paste0(" (as ", x$user, ")"),
+           if (!is.null(x$token_expires)) paste0(", ", token_validity(x$token_expires))),
     paste0("\u2022 Timeout: ", format(x$timeout), " s"),
     paste0("\u2022 Jobs in flight: at most ", x$max_in_flight),
     if (!is.null(x$caller)) paste0("\u2022 Caller: ", x$caller),

@@ -1,12 +1,15 @@
 # Running each acceptance test against both Data APIs.
 #
-# `test_api()` runs its code against the fake always, and against the dev Data API too when
-# `.Renviron` provides OPENGWAS_URL and OPENGWAS_DEV_KEY, and the run is not CRAN or CI. Inside the
-# code, `src` is the Source and `backend` is "fake" or "live". Error paths the dev API can't
-# produce on demand use `live = FALSE`.
+# `test_api()` runs its code against the fake always, and against a real API too when `.Renviron`
+# provides OPENGWAS_URL and a key, and the run is not CRAN or CI: the dev Data API with
+# OPENGWAS_DEV_KEY, or the OpenGWAS Gateway with OPENGWAS_JWT alone (OPENGWAS_URL naming the
+# Gateway's URL, such as https://api.opengwas.io/ogdb). OPENGWAS_URL must be given either way, so a
+# user's own token never sends a test run to the Gateway unasked. Inside the code, `src` is the
+# Source and `backend` is "fake" or "live". Error paths a real API can't produce on demand use
+# `live = FALSE`.
 
 live_available <- function() {
-  nzchar(Sys.getenv("OPENGWAS_URL")) && nzchar(Sys.getenv("OPENGWAS_DEV_KEY")) &&
+  nzchar(Sys.getenv("OPENGWAS_URL")) && any(nzchar(Sys.getenv(c("OPENGWAS_DEV_KEY", "OPENGWAS_JWT")))) &&
     identical(Sys.getenv("NOT_CRAN"), "true") && !nzchar(Sys.getenv("CI"))
 }
 

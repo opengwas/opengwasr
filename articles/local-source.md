@@ -7,39 +7,72 @@ which the API Source would split into many Jobs. You create it with
 `og_local(gwas)`, and then pass it where you passed
 [`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md).
 The verbs, arguments and columns are the same (see [Getting
-started](https://opengwas.github.io/opengwasr/articles/opengwasr.md)).
+started](https://opengwas.github.io/opengwasr/articles/opengwasr.md)),
+and so are the answers: both Sources read Store Releases through the
+same Store Reader.
 
 This vignette follows one journey: set up Python, open your Store
-Releases, run your script against them, clump what you fetched, and run
-a TwoSampleMR pipeline on them.
+Releases, run your script against them, clump what you fetched, and give
+the Source LD of its own.
 
-> **Status.** The Local Source is being built. Today it sets up and
-> checks Python, opens Store Releases, looks up Analyses and variants,
-> and answers top hits, Associations, PheWAS and ranges, and clumps and
-> reads LD matrices with a PLINK Reference. Those chunks run on the
-> small example Store Releases that come with opengwasr, wherever Python
-> and ogquery are set up where this vignette was built (on CRAN, which
-> has no Python, the code is shown unevaluated). The chunks that don’t
-> run, or need more, and why:
+> **Status.** This is the tutorial for epic \#53. Every chunk is
+> `eval = FALSE` until the ticket named below builds what it shows and
+> turns it on (as `eval = local_ready`, or `eval = plink_ready` for the
+> PLINK chunks); until then its output block is hand-written, marked
+> `# illustrative`, and shaped exactly as opengwasr will return it.
+> \#55’s, \#56’s, \#57’s and \#63’s chunks are on, with real output,
+> except those named below that stay off. The setup chunks always run
+> (`setup`, `library`). The examples read opengwasdb’s 0.4.0 contract
+> bundle: its six Store Releases, of one GWAS Store, `contract`, with
+> Analyses `a`, `b` and `c`, which \#55 bundles with the package; and
+> its Byte Genome, LD Store and Genotype Store, which the tickets that
+> read them bundle.
 >
-> - `local-python-hpc-shell`, `local-python-conda-shell` and
->   `local-python-conda`: they set up a Python environment on your
->   machine.
-> - `local-translate` and `local-ld-api`: they call the OpenGWAS API,
->   and this vignette never touches the network.
-> - `local-clumping-plink`, `local-plink-settings`, `local-og-clump`,
->   `local-ld-matrix` and `local-ld-inherit`: they use a PLINK
->   Reference, the small synthetic fileset that comes with opengwasr,
->   and need a PLINK binary too. They run wherever PLINK 1.9 or 2 is
->   found (`plink_ready`: genetics.binaRies, or `plink` or `plink2` on
->   the `PATH`), as in CI; without one their code is shown unevaluated.
-> - `local-stored-clumps`: no Store Release has stored Clumps yet;
->   reading them comes in a later step (#39).
-> - `local-twosamplemr`: it needs TwoSampleMR 0.8.0 (#36), which
->   opengwasr doesn’t depend on, and full-size Store Releases.
+> | Ticket | Chunks |
+> |----|----|
+> | \#55, CPRA rows, 0.4.0 only | `local-python-hpc-shell`, `local-python-conda-shell`, `local-python-conda`, `local-check`, `local-open`, `local-several`, `local-duplicate`, `local-format-refused`, `local-switch`, `local-tophits`, `local-associations`, `local-phewas-range`, `local-lookups`, `local-refusals`, `local-names`, `local-pin`, `local-legacy`, `local-translate`, `local-clumping-plink`, `local-plink-settings`, `local-og-clump`, `local-ld-matrix-plink` |
+> | \#56, Variant Misses | `local-misses` |
+> | \#57, `r2_pred` and `effective_n` | `local-switch-columns`, `local-r2-pred`, `local-release-columns` |
+> | \#58, `og_api(ld = )` | `local-ld-api` |
+> | \#59, `og_local(ld = <LD Store>)` | `local-ld-store`, `local-ld-verbs`, `local-ld-only`, `local-ld-limits`, `local-ld-inherit` |
+> | \#60, `og_local(ld = <Genotype Store>)` | `local-genotype-store`, `local-genotype-verbs`, `local-genotype-limits`, `local-genotype-extra-shell` |
+> | \#61, stored Clumps | `local-stored-clumps`, `local-clump-refused`, `local-clump-on-the-fly` |
+> | \#62, [`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md) | `local-rho`, `local-rho-parity` |
+> | \#63, [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md) | `local-variant-subset`, `local-subset-parity` |
+> | Setup, always evaluated | `setup`, `library` |
 >
-> The grey output blocks marked `# illustrative` are shaped the way
-> opengwasr returns results, not recorded from a run.
+> \#56’s `local-misses` needs ogquery 0.16, which gives every CPRA that
+> names no row a reason (`position_absent`, `cpra_absent`); \#55 set the
+> pin, `>=0.16,<0.17`. It is on, with real output. \#56’s API chunks
+> (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and
+> `swapped-miss`) stay off until \#66 records them against a Data API
+> that reports Variant Misses (ogdb-api#251).
+>
+> The PLINK chunks read the bundled PLINK Reference, `inst/plink/ref`,
+> matched by rsID. \#55 regenerated it (`inst/plink/make-reference.R`)
+> with the top-hit rsIDs of the contract Store Releases, such as
+> `rs10020`, `rs10070` and `rs10213`, each with ALT as its first allele.
+>
+> Each ticket’s chunks run with only that ticket and the tickets it is
+> blocked by merged: \#59’s and \#60’s chunks clump with
+> [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
+> on top hits fetched unclumped, so they don’t need \#61’s stored
+> Clumps.
+>
+> \#62’s `local-rho` is on, with real output; its `local-rho-parity` and
+> `opengwasr.Rmd`’s `rho-matrix` call the API, so they stay off until
+> \#66 records them.
+>
+> These stay `eval = FALSE` once their ticket is done, and say why:
+> `local-python-hpc-shell`, `local-python-conda-shell`,
+> `local-python-conda` and `local-genotype-extra-shell` set up Python on
+> your machine; `local-translate`, `local-ld-api`, `local-rho-parity`
+> and `local-subset-parity` call the OpenGWAS API (`local-subset-parity`
+> also waits on ogdb-api#254, which the API Source needs to answer a
+> subset), and this vignette never touches the network (the parity tests
+> compare the two Sources on the example Store Releases);
+> `local-format-refused` needs a Store Release of format 0.3.0, which
+> the package doesn’t carry.
 
 ``` r
 
@@ -48,18 +81,19 @@ library(opengwasr)
 
 ## What you need
 
-- **Store Releases on disk.** Each GWAS Store you download is a
-  directory, such as `/data/opengwas/OGS-00011`, holding one Store
-  Release, such as `/data/opengwas/OGS-00011/OGS-00011-v2`. opengwasr
-  doesn’t download them for you.
+- **Store Releases on disk, of format 0.4.0.** Each GWAS Store you
+  download is a directory, such as `/data/opengwas/OGS-00011`, holding
+  one Store Release, such as `/data/opengwas/OGS-00011/OGS-00011-v3`.
+  opengwasr reads only format 0.4.0, whose variants are CPRAs with
+  effects for ALT, and refuses an older Store Release, naming its
+  format. opengwasr doesn’t download Store Releases for you.
 - **Python, with ogquery.** ogquery is the **Store Reader**, the library
-  every consumer uses to read a Store Release. It is on PyPI and needs
-  only numpy, zarr and numcodecs. It runs on Linux, macOS and Windows,
-  with Python 3.12 to 3.14. opengwasr calls it through reticulate. You
-  never use ogquery by name from R.
-- **Store Release format 0.3.x.** ogquery reads any format 0.3.x. A
-  0.2.x Store Release is refused, with its format named. The hosted
-  Store Releases are being rebuilt at 0.3.0.
+  every consumer uses to read a Store Release. It is on PyPI and runs on
+  Linux, macOS and Windows, with Python 3.12 to 3.14. opengwasr calls it
+  through reticulate. You never use ogquery by name from R.
+- **For LD on your machine, optionally:** a downloaded LD Store or
+  Genotype Store, or your own PLINK Reference ([Clumping and
+  LD](#local-clumping)).
 
 API users never need Python, reticulate or ogquery.
 
@@ -77,23 +111,16 @@ over the automatic setup:
     (`VIRTUAL_ENV`), or a Python reticulate has already started in this
     R session.
 3.  **Automatic setup.** Otherwise reticulate makes an environment with
-    ogquery in it, using uv
-    (`reticulate::py_require("ogquery>=0.1.0,<1")`).
+    ogquery in it, using uv.
 
-opengwasr reads **ogquery 0.1.0 or later, before 1.0**
-(`"ogquery>=0.1.0,<1"`, as pip writes it), and every install below asks
-for that range. Any other ogquery is refused before anything is read
-(`e$need` is `"ogquery_version"`, with the version found in `e$found`),
-including the placeholder 0.0.0 on PyPI.
+opengwasr reads **ogquery 0.16** (`"ogquery>=0.16,<0.17"`, as pip writes
+it), and every install below asks for that range. Any other ogquery is
+refused before anything is read (class `opengwasr_local_unavailable`,
+with `e$need` `"ogquery_version"` and the version found in `e$found`).
 
 If the Python you chose doesn’t have a supported ogquery, opengwasr
 stops and says how to install one there. It never swaps your Python for
-the automatic one. (One gap: a `use_condaenv()` or `use_virtualenv()`
-call can’t be seen before Python starts. Once Python has started,
-reticulate names the call and opengwasr reports it, but if reticulate
-couldn’t start that environment and started its automatic one instead,
-only the automatic one is named, and opengwasr can’t tell.
-`RETICULATE_PYTHON` has no such gap.)
+the automatic one.
 
 ### On a laptop
 
@@ -107,31 +134,27 @@ uv. You have nothing else to do.
 ### On an HPC cluster
 
 Compute nodes often have no internet, so prepare the environment on a
-login node and tell R where it is. ogquery needs Python 3.12 or later,
-so load a module that has it first. In a shell on the login node:
+login node and tell R where it is. In a shell on the login node:
 
 ``` bash
 module load python/3.12
 python3 -m venv /home/me/venvs/ogquery
-/home/me/venvs/ogquery/bin/pip install "ogquery>=0.1.0,<1"
+/home/me/venvs/ogquery/bin/pip install "ogquery>=0.16,<0.17"
 ```
 
-Then, in your `.Renviron` (which you can open with
-`usethis::edit_r_environ()`), with an absolute path, because R doesn’t
+Then, in your `.Renviron`, with an absolute path, because R doesn’t
 expand `~` there:
 
 ``` text
 RETICULATE_PYTHON=/home/me/venvs/ogquery/bin/python
 ```
 
-Restart R, and every job on the cluster reads the same environment.
-
 If you use conda, make the environment on the login node instead:
 
 ``` bash
 conda create -n ogquery python=3.13
 conda activate ogquery
-pip install "ogquery>=0.1.0,<1"
+pip install "ogquery>=0.16,<0.17"
 ```
 
 Then either set `RETICULATE_PYTHON` to that environment’s `python` in
@@ -144,6 +167,9 @@ call:
 reticulate::use_condaenv("ogquery")
 ```
 
+To compute LD from a downloaded Genotype Store, ogquery needs its
+`genotype` extra too ([With a Genotype Store](#local-genotype-store)).
+
 ### Checking the setup
 
 [`og_local_check()`](https://opengwas.github.io/opengwasr/reference/og_local_check.md)
@@ -151,63 +177,44 @@ takes the same directories as
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)’s
 `gwas`, or a Local Source. It reports the Python opengwasr found and how
 it was chosen, the reticulate and ogquery versions, and, for each path,
-the Store Release it found there and whether ogquery can read it. It
-reports problems rather than stopping on them, so it is where to start
-when
+the Store Release it found there, its format version, and whether
+opengwasr can read it. It reports problems rather than stopping on them,
+so it is where to start when
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)
 refuses.
 
-For your own Store Releases, give their GWAS Store directories, such as
-`og_local_check(c("/data/opengwas/OGS-00011", "/data/opengwas/OGS-00004"))`.
-opengwasr comes with four small example Store Releases, from the Store
-Reader’s own test set, in three GWAS Store directories, and this
-vignette uses them:
+opengwasr comes with six small example Store Releases, opengwasdb’s
+0.4.0 contract bundle, all of one GWAS Store, `contract`, in one GWAS
+Store directory. This vignette uses them:
 
 ``` r
 
 stores <- system.file("stores", package = "opengwasr")
-og_local_check(file.path(stores, c("dense", "ragged")))
+og_local_check(file.path(stores, c("dense_c", "ragged_c")))
 ```
 
     ## <og_local_check>
     ## Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)
-    ## reticulate: 1.47.0
-    ## ogquery:    0.8.1, reads format 0.3.x
+    ## reticulate: 1.48.0
+    ## ogquery:    0.16.0, reads format 0.4.x
     ## 
     ## Store Releases:
-    ##   /home/runner/work/_temp/Library/opengwasr/stores/dense
-    ##     resolved to /home/runner/work/_temp/Library/opengwasr/stores/dense/r
-    ##     s/r, format 0.3.0: readable
-    ##   /home/runner/work/_temp/Library/opengwasr/stores/ragged
-    ##     resolved to /home/runner/work/_temp/Library/opengwasr/stores/ragged/comp
-    ##     residual-rag/comp, format 0.3.0: readable
-
-Under each GWAS Store directory is the Store Release it resolved to.
-
-For a Local Source with a PLINK Reference, it also reports the PLINK
-Reference: its fileset, and the PLINK binary and its version. An LD-only
-Local Source, `og_local(bfile = )`, has no Store Releases, so that is
-all it reports, and it needs no Python.
-
-A Store Release ogquery can’t read is listed as `not readable`, with the
-format versions it reads. Its value is a list, so a script can test it
-too: `og_local_check(path)$releases$readable`.
+    ##   /home/runner/work/_temp/Library/opengwasr/stores/dense_c
+    ##     contract/dense_completed, format 0.4.0: readable
+    ##   /home/runner/work/_temp/Library/opengwasr/stores/ragged_c
+    ##     contract/ragged_completed, format 0.4.0: readable
+    ## 
+    ## ! GWAS Store contract has 2 Store Releases here (dense_completed, ragged_completed); a Local Source holds one of each GWAS Store.
 
 Without Python, or without ogquery in it, a Local Source stops with an
-error of class `opengwasr_local_unavailable` that says what to do. For a
-Python you chose:
+error of class `opengwasr_local_unavailable` that says what to do:
 
 ``` text
 # illustrative
 Error in `og_local()`:
 ! The Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), can't import ogquery.
-ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.1.0,<1"`, then restart R.
+ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.16,<0.17"`, then restart R.
 ```
-
-If the automatic setup ever gives you an unsupported ogquery (an old one
-kept in uv’s cache), the error gives the command that clears uv’s cached
-ogquery, with the uv reticulate uses; run it and restart R, and
-reticulate sets up a supported one.
 
 ## Opening Store Releases
 
@@ -220,63 +227,76 @@ GWAS Store directory holds one Store Release, and
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)
 opens it: it looks one level down, for the directory holding a
 `manifest.json`, and never deeper. A Store Release’s own directory works
-too, such as `/data/opengwas/OGS-00011/OGS-00011-v2`. With the example
-Store Releases (`hyb` holds two, so its Store Release `v1` is named by
-its own directory):
+too, and that is how the examples are named here:
 
 ``` r
 
-local <- og_local(c(file.path(stores, c("dense", "ragged")), file.path(stores, "hyb", "v1")))
+local <- og_local(file.path(stores, "dense_c"))
 local
 ```
 
     ## <og_local_source>
-    ## • Store Releases: 3
-    ## • s/r: /home/runner/work/_temp/Library/opengwasr/stores/dense/r
-    ## • residual-rag/comp: /home/runner/work/_temp/Library/opengwasr/stores/ragged/comp
-    ## • hyb/v1: /home/runner/work/_temp/Library/opengwasr/stores/hyb/v1
+    ## • Store Releases: 1
+    ## • contract/dense_completed: /home/runner/work/_temp/Library/opengwasr/stores/dense_c
     ## • LD resource: none
-
-Each Store Release names itself by its manifest:
-`<store_id>/<release_id>`, then where it is.
 
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)
 reads no Associations: it checks that each path is, or holds, a Store
-Release that ogquery can read. A path with no Store Release, in it or
-one level down, is refused (`opengwasr_not_store_release`), and so is a
-Store Release whose format ogquery can’t read
-(`opengwasr_format_unsupported`, naming both format versions). A GWAS
-Store directory holding several Store Releases is refused too
-(`opengwasr_several_releases`), listing each, so you can give the one
-you want:
+Release that opengwasr can read. A GWAS Store directory holding several
+Store Releases is refused (`opengwasr_several_releases`), listing each,
+so you can give the one you want:
 
 ``` r
 
-og_local(file.path(stores, "hyb"))
+og_local(stores)
 ```
 
     ## Error in `og_local()`:
-    ## ! A GWAS Store directory holds one Store Release, and this one holds several: /home/runner/work/_temp/Library/opengwasr/stores/hyb
-    ## ✖ hyb/v1: /home/runner/work/_temp/Library/opengwasr/stores/hyb/v1
-    ## ✖ hyb/v1-completed: /home/runner/work/_temp/Library/opengwasr/stores/hyb/v1c
+    ## ! A GWAS Store directory holds one Store Release, and this one holds several: /home/runner/work/_temp/Library/opengwasr/stores
+    ## ✖ contract/dense_completed: /home/runner/work/_temp/Library/opengwasr/stores/dense_c
+    ## ✖ contract/dense_observed: /home/runner/work/_temp/Library/opengwasr/stores/dense_o
+    ## ✖ contract/hybrid_completed: /home/runner/work/_temp/Library/opengwasr/stores/hyb_c
+    ## ✖ contract/hybrid_observed: /home/runner/work/_temp/Library/opengwasr/stores/hyb_o
+    ## ✖ contract/ragged_completed: /home/runner/work/_temp/Library/opengwasr/stores/ragged_c
+    ## ✖ contract/ragged_observed: /home/runner/work/_temp/Library/opengwasr/stores/ragged_o
     ## ℹ Give `og_local()` the directory of the Store Release you want instead, one of those listed.
 
 A Local Source holds at most one Store Release of each GWAS Store, so
-two Store Releases of the same GWAS Store are refused when you create it
-(`opengwasr_duplicate_store`). The directories `hyb/v1` and `hyb/v1c`
-hold two Store Releases of GWAS Store `hyb`, whose release ids are `v1`
-and `v1-completed`:
+two Store Releases of the same GWAS Store are refused
+(`opengwasr_duplicate_store`):
 
 ``` r
 
-og_local(file.path(stores, "hyb", c("v1", "v1c")))
+og_local(file.path(stores, c("dense_c", "ragged_c")))
 ```
 
     ## Error in `og_local()`:
-    ## ! A Local Source holds one Store Release of each GWAS Store, and these are both of GWAS Store `hyb`:
-    ## ✖ hyb/v1: /home/runner/work/_temp/Library/opengwasr/stores/hyb/v1
-    ## ✖ hyb/v1-completed: /home/runner/work/_temp/Library/opengwasr/stores/hyb/v1c
+    ## ! A Local Source holds one Store Release of each GWAS Store, and these are both of GWAS Store `contract`:
+    ## ✖ contract/dense_completed: /home/runner/work/_temp/Library/opengwasr/stores/dense_c
+    ## ✖ contract/ragged_completed: /home/runner/work/_temp/Library/opengwasr/stores/ragged_c
     ## ℹ Give `og_local()` the path of only the one you want to query.
+
+A Store Release of a format before 0.4.0 is refused, with its format
+named. Its variants aren’t named by CPRA, and its effects are for
+another allele, so opengwasr never reads it alongside CPRA rows:
+
+``` r
+
+og_local("/data/opengwas/OGS-00011-old")
+```
+
+``` text
+# illustrative
+Error in `og_local()`:
+! opengwasr reads Store Releases of format 0.4.0, not this one:
+✖ /data/opengwas/OGS-00011-old/OGS-00011-v2 (format 0.3.0)
+ℹ Download the GWAS Store's current Store Release, of format 0.4.0.
+```
+
+That error has class `opengwasr_format_unsupported`, a kind of
+`opengwasr_refusal`, with the version found in `e$format_version`.
+[`og_local_check()`](https://opengwas.github.io/opengwasr/reference/og_local_check.md)
+reports the same Store Release as not readable, without stopping.
 
 ## Changing one line
 
@@ -286,23 +306,22 @@ the line that makes the Source. Everything after it is the same:
 ``` r
 
 # src <- og_api()
-src <- og_local(c(file.path(stores, c("dense", "ragged")), file.path(stores, "hyb", "v1")))
+src <- og_local(file.path(stores, "dense_c"))
 
-top <- og_tophits(src, "s:bmi_irn", clump = FALSE, limit = 10)
-head(top[, c("rsid", "alid", "beta", "se", "pval", "association_status")], 4)
+top <- og_tophits(src, "contract:a", clump = FALSE)
+head(top[, c("cpra", "rsid", "beta", "se", "pval", "association_status")], 4)
 ```
 
-    ##     rsid       alid        beta         se         pval association_status
-    ## 1   <NA> 1:5000:C:T -0.09001923 0.01000214 2.257177e-19           observed
-    ## 2 rs5000 1:5000:C:G  0.08001709 0.01000214 1.244192e-15           observed
-    ## 3 rs1007 X:2500:G:T -0.08001709 0.01000214 1.244192e-15           observed
-    ## 4 rs5000 1:5000:A:C  0.07001495 0.01000214 2.559625e-12           observed
+    ##           cpra    rsid       beta         se         pval association_status
+    ## 1 1:619020:A:G rs10020  0.4493542 0.04992825 2.257177e-19           observed
+    ## 2 1:621022:G:A    <NA> -0.1876629 0.02502172 6.381783e-14           observed
+    ## 3  MT:5005:T:C rs10254  0.2153957 0.02991526 6.012637e-13           observed
+    ## 4  X:96827:C:T rs10213  0.2380830 0.03501321 1.047611e-11           observed
 
-Here `src` is the example Store Releases. With your own, give their GWAS
-Store directories, such as `og_local("/data/opengwas/OGS-00011")`, and
-name your Analyses, such as `"OGS-00011:GCST003116"`. The data frame has
-the columns of the API Source’s, in the same order (see [What the
-columns
+With your own, give their GWAS Store directories, such as
+`og_local("/data/opengwas/OGS-00011")`, and name your Analyses, such as
+`"OGS-00011:GCST003116"`. The data frame has the columns of the API
+Source’s, in the same order (see [What the columns
 mean](https://opengwas.github.io/opengwasr/articles/opengwasr.html#columns)):
 
 ``` r
@@ -311,30 +330,28 @@ names(top)
 ```
 
     ##  [1] "id"                 "store_id"           "analysis_id"       
-    ##  [4] "analysis_label"     "alid"               "rsid"              
-    ##  [7] "chromosome"         "position"           "effect_allele"     
-    ## [10] "other_allele"       "eaf"                "beta"              
+    ##  [4] "analysis_label"     "cpra"               "chromosome"        
+    ##  [7] "position"           "ref"                "alt"               
+    ## [10] "rsid"               "eaf"                "beta"              
     ## [13] "se"                 "z"                  "pval"              
     ## [16] "effect_scale"       "n"                  "sample_size_kind"  
-    ## [19] "ncase"              "ncontrol"           "association_status"
-    ## [22] "release_id"
+    ## [19] "ncase"              "ncontrol"           "r2_pred"           
+    ## [22] "effective_n"        "association_status" "release_id"
 
-The numbers come from the same Store Reader the API uses, and are shaped
-by the same code, so a Store Release gives the same answer from either
-Source.
-[`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
-says which Store Release each answer came from.
+`beta`, `z` and `eaf` are for `alt`. The numbers, the choice of top hits
+and their order all come from the same Store Reader the API uses, so a
+Store Release gives the same answer from either Source.
 
 When `limit` cuts an Analysis’s top hits off, you get the warning the
 API Source gives (`opengwasr_truncated`):
 
 ``` r
 
-cols <- c("id", "alid", "rsid", "beta", "se", "pval", "association_status")
-top <- og_tophits(local, "s:bmi_irn", clump = FALSE, limit = 5)
+cols <- c("id", "cpra", "rsid", "beta", "se", "pval", "association_status")
+top <- og_tophits(local, "contract:a", clump = FALSE, limit = 5)
 ```
 
-    ## Warning in og_tophits(local, "s:bmi_irn", clump = FALSE, limit = 5): s:bmi_irn has more than 5 top hits at p <= 5e-08; only the strongest 5 were returned.
+    ## Warning in og_tophits(local, "contract:a", clump = FALSE, limit = 5): contract:a has more than 5 top hits at p <= 5e-08; only the strongest 5 were returned.
     ## ℹ Raise `limit` (at most 10,000) for more.
 
 ``` r
@@ -342,12 +359,12 @@ top <- og_tophits(local, "s:bmi_irn", clump = FALSE, limit = 5)
 top[, cols]
 ```
 
-    ##          id       alid   rsid        beta         se         pval
-    ## 1 s:bmi_irn 1:5000:C:T   <NA> -0.09001923 0.01000214 2.257177e-19
-    ## 2 s:bmi_irn 1:5000:C:G rs5000  0.08001709 0.01000214 1.244192e-15
-    ## 3 s:bmi_irn X:2500:G:T rs1007 -0.08001709 0.01000214 1.244192e-15
-    ## 4 s:bmi_irn 1:5000:A:C rs5000  0.07001495 0.01000214 2.559625e-12
-    ## 5 s:bmi_irn  2:300:C:T rs1005  0.07001495 0.01000214 2.559625e-12
+    ##           id         cpra    rsid       beta         se         pval
+    ## 1 contract:a 1:619020:A:G rs10020  0.4493542 0.04992825 2.257177e-19
+    ## 2 contract:a 1:621022:G:A    <NA> -0.1876629 0.02502172 6.381783e-14
+    ## 3 contract:a  MT:5005:T:C rs10254  0.2153957 0.02991526 6.012637e-13
+    ## 4 contract:a  X:96827:C:T rs10213  0.2380830 0.03501321 1.047611e-11
+    ## 5 contract:a 1:660561:T:A  rs5000  0.1647320 0.02496087 4.122425e-11
     ##   association_status
     ## 1           observed
     ## 2           observed
@@ -362,102 +379,147 @@ og_provenance(top)
 
     ## ── opengwasr provenance ─────────────────
     ## • Query: og_tophits(threshold = 5e-08, limit = 5, observed_only = FALSE, clump = FALSE, original_units = FALSE)
-    ## • Store Releases: s/r
+    ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-11-29 06:57:08 UTC
+    ## • Retrieved: 2026-12-18 22:45:35 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
 
 The other verbs work the same way. The Associations of variants in
-Analyses: an rsID stands for every variant it names, here two at
-`1:5000`. `residual-rag` is a Reference-Completed Store Release, and its
-Association at `1:1001500:A:G` is an Imputed Association, which
-`observed_only = TRUE` leaves out:
+Analyses, by CPRA or rsID: `rs5000` names two variants at `1:660561`,
+both of which these Analyses hold, and the deletion `1:690591:CATG:C`
+has no rsID:
 
 ``` r
 
-og_associations(local, c("rs5000", "1:1001500:A:G"), c("s:bmi_irn", "residual-rag:a"))[, cols]
+og_associations(local, c("rs5000", "1:690591:CATG:C"), c("contract:a", "contract:b"))[, cols]
 ```
 
-    ##               id          alid   rsid       beta         se         pval
-    ## 1      s:bmi_irn    1:5000:A:C rs5000 0.07001495 0.01000214 2.559625e-12
-    ## 2      s:bmi_irn    1:5000:C:G rs5000 0.08001709 0.01000214 1.244192e-15
-    ## 3 residual-rag:a 1:1001500:A:G rs1003 0.23241760 0.17525451 1.847828e-01
+    ##           id            cpra   rsid          beta         se         pval
+    ## 1 contract:a    1:660561:T:A rs5000  0.1647320034 0.02496087 4.122425e-11
+    ## 2 contract:a    1:660561:T:C rs5000  0.0007647035 0.03011755 9.797434e-01
+    ## 3 contract:a 1:690591:CATG:C   <NA>  0.0024659944 0.02004110 9.020700e-01
+    ## 4 contract:b    1:660561:T:A rs5000  0.0134986846 0.02504104 5.898437e-01
+    ## 5 contract:b    1:660561:T:C rs5000 -0.0240488191 0.02995863 4.221283e-01
+    ## 6 contract:b 1:690591:CATG:C   <NA>  0.0131041719 0.01996826 5.116633e-01
     ##   association_status
     ## 1           observed
     ## 2           observed
-    ## 3            imputed
+    ## 3           observed
+    ## 4           observed
+    ## 5           observed
+    ## 6           observed
+
+### Variant Misses
+
+Variant Misses come from the Store Reader. A Local Source reports them
+now, and the API Source will give the same ones once ogdb-api#251 lands
+([Variant
+Misses](https://opengwas.github.io/opengwasr/articles/opengwasr.html#variant-misses)).
+Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel
+the Store Release doesn’t hold, `1:799999:C:T` is at a position where it
+holds no variant, `1:619020:A:T` is at a position where it holds other
+alleles (`1:619020:A:G`), `rs30002` is an rsID it doesn’t hold, and
+`rs90001` has been merged into `rs10030`:
 
 ``` r
 
-og_associations(local, c("rs5000", "1:1001500:A:G"), c("s:bmi_irn", "residual-rag:a"), observed_only = TRUE)[, cols]
+asked <- c("1:619020:G:A", "1:700000:A:AT", "1:799999:C:T", "1:619020:A:T", "rs30002", "rs90001")
+found <- og_associations(local, asked, "contract:a")
 ```
 
-    ##          id       alid   rsid       beta         se         pval
-    ## 1 s:bmi_irn 1:5000:A:C rs5000 0.07001495 0.01000214 2.559625e-12
-    ## 2 s:bmi_irn 1:5000:C:G rs5000 0.08001709 0.01000214 1.244192e-15
-    ##   association_status
-    ## 1           observed
-    ## 2           observed
+    ## Warning in og_associations(local, asked, "contract:a"): 5 Variant Misses: 1 `swapped_alleles`, 1 `indel_absent`, 1 `position_absent`, 1 `cpra_absent`, 1 `rsid_absent`.
+    ## ℹ `og_misses()` lists them.
+
+    ## rs90001 was merged into rs10030, and is answered by it.
+
+``` r
+
+found[, c("cpra", "rsid")]
+```
+
+    ##           cpra    rsid
+    ## 1 1:629030:G:T rs10030
+
+``` r
+
+og_misses(found)
+```
+
+    ##      identifier          reason store_id      release_id
+    ## 1  1:619020:G:A swapped_alleles contract dense_completed
+    ## 2 1:700000:A:AT    indel_absent contract dense_completed
+    ## 3  1:799999:C:T position_absent contract dense_completed
+    ## 4  1:619020:A:T     cpra_absent contract dense_completed
+    ## 5       rs30002     rsid_absent contract dense_completed
+
+`1:619020:G:A` is not answered as `1:619020:A:G`: its effect would be
+for the other allele.
+
+### PheWAS, ranges and lookups
 
 A PheWAS of one variant across every Analysis the Local Source holds,
 and the Associations of an Analysis in a range:
 
 ``` r
 
-og_phewas(local, "1:1000:A:G", threshold = 1e-9)[, cols]
+og_phewas(local, "1:619020:A:G", threshold = 1e-9)[, cols]
 ```
 
-    ##            id       alid rsid      beta        se         pval
-    ## 1 hyb:trait_a 1:1000:A:G <NA> -1.291315 0.1614144 1.244192e-15
-    ## 2 hyb:trait_b 1:1000:A:G <NA> -1.578033 0.1972542 1.244192e-15
+    ##           id         cpra    rsid      beta         se         pval
+    ## 1 contract:a 1:619020:A:G rs10020 0.4493542 0.04992825 2.257177e-19
+    ## 2 contract:b 1:619020:A:G rs10020 0.4008668 0.05010835 1.244192e-15
     ##   association_status
     ## 1           observed
     ## 2           observed
 
 ``` r
 
-og_range(local, "s:bmi_irn", chromosome = "1", start = 4000, end = 6000)[, cols]
+og_range(local, "contract:a", chromosome = "X", start = 90000, end = 100000)[, cols]
 ```
 
-    ##          id       alid   rsid        beta         se         pval
-    ## 1 s:bmi_irn 1:5000:A:C rs5000  0.07001495 0.01000214 2.559625e-12
-    ## 2 s:bmi_irn 1:5000:C:G rs5000  0.08001709 0.01000214 1.244192e-15
-    ## 3 s:bmi_irn 1:5000:C:T   <NA> -0.09001923 0.01000214 2.257177e-19
+    ##           id        cpra    rsid         beta         se         pval
+    ## 1 contract:a X:94825:T:A    <NA>  0.015075198 0.02497897 5.461657e-01
+    ## 2 contract:a X:95075:C:G    <NA> -0.002246918 0.04036569 9.556094e-01
+    ## 3 contract:a X:95826:G:C rs10212  0.028414670 0.02999652 3.435034e-01
+    ## 4 contract:a X:96827:C:T rs10213  0.238082990 0.03501321 1.047611e-11
+    ## 5 contract:a X:97828:A:C rs10214  0.243909543 0.03998773 1.063280e-09
+    ## 6 contract:a X:98078:G:C    <NA>  0.123184067 0.04547242 6.748952e-03
+    ## 7 contract:a X:98829:T:C rs10215  0.091383837 0.04505395 4.252757e-02
+    ## 8 contract:a X:99830:G:T rs10216 -0.039154596 0.04999290 4.335078e-01
     ##   association_status
     ## 1           observed
-    ## 2           observed
+    ## 2            imputed
     ## 3           observed
+    ## 4           observed
+    ## 5           observed
+    ## 6            imputed
+    ## 7           observed
+    ## 8           observed
 
-The variant lookups run the same way. `rs5000` names two variants in one
-Store Release, and two Store Releases hold a variant at `1:1000`, one of
-them without an rsID:
+The variant lookups run the same way. `rs5000` names two CPRAs, and
+`1:660561` holds three:
 
 ``` r
 
 og_variants_rsid(local, "rs5000")
 ```
 
-    ##         alid chromosome effect_allele other_allele position release_id   rsid
-    ## 1 1:5000:A:C          1             A            C     5000          r rs5000
-    ## 2 1:5000:C:G          1             C            G     5000          r rs5000
-    ##   store_id
-    ## 1        s
-    ## 2        s
+    ##   alt chromosome         cpra position ref      release_id   rsid store_id
+    ## 1   A          1 1:660561:T:A   660561   T dense_completed rs5000 contract
+    ## 2   C          1 1:660561:T:C   660561   T dense_completed rs5000 contract
 
 ``` r
 
-og_variants_chrpos(local, "1:1000")
+og_variants_chrpos(local, "1:660561")
 ```
 
-    ##         alid chromosome effect_allele other_allele position release_id   rsid
-    ## 1 1:1000:A:G          1             A            G     1000          r rs1000
-    ## 2 1:1000:A:G          1             A            G     1000         v1   <NA>
-    ##   store_id
-    ## 1        s
-    ## 2      hyb
+    ##   alt chromosome         cpra position ref      release_id   rsid store_id
+    ## 1   A          1 1:660561:T:A   660561   T dense_completed rs5000 contract
+    ## 2   C          1 1:660561:T:C   660561   T dense_completed rs5000 contract
+    ## 3   G          1 1:660561:T:G   660561   T dense_completed   <NA> contract
 
 [`og_status()`](https://opengwas.github.io/opengwasr/reference/og_status.md),
 [`og_user()`](https://opengwas.github.io/opengwasr/reference/og_status.md),
@@ -477,123 +539,122 @@ og_status(local)
     ## ! A Local Source has no API whose status to report.
     ## ℹ Check its Python, ogquery and Store Releases with `og_local_check(src)`.
 
-Clumping and LD matrices need an LD resource, which you give the Local
-Source when you create it ([Clumping and LD](#local-clumping)).
-[`og_ld_stores()`](https://opengwas.github.io/opengwasr/reference/og_ld_stores.md),
-[`og_ld_proxies()`](https://opengwas.github.io/opengwasr/reference/og_ld_proxies.md)
-and
-[`og_ld_reflookup()`](https://opengwas.github.io/opengwasr/reference/og_ld_reflookup.md)
-read the API’s LD Stores only, so a Local Source refuses them the same
-way (`opengwasr_local_unsupported`).
+### Imputed Associations
+
+`dense_completed` is a Reference-Completed Store Release, so its Imputed
+Associations carry an r2_pred Score and an Effective N, as on the API
+Source ([Imputed
+Associations](https://opengwas.github.io/opengwasr/articles/opengwasr.html#imputed-associations)).
+The Analysis’s sample size is 10,000, so `effective_n` is 10,000 times
+`r2_pred`. This window holds 11 Associations of `contract:a`: 3 are
+Imputed, with a score in both columns, and the 8 Observed ones have `NA`
+in both:
+
+``` r
+
+near <- og_range(local, "contract:a", chromosome = "1", start = 630000, end = 637000)
+near[, c("cpra", "n", "r2_pred", "effective_n", "association_status")]
+```
+
+    ##                        cpra     n   r2_pred effective_n association_status
+    ## 1              1:630031:C:A 10000        NA          NA           observed
+    ## 2              1:630281:T:C 10000 0.7125984    7125.984            imputed
+    ## 3  1:630531:C:CGATCGATCGATA 10000        NA          NA           observed
+    ## 4              1:631032:A:G 10000        NA          NA           observed
+    ## 5              1:632033:T:G 10000        NA          NA           observed
+    ## 6              1:633034:G:A 10000        NA          NA           observed
+    ## 7              1:633284:A:G 10000 0.7047244    7047.244            imputed
+    ## 8              1:634035:C:G 10000        NA          NA           observed
+    ## 9              1:635036:A:T 10000        NA          NA           observed
+    ## 10             1:636037:T:A 10000        NA          NA           observed
+    ## 11             1:636287:C:G 10000 0.6929134    6929.134            imputed
 
 ## Naming Analyses
 
-An Analysis is named `<store_id>:<analysis_id>`, such as
-`OGS-00011:GCST003116`, as with the API Source, and a bare `analysis_id`
-is accepted where it names one Analysis. An Analysis name that matches
-nothing is refused, as with the API Source
+An Analysis is named `<store_id>:<analysis_id>`, such as `contract:a`,
+as with the API Source, and a bare `analysis_id` is accepted where it
+names one Analysis. An Analysis name that matches nothing is refused
 (`opengwasr_analysis_not_found`).
 [`og_analyses()`](https://opengwas.github.io/opengwasr/reference/og_analyses.md)
 lists every Analysis the Local Source holds, or the ones you name:
 
 ``` r
 
-og_analyses(local)[, c("id", "analysis_label", "sample_size", "release_id")]
+og_analyses(local)[, c("id", "analysis_label", "assigned_ancestry", "sample_size", "release_id")]
 ```
 
-    ##               id analysis_label sample_size release_id
-    ## 1      s:bmi_irn        BMI_IRN      500000          r
-    ## 2 residual-rag:a           <NA>       50000       comp
-    ## 3 residual-rag:b           <NA>       50000       comp
-    ## 4    hyb:trait_a        Trait A        1000         v1
-    ## 5    hyb:trait_b        Trait B        1000         v1
+    ##           id analysis_label assigned_ancestry sample_size      release_id
+    ## 1 contract:a              a               EUR       10000 dense_completed
+    ## 2 contract:b              b               EUR       10000 dense_completed
+    ## 3 contract:c              c              <NA>       10000 dense_completed
+
+The rows have the catalogue’s columns, the same on either Source and in
+the same order, read from each Store Release’s `analyses.tsv` with their
+types as opengwasdb defines them ([Browsing the
+catalogue](https://opengwas.github.io/opengwasr/articles/opengwasr.html#browsing-the-catalogue)).
+Among them are the completion’s MAF floor and how many variants fell
+below it (`completion_observed_maf_floor`, a number from 0 to 1, and
+`completion_n_below_floor_total`, a whole number), and the clumping
+counts of the 5e-8 top hits: `n_loci_5e8`, the Clumps, and
+`n_unclumped_5e8`, the top hits the LD resource didn’t hold, both whole
+numbers. A Store Release of observed Associations records the floor of
+its own build as `observed_maf_floor`, which is typed the same way. The
+two floors, `completion_observed_maf_floor` and `observed_maf_floor`,
+are frequencies (doubles), and `completion_n_below_floor_total` is a
+count (an integer). A blank is `NA` of its column’s type. The API Source
+will return the same columns once its catalogue carries them
+(opengwasdb-stores#616):
 
 ``` r
 
-og_analyses(local, "s:bmi_irn")[, c("requested_id", "id", "stored_effect_scale", "outcome_type")]
+str(og_analyses(local)[, c("id", "completion_observed_maf_floor", "completion_n_below_floor_total",
+                           "n_hits_5e8", "n_loci_5e8", "n_unclumped_5e8")])
 ```
 
-    ##   requested_id        id stored_effect_scale outcome_type
-    ## 1    s:bmi_irn s:bmi_irn                  sd         <NA>
+    ## 'data.frame':    3 obs. of  6 variables:
+    ##  $ id                            : chr  "contract:a" "contract:b" "contract:c"
+    ##  $ completion_observed_maf_floor : num  0.05 0.05 NA
+    ##  $ completion_n_below_floor_total: int  0 0 0
+    ##  $ n_hits_5e8                    : int  8 2 1
+    ##  $ n_loci_5e8                    : int  4 2 NA
+    ##  $ n_unclumped_5e8               : int  1 0 NA
 
-The rows have every column of the API Source’s, in its order, read from
-each Store Release’s `analyses.tsv`, and then the columns of
-`analyses.tsv` the API Source doesn’t return. `outcome_type` is derived
-as the catalogue derives it. The columns the catalogue adds (`status`,
-`listed`, `trait_class`, `ancestry_category` and `label_from_source`)
-are `NA` locally, as is any column a Store Release has no value for.
-
-The columns of `analyses.tsv` the API Source doesn’t return come with
-their types, as opengwasdb defines them: the Top-Hit Counts
-(`n_hits_5e8`, `n_hits_5e6`, `n_hits_5e4`), Reference Completion’s
-counts (`completion_n_imputed_total`, `completion_n_missing_total`),
-`n_missing_se_out_of_range` and `eaf_orientation_n` are whole numbers;
-`completion_median_pearson_r`, `eaf_orientation_r` and
-`original_sd_dispersion` are numbers, as is each ancestry proportion
-(`ancestry_prop_<population>`, such as `ancestry_prop_eur`), from 0 to
-1; `eaf_scope`, `completed_against` and `eaf_orientation` are text. A
-blank is `NA` of its column’s type. A column opengwasr doesn’t know is
-text. A value that isn’t of its column’s type (a count of `1.5`, say) is
-refused with `opengwasr_invalid_analyses`, naming the Store Release, the
-column and the value, never rounded:
-
-``` r
-
-str(og_analyses(local, "residual-rag:a")[, c("n_hits_5e8", "completion_n_imputed_total",
-                                            "completion_median_pearson_r", "eaf_orientation",
-                                            "eaf_orientation_r", "eaf_orientation_n")])
-```
-
-    ## 'data.frame':    1 obs. of  6 variables:
-    ##  $ n_hits_5e8                 : int 60
-    ##  $ completion_n_imputed_total : int 3
-    ##  $ completion_median_pearson_r: num 0.597
-    ##  $ eaf_orientation            : chr "unverified"
-    ##  $ eaf_orientation_r          : num NA
-    ##  $ eaf_orientation_n          : int 0
+`contract:c` is Unassigned, so the completion didn’t impute it and the
+Store Release didn’t clump it.
 
 ### Store Releases
 
-Because a Local Source holds one Store Release of each GWAS Store, a
-name never has to choose between Store Releases. `releases` works as on
-the API Source, in every query function that takes Analyses: give a GWAS
-Store id, such as `"OGS-00011"`, or `"<store_id>/<release_id>"`, naming
-a Store Release the Source holds. One it doesn’t hold is refused, as the
-API Source refuses an unknown Store Release.
-
-For example
-`og_analyses(src, "OGS-00011:GCST003116", releases = "OGS-00011/OGS-00011-v2")`.
-With the example Store Releases:
+`releases` works as on the API Source, in every query function that
+takes Analyses: give a GWAS Store id, such as `"OGS-00011"`, or
+`"<store_id>/<release_id>"`, naming a Store Release the Source holds.
+One it doesn’t hold is refused, as the API Source refuses an unknown
+Store Release:
 
 ``` r
 
-og_analyses(local, releases = "residual-rag/comp")[, c("id", "release_id")]
+og_analyses(local, releases = "contract/dense_completed")[, c("id", "release_id")]
 ```
 
-    ##               id release_id
-    ## 1 residual-rag:a       comp
-    ## 2 residual-rag:b       comp
+    ##           id      release_id
+    ## 1 contract:a dense_completed
+    ## 2 contract:b dense_completed
+    ## 3 contract:c dense_completed
 
 ``` r
 
-og_analyses(local, releases = "hyb/v1-completed")
+og_analyses(local, releases = "contract/ragged_completed")
 ```
 
     ## Error in `og_analyses()`:
-    ## ! This Local Source holds no Store Release `hyb/v1-completed`.
-    ## ℹ It holds `s/r`, `residual-rag/comp`, `hyb/v1`.
-
-Record the `store_id` and `release_id` columns that come back with every
-Association to reproduce an analysis later.
+    ## ! This Local Source holds no Store Release `contract/ragged_completed`.
+    ## ℹ It holds `contract/dense_completed`.
 
 ### Legacy OpenGWAS ids
 
 Store Releases don’t carry the ids **Legacy OpenGWAS** used
 (`ukb-b-19953`, `ebi-a-GCST003116`), so a Local Source refuses one
-rather than guess, and the error tells you what to do. It stays on your
-machine and never calls the API for you.
-
-The error has class `opengwasr_legacy_id_local`:
+rather than guess (class `opengwasr_legacy_id_local`). It stays on your
+machine and never calls the API for you:
 
 ``` r
 
@@ -612,111 +673,287 @@ on:
 og_analyses(og_api(), "ukb-b-19953")[, c("requested_id", "id")]
 ```
 
-``` text
-# illustrative
-  requested_id                    id
-1  ukb-b-19953 OGS-00009:ukb-b-19953
-```
-
-Then use `OGS-00009:ukb-b-19953` in every Local Source call.
-
 ## Clumping and LD
 
 A Source carries an **LD resource**, which answers LD for its
 Associations (see
 [Sources](https://opengwas.github.io/opengwasr/articles/opengwasr.html#sources)).
 A Local Source has none unless you give it one, and it never uses the
-API’s LD: a local query makes no network calls. Today the LD resource a
-Local Source can carry is a **PLINK Reference**, a PLINK binary genotype
-fileset (`.bed`, `.bim`, `.fam`) on your machine:
+API’s LD: a local query makes no network calls. It carries at most one,
+and never chooses one by ancestry: one LD resource answers every
+Analysis, so it is always clear which LD answered.
 
 | LD resource | On your machine |
 |----|----|
-| **PLINK Reference** | `og_local(gwas = ..., bfile = prefix)`, or `og_local(bfile = prefix)` alone for LD only, and `plink =` the PLINK 1.9 or 2 binary if opengwasr can’t find it. Available now |
-| **LD Store** | `og_local(gwas = ..., ld_store = path)`. Coming, when opengwasr can read downloaded LD Stores |
-| **Genotype Store** | `og_local(gwas = ..., geno_store = path)`. Coming, when opengwasr can read downloaded Genotype Stores |
-| None given | `og_local(gwas = ...)`: anything that needs LD stops and asks you to give one |
+| **LD Store** | `og_local(gwas = ..., ld = path)`, a downloaded LD Store |
+| **Genotype Store** | `og_local(gwas = ..., ld = path)`, a downloaded Genotype Store; needs ogquery’s `genotype` extra |
+| **PLINK Reference** | `og_local(gwas = ..., bfile = prefix)`, and `plink =` the PLINK 1.9 or 2 binary if opengwasr can’t find it |
+| None given | `og_local(gwas = ...)`: stored Clumps are read; anything else that needs LD stops and asks you to give an LD resource |
 
-A form that is coming is refused (`opengwasr_local_unsupported`), and so
-is giving two kinds at once.
+`ld` is a path, and opengwasr reads from the resource’s manifest whether
+it is an LD Store or a Genotype Store. Giving `ld` and `bfile` together
+is refused (`opengwasr_ld_resource_mixed`). With `ld` or `bfile` and no
+`gwas`, a Local Source answers LD only, for variants you already have.
+Everything an LD Store or Genotype Store answers is computed by ogquery,
+exactly as the API computes it; only a PLINK Reference is read by PLINK.
 
-LD from a PLINK Reference is computed from its genotypes without
-adjusting for population structure (principal components), unlike
-OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.
-opengwasr warns of this once per PLINK Reference in a session (class
-`opengwasr_plink_unadjusted`).
-
-The LD is chosen on the Source, and only there: no verb takes an LD
-argument. A Source’s LD lives where the Source does, so a Local Source’s
-LD is on your machine. To use LD from elsewhere, fetch with one Source
-and clump with the other ([Associations from one place, LD from
-another](https://opengwas.github.io/opengwasr/articles/ld.html#mixing)):
-
-| Associations | LD | How |
-|----|----|----|
-| Local | PLINK | `og_tophits(og_local(gwas = ..., bfile = ...), ids, r2 = , kb = )` ([below](#local-clumping-plink)) |
-| Local | API | `og_clump(og_api(), og_tophits(local, ids, clump = FALSE, limit = 10000))` ([below](#local-ld-api)) |
-| API | PLINK | `og_clump(og_local(bfile = ...), og_tophits(og_api(), ids, clump = FALSE, limit = 10000), r2 = , kb = )` ([Using a PLINK Reference](https://opengwas.github.io/opengwasr/articles/ld.html#plink-reference)) |
-
-[`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
-clumps each Analysis’s rows on their own, as
-[`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
-does, so every row gives each Analysis its own index variants.
-`limit = 10000` (the most) fetches every top hit to clump: its default,
-1,000, would cut them off before clumping, with an `opengwasr_truncated`
-warning.
-
-### Clumping top hits
+### Stored Clumps, with no LD resource
 
 [`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
-clumps by default (`clump = TRUE`), as with the API Source;
-`clump = FALSE` gives every top hit, unclumped.
-
-- **Stored Clumps.** Store Releases will carry Clumps made when each
-  release was built: its 5e-8 top hits, clumped with each ancestry’s
-  default LD resource and its `r2` and `kb`. The default call,
-  `og_tophits(src, ids)`, will read them, so it needs no LD resource at
-  all, on either Source. They are used only when your request matches
-  that configuration exactly, never when it is merely close. Today’s
-  Store Releases don’t have stored Clumps yet.
-- **Clumping on the fly.** Until a Store Release has them,
-  `clump = TRUE` clumps on the fly, with the Source’s LD resource. Any
-  other `threshold`, `r2`, `kb` or LD resource is always clumped on the
-  fly, with the Source’s LD resource.
-- **Provenance says which.** `og_provenance(x)$clump` records the LD
-  resource, `r2` and `kb` used, and in `clumps` whether the Clumps were
-  `"stored"` or `"computed"`.
-
-So today, a Local Source with no LD resource can’t clump. It stops
-(class `opengwasr_ld_resource_required`), names the LD resources you can
-give it, and offers `clump = FALSE`:
+clumps by default (`clump = TRUE`). A 0.4.0 Store Release holds **stored
+Clumps** made when it was built: its 5e-8 top hits, clumped with the LD
+resource it records, at that resource’s `t_far` on each chromosome,
+within the window it records. The default call reads them, so it needs
+no LD resource:
 
 ``` r
 
-og_tophits(local, "s:bmi_irn")
-```
-
-    ## Error in `og_tophits()`:
-    ## ! A Local Source with no LD resource can't clump: Store Releases have no stored Clumps yet, so they would be computed, which needs LD.
-    ## ℹ Give the Source a PLINK Reference: `og_local(inherit = src, bfile = "<prefix>")` keeps its Store Releases, and `plink =` names the PLINK binary if it isn't found.
-    ## ℹ Or, for the API's LD Stores, clump in two steps on the API Source: `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`.
-    ## ℹ Downloaded LD Stores (`ld_store =`) and Genotype Stores (`geno_store =`) can't be read yet.
-    ## ℹ Or pass `clump = FALSE` for every top hit, unclumped.
-
-Once a Store Release has stored Clumps, the same call will read them,
-with no LD resource:
-
-``` r
-
-mine <- og_local(gwas = "/data/opengwas/OGS-00011")
-top <- og_tophits(mine, "OGS-00011:GCST003116")
-og_provenance(top)$clump[, c("id", "ld", "r2", "kb", "leads", "clumps")]
+top <- og_tophits(local, "contract:a")
+top[, c("cpra", "rsid", "z", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb", "clump_size")]
+og_provenance(top)$clump
 ```
 
 ``` text
 # illustrative
-                    id                  ld         r2    kb leads clumps
-1 OGS-00011:GCST003116 hgdp1kgp-v2-EUR-k10 0.03186544 10000    49 stored
+Warning message:
+In `og_tophits()`: 1 top hit of 1 Analysis isn't held by its LD resource, so it was left out of the clumped results.
+ℹ `og_provenance(x)$clump` gives the counts for each Analysis.
+          cpra    rsid        z                  clump_ld clump_ld_choice  clump_r2 clump_kb clump_size
+1 1:619020:A:G rs10020 9.000000 store-reader-contract-EUR        recorded 0.1047236     8000          2
+2 1:664065:T:C rs10070 6.200195 store-reader-contract-EUR        recorded 0.1047236     8000          1
+3  X:96827:C:T rs10213 6.799805 store-reader-contract-EUR        recorded 0.1047236     8000          2
+4  MT:5005:T:C rs10254 7.200195 store-reader-contract-EUR        recorded 0.1398658     8000          2
+          id                        ld  ld_choice r2   kb hits absent ambiguous leads clumps
+1 contract:a store-reader-contract-EUR   recorded NA 8000    8      1         0     4 stored
+```
+
+- The Clumps are the Store Release’s own, made with the LD resource it
+  records, here a Genotype Store whose panel is named
+  `store-reader-contract-EUR`, at its Far Threshold on each chromosome:
+  MT’s `t_far` is its own. `clump_ld` is that recorded name, and
+  `clump_r2` the `r2` each row was clumped at.
+- `1:660561:T:A` is a top hit the LD resource doesn’t hold (a
+  multi-allelic site), so it can’t stand for, or be stood for by, any
+  other. It is left out, never made an index variant of its own, and the
+  warning (class `opengwasr_clump_absent`) counts it, per Analysis, in
+  `w$counts` (`id`, `absent`, `ambiguous`). The counts match
+  `n_unclumped_5e8` in
+  [`og_analyses()`](https://opengwas.github.io/opengwasr/reference/og_analyses.md).
+- `og_provenance(top)$clump` says, for each Analysis, whether its Clumps
+  were `"stored"` or `"computed"`, and with which LD resource, `r2` and
+  `kb`. `r2` is `NA` here because it varies by chromosome; each row’s is
+  in `clump_r2`.
+
+Stored Clumps answer only a request that matches the configuration the
+Store Release records, by the Store Reader’s rules, which are the same
+on either Source: [Stored Clumps, and clumping on the
+fly](https://opengwas.github.io/opengwasr/articles/ld.html#stored-clumps).
+Anything else is clumped on the fly with the Source’s LD resource; never
+with something merely close.
+
+An Analysis the Store Release didn’t clump, such as the Unassigned
+`contract:c`, has no stored Clumps. With no LD resource to clump it on
+the fly, it is refused, naming the Analyses, and offering
+`clump = FALSE`:
+
+``` r
+
+og_tophits(local, c("contract:a", "contract:c"))
+```
+
+``` text
+# illustrative
+Error in `og_tophits()`:
+! The Store Release didn't clump contract:c, and the Source has no LD resource to clump it with.
+ℹ Give the Source an LD resource: `og_local(inherit = src, ld = "<path>")`, or `bfile =` for a PLINK Reference.
+ℹ Or pass `clump = FALSE` for every top hit, unclumped.
+```
+
+The error has class `opengwasr_ld_resource_required`, a kind of
+`opengwasr_refusal`, with the Analyses in `e$ids`.
+
+### With an LD Store
+
+Give the Source a downloaded LD Store as `ld`. opengwasr comes with a
+small one, from the same contract bundle, covering chromosomes 1, 2 and
+X:
+
+``` r
+
+ld <- system.file("ld", package = "opengwasr")
+with_ld <- og_local(gwas = file.path(stores, "dense_c"),
+                    ld = file.path(ld, "ld_store"))
+og_ld_resource(with_ld)[c("kind", "path", "t_far", "near_bp", "far_bp")]
+```
+
+Any request other than the recorded configuration now clumps on the fly
+with it. Its default `r2` is the LD Store’s own `t_far`, and its default
+window the one the Store Release records:
+
+``` r
+
+top <- og_tophits(with_ld, c("contract:a", "contract:c"), r2 = 0.2, kb = 3000)
+og_provenance(top)$clump[, c("id", "ld", "ld_choice", "r2", "kb", "hits", "absent", "leads", "clumps")]
+```
+
+``` text
+# illustrative
+          id                        ld ld_choice  r2   kb hits absent leads   clumps
+1 contract:a store-reader-contract-EUR      user 0.2 3000    8      3     3 computed
+2 contract:c store-reader-contract-EUR      user 0.2 3000    1      0     1 computed
+```
+
+`contract:c`, which the Store Release didn’t clump, is clumped on the
+fly too. The LD Store doesn’t cover MT, so `contract:a`’s MT top hits
+are among the `absent`.
+
+The LD verbs answer from the LD Store, with no network calls.
+[`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
+returns r for ALT, named by CPRA, in the order you gave the variants:
+
+``` r
+
+m <- og_ld_matrix(with_ld, c("1:621022:G:A", "1:619020:A:G", "X:96827:C:T", "X:97828:A:C"))
+round(m, 3)
+og_ld_proxies(with_ld, "1:619020:A:G", r2 = 0.3, kb = 1000)
+og_ld_reflookup(with_ld, c("1:619020:A:G", "1:660561:T:A", "rs10213"))
+og_clump(with_ld, og_tophits(with_ld, "contract:a", clump = FALSE))
+```
+
+``` text
+# illustrative
+             1:621022:G:A 1:619020:A:G X:96827:C:T X:97828:A:C
+1:621022:G:A        1.000        0.554          NA          NA
+1:619020:A:G        0.554        1.000          NA          NA
+X:96827:C:T            NA           NA       1.000       0.728
+X:97828:A:C            NA           NA       0.728       1.000
+```
+
+A pair the LD Store doesn’t hold is `NA`, as on the API Source ([Missing
+pairs](https://opengwas.github.io/opengwasr/articles/ld.html#ld-matrix-fill)):
+here, pairs on different chromosomes.
+
+With `ld` and no `gwas`, the Source answers LD only. CPRAs need nothing
+looked up, so it takes them as they are, and rsIDs from a data frame’s
+`rsid` column:
+
+``` r
+
+ld_src <- og_local(ld = file.path(ld, "ld_store"))
+og_ld_matrix(ld_src, c("1:619020:A:G", "1:621022:G:A"))
+```
+
+### Limits are refused
+
+An LD Store holds every pair’s r only within its near reach (`near_bp`).
+From there to its far reach (`far_bp`), it holds r only for pairs whose
+r² reaches its Far Threshold, `t_far`. A request it can’t answer exactly
+is refused, with the same class, reason and limits as on the API Source,
+never answered approximately:
+
+``` r
+
+hits <- og_tophits(with_ld, "contract:a", clump = FALSE)
+og_clump(with_ld, hits, r2 = 0.001, kb = 10000)
+```
+
+``` text
+# illustrative
+Error in `og_clump()`:
+! r2 = 0.001 within 10,000 kb is more than the LD Store at .../opengwasr/ld/ld_store can answer exactly.
+ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.1047237; within 3,000 kb, only where r² is at least t_partner = 0.01.
+ℹ Ask for r2 of at least 0.1047237 within 10,000 kb, or of at least 0.01 within 3,000 kb.
+```
+
+The error has class `opengwasr_ld_refusal`, a kind of
+`opengwasr_refusal`. `e$reason` is the Store Reader’s:
+`"threshold_below_t_far"` here; `"threshold_below_t_partner"`,
+`"window_over_far"` and `"region_over_far"` are the others. The limits
+are fields: `e$t_far`, `e$t_partner`, `e$near_bp` and `e$far_bp`.
+`e$t_far` is the LD Store’s full value, 0.10472361809045226; the message
+rounds it up, so the `r2` it suggests is answered.
+
+### With a Genotype Store
+
+A Genotype Store holds genotypes, and its LD is computed when you ask
+for it, adjusted for population structure as an LD Store’s is. Reading
+one needs ogquery’s `genotype` extra. When reticulate manages your
+Python (the automatic setup), opengwasr asks for it the first time you
+use a Genotype Store, and never before. When you manage your own Python,
+install it there:
+
+``` bash
+/home/me/venvs/ogquery/bin/pip install "ogquery[genotype]>=0.16,<0.17"
+```
+
+Without it, a Genotype Store is refused, with the command:
+
+``` text
+# illustrative
+Error in `og_local()`:
+! Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), doesn't have.
+ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.16,<0.17"`, then restart R.
+```
+
+That error has class `opengwasr_local_unavailable`, with `e$need`
+`"genotype_extra"`.
+
+A Genotype Store’s Far Threshold differs by chromosome: each
+chromosome’s depends on how many people it holds. By default each
+variant is clumped at its own chromosome’s `t_far`. The example Genotype
+Store covers chromosomes 1, 2, X and MT, and MT’s `t_far` is higher:
+
+``` r
+
+geno <- og_local(gwas = file.path(stores, "dense_c"),
+                 ld = file.path(ld, "genotype_store"))
+og_ld_resource(geno)$t_far_by_chromosome
+clumped <- og_clump(geno, og_tophits(geno, "contract:a", clump = FALSE))
+clumped[, c("cpra", "clump_r2", "clump_kb", "clump_size")]
+```
+
+``` text
+# illustrative
+        1         2         X        MT
+0.1047236 0.1047236 0.1047236 0.1398658
+          cpra  clump_r2 clump_kb clump_size
+1 1:619020:A:G 0.1047236     8000          2
+2 1:664065:T:C 0.1047236     8000          1
+3  X:96827:C:T 0.1047236     8000          2
+4  MT:5005:T:C 0.1398658     8000          2
+```
+
+The Genotype Store answers all four LD verbs, as an LD Store does,
+including MT, which the example LD Store doesn’t cover:
+
+``` r
+
+round(og_ld_matrix(geno, c("MT:5005:T:C", "MT:6006:G:T")), 3)
+og_ld_proxies(geno, "MT:5005:T:C", r2 = 0.5, kb = 10)
+og_ld_reflookup(geno, c("MT:5005:T:C", "1:660561:T:A"))
+```
+
+``` text
+# illustrative
+            MT:5005:T:C MT:6006:G:T
+MT:5005:T:C       1.000       0.802
+MT:6006:G:T       0.802       1.000
+        query       proxy         r        r2 distance
+1 MT:5005:T:C MT:6006:G:T 0.8019532 0.6431289     1001
+          cpra rsid present
+1  MT:5005:T:C <NA>    TRUE
+2 1:660561:T:A <NA>   FALSE
+```
+
+`1:660561:T:A` is at a multi-allelic site, which the Genotype Store
+doesn’t hold.
+
+An explicit `r2` below any chromosome’s `t_far` is refused, as above,
+with that chromosome’s limits:
+
+``` r
+
+og_clump(geno, og_tophits(geno, "contract:a", clump = FALSE), r2 = 0.12, kb = 8000)
 ```
 
 ### With a PLINK Reference
@@ -724,191 +961,85 @@ og_provenance(top)$clump[, c("id", "ld", "r2", "kb", "leads", "clumps")]
 Give
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)
 the fileset’s prefix as `bfile`, as ieugwasr’s local functions took it.
-opengwasr comes with a small synthetic PLINK Reference, 300 made-up
-people, whose rsIDs include the example Store Releases’ top hits, and
-this vignette uses it:
+LD from a PLINK Reference is computed from its genotypes without
+adjusting for population structure (principal components), unlike an LD
+Store’s or a Genotype Store’s, so it may be less accurate; opengwasr
+warns of this once per PLINK Reference in a session (class
+`opengwasr_plink_unadjusted`). opengwasr comes with a small synthetic
+PLINK Reference, 300 made-up people, whose rsIDs include the example
+Store Release’s top hits:
 
 ``` r
 
 bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
-src <- og_local(gwas = c(file.path(stores, c("dense", "ragged")), file.path(stores, "hyb", "v1")),
-                bfile = bfile)
-src
+src <- og_local(gwas = file.path(stores, "dense_c"), bfile = bfile)
+top <- og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)
+top[, c("cpra", "rsid", "z", "clump_r2", "clump_kb", "clump_size")]
 ```
 
-    ## <og_local_source>
-    ## • Store Releases: 3
-    ## • s/r: /home/runner/work/_temp/Library/opengwasr/stores/dense/r
-    ## • residual-rag/comp: /home/runner/work/_temp/Library/opengwasr/stores/ragged/comp
-    ## • hyb/v1: /home/runner/work/_temp/Library/opengwasr/stores/hyb/v1
-    ## • LD resource: PLINK Reference /home/runner/work/_temp/Library/opengwasr/plink/ref
-    ##   PLINK 1.90b6.21: /home/runner/work/_temp/Library/genetics.binaRies/bin/plink
-
-``` r
-
-top <- og_tophits(src, "s:bmi_irn", r2 = 0.001, kb = 10000)
-```
-
-    ## Warning in og_tophits(src, "s:bmi_irn", r2 = 0.001, kb = 10000): LD from a PLINK Reference is computed from its genotypes without adjusting for population structure (principal components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.
-    ## ℹ PLINK Reference: /home/runner/work/_temp/Library/opengwasr/plink/ref.
-    ## This warning is displayed once per session.
-
-    ## ℹ 6 of 8 top hits matched the PLINK Reference by rsID; 2 not in it were
-    ## left out.
-
-``` r
-
-top[, c("alid", "rsid", "z", "clump_r2", "clump_kb", "clump_size")]
-```
-
-    ##         alid   rsid  z clump_r2 clump_kb clump_size
-    ## 1 1:5000:C:G rs5000  8    0.001    10000          2
-    ## 2 1:5000:A:C rs5000  7    0.001    10000          2
-    ## 3  2:300:C:T rs1005  7    0.001    10000          2
-    ## 4 1:9000:A:G rs1004 -6    0.001    10000          1
-
-``` r
-
-og_provenance(top)$clump[, c("id", "ld_choice", "r2", "kb", "hits", "absent", "leads", "clumps")]
-```
-
-    ##          id ld_choice    r2    kb hits absent leads   clumps
-    ## 1 s:bmi_irn      user 0.001 10000    8      2     3 computed
-
-With your own, give its prefix, and the PLINK binary if opengwasr can’t
-find one (it looks in the genetics.binaRies package, then for `plink`,
-then `plink2`, on your `PATH`):
+Variants are matched to the PLINK Reference by rsID, because PLINK
+References are usually on GRCh37: a top hit with no rsID, or one the
+reference doesn’t hold, is left out, and a message says how many. With
+your own, give its prefix, and the PLINK binary if opengwasr can’t find
+one:
 `og_local(gwas = "/data/opengwas/OGS-00011", plink = "/usr/local/bin/plink", bfile = "/data/ld/1kg/EUR")`.
-PLINK 1.9 and PLINK 2 (2.0.0-a.6.0 or later) both work, and give the
-same clumps and LD. `plink` is a path, or a command on your `PATH`, such
-as `plink = "plink2"`. The Source prints the PLINK it uses and its
-version. A PLINK you name that isn’t supported, such as 1.07, is refused
-(class `opengwasr_plink_unsupported`); when opengwasr looks for one
-itself, it skips those. Variants are matched to the PLINK Reference by
-rsID, because PLINK References are usually on GRCh37: a top hit with no
-rsID, or one the reference doesn’t hold, is left out, and a message says
-how many. The Analysis’s top hits are read from your Store Releases, and
-PLINK clumps them on your machine.
 
-A PLINK Reference has no default `r2` and `kb` of its own, so clumping
-with one needs both (class `opengwasr_plink_settings_required`):
+A PLINK Reference has no recorded configuration, so stored Clumps aren’t
+read through it, and clumping with one needs both `r2` and `kb` (class
+`opengwasr_plink_settings_required`):
 
 ``` r
 
-og_tophits(src, "s:bmi_irn")
+og_tophits(src, "contract:a")
 ```
-
-    ## Error in `og_tophits()`:
-    ## ! A PLINK Reference has no recorded `r2` and `kb`, so clumping with one needs both.
-    ## ℹ For example `r2 = 0.001, kb = 10000`, as ieugwasr's defaults.
 
 To clump Associations you already have, use
 [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md).
 It uses the Source’s LD resource too, and clumps each Analysis’s rows on
-their own, one PLINK run per Analysis, so here it gives each Analysis
-the same index variants as
-`og_tophits(src, c("s:bmi_irn", "hyb:trait_a"), r2 = 0.001, kb = 10000)`
-would. Each row is matched by its own rsID: `hyb:trait_a`’s top hit at
-`1:1000:A:G` has none, so it is left out, although `s:bmi_irn`’s row of
-the same ALID has one:
+their own:
 
 ``` r
 
-hits <- og_tophits(src, c("s:bmi_irn", "hyb:trait_a"), clump = FALSE)
+hits <- og_tophits(src, c("contract:a", "contract:b"), clump = FALSE)
 clumped <- og_clump(src, hits, r2 = 0.001, kb = 10000)
+clumped[, c("id", "cpra", "rsid", "z", "clump_size")]
 ```
-
-    ## ℹ 13 of 16 variants matched the PLINK Reference by rsID; 3 not in it
-    ## were left out.
-
-``` r
-
-clumped[, c("id", "alid", "rsid", "z", "clump_size")]
-```
-
-    ##            id         alid   rsid  z clump_size
-    ## 1   s:bmi_irn   1:5000:C:G rs5000  8          2
-    ## 2   s:bmi_irn   1:5000:A:C rs5000  7          2
-    ## 3   s:bmi_irn    2:300:C:T rs1005  7          2
-    ## 4   s:bmi_irn   1:9000:A:G rs1004 -6          1
-    ## 5 hyb:trait_a  1:51000:A:G rs1050 -8          6
-    ## 6 hyb:trait_a 1:300000:A:G rs1200 -8          1
-
-``` r
-
-og_provenance(clumped)$clump[, c("id", "hits", "absent", "leads")]
-```
-
-    ##            id hits absent leads
-    ## 1   s:bmi_irn    8      2     3
-    ## 2 hyb:trait_a    8      1     2
-
-### LD matrices
 
 [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
-reads the LD matrix from the Source’s PLINK Reference. Variants given as
-ALIDs are matched by their rsIDs, which are looked up in your Store
-Releases, never on the API:
+reads the LD matrix from the PLINK Reference. CPRAs are matched by their
+rsIDs, looked up in your Store Releases: here `contract:a`’s top hits
+`rs10020`, `rs10070` and `rs10213`, which the PLINK Reference holds:
 
 ``` r
 
-m <- og_ld_matrix(src, c("1:5000:C:G", "1:1000:A:G", "2:300:C:T", "2:7000:A:C"))
+m <- og_ld_matrix(src, c("1:619020:A:G", "1:664065:T:C", "X:96827:C:T"))
 round(m, 3)
 ```
 
-    ##            rs5000_C_G rs1000_A_G rs1005_C_T rs1006_A_C
-    ## rs5000_C_G      1.000      0.627      0.046      0.110
-    ## rs1000_A_G      0.627      1.000      0.041      0.087
-    ## rs1005_C_T      0.046      0.041      1.000      0.757
-    ## rs1006_A_C      0.110      0.087      0.757      1.000
-
 The matrix is named `<rsid>_<allele>_<allele>`, with the PLINK
-Reference’s alleles; the sign of r refers to the first one. rsIDs work
-as well as ALIDs, and need no lookup.
+Reference’s alleles; the sign of r refers to the first one.
 
 ### Other LD for the same Store Releases
 
 Other LD is another Source. `og_local(inherit = )` makes one like the
 Source you have: it keeps its Store Releases, and the LD you give
-replaces its LD resource. Here `local`, which has no LD resource, gets
-the PLINK Reference:
+replaces its LD resource as a whole. Here `local`, which has no LD
+resource, gets the LD Store:
 
 ``` r
 
-with_ld <- og_local(inherit = local, bfile = bfile)
-with_ld
+local_ld <- og_local(inherit = local, ld = file.path(ld, "ld_store"))
+og_ld_matrix(local_ld, c("1:619020:A:G", "1:621022:G:A"))
 ```
 
-    ## <og_local_source>
-    ## • Store Releases: 3
-    ## • s/r: /home/runner/work/_temp/Library/opengwasr/stores/dense/r
-    ## • residual-rag/comp: /home/runner/work/_temp/Library/opengwasr/stores/ragged/comp
-    ## • hyb/v1: /home/runner/work/_temp/Library/opengwasr/stores/hyb/v1
-    ## • LD resource: PLINK Reference /home/runner/work/_temp/Library/opengwasr/plink/ref
-    ##   PLINK 1.90b6.21: /home/runner/work/_temp/Library/genetics.binaRies/bin/plink
+`local` itself is unchanged. `plink` alone is the one exception: it
+keeps the PLINK Reference’s fileset and changes the PLINK that reads it.
 
-``` r
+### LD from the API
 
-og_ld_matrix(with_ld, c("rs5000", "rs1000"))
-```
-
-    ##            rs5000_C_G rs1000_A_G
-    ## rs5000_C_G   1.000000   0.626777
-    ## rs1000_A_G   0.626777   1.000000
-
-`local` itself is unchanged. Any LD argument you give replaces the
-inherited LD resource as a whole, never mixed with it, except `plink`
-alone, which keeps the fileset and changes the PLINK that reads it
-(`og_local(inherit = with_ld, plink = "plink2")`):
-`og_local(inherit = with_ld, ld_store = path)` is refused because
-downloaded LD Stores can’t be read yet, not because the Source would
-then have two. A Local Source holds none of the API’s LD Stores, and a
-local query never calls the API: use the two steps below for them.
-
-### LD from the API’s LD Stores
-
-To clump Associations from your Store Releases with LD from the API’s LD
-Stores, do it in two steps, naming the API Source yourself: read the top
+To clump Associations from your Store Releases with the API’s LD
+resources, do it in two steps, here on a downloaded `OGS-00011`, whose
+Analyses the API knows, naming the API Source yourself: read the top
 hits unclumped from your Store Releases, then clump them with
 [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
 on the API Source. This needs your OpenGWAS token (see
@@ -918,42 +1049,143 @@ Nothing goes to the API unless you write
 
 ``` r
 
-hits <- og_tophits(local, c("OGS-00011:GCST003116", "OGS-00011:GCST90029007"), clump = FALSE, limit = 10000)
-top <- og_clump(og_api(), hits)                  # each Analysis in the LD Store matching its Assigned Ancestry
-top <- og_clump(og_api(ld_store = "EUR"), hits)  # or each in the EUR LD Store
+mine <- og_local("/data/opengwas/OGS-00011")
+hits <- og_tophits(mine, c("OGS-00011:GCST003116", "OGS-00011:GCST90029007"), clump = FALSE, limit = 10000)
+top <- og_clump(og_api(), hits)               # each Analysis in its Assigned Ancestry's default LD resource
+top <- og_clump(og_api(ld = "EUR"), hits)     # or each in EUR's
 ```
 
-[`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
-clumps each Analysis’s top hits on their own, as
-[`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
-does on the API Source, so Analyses of different ancestries can go in
-one call. The LD Store’s own `r2` and `kb` apply, as on the API Source
-(see
-[Clumping](https://opengwas.github.io/opengwasr/articles/ld.html#clumping)).
+## Rho and Indexed Variant Subsets
+
+[`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md)
+and
+[`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)
+work on a Local Source as on the API Source, from the same Store
+Release, with the same answers.
+([`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)
+answers on the API Source once ogdb-api#254 lands.) The example Dense
+Store Release carries a Rho Matrix and an Indexed Variant Subset named
+`contract`:
+
+``` r
+
+og_rho(local, store = "contract")
+```
+
+    ##            contract:a contract:b contract:c
+    ## contract:a  1.0000000  0.7036133  0.6020508
+    ## contract:b  0.7036133  1.0000000  0.2305908
+    ## contract:c  0.6020508  0.2305908  1.0000000
+    ## attr(,"og_provenance")
+    ## ── opengwasr provenance ─────────────────
+    ## • Query: og_rho(store = "contract")
+    ## • Store Releases: contract/dense_completed
+    ## • Jobs: none
+    ## • Rows: 3 returned of 3 matching
+    ## • Retrieved: 2026-12-18 22:45:37 UTC
+
+[`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
+of the matrix gives the Store Release it came from,
+`contract/dense_completed`, and `n_null`, how many null variants
+supported each pair.
+
+``` r
+
+sub <- og_variant_subset(local, "contract:a", subset = "contract")
+nrow(sub)
+```
+
+    ## [1] 98
+
+``` r
+
+og_variant_subset(local, "contract:a", subset = "hm3")
+```
+
+    ## Error in `og_variant_subset()`:
+    ## ! contract/dense_completed has no Indexed Variant Subset "hm3".
+    ## ℹ It indexes: "contract".
+
+A subset the Store Release doesn’t index is refused (class
+`opengwasr_indexed_subset_unavailable`, a kind of `opengwasr_refusal`),
+naming the ones it does in `e$indexed_subsets`. See [Standard variant
+subsets](https://opengwas.github.io/opengwasr/articles/large-queries-and-jobs.html#variant-subsets).
+
+### The same answers from either Source
+
+When the Store Release you downloaded is the one the API serves, the two
+Sources answer the same query with the same numbers. First check that
+they read the same Store Release: provenance names it, as
+`<store_id>/<release_id>`. Here, the Rho Matrix of a downloaded
+`OGS-00009` from each Source:
+
+``` r
+
+mine <- og_local("/data/opengwas/OGS-00009")
+rho_api <- og_rho(og_api(), store = "OGS-00009")
+rho_local <- og_rho(mine, store = "OGS-00009")
+og_provenance(rho_api)$store_releases
+og_provenance(rho_local)$store_releases
+identical(rho_api[, ], rho_local[, ])
+```
+
+``` text
+# illustrative
+[1] "OGS-00009/OGS-00009-completed"
+[1] "OGS-00009/OGS-00009-completed"
+[1] TRUE
+```
+
+`rho_api[, ]` keeps only the matrix’s values and its row and column
+names, so [`identical()`](https://rdrr.io/r/base/identical.html)
+compares those, and not the provenance, which differs: the API Source’s
+names its Jobs, and the Local Source’s the directory it read. The same
+for the HapMap3 Associations of one of its Analyses, whose `release_id`
+column names the Store Release on every row:
+
+``` r
+
+mine <- og_local("/data/opengwas/OGS-00009")
+hm3_api <- og_variant_subset(og_api(), "OGS-00009:ukb-b-19953", subset = "hm3")
+hm3_local <- og_variant_subset(mine, "OGS-00009:ukb-b-19953", subset = "hm3")
+unique(hm3_local$release_id)
+identical(lapply(hm3_api, identity), lapply(hm3_local, identity))
+```
+
+``` text
+# illustrative
+[1] "OGS-00009-completed"
+[1] TRUE
+```
+
+`lapply(x, identity)` gives a data frame’s columns, by name, as a plain
+list, without its attributes, so
+[`identical()`](https://rdrr.io/r/base/identical.html) compares every
+column, `release_id` included, and not the provenance. A data frame’s
+own `[` and [`as.list()`](https://rdrr.io/r/base/list.html) keep the
+provenance, so they would compare it too, and give `FALSE`.
 
 ## TwoSampleMR on a Local Source
 
 TwoSampleMR 0.8.0’s data functions take an opengwasr Source as `src`, so
 a pipeline runs on your Store Releases once you give them a Local
-Source. `extract_instruments()` clumps by default, so give the Source an
-LD resource too, here a PLINK Reference:
+Source. Its `SNP` is the CPRA. With its defaults,
+`extract_instruments()` reads the stored Clumps, so it needs no LD
+resource:
+
+This is TwoSampleMR’s code, not opengwasr’s, so it is shown as plain
+code: opengwasr’s checks don’t install TwoSampleMR, and can’t run it.
 
 ``` r
 
 library(TwoSampleMR)
-src <- og_local(gwas = c("/data/opengwas/OGS-00009", "/data/opengwas/OGS-00011"),
-                bfile = "/data/ld/1kg/EUR")
+src <- og_local(gwas = c("/data/opengwas/OGS-00009", "/data/opengwas/OGS-00011"))
 
-exposure <- extract_instruments("OGS-00009:ukb-b-19953", src = src, r2 = 0.001, kb = 10000)
+exposure <- extract_instruments("OGS-00009:ukb-b-19953", src = src)
 outcome <- extract_outcome_data(exposure$SNP, "OGS-00011:GCST003116", src = src)
 dat <- harmonise_data(exposure, outcome)
 mr(dat)
 ```
 
-TwoSampleMR clumps with the Source’s LD resource. With a PLINK
-Reference, `r2` and `kb` are required (it has no thresholds of its own),
-or pass `clump = 0` for unclumped instruments.
-
-Your numbers can differ from ieugwasr’s for the reasons in [Migrating
-from
-ieugwasr](https://opengwas.github.io/opengwasr/articles/migrating-from-ieugwasr.html#what-changed).
+TwoSampleMR documents the rest, including `align_data()` for your own
+data.

@@ -8,12 +8,35 @@ want to know what happens underneath, or to take control of it: big
 queries, many queries at once, long waits, interruptions, and queries
 too large for the API.
 
-> **Status.** Every chunk runs, replayed from responses recorded against
-> the development Data API on 23 November 2026. The grey blocks marked
-> `# illustrative` can’t be produced on demand, and say why: the
-> interactive progress display, the timeout and interrupt errors, a busy
-> API, an expired result, and a query that is too large. The planned
-> `og_variant_subset()` needs Data API support that doesn’t exist yet.
+> **Status.** This is the tutorial for epic \#53. Every chunk is
+> `eval = FALSE` until the ticket named below turns it on. Only the
+> setup chunks run. The API chunks evaluate only once they are recorded
+> against a Data API that serves CPRA (ogdb-api#221): \#66 records them,
+> or a ticket that lands after the API serves them. Until then a
+> ticket’s API chunks stay `eval = FALSE`, even when its code is merged.
+> Output blocks are hand-written and marked `# illustrative`; besides
+> the ones the tickets replace, some can never be produced on demand,
+> and say why: the interactive progress display, the timeout and
+> interrupt errors, a busy API, an expired result, and a query that is
+> too large.
+>
+> | Ticket | Chunks |
+> |----|----|
+> | \#55, CPRA rows | `splitting`, `waiting`, `job-functions-submit`, `job-functions-collect`, `interrupting`, `cancelling`, `too-large` |
+> | \#63, [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md) | `variant-subsets` |
+> | Setup, always evaluated | `recordings`, `setup`, `end-recordings` |
+>
+> `too-large` stays `eval = FALSE`: the API’s cost refusal can’t be
+> provoked on the development Data API.
+>
+> `variant-subsets` stays `eval = FALSE` too:
+> [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)
+> works on a Local Source, whose chunk is in [Querying downloaded Store
+> Releases](https://opengwas.github.io/opengwasr/articles/local-source.html#local-rho),
+> but on the API Source it waits for ogdb-api#254, because the Data
+> API’s answer for a subset carries no `beta`, `pval`, `r2_pred` or
+> `effective_n`, and opengwasr doesn’t compute statistics. Until then
+> the API Source stops with an error naming ogdb-api#254.
 >
 > *Developer note:* The API responses in this vignette were recorded
 > against the development Data API, directly, with a developer key (see
@@ -24,7 +47,6 @@ too large for the API.
 ``` r
 
 library(opengwasr)
-src <- og_api()
 ```
 
 ## Large queries are split automatically
@@ -41,6 +63,7 @@ get from one Job.
 | [`og_range()`](https://opengwas.github.io/opengwasr/reference/og_range.md) | 10 Analyses, and 10 Mb of one chromosome |
 | [`og_phewas()`](https://opengwas.github.io/opengwasr/reference/og_phewas.md) | 10 Store Releases |
 | [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md) | 500 variants |
+| [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md) | 1 Analysis |
 | Any Job’s answer | 100,000 Associations |
 
 For example, 1,100 LDL cholesterol top hits looked up in two BMI
@@ -48,13 +71,12 @@ Analyses:
 
 ``` r
 
+src <- og_api()
 ldl <- og_tophits(src, "OGS-00011:GCST90002412", clump = FALSE, limit = 1100)
 bmi_ids <- c("OGS-00011:GCST90029007", "OGS-00011:GCST90025994")
-outcome <- og_associations(src, ldl$alid, bmi_ids)
+outcome <- og_associations(src, ldl$cpra, bmi_ids)
 length(og_provenance(outcome)$job_ids)
 ```
-
-    ## [1] 2
 
 The 1,100 variants went in two Jobs, of 1,000 and 100 variants, and
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
@@ -72,9 +94,11 @@ your Jobs at a time (the “Jobs running at once” that
 reports) and holds at most 100 more queued; opengwasr stays well under
 both.
 
-The pieces come back in a stable order (Analyses as you asked for them,
-then chromosome, position and ALID), so the data frame doesn’t depend on
-which Job finished first. If you start the query with
+The pieces are merged in the API’s order, the order one Job’s rows come
+in: by GWAS Store, Store Release and Analysis, then genome order, as the
+Store Reader orders CPRAs (top hits: each Analysis’s strongest first).
+So the data frame doesn’t depend on which Job finished first, or on how
+the query was split. If you start the query with
 [`og_submit()`](https://opengwas.github.io/opengwasr/reference/og_submit.md),
 every piece is submitted at once and one handle collects them; a query
 that splits into more than the 100 Jobs one user may have queued is
@@ -116,9 +140,6 @@ it, collect it with `og_job_result(src, e$jobs)` (the error carries the
 src_quick <- og_api(timeout = 60)
 top <- og_tophits(src_quick, "OGS-00011:GCST90029007", clump = FALSE, limit = 5)
 ```
-
-    ## Warning in og_tophits(src_quick, "OGS-00011:GCST90029007", clump = FALSE, : OGS-00011:GCST90029007 has more than 5 top hits at p <= 5e-08; only the strongest 5 were returned.
-    ## ℹ Raise `limit` (at most 10,000) for more.
 
 The timeout can’t be provoked on demand, so this error is illustrative,
 not recorded:
@@ -171,10 +192,6 @@ jobs <- lapply(ids, function(id) og_submit(src, og_tophits, id, clump = FALSE))
 jobs[[2]]
 ```
 
-    ## <og_jobs> 1 Job for og_tophits("OGS-00011:GCST003116", clump = FALSE)
-    ##    job_id    status
-    ##  931b8576 succeeded
-
 [`og_job_status()`](https://opengwas.github.io/opengwasr/reference/og_submit.md)
 checks on them without waiting, and
 [`og_job_result()`](https://opengwas.github.io/opengwasr/reference/og_submit.md)
@@ -187,18 +204,9 @@ does; the warnings are hidden here):
 ``` r
 
 og_job_status(src, jobs[[2]])
-```
-
-    ##     job_id    status queue_position
-    ## 1 931b8576 succeeded             NA
-
-``` r
-
 tophits <- lapply(jobs, function(job) og_job_result(src, job))
 vapply(tophits, nrow, 1L)
 ```
-
-    ## [1] 1000 1000
 
 Any query function works the same way. It does its checks and lookups of
 Analyses when you submit, and what the answer is shaped from is fixed
@@ -242,16 +250,8 @@ says so, and names the same Job:
 first <- og_tophits(src, ids[[1]], clump = FALSE, limit = 100)
 again <- og_tophits(src, ids[[1]], clump = FALSE, limit = 100)
 og_provenance(again)$existing
-```
-
-    ## [1] TRUE
-
-``` r
-
 identical(og_provenance(first)$job_ids, og_provenance(again)$job_ids)
 ```
-
-    ## [1] TRUE
 
 ## Cancelling
 
@@ -263,8 +263,6 @@ queue:
 unwanted <- og_submit(src, og_tophits, ids[[1]], clump = FALSE, limit = 7)
 og_job_cancel(src, unwanted)
 ```
-
-    ## ✔ Cancelled Job da27e109.
 
 A Job that has already finished is returned as it is, and the message
 says so.
@@ -292,46 +290,50 @@ a different error, `opengwasr_analysis_retired`.)
 
 ## Standard variant subsets, such as HapMap3
 
-> **Planned.** `og_variant_subset()` needs Data API support that doesn’t
-> exist yet.
-
 LD score regression and similar methods need an Analysis’s Associations
 at a standard set of variants, such as the roughly 1.2 million HapMap3
 variants, rather than its top hits or one region. A GWAS Store can hold
 such a set as an **Indexed Variant Subset**: every Analysis’s
 Associations at those variants, stored so that one Analysis’s can be
-read quickly. `og_variant_subset()` will fetch them:
+read quickly. `og_variant_subset(src, analyses, subset)` fetches them:
 
 ``` r
 
-hm3 <- og_variant_subset(src, "OGS-00011:GCST90029007", subset = "hm3")
+hm3 <- og_variant_subset(src, "OGS-00013:GCST90475090", subset = "hm3")
+head(hm3[, c("cpra", "rsid", "beta", "se", "association_status")], 3)
+```
+
+``` text
+# illustrative
+          cpra      rsid         beta          se association_status
+1 1:752566:G:A rs3094315  0.004503129 0.009920193           observed
+2 1:779322:A:G rs4040617 -0.002140881 0.010311402            imputed
+3 1:785989:T:C rs2980300  0.003866011 0.009877031           observed
 ```
 
 - It returns the same columns as
   [`og_associations()`](https://opengwas.github.io/opengwasr/reference/og_associations.md)
   ([What the columns
   mean](https://opengwas.github.io/opengwasr/articles/opengwasr.html#columns)),
-  one per variant of the subset the Analysis holds, and takes
-  `observed_only`, `original_units` and `releases` as the other query
-  functions do.
-- Each Analysis is fetched separately, so several Analyses run as
+  one row per variant of the subset the Analysis holds, Imputed
+  Associations with their `r2_pred` and `effective_n` included, and
+  takes `observed_only`, `original_units` and `releases` as the other
+  query functions do. It works the same on a Local Source, with the same
+  rows (the API Source answers once ogdb-api#254 lands).
+- Each Analysis is fetched as one Job, so several Analyses run as
   several Jobs, a few at a time.
 - The subset’s name is recorded in
   [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md).
-- An Analysis whose GWAS Store holds no such subset is refused, with
-  class `opengwasr_subset_unavailable`, a kind of `opengwasr_refusal`.
+- A subset the Store Release doesn’t index is refused, with class
+  `opengwasr_indexed_subset_unavailable`, a kind of `opengwasr_refusal`,
+  naming the subsets it does index in `e$indexed_subsets`.
 
 It is a function of its own, not
 `og_associations(src, variants = <the HapMap3 list>, analyses)`, because
-the API answers it from the GWAS Store’s named subset rather than from a
+the Store Release answers it from its named subset rather than from a
 list of variants you send. Sent to
 [`og_associations()`](https://opengwas.github.io/opengwasr/reference/og_associations.md),
 1.2 million variants would be split into some 1,200 Jobs per Analysis.
-
-Still to be decided: whether one Job may return a whole subset, over the
-100,000 Associations it otherwise holds. If not, opengwasr splits the
-subset into several Jobs and puts it back together, as it does other
-large queries.
 
 ## Too large: download the Store Release
 

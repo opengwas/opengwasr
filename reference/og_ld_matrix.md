@@ -22,7 +22,7 @@ og_ld_matrix(src, variants, fill_below_t_far = FALSE)
 
 - variants:
 
-  ALIDs and rsIDs, or a data frame of Associations.
+  CPRAs and rsIDs, or a data frame of Associations.
 
 - fill_below_t_far:
 
@@ -37,12 +37,16 @@ attached: `ld` (the LD Store that answered), `ld_choice` (`"user"`,
 
 ## Details
 
-The matrix is named by ALID, on both dimensions; the sign of r refers to
-the first allele in each name. `variants` are ALIDs or rsIDs (an rsID
-stands for every ALID it names), or a data frame of Associations, whose
-`alid` column names the variants and whose Analyses' Assigned Ancestry
-chooses the LD Store when the Source has no LD resource. A variant the
-LD Store doesn't hold is left out of the matrix, with a warning of class
+From an LD Store, the matrix is named by CPRA, on both dimensions, and r
+is for the ALT allele of each: a positive r means the ALT alleles of the
+two variants go together, as `beta`, `z` and `eaf` are for ALT on every
+Association (ADR 0007). From a PLINK Reference, r is for each variant's
+`.bim` A1 allele instead, which is ALT only where the reference puts it
+first (below). `variants` are CPRAs or rsIDs (an rsID stands for every
+CPRA it names), or a data frame of Associations, whose `cpra` column
+names the variants and whose Analyses' Assigned Ancestry chooses the LD
+Store when the Source has no LD resource. A variant the LD Store doesn't
+hold is left out of the matrix, with a warning of class
 `opengwasr_ld_absent_variants` (`count`, `ids`); they are in
 `og_provenance(m)$absent`.
 
@@ -66,22 +70,23 @@ PLINK Reference (`og_local(bfile = )`). Its LD isn't adjusted for
 principal components, so the first call in a session to read each PLINK
 Reference warns, with class `opengwasr_plink_unadjusted` (see
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)).
-Variants are matched to the reference by rsID (an ALID by its `rsid`
+Variants are matched to the reference by rsID (a CPRA by its `rsid`
 column, if `variants` is a data frame that has one, else by the Source's
 Store Releases' variant table); those with no rsID, or not in the
 reference, are left out, with a message (class
 `opengwasr_plink_unmatched`, `count`). An LD-only Local Source
-(`og_local(bfile = )` with no `gwas`) has nothing to look an ALID up in,
-so ALIDs without an `rsid` column are refused (class
-`opengwasr_gwas_store_required`, with the ALIDs in `alids`, and the ways
+(`og_local(bfile = )` with no `gwas`) has nothing to look a CPRA up in,
+so CPRAs without an `rsid` column are refused (class
+`opengwasr_gwas_store_required`, with the CPRAs in `cpras`, and the ways
 round in `forms`: see
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)).
 A Local Source with no LD resource is refused
 (`opengwasr_ld_resource_required`). The matrix holds every pair, in the
 order of `variants`, and is named `<rsid>_<allele>_<allele>` with the
-reference's alleles: the sign of r refers to the first one.
-`fill_below_t_far` doesn't apply. Provenance's `ld` is the reference's
-path.
+reference's alleles, A1 first: the sign of r refers to A1, the first
+one, which is not necessarily ALT. Check it against the CPRA's ALT
+before reading r with an Association's `beta`. `fill_below_t_far`
+doesn't apply. Provenance's `ld` is the reference's path.
 
 A request the LD Store can't answer is refused by the API
 (`opengwasr_ld_refusal`, with `reason`, `t_far`, `near_bp` and
@@ -94,7 +99,7 @@ refused by opengwasr (`opengwasr_ld_unmatched`, with the LD Stores in
 ``` r
 if (FALSE) { # \dontrun{
 src <- og_api(ld_store = "EUR")
-m <- og_ld_matrix(src, c("16:53772541:A:G", "16:53767042:C:T"))
+m <- og_ld_matrix(src, c("16:53772541:A:G", "16:53767042:T:C"))
 og_provenance(m)$ld
 } # }
 ```

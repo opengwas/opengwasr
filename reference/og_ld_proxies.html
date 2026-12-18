@@ -29,6 +29,7 @@ vignette(&quot;ld&quot;))."></head><body>
     <li><h6 class="dropdown-header" data-toc-skip>Articles</h6></li>
     <li><a class="dropdown-item" href="../articles/local-source.html">Querying downloaded Store Releases</a></li>
     <li><a class="dropdown-item" href="../articles/ld.html">LD operations</a></li>
+    <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
   </ul></li>
@@ -69,7 +70,7 @@ about LD itself. It never substitutes one variant's Associations for another's (
 
 
 <dt id="arg-variants">variants<a class="anchor" aria-label="anchor" href="#arg-variants"></a></dt>
-<dd><p>ALIDs and rsIDs, or a data frame of Associations.</p></dd>
+<dd><p>CPRAs and rsIDs, or a data frame of Associations.</p></dd>
 
 
 <dt id="arg-r-">r2<a class="anchor" aria-label="anchor" href="#arg-r-"></a></dt>
@@ -83,8 +84,9 @@ about LD itself. It never substitutes one variant's Associations for another's (
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame with <code><a href="og_provenance.html">og_provenance()</a></code> attached (<code>ld</code>, <code>ld_choice</code>, <code>absent</code>), one row per
-proxy: <code>alid</code>, <code>proxy_alid</code>, <code>r</code> (signed, for the first alleles of both), <code>r2</code> and <code>distance</code>
-(base pairs). Ordered by <code>alid</code> as asked, then by r² (strongest first).</p>
+proxy: <code>query</code> (the variant given) and <code>proxy</code> (its LD proxy), both CPRAs, as the API names
+them; <code>r</code> (signed, for the ALT of both), <code>r2</code> and <code>distance</code> (base pairs). Ordered by <code>query</code>
+as asked, then by r² (strongest first).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -100,7 +102,7 @@ Analyses. A Local Source is refused: it reads no LD Stores. Variants the LD Stor
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="og_api.html">og_api</a></span><span class="op">(</span>ld_store <span class="op">=</span> <span class="st">"EUR"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">px</span> <span class="op">&lt;-</span> <span class="fu">og_ld_proxies</span><span class="op">(</span><span class="va">src</span>, <span class="st">"16:53767042:C:T"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">px</span> <span class="op">&lt;-</span> <span class="fu">og_ld_proxies</span><span class="op">(</span><span class="va">src</span>, <span class="st">"16:53767042:T:C"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">px</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>

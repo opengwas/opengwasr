@@ -37,6 +37,7 @@
     <li><h6 class="dropdown-header" data-toc-skip>Articles</h6></li>
     <li><a class="dropdown-item" href="../articles/local-source.html">Querying downloaded Store Releases</a></li>
     <li><a class="dropdown-item" href="../articles/ld.html">LD operations</a></li>
+    <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
   </ul>
@@ -79,18 +80,79 @@ your code. <code>extract_instruments()</code>,
 <code>extract_outcome_data()</code>, <code>clump_data()</code>,
 <code>available_outcomes()</code>, <code>ld_matrix()</code> and
 <code>add_metadata()</code> keep working, and call opengwasr underneath
-once TwoSampleMR switches over. Your numbers will still move, for the
-reasons in <a href="#what-changed">What changed scientifically</a>. Read
-that section.</p>
+from TwoSampleMR 0.8.0. Two things change what you see: <code>SNP</code>
+is now the variant’s <a href="#cpra">CPRA</a>, with the rsID in its own
+<code>rsid</code> column, and <code>effect_allele</code> is always ALT.
+Your numbers will move too, for the reasons in <a href="#what-changed">What changed scientifically</a>. Read that
+section.</p>
 <p>opengwasr is not a drop-in replacement for ieugwasr. Its functions
 are named after the new API’s own terms (Analysis, Association, GWAS
-Store, LD Store), and they behave differently where the new data differ.
-Familiar names that quietly behaved differently would be worse.</p>
+Store, LD resource), and they behave differently where the new data
+differ. Familiar names that quietly behaved differently would be
+worse.</p>
 <blockquote>
-<p><strong>Status.</strong> Every chunk runs, replayed from responses
-recorded against the development Data API on 23 November 2026. ieugwasr
-code is shown for comparison only, and isn’t run.</p>
-<p><em>Developer note:</em> The API responses in this vignette were
+<p><strong>Status.</strong> This is the tutorial for epic #53. Every
+chunk is <code>eval = FALSE</code> until the ticket named below turns it
+on. Only the setup chunks run. The API chunks evaluate only once they
+are recorded against a Data API that serves CPRA (ogdb-api#221): #66
+records them, or a ticket that lands after the API serves them. Until
+then a ticket’s API chunks stay <code>eval = FALSE</code>, even when its
+code is merged. #56’s <code>swapped-miss</code> needs ogquery 0.16,
+which gives every CPRA that names no row a reason; #55 sets the pin,
+<code>&gt;=0.16,&lt;0.17</code>. It stays off until the API reports
+Variant Misses (ogdb-api#251, recorded by #66); a Local Source reports
+them already. Output blocks are hand-written, marked
+<code># illustrative</code>, and shaped exactly as opengwasr will return
+them. ieugwasr code is shown for comparison only, and isn’t run.</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Ticket</th>
+<th>Chunks</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>#55, CPRA rows</td>
+<td>
+<code>cpra-vs-rsid</code>, <code>alt-effects</code>,
+<code>no-proxies</code>, <code>per-sd</code>,
+<code>derived-beta-pval</code>
+</td>
+</tr>
+<tr class="even">
+<td>#56, Variant Misses</td>
+<td><code>swapped-miss</code></td>
+</tr>
+<tr class="odd">
+<td>#58, <code>og_api(ld = )</code>
+</td>
+<td><code>ld-by-ancestry</code></td>
+</tr>
+<tr class="even">
+<td>#61, stored Clumps</td>
+<td>
+<code>workflow</code>, <code>clumping-defaults</code>
+</td>
+</tr>
+<tr class="odd">
+<td>#65, <code><a href="../reference/og_cpra.html">og_cpra()</a></code> through the API</td>
+<td><code>saved-table-to-cpra</code></td>
+</tr>
+<tr class="even">
+<td>Setup, always evaluated</td>
+<td>
+<code>recordings</code>, <code>end-recordings</code>
+</td>
+</tr>
+</tbody>
+</table>
+<p>Each ticket’s chunks run with only that ticket and the tickets it is
+blocked by merged: the #55 chunks fetch their own top hits, unclumped,
+rather than read <code>workflow</code>’s stored Clumps (#61).</p>
+<p><em>Developer note:</em> The API responses in this vignette are
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). Once the OpenGWAS Gateway
 is live (#18), re-record through it, so the vignettes show the access
@@ -108,24 +170,20 @@ users will have.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://opengwas.github.io/opengwasr/">opengwasr</a></span><span class="op">)</span></span>
 <span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span>                                          <span class="co"># reads OPENGWAS_JWT</span></span>
-<span><span class="va">exposure</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"ukb-b-19953"</span>, limit <span class="op">=</span> <span class="fl">100</span><span class="op">)</span>  <span class="co"># clumped in the matching LD Store</span></span></code></pre></div>
-<pre><code><span><span class="co">## Warning in og_tophits(src, "ukb-b-19953", limit = 100): OGS-00009:ukb-b-19953 has more than 100 index variants at p &lt;= 5e-08; only the strongest 100 were returned.</span></span>
-<span><span class="co">## <span style="color: #0000BB;">ℹ</span> Raise `limit` (at most 10,000) for more.</span></span></code></pre>
-<pre><code><span><span class="co">## Warning in og_tophits(src, "ukb-b-19953", limit = 100): 10,655 of the 79,248</span></span>
-<span><span class="co">## top hits of OGS-00009:ukb-b-19953 aren't in LD Store hgdp1kgp-v2-EUR-k10, so</span></span>
-<span><span class="co">## they can't be clumped and were left out.</span></span></code></pre>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">outcome</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">exposure</span><span class="op">$</span><span class="va">alid</span>, <span class="st">"ebi-a-GCST003116"</span><span class="op">)</span></span>
+<span><span class="va">exposure</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"ukb-b-19953"</span>, limit <span class="op">=</span> <span class="fl">100</span><span class="op">)</span>  <span class="co"># the Store Release's stored Clumps</span></span>
+<span><span class="va">outcome</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">exposure</span><span class="op">$</span><span class="va">cpra</span>, <span class="st">"ebi-a-GCST003116"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">outcome</span><span class="op">$</span><span class="va">association_status</span><span class="op">)</span>                        <span class="co"># Imputed Associations, labelled</span></span></code></pre></div>
-<pre><code><span><span class="co">## </span></span>
-<span><span class="co">##  imputed observed </span></span>
-<span><span class="co">##        7       93</span></span></code></pre>
+<pre class="text"><code># illustrative
+observed  imputed
+      93        7</code></pre>
 <p><code>limit = 100</code> keeps this example small: it returns the 100
 strongest of the index variants.</p>
 <p>Every call takes a Source first: <code><a href="../reference/og_api.html">og_api()</a></code> here. Legacy
 OpenGWAS identifiers still work where they name one Analysis, but
 opengwasr returns the new ones (<code>OGS-00009:ukb-b-19953</code>,
-<code>OGS-00011:GCST003116</code>). Use those in new code.</p>
+<code>OGS-00011:GCST003116</code>). Use those in new code. Join exposure
+and outcome by <code>cpra</code>, never by <code>rsid</code> alone: one
+rsID can name several variants.</p>
 </div>
 <div class="section level2">
 <h2 id="function-map">Function by function<a class="anchor" aria-label="anchor" href="#function-map"></a>
@@ -164,9 +222,7 @@ travels with the Source. No function takes a token argument.</td>
 <td>Analyses are named
 <code>&lt;store_id&gt;:&lt;analysis_id&gt;</code>. Legacy identifiers
 are accepted everywhere if they name exactly one Analysis. Unknown ones
-are an error, not a silent drop. Legacy identifiers whose analysis now
-has a later release with different numbers (<code>finn-b-*</code>) give
-that later release, with a warning naming it.</td>
+are an error, not a silent drop.</td>
 </tr>
 <tr class="odd">
 <td><code>gwasinfo()</code></td>
@@ -185,21 +241,16 @@ new.</td>
 <td>Metadata keeps the API’s names: <code>sample_size</code>,
 <code>n_cases</code> and <code>n_controls</code> (Associations carry
 them as <code>n</code>, <code>ncase</code> and <code>ncontrol</code>).
-There is no <code>unit</code>. <code>sd</code> is now
-<code>original_sd</code>, with <code>original_sd_method</code> saying
-how it was obtained.</td>
+<code>sd</code> is now <code>original_sd</code>.</td>
 </tr>
 <tr class="odd">
 <td><code>tophits(id, pval, clump, r2, kb, force_server)</code></td>
 <td><code>extract_instruments()</code></td>
 <td><code>og_tophits(src, analyses, threshold = 5e-8, limit = 1000, clump = TRUE, r2 = NULL, kb = NULL)</code></td>
-<td>Still clumped by default, but the default thresholds come from the
-LD Store (r² about 0.03 within 10,000 kb). r² 0.001 within 10,000 kb is
-refused. The LD Store matches each Analysis’s ancestry, not always EUR,
-unless the Source names one (<code>og_api(ld_store = "EUR")</code>).
-<code>threshold</code> can be at most 5e-4. <code>limit</code> caps the
-top hits per Analysis (1,000 by default), with a warning when it cuts
-any off. <code>force_server</code> is gone.</td>
+<td>Still clumped by default, now from the Store Release’s stored
+Clumps, made with each ancestry’s default LD resource. r² 0.001 within
+10,000 kb is refused. <code>threshold</code> can be at most 5e-4.
+<code>force_server</code> is gone.</td>
 </tr>
 <tr class="even">
 <td><code>associations(variants, id, proxies, r2, align_alleles, palindromes, maf_threshold)</code></td>
@@ -210,48 +261,42 @@ any off. <code>force_server</code> is gone.</td>
 <td>No LD proxies: Imputed Associations are included and labelled
 instead, so <code>proxies</code>, <code>r2</code>,
 <code>align_alleles</code>, <code>palindromes</code> and
-<code>maf_threshold</code> have no equivalent. Variants can be rsIDs or
-ALIDs. Large queries are split automatically.</td>
+<code>maf_threshold</code> have no equivalent. Variants are CPRAs or
+rsIDs. Large queries are split automatically.</td>
 </tr>
 <tr class="odd">
 <td><code>ld_clump(dat, clump_kb, clump_r2, clump_p, pop, bfile, plink_bin)</code></td>
 <td><code>clump_data()</code></td>
 <td><code>og_clump(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE)</code></td>
-<td>Ranks by |z|, not p. Clumps each Analysis (<code>id</code>) on its
-own, as <code>ld_clump()</code> did; <code>by_analysis = FALSE</code>
-clumps all the rows as one set. <code>pop</code> becomes the Source’s LD
-resource, <code>og_api(ld_store = "EUR")</code>, or
-<code>og_api(inherit = src, ld_store = "EUR")</code> from a Source you
-have; without one, the LD Store is matched from the Analyses’ ancestry.
+<td>Ranks by |z|, not p. <code>pop</code> becomes the Source’s LD
+resource, <code>og_api(ld = "EUR")</code>, or
+<code>og_api(inherit = src, ld = "EUR")</code> from a Source you have.
 <code>clump_r2</code>/<code>clump_kb</code> become
-<code>r2</code>/<code>kb</code>, defaulting to the LD Store’s own.
+<code>r2</code>/<code>kb</code>, defaulting to the LD resource’s own.
 <code>bfile</code> and <code>plink_bin</code> become a Local Source’s LD
-resource, <code>og_local(bfile = bfile, plink = plink_bin)</code>, with
-PLINK 1.9 or 2:
-<code>og_clump(og_local(bfile = bfile), data, r2 = , kb = )</code>. For
-<code>clump_p</code>, filter <code>data</code> before clumping.</td>
+resource:
+<code>og_clump(og_local(bfile = bfile, plink = plink_bin), data, r2 = , kb = )</code>.
+For <code>clump_p</code>, filter <code>data</code> before clumping.</td>
 </tr>
 <tr class="even">
 <td><code>ld_matrix(variants, with_alleles, pop)</code></td>
 <td><code>ld_matrix()</code></td>
-<td><code>og_ld_matrix(src, variants, fill_below_t_far = FALSE)</code></td>
+<td><code>og_ld_matrix(src, variants, fill = NULL)</code></td>
 <td>
-<code>pop</code> becomes the Source’s LD resource, as for
-<code><a href="../reference/og_clump.html">og_clump()</a></code>. Named by ALID, which carries the alleles, so
-<code>with_alleles</code> is gone. Pairs the LD Store doesn’t hold are
-<code>NA</code>, not 0; <code>fill_below_t_far = TRUE</code> sets the
-weakly linked ones to 0 (<a href="ld.html#ld-matrix-fill">missing
-pairs</a>). More than 500 variants are split automatically.</td>
+<code>pop</code> becomes the Source’s LD resource. Named by CPRA,
+which carries the alleles, so <code>with_alleles</code> is gone; r from
+an LD Store is for ALT (from a PLINK Reference, for its
+<code>.bim</code> A1), and rows and columns keep your order. Pairs the
+LD resource doesn’t hold are <code>NA</code>, not 0 (<a href="ld.html#ld-matrix-fill">missing pairs</a>).</td>
 </tr>
 <tr class="odd">
 <td><code>ld_reflookup(rsid, pop)</code></td>
 <td>the help for <code>clump_data()</code> and
 <code>ld_matrix()</code>
 </td>
-<td>none</td>
-<td>
-<code><a href="../reference/og_ld_matrix.html">og_ld_matrix()</a></code>, <code><a href="../reference/og_ld_proxies.html">og_ld_proxies()</a></code> and
-clumping report the variants the LD Store doesn’t hold.</td>
+<td><code>og_ld_reflookup(src, variants)</code></td>
+<td>One row per CPRA asked, or per CPRA an rsID names, with
+<code>present</code>.</td>
 </tr>
 <tr class="even">
 <td><code>fill_n(d)</code></td>
@@ -260,10 +305,8 @@ clumping report the variants the LD Store doesn’t hold.</td>
 </td>
 <td>none needed</td>
 <td>Every Association already has <code>n</code>, <code>ncase</code> and
-<code>ncontrol</code>, with <code>sample_size_kind</code>.
-<code><a href="../reference/og_analyses.html">og_analyses()</a></code> has the same counts under the API’s names,
-<code>sample_size</code>, <code>n_cases</code> and
-<code>n_controls</code>.</td>
+<code>ncontrol</code>, with <code>sample_size_kind</code>, and Imputed
+ones an <code>effective_n</code>.</td>
 </tr>
 <tr class="odd">
 <td>
@@ -273,10 +316,10 @@ clumping report the variants the LD Store doesn’t hold.</td>
 <code>ldsc_h2()</code>, <code>ldsc_rg()</code>
 </td>
 <td>none</td>
-<td>The new API holds no allele-frequency reference data (it answers
-<code>501</code>). To choose LD, the Analysis’s Assigned Ancestry
-replaces inferring it. TwoSampleMR’s LDSC functions move over
-later.</td>
+<td>The new API holds no allele-frequency reference data. To choose LD,
+the Analysis’s Assigned Ancestry replaces inferring it. For LD score
+regression, <code><a href="../reference/og_variant_subset.html">og_variant_subset()</a></code> reads HapMap3
+Associations.</td>
 </tr>
 </tbody>
 </table>
@@ -307,11 +350,9 @@ later.</td>
 <td><code>phewas(variants, pval = 1e-5, batch)</code></td>
 <td><code>og_phewas(src, variants, threshold = 1e-8, releases)</code></td>
 <td>
-<code>variants</code> are rsIDs and ALIDs, as in ieugwasr; each rsID
-runs one PheWAS per ALID it names, combined in the order given. The
-default threshold is 1e-8; pass <code>threshold = 1e-5</code> for
-ieugwasr’s. <code>batch</code> becomes <code>releases</code> (GWAS Store
-ids).</td>
+<code>variants</code> are CPRAs and rsIDs. The default threshold is
+1e-8; pass <code>threshold = 1e-5</code> for ieugwasr’s.
+<code>batch</code> becomes <code>releases</code> (GWAS Store ids).</td>
 </tr>
 <tr class="odd">
 <td>
@@ -322,7 +363,7 @@ ids).</td>
 <code>og_variants_rsid(src, rsids)</code>,
 <code>og_variants_chrpos(src, positions)</code>
 </td>
-<td>Return ALIDs from the GWAS Stores’ own variant tables, not dbSNP
+<td>Return CPRAs from the GWAS Stores’ own variant tables, not dbSNP
 records. Positions are on GRCh38 and exact: there is no
 <code>radius</code>.</td>
 </tr>
@@ -333,24 +374,12 @@ records. Positions are on GRCh38 and exact: there is no
 </td>
 <td>
 <code>og_clump(og_local(bfile = bfile, plink = plink_bin), data, r2 = , kb = )</code>
-and <code>og_ld_matrix(og_local(bfile = bfile), variants)</code>; or
-<code><a href="../reference/og_tophits.html">og_tophits()</a></code> on
-<code>og_local(gwas = ..., bfile = bfile)</code>
+and <code>og_ld_matrix(og_local(bfile = bfile), variants)</code>
 </td>
-<td>The same functions as for LD Stores. <code>og_local(bfile = )</code>
-alone is a Local Source with LD only: it clumps and reads LD matrices
-for data you already have, such as top hits from the API, matched by
-their <code>rsid</code> column (<a href="ld.html#plink-reference">Using
-a PLINK Reference</a>). With Store Releases too, every call uses the
-PLINK Reference (<a href="local-source.html#local-clumping">Clumping and
-LD</a>). <code>r2</code> and <code>kb</code> are required: a PLINK
-Reference has no defaults. LD from a PLINK Reference is computed from
-its genotypes without adjusting for population structure (principal
-components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be
-less accurate. opengwasr warns of this once per PLINK Reference in a
-session (class <code>opengwasr_plink_unadjusted</code>). PLINK 2 works
-as well as PLINK 1.9, and <code>plink_bin</code> can be a command on
-your <code>PATH</code>, such as <code>"plink2"</code>.</td>
+<td>The same functions as for the API’s LD. <code>r2</code> and
+<code>kb</code> are required: a PLINK Reference has no defaults.
+Downloaded LD Stores and Genotype Stores work too, as
+<code>og_local(ld = path)</code> (<a href="local-source.html#local-clumping">Clumping and LD</a>).</td>
 </tr>
 <tr class="odd">
 <td><code>variants_gene()</code></td>
@@ -368,132 +397,207 @@ through opengwasr. None of them happens silently. Each is either a
 documented default or a refusal that tells you what to ask for
 instead.</p>
 <div class="section level3">
+<h3 id="cpra">Variants are CPRAs, not rsIDs<a class="anchor" aria-label="anchor" href="#cpra"></a>
+</h3>
+<p>Legacy OpenGWAS identified variants by rsID, with GRCh37 positions.
+The new GWAS Stores identify each variant by its <strong>CPRA</strong>,
+<code>chromosome:position:REF:ALT</code> on GRCh38, normalised as VCF
+normalises it (<a href="opengwasr.html#cpra">CPRA</a> explains it in
+full):</p>
+<ul>
+<li>
+<strong>A CPRA names exactly one variant.</strong> An rsID can name
+several (a site with several ALTs, or a name dbSNP gave twice), and some
+variants have none. Every Association has both <code>cpra</code> and
+<code>rsid</code>, and opengwasr accepts either. An rsID gives every
+CPRA it names, never one chosen for you, so join by
+<code>cpra</code>.</li>
+<li>
+<strong>Positions are GRCh38,</strong> so they differ from the ones
+in old outputs. PLINK References, usually GRCh37, are still matched by
+rsID.</li>
+<li>
+<strong>REF is the GRCh38 reference genome’s allele</strong> at that
+position, and ALT the other. That is a fact about the genome, not about
+any source, so the same variant has the same CPRA in every GWAS Store
+and LD resource.</li>
+</ul>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_variants_rsid.html">og_variants_rsid</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"rs1421085"</span>, releases <span class="op">=</span> <span class="st">"OGS-00011"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rsid"</span>, <span class="st">"cpra"</span>, <span class="st">"ref"</span>, <span class="st">"alt"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre class="text"><code># illustrative
+       rsid            cpra ref alt
+1 rs1421085 16:53767042:T:C   T   C</code></pre>
+</div>
+<div class="section level3">
+<h3 id="alt-effects">Effects are for ALT<a class="anchor" aria-label="anchor" href="#alt-effects"></a>
+</h3>
+<p>ieugwasr returned each source’s own effect allele (<code>ea</code>),
+whichever allele that source reported. opengwasr returns every effect
+for <strong>ALT</strong>: <code>beta</code>, <code>z</code> and
+<code>eaf</code> are for the <code>alt</code> allele on every row, and
+the sign of an LD r from an LD Store is for ALT too; from a PLINK
+Reference it is for the <code>.bim</code> A1 allele (see
+<code><a href="../reference/og_ld_matrix.html">og_ld_matrix()</a></code>). The columns are <code>ref</code> and
+<code>alt</code>; there is no <code>effect_allele</code> column.</p>
+<p>So where a source reported the REF allele as its effect allele, the
+sign of <code>beta</code> and <code>z</code> is the opposite of what
+ieugwasr gave you, and <code>eaf</code> is one minus it.
+<code>rs1421085</code>’s ALT is <code>C</code>, the allele that raises
+BMI, so its <code>beta</code> for BMI is positive:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"rs1421085"</span>, <span class="st">"OGS-00011:GCST90029007"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"ref"</span>, <span class="st">"alt"</span>, <span class="st">"eaf"</span>, <span class="st">"beta"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre class="text"><code># illustrative
+             cpra ref alt       eaf       beta
+1 16:53767042:T:C   T   C 0.4170123 0.07613210</code></pre>
+<p>TwoSampleMR 0.8.0 maps <code>alt</code> to its
+<code>effect_allele</code> and <code>ref</code> to its
+<code>other_allele</code>, so harmonising works as before. To bring your
+own summary statistics to CPRA, with effects for ALT, see <a href="own-data.html">Your own data</a>.</p>
+</div>
+<div class="section level3">
+<h3 id="notes-0-3">Notes for scripts written for opengwasr 0.3<a class="anchor" aria-label="anchor" href="#notes-0-3"></a>
+</h3>
+<p>Before 0.4.0 Store Releases, opengwasr named variants by
+<strong>ALID</strong>, <code>chromosome:position:A1:A2</code>, with the
+alleles of an SNV in alphabetical order and <code>A1</code> the effect
+allele. The ALID is gone: opengwasr no longer returns it,
+<code>og_alid()</code> is removed, and the <code>alid</code>,
+<code>effect_allele</code> and <code>other_allele</code> columns are now
+<code>cpra</code>, <code>alt</code> and <code>ref</code>. An ALID and a
+CPRA spell an SNV the same way only when REF sorts before ALT; otherwise
+the alleles are swapped, and so is the sign of every effect.</p>
+<p>opengwasr never answers an ALID by swapping its alleles. An ALID with
+REF second is a Variant Miss with reason <code>swapped_alleles</code>,
+so an old list of ALIDs finds only some of its variants, with a warning
+counting the rest:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">old</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53767042:C:T"</span>, <span class="st">"18:60161902:C:T"</span><span class="op">)</span>, <span class="st">"OGS-00011:GCST003116"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/og_misses.html">og_misses</a></span><span class="op">(</span><span class="va">old</span><span class="op">)</span></span></code></pre></div>
+<pre class="text"><code># illustrative
+Warning message:
+In `og_associations()`: 2 Variant Misses: 2 `swapped_alleles`.
+ℹ `og_misses()` lists them.
+       identifier          reason  store_id          release_id
+1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed
+2 18:60161902:C:T swapped_alleles OGS-00011 OGS-00011-completed</code></pre>
+<p>An ALID that misses for another reason has its own:
+<code>position_absent</code> or <code>cpra_absent</code> for an SNV the
+Store Release doesn’t hold in either spelling, <code>indel_absent</code>
+for an indel (<a href="opengwasr.html#variant-misses">Variant
+Misses</a>).</p>
+<p>To bring a saved table keyed by ALID to CPRA, split each ALID into
+its parts and align them with <code><a href="../reference/og_cpra.html">og_cpra()</a></code>, then re-sign the
+effects with <code><a href="../reference/og_flip.html">og_flip()</a></code>. An ALID’s <code>A1</code> is its
+effect allele, and an indel’s ALID puts REF first, so <code>A1</code> is
+REF for an indel:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">saved</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>alid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53767042:C:T"</span>, <span class="st">"5:75701728:A:AAAAT"</span><span class="op">)</span>, beta <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.076</span>, <span class="op">-</span><span class="fl">0.025</span><span class="op">)</span>,</span>
+<span>                    eaf <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.58</span>, <span class="fl">0.13</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">parts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/strsplit.html" class="external-link">strsplit</a></span><span class="op">(</span><span class="va">saved</span><span class="op">$</span><span class="va">alid</span>, <span class="st">":"</span>, fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">saved</span><span class="op">$</span><span class="va">chr</span> <span class="op">&lt;-</span> <span class="va">parts</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span></span>
+<span><span class="va">saved</span><span class="op">$</span><span class="va">pos</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">parts</span><span class="op">[</span>, <span class="fl">2</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="va">saved</span><span class="op">$</span><span class="va">a1</span> <span class="op">&lt;-</span> <span class="va">parts</span><span class="op">[</span>, <span class="fl">3</span><span class="op">]</span></span>
+<span><span class="va">saved</span><span class="op">$</span><span class="va">a2</span> <span class="op">&lt;-</span> <span class="va">parts</span><span class="op">[</span>, <span class="fl">4</span><span class="op">]</span></span>
+<span><span class="va">saved</span><span class="op">$</span><span class="va">ref_allele</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nchar</a></span><span class="op">(</span><span class="va">saved</span><span class="op">$</span><span class="va">a1</span><span class="op">)</span> <span class="op">!=</span> <span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nchar</a></span><span class="op">(</span><span class="va">saved</span><span class="op">$</span><span class="va">a2</span><span class="op">)</span>, <span class="va">saved</span><span class="op">$</span><span class="va">a1</span>, <span class="cn">NA</span><span class="op">)</span></span>
+<span><span class="va">aligned</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_cpra.html">og_cpra</a></span><span class="op">(</span><span class="va">saved</span>, ref <span class="op">=</span> <span class="st">"ref_allele"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/og_flip.html">og_flip</a></span><span class="op">(</span><span class="va">aligned</span>, flip <span class="op">=</span> <span class="op">!</span><span class="va">aligned</span><span class="op">$</span><span class="va">effect_is_alt</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"alid"</span>, <span class="st">"cpra"</span>, <span class="st">"a1"</span>, <span class="st">"beta"</span>, <span class="st">"eaf"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre class="text"><code># illustrative
+                alid               cpra    a1   beta  eaf
+1    16:53767042:C:T    16:53767042:T:C     C -0.076 0.58
+2 5:75701728:A:AAAAT 5:75701728:A:AAAAT AAAAT  0.025 0.87</code></pre>
+<p><code>16:53767042:C:T</code>’s effect allele <code>C</code> is ALT,
+so it is left alone. The insertion’s effect allele <code>A</code> is
+REF, so its effect is re-signed for ALT and its alleles swapped.</p>
+<p><code><a href="../reference/og_ld_matrix.html">og_ld_matrix()</a></code>’s <code>fill_below_t_far</code> is gone.
+It set to 0 only the pairs below the Far Threshold, but the LD
+resource’s own fill, on the API and in the Store Reader, fills every
+missing pair alike, and the API doesn’t say which kind of missing pair
+each one is. Use <code>fill = 0</code>, which fills every pair the LD
+resource doesn’t hold, pairs across chromosomes included, or leave
+<code>fill</code> out to keep them <code>NA</code> (<a href="ld.html#ld-matrix-fill">missing pairs</a>).</p>
+</div>
+<div class="section level3">
 <h3 id="no-proxies">No proxies: Imputed Associations instead<a class="anchor" aria-label="anchor" href="#no-proxies"></a>
 </h3>
 <p>ieugwasr’s <code>associations()</code> asked for an LD proxy by
-default when an outcome Analysis lacked a variant: a nearby variant in
-LD, found in European 1000 Genomes data, with its alleles realigned.
-opengwasr has no proxy lookup. The new Store Releases are
-Reference-Completed: beside the Associations each source reported, they
-hold an <strong>Imputed Association</strong> for most variants the
-source didn’t report, built once, consistently, when the GWAS Store was
-built.</p>
-<p>So a missing variant comes back as itself, labelled
+default when an outcome Analysis lacked a variant. opengwasr has no
+proxy lookup. The new Store Releases are Reference-Completed: beside the
+Associations each source reported, they hold an <strong>Imputed
+Association</strong> for most variants the source didn’t report, built
+once, consistently, when the GWAS Store was built.</p>
+<p>So a variant the source didn’t report comes back as itself, as an
+Imputed Association labelled
 <code>association_status == "imputed"</code>, rather than as a different
-variant. Imputed Associations are included by default;
-<code>observed_only = TRUE</code> leaves them out. In the example above,
-all 100 BMI instruments are found in CAD, 7 of them Imputed; with
-Observed Associations only, 93. Report how many of your outcome
-Associations were Imputed.</p>
-<p>To look up the variants in LD with a given one, as a question about
-LD rather than a substitute Association, use
-<code><a href="../reference/og_ld_proxies.html">og_ld_proxies()</a></code> (see <a href="ld.html#ld-proxies">LD
-proxies</a>).</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">observed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">exposure</span><span class="op">$</span><span class="va">alid</span>, <span class="st">"ebi-a-GCST003116"</span>, observed_only <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+variant, with its r2_pred Score and Effective N (<a href="opengwasr.html#imputed-associations">Imputed Associations</a>).
+Imputed Associations are included by default;
+<code>observed_only = TRUE</code> leaves them out. Report how many of
+your outcome Associations were Imputed.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">instruments</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"ukb-b-19953"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
+<span><span class="va">observed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">instruments</span><span class="op">$</span><span class="va">cpra</span>, <span class="st">"ebi-a-GCST003116"</span>, observed_only <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">observed</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">## [1] 93</span></span></code></pre>
 </div>
 <div class="section level3">
 <h3 id="per-sd">Continuous traits are per SD<a class="anchor" aria-label="anchor" href="#per-sd"></a>
 </h3>
-<p>ieugwasr returned effects on whatever scale each source published:
-per SD for some continuous traits, in natural units (kg/m², mmol/L) for
-others. opengwasr returns continuous traits <strong>per SD</strong> by
-default, so effects are comparable across Analyses, and says so in
-<code>effect_scale</code> on every Association. Binary traits are log
-odds as before, except the 1,846 binary <code>ukb-b-*</code> Analyses
-that the GWAS Store holds per SD: <code>effect_scale</code> says
-which.</p>
-<p>So MR estimates for a continuous exposure are now per SD of the
-exposure. For natural units, pass <code>original_units = TRUE</code>.
-opengwasr rescales by the Analysis’s recorded phenotype SD, and refuses
-when there isn’t one, including for binary Analyses stored per SD.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<p>ieugwasr returned effects on whatever scale each source published.
+opengwasr returns continuous traits <strong>per SD</strong> by default,
+so effects are comparable across Analyses, and says so in
+<code>effect_scale</code> on every Association. For natural units, pass
+<code>original_units = TRUE</code>. opengwasr rescales by the Analysis’s
+recorded phenotype SD, and refuses when there isn’t one.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"rs1421085"</span>, <span class="st">"OGS-00011:GCST90624700"</span>,</span>
 <span>                original_units <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"effect_scale"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
-<pre><code><span><span class="co">##       beta         se effect_scale</span></span>
-<span><span class="co">## 1 0.466714 0.01520618     original</span></span></code></pre>
 </div>
 <div class="section level3">
-<h3 id="clumping-defaults">Clumping defaults come from the LD Store<a class="anchor" aria-label="anchor" href="#clumping-defaults"></a>
+<h3 id="clumping-defaults">Clumping comes from the Store Release and the LD resource<a class="anchor" aria-label="anchor" href="#clumping-defaults"></a>
 </h3>
-<p>ieugwasr and TwoSampleMR clumped at r² 0.001 within 10,000 kb. The
-new LD Stores hold every r² only within 3,000 kb. Beyond that, they hold
-only pairs with r² of at least their <code>t_far</code> (about 0.03;
-0.063 for AMR), so they can’t answer r² 0.001 at 10,000 kb exactly.
-opengwasr’s default is the LD Store’s own: within 10,000 kb at its
-<code>t_far</code>. If you ask for 0.001 within 10,000 kb, it refuses,
-and the error suggests what the LD Store can answer: r² 0.001 within
-3,000 kb, or r² of at least <code>t_far</code> within 10,000 kb.</p>
-<p>Expect different instrument counts from before. Each clumped data
-frame records the LD Store, r² and window it used (see <a href="ld.html#clumping-provenance">clumping provenance</a>). Store
-Releases will also carry stored Clumps, made at these defaults when they
-were built, and the default call will read them; any other
-<code>r2</code>, <code>kb</code> or LD is clumped on the fly, and the
-provenance says which (<a href="ld.html#stored-clumps">Stored
-Clumps</a>).</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">exposure</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"clump_ld"</span>, <span class="st">"clump_ld_choice"</span>, <span class="st">"clump_r2"</span>, <span class="st">"clump_kb"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##              clump_ld clump_ld_choice   clump_r2 clump_kb</span></span>
-<span><span class="co">## 1 hgdp1kgp-v2-EUR-k10         matched 0.03186544    10000</span></span></code></pre>
+<p>ieugwasr and TwoSampleMR clumped at r² 0.001 within 10,000 kb, in
+European LD. opengwasr’s default reads the Store Release’s
+<strong>stored Clumps</strong>: its 5e-8 top hits, clumped when it was
+built with each ancestry’s default LD resource, at that resource’s Far
+Threshold <code>t_far</code> and the window it records. Nothing is
+computed, and the same request always gives the same Clumps. A request
+the stored Clumps don’t answer, by the Store Reader’s rules in <a href="ld.html#stored-clumps">Stored Clumps</a>, is clumped on the
+fly.</p>
+<p>The new LD resources hold every r² only within 3,000 kb. Beyond that,
+they hold only pairs with r² of at least their <code>t_far</code>, so
+they can’t answer r² 0.001 at 10,000 kb exactly. If you ask for it,
+opengwasr refuses, and the error says what the LD resource can answer.
+Expect different instrument counts from before. Each clumped data frame
+records the LD resource, r² and window it used, and whether the Clumps
+were stored or computed (<a href="ld.html#clumping-provenance">clumping
+provenance</a>).</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">exposure</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"clump_ld"</span>, <span class="st">"clump_ld_choice"</span>, <span class="st">"clump_r2"</span>, <span class="st">"clump_kb"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">exposure</span><span class="op">)</span><span class="op">$</span><span class="va">clump</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"ld"</span>, <span class="st">"kb"</span>, <span class="st">"leads"</span>, <span class="st">"clumps"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="ld-by-ancestry">The LD Store matches the Analysis’s ancestry<a class="anchor" aria-label="anchor" href="#ld-by-ancestry"></a>
+<h3 id="ld-by-ancestry">LD matches the Analysis’s ancestry<a class="anchor" aria-label="anchor" href="#ld-by-ancestry"></a>
 </h3>
 <p>ieugwasr clumped against European LD unless you set <code>pop</code>.
-opengwasr clumps each Analysis in the LD Store of its Assigned Ancestry,
-inferred from the Analysis’s allele frequencies. An Analysis with no
-confident ancestry (Unassigned), or a set of Analyses whose ancestries
-differ, is refused unless you choose the LD, with the Source’s LD
-resource: <code>og_api(ld_store = "EUR")</code>, or
-<code>og_api(inherit = src, ld_store = "EUR")</code> for a Source like
-the one you have. There is no fallback to European LD.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_ld_stores.html">og_ld_stores</a></span><span class="op">(</span><span class="va">src</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ld_store"</span>, <span class="st">"ancestry"</span>, <span class="st">"t_far"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
-<pre><code><span><span class="co">##              ld_store ancestry      t_far</span></span>
-<span><span class="co">## 1 hgdp1kgp-v2-EUR-k10      EUR 0.03186544</span></span>
-<span><span class="co">## 2 hgdp1kgp-v2-AFR-k10      AFR 0.03490787</span></span>
-<span><span class="co">## 3 hgdp1kgp-v2-EAS-k10      EAS 0.02922861</span></span>
-<span><span class="co">## 4 hgdp1kgp-v2-SAS-k10      SAS 0.03152799</span></span>
-<span><span class="co">## 5 hgdp1kgp-v2-AMR-k10      AMR 0.06315152</span></span></code></pre>
-</div>
-<div class="section level3">
-<h3 id="alids">Variants are ALIDs on GRCh38<a class="anchor" aria-label="anchor" href="#alids"></a>
-</h3>
-<p>Legacy OpenGWAS identified variants by rsID, with GRCh37 positions.
-The new GWAS Stores identify them by <strong>ALID</strong>,
-<code>chromosome:position:A1:A2</code> on GRCh38, with <code>A1</code>
-the effect allele (<a href="opengwasr.html#alids">ALIDs</a> explains
-them in full). Every Association has both <code>alid</code> and
-<code>rsid</code>. opengwasr accepts either, translates rsIDs for you,
-and returns every ALID an rsID matches rather than choosing one.
-<code>rs1421085</code>, for example, matches two ALIDs in OGS-00011.
-<code>position</code> values are GRCh38, so they differ from the ones in
-old outputs. PLINK References, usually GRCh37, are matched by rsID.</p>
+opengwasr uses each Analysis’s Assigned Ancestry’s default LD resource,
+from the LD Resource Registry, unless you choose one on the Source:
+<code>og_api(ld = "EUR")</code>, an <code>OGL-</code> id, or a registry
+label. An Analysis with no confident ancestry (Unassigned), or a set of
+Analyses whose ancestries differ, is refused unless you choose. There is
+no fallback to European LD.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_variants_rsid.html">og_variants_rsid</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"rs1421085"</span>, releases <span class="op">=</span> <span class="st">"OGS-00011"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rsid"</span>, <span class="st">"alid"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
-<pre><code><span><span class="co">##        rsid            alid</span></span>
-<span><span class="co">## 1 rs1421085 16:53767042:A:G</span></span>
-<span><span class="co">## 2 rs1421085 16:53767042:C:T</span></span></code></pre>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_ld_stores.html">og_ld_stores</a></span><span class="op">(</span><span class="va">src</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ld_id"</span>, <span class="st">"label"</span>, <span class="st">"kind"</span>, <span class="st">"ancestry"</span>, <span class="st">"t_far"</span>, <span class="st">"default"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="derived-beta-pval">
-<code>beta</code> and <code>pval</code> are computed for you<a class="anchor" aria-label="anchor" href="#derived-beta-pval"></a>
+<code>beta</code> and <code>pval</code> come with every
+Association<a class="anchor" aria-label="anchor" href="#derived-beta-pval"></a>
 </h3>
-<p>The new API stores <code>z</code> and <code>se</code>, not
-<code>beta</code>. opengwasr adds <code>beta</code> =
-<code>z * se</code> to every Association, and <code>pval</code> computed
-from the p-value the API sends. When |z| is above about 38.5,
-<code>pval</code> underflows to 0, the limit of R’s numbers, while
-<code>z</code> stays exact. Column names follow the new API
-(<code>effect_allele</code>, <code>other_allele</code>,
-<code>chromosome</code>); TwoSampleMR maps them to its own.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">exposure</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rsid"</span>, <span class="st">"z"</span>, <span class="st">"se"</span>, <span class="st">"beta"</span>, <span class="st">"pval"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##         rsid         z          se        beta          pval</span></span>
-<span><span class="co">## 1 rs56094641 -36.49073 0.002016341 -0.07357775 1.555977e-291</span></span>
-<span><span class="co">## 2  rs6567160  23.12988 0.002337749  0.05407187 2.317582e-118</span></span></code></pre>
+<p>The new API stores <code>z</code> and <code>se</code>. Every
+Association carries <code>beta</code> (<code>z * se</code>) and
+<code>pval</code> too, computed by the Store Reader, the same on either
+Source. When |z| is above about 38.5, <code>pval</code> underflows to 0,
+the limit of R’s numbers, while <code>z</code> stays exact.</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">instruments</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"z"</span>, <span class="st">"se"</span>, <span class="st">"beta"</span>, <span class="st">"pval"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

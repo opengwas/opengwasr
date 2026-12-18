@@ -126,15 +126,17 @@ clumping on the server (an API Source's LD Store) has no such cap.
 `kb`.
 
 The columns are those the vignette section "What the columns mean"
-lists: the Analysis `id`, the variant, `beta` (`z * se`), `se`, `z`,
-`pval`, `effect_scale` (`"sd"` or `"log_or"` from the Analysis's stored
+lists: the Analysis `id`, the variant (`cpra`, `chromosome`, `position`,
+`ref`, `alt` and `rsid`), `eaf`, `beta`, `se`, `z` and `pval`, all for
+ALT, `effect_scale` (`"sd"` or `"log_or"` from the Analysis's stored
 effect scale, or `"original"` with `original_units = TRUE`), `n`,
-`sample_size_kind`, `ncase` and `ncontrol`, `association_status` and the
-`store_id` and `release_id` each Association came from. `n` is the
-Association's own sample size where the API sends one, otherwise the
-Analysis's `sample_size`; the other three describe the Analysis. `pval`
-underflows to 0 when `|z|` is above about 38.5; `z` stays exact, so rank
-the strongest signals by `abs(z)`.
+`sample_size_kind`, `ncase` and `ncontrol`, `r2_pred` and `effective_n`
+(NA unless Imputed), `association_status` and the `store_id` and
+`release_id` each Association came from. `n` is the Association's own
+sample size where the API sends one, otherwise the Analysis's
+`sample_size`; the other three describe the Analysis. `pval` underflows
+to 0 when `|z|` is above about 38.5; `z` stays exact, so rank the
+strongest signals by `abs(z)`.
 
 One Job takes at most 100 Analyses from 10 GWAS Stores, and at most
 100,000 rows (`limit` times its Analyses). A larger request is split
@@ -142,10 +144,10 @@ into several Jobs, run a few at a time (`og_api(max_in_flight = )`) and
 put back together: you get the rows an unsplit request would give, with
 every Job in
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md).
-The rows are ordered by Analysis, in the order you asked for, and within
-each Analysis in the API's order (strongest first), whether one Job or
-several answered. `limit` applies to each Analysis, so splitting never
-changes it. A request the API refuses as too costly
+The rows come in the API's order, whether one Job or several answered:
+by GWAS Store, Store Release and Analysis, and each Analysis's strongest
+first (ties in genome order). `limit` applies to each Analysis, so
+splitting never changes it. A request the API refuses as too costly
 (`opengwasr_request_too_large`) is never split to get round that.
 
 When `limit` cuts any Analysis's top hits off, you get a warning of

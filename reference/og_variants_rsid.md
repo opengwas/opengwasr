@@ -2,7 +2,7 @@
 
 `og_variants_rsid()` returns the variants the GWAS Stores' own variant
 tables hold for `rsids`; `og_variants_chrpos()` those at `positions`.
-They are how you find ALIDs (see
+They are how you find CPRAs (see
 [`vignette("opengwasr")`](https://opengwas.github.io/opengwasr/articles/opengwasr.md)).
 Each runs as Jobs on the API, split when it is over a Job's limits
 (1,000 values, 10 GWAS Stores), and waits for them. A Local Source
@@ -37,22 +37,32 @@ og_variants_chrpos(src, positions, releases = NULL)
 
 - positions:
 
-  GRCh38 positions as `"chromosome:position"`, such as `"16:53767042"`
-  (a `chr` prefix is allowed).
+  GRCh38 positions as `"chromosome:position"`, such as `"16:53767042"`.
+  A lowercase `chr` prefix is dropped on either Source
+  (`"chr16:53767042"`). A Local Source spells the chromosome as the
+  Store Reader does, so `"CHR16"` is 16 and `"23"` is X; the API Source
+  doesn't yet, and those spellings name no variant there. On a Local
+  Source, a chromosome the Store Reader refuses (`"27"`, `"NA"`) is
+  refused with class `opengwasr_argument`.
 
 ## Value
 
-A data frame with `alid`, `chromosome`, `position`, `effect_allele`,
-`other_allele`, `rsid`, `store_id` and `release_id`, with
+A data frame with `alt`, `chromosome`, `cpra`, `position`, `ref`,
+`release_id`, `rsid` and `store_id`, the API's fields in the order it
+sends them, with
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 attached.
 
 ## Details
 
-You get every match: one row per ALID per Store Release that holds it,
+You get every match: one row per CPRA per Store Release that holds it,
 so a multiallelic rsID, or a position with several alleles, gives
-several rows. A value nothing matches has no row. Rows are in the order
-the Jobs returned them. rsIDs are matched in lower case.
+several rows. A value nothing matches has no row; on a Local Source an
+rsID it doesn't hold is a Variant Miss, with the counted warning and
+[`og_misses()`](https://opengwas.github.io/opengwasr/reference/og_misses.md)
+on the result, and an rsID merged into another is answered by it, with a
+message of class `opengwasr_rsid_alias` (`m$aliases`). Rows are in the
+order the Jobs returned them. rsIDs are matched in lower case.
 
 ## Examples
 

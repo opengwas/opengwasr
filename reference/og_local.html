@@ -45,6 +45,7 @@ Store Releases."></head><body>
     <li><h6 class="dropdown-header" data-toc-skip>Articles</h6></li>
     <li><a class="dropdown-item" href="../articles/local-source.html">Querying downloaded Store Releases</a></li>
     <li><a class="dropdown-item" href="../articles/ld.html">LD operations</a></li>
+    <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
   </ul></li>
@@ -140,17 +141,18 @@ rows for an LD-only Local Source. Its LD resource is read with <code><a href="og
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><code>og_local()</code> reads no Associations. It checks that each path is, or holds, a Store Release that
-the installed ogquery can read, and refuses the Source otherwise:</p><ul><li><p>a path that doesn't exist, or holds no Store Release (no manifest in it or one level down, or
+    <p><code>og_local()</code> reads no Associations. It checks that each path is, or holds, a Store Release of
+format 0.4.0 that the installed ogquery can read, and refuses the Source otherwise:</p><ul><li><p>a path that doesn't exist, or holds no Store Release (no manifest in it or one level down, or
 one ogquery can't parse): <code>opengwasr_not_store_release</code>, with <code>e$paths</code> and why each was
 refused, <code>e$reasons</code>;</p></li>
 <li><p>a GWAS Store directory holding several Store Releases: <code>opengwasr_several_releases</code>, with one
 element per Store Release found in <code>e$directory</code> (the GWAS Store directory given),
 <code>e$store_id</code>, <code>e$release_id</code>, <code>e$releases</code> (<code>&lt;store_id&gt;/&lt;release_id&gt;</code>) and <code>e$paths</code>, so you
 can give the one you want;</p></li>
-<li><p>a Store Release whose format version ogquery can't read: <code>opengwasr_format_unsupported</code>,
-with <code>e$paths</code>, each one's version (<code>e$format_version</code>) and the format series ogquery reads
-(<code>e$readable</code>);</p></li>
+<li><p>a Store Release of a format other than 0.4.0, whose variants aren't CPRAs, or that the installed
+ogquery can't read: <code>opengwasr_format_unsupported</code>, a kind of <code>opengwasr_refusal</code>, with
+<code>e$paths</code>, each one's version (<code>e$format_version</code>) and the format series opengwasr reads
+(<code>e$readable</code>, <code>"0.4"</code>);</p></li>
 <li><p>two Store Releases of one GWAS Store: <code>opengwasr_duplicate_store</code>.</p></li>
 </ul></div>
     <div class="section level2">
@@ -166,8 +168,8 @@ there. opengwasr never swaps it for another: if reticulate can't start the Pytho
 starts a lower choice, its automatic one or one it found itself instead, <code>og_local()</code> refuses.
 Otherwise (and with <code>RETICULATE_PYTHON=managed</code> or <code>RETICULATE_USE_MANAGED_VENV=true</code>, which ask
 for it) reticulate sets one up automatically with uv
-(<code>reticulate::py_require("ogquery&gt;=0.1.0,&lt;1")</code>), which needs the internet the first time.</p>
-<p>opengwasr reads ogquery <code>&gt;=0.1.0,&lt;1</code>. An ogquery outside that range, or without
+(<code>reticulate::py_require("ogquery&gt;=0.16,&lt;0.17")</code>), which needs the internet the first time.</p>
+<p>opengwasr reads ogquery <code>&gt;=0.16,&lt;0.17</code>. An ogquery outside that range, or without
 <code>ogquery.release</code> (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.</p>
 <p>One gap: a <code>use_virtualenv()</code>, <code>use_condaenv()</code> or <code>use_python()</code> call can't be seen before
 Python starts, so opengwasr declares ogquery with <code>py_require()</code> as for no choice. Once Python
@@ -179,7 +181,7 @@ automatic one, <code>py_config()</code> names only the automatic one, and opengw
 with <code>opengwasr_local_unavailable</code>, as it does whenever no Python with ogquery can be found.
 That error carries <code>e$need</code> (<code>"reticulate"</code>, <code>"python"</code>, <code>"ogquery"</code>, <code>"ogquery_version"</code> or
 <code>"chosen_python"</code>), <code>e$found</code> (for <code>"ogquery_version"</code>, the ogquery version found, or <code>NA</code> for
-none), <code>e$required</code> (the ogquery versions opengwasr supports, <code>"&gt;=0.1.0,&lt;1"</code>),
+none), <code>e$required</code> (the ogquery versions opengwasr supports, <code>"&gt;=0.16,&lt;0.17"</code>),
 <code>e$python</code>, <code>e$chosen_by</code> (how the Python was chosen: <code>"RETICULATE_PYTHON"</code>,
 <code>"RETICULATE_PYTHON_ENV"</code>, <code>"use_python"</code>, <code>"VIRTUAL_ENV"</code>, <code>"automatic"</code> or <code>"reticulate"</code>, one
 reticulate found itself), <code>e$started_by</code> (for <code>"chosen_python"</code>, how the Python reticulate
@@ -205,7 +207,7 @@ LD resources in <code>e$forms</code> (<code>"bfile"</code> and <code>"api_two_st
 API Source you name, <code>og_clump(og_api(), og_tophits(src, ids, clump = FALSE))</code>) and, when
 clumping, <code>clump = FALSE</code> (<code>e$clump_false</code>): a Local Source never calls the API itself.</p>
 <p>Variants are matched to a PLINK Reference by rsID, because PLINK References are usually on GRCh37
-while ALIDs are on GRCh38: from a data frame's <code>rsid</code> column, else looked up in the Source's Store
+while CPRAs are on GRCh38: from a data frame's <code>rsid</code> column, else looked up in the Source's Store
 Releases. A variant with no rsID, or whose rsID isn't in the <code>.bim</code>, is left out, and a message
 (class <code>opengwasr_plink_unmatched</code>, with <code>count</code>) says how many. PLINK 1.9 and PLINK 2
 (2.0.0-a.6.0 or later) both work, and give the same answer: each is asked for the same thing in its
@@ -219,8 +221,8 @@ found or <code>NA</code>, <code>supported</code>, and <code>suggest</code>, a su
 <p><strong>An LD-only Local Source.</strong> <code>og_local(bfile = )</code> with no <code>gwas</code> holds no Store Releases and
 needs no Python. It answers <code><a href="og_clump.html">og_clump()</a></code> and <code><a href="og_ld_matrix.html">og_ld_matrix()</a></code> for data you already have, such as
 top hits from the API Source, when PLINK can match the variants by rsID: a data frame with an
-<code>rsid</code> column, or rsIDs. ALIDs would need a GWAS Store to look up their rsIDs, so they are refused
-(class <code>opengwasr_gwas_store_required</code>, with the ALIDs in <code>e$alids</code>), naming the ways round in
+<code>rsid</code> column, or rsIDs. CPRAs would need a GWAS Store to look up their rsIDs, so they are refused
+(class <code>opengwasr_gwas_store_required</code>, with the CPRAs in <code>e$cpras</code>), naming the ways round in
 <code>e$forms</code>: <code>"gwas"</code> (<code>og_local(gwas = , bfile = )</code>), <code>"rsid_column"</code> (a data frame with an <code>rsid</code>
 column) and <code>"api_rsids"</code> (their rsIDs looked up first with <code>og_variants_chrpos(og_api(), positions)</code>). Every verb that reads Associations or Analyses refuses it with the same class, and
 <code>e$forms</code> <code>"gwas"</code>.</p>
@@ -252,57 +254,21 @@ checked as for any other Local Source. Anything but a Local Source as <code>inhe
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">stores</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"stores"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="co"># GWAS Store directories, and, for hyb, which holds two, a Store Release directory</span></span></span>
-<span class="r-in"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu">og_local</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">stores</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dense"</span>, <span class="st">"ragged"</span><span class="op">)</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">stores</span>, <span class="st">"hyb"</span>, <span class="st">"v1"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># The example GWAS Store, contract, holds six Store Releases: name one by its own directory.</span></span></span>
+<span class="r-in"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu">og_local</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">stores</span>, <span class="st">"dense_c"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">src</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;og_local_source&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> • Store Releases: 3</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> • s/r: /home/runner/work/_temp/Library/opengwasr/stores/dense/r</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> • residual-rag/comp: /home/runner/work/_temp/Library/opengwasr/stores/ragged/comp</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> • hyb/v1: /home/runner/work/_temp/Library/opengwasr/stores/hyb/v1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> • Store Releases: 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> • contract/dense_completed: /home/runner/work/_temp/Library/opengwasr/stores/dense_c</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> • LD resource: none</span>
 <span class="r-in"><span><span class="co"># With a PLINK Reference as its LD resource, where PLINK is installed:</span></span></span>
 <span class="r-in"><span><span class="va">bfile</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"plink"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span>, <span class="st">"ref"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">ld_only</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu">og_local</span><span class="op">(</span>bfile <span class="op">=</span> <span class="va">bfile</span><span class="op">)</span>, error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">ld_only</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">ld_only</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rs5000"</span>, <span class="st">"rs1000"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">ld_only</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rs10020"</span>, <span class="st">"rs10070"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="va">src</span> <span class="op">&lt;-</span> <span class="fu">og_local</span><span class="op">(</span>inherit <span class="op">=</span> <span class="va">src</span>, bfile <span class="op">=</span> <span class="va">bfile</span><span class="op">)</span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"s:bmi_irn"</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"contract:a"</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>LD from a PLINK Reference is computed from its genotypes without adjusting for population structure (principal components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.</span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span style="color: #0000BB;">ℹ</span> PLINK Reference: /home/runner/work/_temp/Library/opengwasr/plink/ref.</span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">This warning is displayed once per session.</span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #0000BB;">ℹ</span> 6 of 8 top hits matched the PLINK Reference by rsID; 2 not in it were left out.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>          id store_id analysis_id analysis_label       alid   rsid chromosome</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 s:bmi_irn        s     bmi_irn        BMI_IRN 1:5000:C:G rs5000          1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 s:bmi_irn        s     bmi_irn        BMI_IRN 1:5000:A:C rs5000          1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 s:bmi_irn        s     bmi_irn        BMI_IRN  2:300:C:T rs1005          2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4 s:bmi_irn        s     bmi_irn        BMI_IRN 1:9000:A:G rs1004          1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   position effect_allele other_allele  eaf        beta         se  z</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1     5000             C            G 0.75  0.08001709 0.01000214  8</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2     5000             A            C 0.30  0.07001495 0.01000214  7</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3      300             C            T 0.20  0.07001495 0.01000214  7</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4     9000             A            G 0.40 -0.06001282 0.01000214 -6</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           pval effect_scale     n sample_size_kind ncase ncontrol</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 1.244192e-15           sd 5e+05             &lt;NA&gt;    NA       NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 2.559625e-12           sd 5e+05             &lt;NA&gt;    NA       NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 2.559625e-12           sd 5e+05             &lt;NA&gt;    NA       NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4 1.973175e-09           sd 5e+05             &lt;NA&gt;    NA       NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   association_status release_id</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1           observed          r</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2           observed          r</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3           observed          r</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4           observed          r</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                                              clump_ld clump_ld_choice clump_r2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   clump_kb clump_size</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1    10000          2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2    10000          2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3    10000          2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4    10000          1</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

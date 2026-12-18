@@ -27,6 +27,7 @@ them (see vignette(&quot;large-queries-and-jobs&quot;))."></head><body>
     <li><h6 class="dropdown-header" data-toc-skip>Articles</h6></li>
     <li><a class="dropdown-item" href="../articles/local-source.html">Querying downloaded Store Releases</a></li>
     <li><a class="dropdown-item" href="../articles/ld.html">LD operations</a></li>
+    <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
   </ul></li>
@@ -107,8 +108,8 @@ them (see <code><a href="../articles/large-queries-and-jobs.html">vignette("larg
     <p>One Job takes at most 10 Mb and 10 Analyses (from at most 10 GWAS Stores). A wider range or more
 Analyses is split into windows of at most 10 Mb, crossed with Analyses, run a few at a time
 (<code>og_api(max_in_flight = )</code>), and put back together: you get the rows an unsplit request would
-give, ordered by Analysis (in the order asked), chromosome, position and ALID, with every Job in
-<code><a href="og_provenance.html">og_provenance()</a></code>. A range with more Associations than the API will return in one Job fails with
+give, with every Job in <code><a href="og_provenance.html">og_provenance()</a></code>, in the API's order however many Jobs answered (by GWAS
+Store, Store Release and Analysis, then genome order). A range with more Associations than the API will return in one Job fails with
 <code>opengwasr_request_too_large</code>; it is never split to get round that. The columns are those of
 <code><a href="og_associations.html">og_associations()</a></code>.</p>
     </div>

@@ -4,7 +4,7 @@ Reports the Python a Local Source uses and how it was chosen, the
 reticulate and ogquery versions, the format series ogquery reads, and,
 for each path, the Store Release found there (for a GWAS Store
 directory, the one it resolved to), its `store_id`, `release_id` and
-`format_version`, and whether ogquery can read it. It reports problems
+`format_version`, and whether opengwasr can read it. It reports problems
 instead of raising them, so it is the place to start when
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)
 refuses: only a `path` that isn't a character vector of paths, or a
@@ -37,10 +37,11 @@ An `og_local_check`: a list with
   found, even when opengwasr doesn't support it);
 
 - `ogquery_required`, the ogquery versions opengwasr supports
-  (`">=0.1.0,<1"`), and `ogquery_in_range`, whether the ogquery found is
-  one of them (`NA` when none is found);
+  (`">=0.16,<0.17"`), and `ogquery_in_range`, whether the ogquery found
+  is one of them (`NA` when none is found);
 
-- `reads`, the format series ogquery reads, such as `"0.3"` (any 0.3.x);
+- `reads`, the format series opengwasr reads with that ogquery: `"0.4"`
+  (any 0.4.x);
 
 - `releases`, a data frame with one row per path: `path` (as given),
   `release_path` (the Store Release directory it resolved to: itself for
@@ -78,16 +79,17 @@ you haven't chosen one.
 
 ``` r
 stores <- system.file("stores", package = "opengwasr")
-og_local_check(file.path(stores, c("dense", "hyb")))
+og_local_check(file.path(stores, c("dense_c", "ragged_c")))
 #> <og_local_check>
 #> Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)
-#> reticulate: 1.47.0
-#> ogquery:    0.8.1, reads format 0.3.x
+#> reticulate: 1.48.0
+#> ogquery:    0.16.0, reads format 0.4.x
 #> 
 #> Store Releases:
-#>   /home/runner/work/_temp/Library/opengwasr/stores/dense
-#>     resolved to /home/runner/work/_temp/Library/opengwasr/stores/dense/r
-#>     s/r, format 0.3.0: readable
-#>   /home/runner/work/_temp/Library/opengwasr/stores/hyb
-#>     not readable: 2 Store Releases one level down (hyb/v1 in v1, hyb/v1-completed in v1c); a GWAS Store directory holds one
+#>   /home/runner/work/_temp/Library/opengwasr/stores/dense_c
+#>     contract/dense_completed, format 0.4.0: readable
+#>   /home/runner/work/_temp/Library/opengwasr/stores/ragged_c
+#>     contract/ragged_completed, format 0.4.0: readable
+#> 
+#> ! GWAS Store contract has 2 Store Releases here (dense_completed, ragged_completed); a Local Source holds one of each GWAS Store.
 ```

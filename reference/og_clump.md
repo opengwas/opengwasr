@@ -31,7 +31,7 @@ og_clump(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE)
 
 - data:
 
-  A data frame of Associations, with `alid` and `z`, and `id`: the
+  A data frame of Associations, with `cpra` and `z`, and `id`: the
   Analysis of each row, by which the rows are clumped and the LD Store
   is matched to the Analysis's Assigned Ancestry.
 
@@ -95,13 +95,13 @@ Reference warns, with class `opengwasr_plink_unadjusted` (see
 `r2` and `kb` are required (there are no defaults to take, so without
 them it stops, with class `opengwasr_plink_settings_required`). Each row
 is matched by rsID: its own, from `data`'s `rsid` column if it has one,
-else its ALID's, from the Source's Store Releases' variant table; rows
+else its CPRA's, from the Source's Store Releases' variant table; rows
 with no rsID match are left out, with a message (class
-`opengwasr_plink_unmatched`, `count`, `total`: the distinct ALID and
+`opengwasr_plink_unmatched`, `count`, `total`: the distinct CPRA and
 rsID pairs). An LD-only Local Source (`og_local(bfile = )` with no
-`gwas`) has nothing to look an ALID up in, so `data` without an `rsid`
-column is refused (class `opengwasr_gwas_store_required`, with the ALIDs
-in `alids`, and the ways round in `forms`: see
+`gwas`) has nothing to look a CPRA up in, so `data` without an `rsid`
+column is refused (class `opengwasr_gwas_store_required`, with the CPRAs
+in `cpras`, and the ways round in `forms`: see
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)).
 A Local Source with no LD resource is refused
 (`opengwasr_ld_resource_required`). Provenance's `clump` names the

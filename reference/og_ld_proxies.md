@@ -21,7 +21,7 @@ og_ld_proxies(src, variants, r2 = 0.8, kb = 10000)
 
 - variants:
 
-  ALIDs and rsIDs, or a data frame of Associations.
+  CPRAs and rsIDs, or a data frame of Associations.
 
 - r2:
 
@@ -35,10 +35,10 @@ og_ld_proxies(src, variants, r2 = 0.8, kb = 10000)
 
 A data frame with
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
-attached (`ld`, `ld_choice`, `absent`), one row per proxy: `alid`,
-`proxy_alid`, `r` (signed, for the first alleles of both), `r2` and
-`distance` (base pairs). Ordered by `alid` as asked, then by r²
-(strongest first).
+attached (`ld`, `ld_choice`, `absent`), one row per proxy: `query` (the
+variant given) and `proxy` (its LD proxy), both CPRAs, as the API names
+them; `r` (signed, for the ALT of both), `r2` and `distance` (base
+pairs). Ordered by `query` as asked, then by r² (strongest first).
 
 ## Details
 
@@ -58,7 +58,7 @@ variants; more are split.
 ``` r
 if (FALSE) { # \dontrun{
 src <- og_api(ld_store = "EUR")
-px <- og_ld_proxies(src, "16:53767042:C:T")
+px <- og_ld_proxies(src, "16:53767042:T:C")
 head(px)
 } # }
 ```

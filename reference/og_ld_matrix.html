@@ -25,6 +25,7 @@ an LD Store. See vignette(&quot;ld&quot;)."></head><body>
     <li><h6 class="dropdown-header" data-toc-skip>Articles</h6></li>
     <li><a class="dropdown-item" href="../articles/local-source.html">Querying downloaded Store Releases</a></li>
     <li><a class="dropdown-item" href="../articles/ld.html">LD operations</a></li>
+    <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
   </ul></li>
@@ -63,7 +64,7 @@ an LD Store. See <code><a href="../articles/ld.html">vignette("ld")</a></code>.<
 
 
 <dt id="arg-variants">variants<a class="anchor" aria-label="anchor" href="#arg-variants"></a></dt>
-<dd><p>ALIDs and rsIDs, or a data frame of Associations.</p></dd>
+<dd><p>CPRAs and rsIDs, or a data frame of Associations.</p></dd>
 
 
 <dt id="arg-fill-below-t-far">fill_below_t_far<a class="anchor" aria-label="anchor" href="#arg-fill-below-t-far"></a></dt>
@@ -77,9 +78,11 @@ an LD Store. See <code><a href="../articles/ld.html">vignette("ld")</a></code>.<
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The matrix is named by ALID, on both dimensions; the sign of r refers to the first allele in each
-name. <code>variants</code> are ALIDs or rsIDs (an rsID stands for every ALID it names), or a data frame of
-Associations, whose <code>alid</code> column names the variants and whose Analyses' Assigned Ancestry chooses
+    <p>From an LD Store, the matrix is named by CPRA, on both dimensions, and r is for the ALT allele
+of each: a positive r means the ALT alleles of the two variants go together, as <code>beta</code>, <code>z</code> and
+<code>eaf</code> are for ALT on every Association (ADR 0007). From a PLINK Reference, r is for each
+variant's <code>.bim</code> A1 allele instead, which is ALT only where the reference puts it first (below). <code>variants</code> are CPRAs or rsIDs (an rsID stands for every CPRA it names), or a data frame of
+Associations, whose <code>cpra</code> column names the variants and whose Analyses' Assigned Ancestry chooses
 the LD Store when the Source has no LD resource. A variant the LD Store doesn't hold is left out of the matrix,
 with a warning of class <code>opengwasr_ld_absent_variants</code> (<code>count</code>, <code>ids</code>); they are in
 <code>og_provenance(m)$absent</code>.</p>
@@ -94,15 +97,17 @@ the LD Store matching the Assigned Ancestry of the Associations' Analyses (refus
 or mixed ancestries, and for variants given without Analyses). For other LD, pass another Source,
 such as <code>og_api(inherit = src, ld_store = "EUR")</code>.</p>
 <p>On a Local Source, PLINK computes the matrix on your machine from its PLINK Reference
-(<code>og_local(bfile = )</code>). Its LD isn't adjusted for principal components, so the first call in a session to read each PLINK Reference warns, with class <code>opengwasr_plink_unadjusted</code> (see <code><a href="og_local.html">og_local()</a></code>). Variants are matched to the reference by rsID (an ALID by its <code>rsid</code>
+(<code>og_local(bfile = )</code>). Its LD isn't adjusted for principal components, so the first call in a session to read each PLINK Reference warns, with class <code>opengwasr_plink_unadjusted</code> (see <code><a href="og_local.html">og_local()</a></code>). Variants are matched to the reference by rsID (a CPRA by its <code>rsid</code>
 column, if <code>variants</code> is a data frame that has one, else by the Source's Store Releases' variant
 table); those with no rsID, or not in the reference, are left out, with a message (class
 <code>opengwasr_plink_unmatched</code>, <code>count</code>). An LD-only Local Source (<code>og_local(bfile = )</code> with no
-<code>gwas</code>) has nothing to look an ALID up in, so ALIDs without an <code>rsid</code> column are refused (class
-<code>opengwasr_gwas_store_required</code>, with the ALIDs in <code>alids</code>, and the ways round in <code>forms</code>: see
+<code>gwas</code>) has nothing to look a CPRA up in, so CPRAs without an <code>rsid</code> column are refused (class
+<code>opengwasr_gwas_store_required</code>, with the CPRAs in <code>cpras</code>, and the ways round in <code>forms</code>: see
 <code><a href="og_local.html">og_local()</a></code>). A Local Source with no LD resource is refused (<code>opengwasr_ld_resource_required</code>).
 The matrix holds every pair, in the order of <code>variants</code>, and is named
-<code>&lt;rsid&gt;_&lt;allele&gt;_&lt;allele&gt;</code> with the reference's alleles: the sign of r refers to the first one.
+<code>&lt;rsid&gt;_&lt;allele&gt;_&lt;allele&gt;</code> with the reference's alleles, A1 first: the sign of r refers to A1,
+the first one, which is not necessarily ALT. Check it against the CPRA's ALT before reading r
+with an Association's <code>beta</code>.
 <code>fill_below_t_far</code> doesn't apply. Provenance's <code>ld</code> is the reference's path.</p>
 <p>A request the LD Store can't answer is refused by the API (<code>opengwasr_ld_refusal</code>, with <code>reason</code>,
 <code>t_far</code>, <code>near_bp</code> and <code>far_bp</code>); a choice of LD Store that can't be made without guessing is
@@ -113,7 +118,7 @@ refused by opengwasr (<code>opengwasr_ld_unmatched</code>, with the LD Stores in
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="og_api.html">og_api</a></span><span class="op">(</span>ld_store <span class="op">=</span> <span class="st">"EUR"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu">og_ld_matrix</span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53772541:A:G"</span>, <span class="st">"16:53767042:C:T"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu">og_ld_matrix</span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53772541:A:G"</span>, <span class="st">"16:53767042:T:C"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span><span class="op">$</span><span class="va">ld</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>

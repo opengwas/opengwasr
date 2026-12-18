@@ -27,6 +27,7 @@ vignette(&quot;large-queries-and-jobs&quot;))."></head><body>
     <li><h6 class="dropdown-header" data-toc-skip>Articles</h6></li>
     <li><a class="dropdown-item" href="../articles/local-source.html">Querying downloaded Store Releases</a></li>
     <li><a class="dropdown-item" href="../articles/ld.html">LD operations</a></li>
+    <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
   </ul></li>
@@ -150,18 +151,18 @@ to its index variants. If the API cut an Analysis's top hits off at 10,000, you 
 <code>opengwasr_truncated</code> warning that clumping saw only the strongest; clumping on the server (an
 API Source's LD Store) has no such cap. <code>og_provenance(x)$clump</code> names the reference's path and the <code>r2</code>
 and <code>kb</code>.</p>
-<p>The columns are those the vignette section "What the columns mean" lists: the Analysis <code>id</code>, the variant, <code>beta</code> (<code>z * se</code>), <code>se</code>, <code>z</code>, <code>pval</code>, <code>effect_scale</code>
+<p>The columns are those the vignette section "What the columns mean" lists: the Analysis <code>id</code>, the variant (<code>cpra</code>, <code>chromosome</code>, <code>position</code>, <code>ref</code>, <code>alt</code> and <code>rsid</code>), <code>eaf</code>, <code>beta</code>, <code>se</code>, <code>z</code> and <code>pval</code>, all for ALT, <code>effect_scale</code>
 (<code>"sd"</code> or <code>"log_or"</code> from the Analysis's stored effect scale, or <code>"original"</code> with
-<code>original_units = TRUE</code>), <code>n</code>, <code>sample_size_kind</code>, <code>ncase</code> and <code>ncontrol</code>, <code>association_status</code> and
+<code>original_units = TRUE</code>), <code>n</code>, <code>sample_size_kind</code>, <code>ncase</code> and <code>ncontrol</code>, <code>r2_pred</code> and <code>effective_n</code> (NA unless Imputed), <code>association_status</code> and
 the <code>store_id</code> and <code>release_id</code> each Association came from. <code>n</code> is the Association's own sample size
 where the API sends one, otherwise the Analysis's <code>sample_size</code>; the other three describe the Analysis. <code>pval</code> underflows to 0 when <code>|z|</code> is
 above about 38.5; <code>z</code> stays exact, so rank the strongest signals by <code>abs(z)</code>.</p>
 <p>One Job takes at most 100 Analyses from 10 GWAS Stores, and at most 100,000 rows (<code>limit</code> times its
 Analyses). A larger request is split into several Jobs,
 run a few at a time (<code>og_api(max_in_flight = )</code>) and put back together: you get the rows an unsplit
-request would give, with every Job in <code><a href="og_provenance.html">og_provenance()</a></code>. The rows are ordered by Analysis, in the
-order you asked for, and within each Analysis in the API's order (strongest first), whether one Job
-or several answered.
+request would give, with every Job in <code><a href="og_provenance.html">og_provenance()</a></code>. The rows come in the API's order, whether
+one Job or several answered: by GWAS Store, Store Release and Analysis, and each Analysis's
+strongest first (ties in genome order).
 <code>limit</code> applies to each Analysis, so splitting never changes it. A request the API refuses as too
 costly (<code>opengwasr_request_too_large</code>) is never split to get round that.</p>
 <p>When <code>limit</code> cuts any Analysis's top hits off, you get a warning of class

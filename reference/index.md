@@ -14,11 +14,18 @@ Find Analyses, then read their Associations.
   : PheWAS: variants across Analyses
 - [`og_range()`](https://opengwas.github.io/opengwasr/reference/og_range.md)
   : Associations in a genomic range
+- [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)
+  : An Analysis's Associations at an Indexed Variant Subset, such as
+  HapMap3
 - [`og_variants_rsid()`](https://opengwas.github.io/opengwasr/reference/og_variants_rsid.md)
   [`og_variants_chrpos()`](https://opengwas.github.io/opengwasr/reference/og_variants_rsid.md)
   : Look up variants by rsID or position
+- [`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md)
+  : A GWAS Store's Rho Matrix
 - [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
   : Provenance of a query's result
+- [`og_misses()`](https://opengwas.github.io/opengwasr/reference/og_misses.md)
+  : Variant Misses of a query's result
 
 ## Large queries and Jobs
 
@@ -47,8 +54,12 @@ LD Stores, LD matrices, proxies and reflookup, and clumping.
 
 ## Your own data
 
-- [`og_alid()`](https://opengwas.github.io/opengwasr/reference/og_alid.md)
-  : Give your own summary statistics ALIDs
+Bring your own summary statistics to CPRA.
+
+- [`og_cpra()`](https://opengwas.github.io/opengwasr/reference/og_cpra.md)
+  : Find each row's CPRA
+- [`og_flip()`](https://opengwas.github.io/opengwasr/reference/og_flip.md)
+  : Re-sign rows for the other allele
 
 ## Sources and access
 

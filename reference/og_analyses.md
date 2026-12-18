@@ -80,11 +80,12 @@ NA locally (`status`, `listed`, `trait_class`, `ancestry_category`,
 for. The other columns of `analyses.tsv` follow, of the types opengwasdb
 gives them: the counts (`n_hits_5e8`, `n_hits_5e6`, `n_hits_5e4`,
 `completion_n_imputed_total`, `completion_n_missing_total`,
-`n_missing_se_out_of_range`, `eaf_orientation_n`, `n_loci_5e8`,
-`n_unclumped_5e8`) integer; `completion_median_pearson_r`,
-`eaf_orientation_r` and `original_sd_dispersion` double, as is each
-`ancestry_prop_<population>` (a proportion, from 0 to 1); `eaf_scope`,
-`completed_against` and `eaf_orientation` text.
+`completion_n_below_floor_total`, `n_missing_se_out_of_range`,
+`eaf_orientation_n`, `n_loci_5e8`, `n_unclumped_5e8`) integer;
+`completion_median_pearson_r`, `completion_observed_maf_floor`,
+`observed_maf_floor`, `eaf_orientation_r` and `original_sd_dispersion`
+double, as is each `ancestry_prop_<population>` (a proportion, from 0 to
+1); `eaf_scope`, `completed_against` and `eaf_orientation` text.
 
 `effect_consistency` is the build's check of each stored z against its
 source's p-value: `"passed"` or `"skipped"`. A skip says why in

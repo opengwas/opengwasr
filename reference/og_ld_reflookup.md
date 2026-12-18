@@ -20,22 +20,22 @@ og_ld_reflookup(src, variants)
 
 - variants:
 
-  ALIDs and rsIDs, or a data frame of Associations.
+  CPRAs and rsIDs, or a data frame of Associations.
 
 ## Value
 
 A data frame with
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 attached (`ld`, `ld_choice`, `absent`), one row per variant asked, in
-the order asked: `alid`, `rsid` (`NA` where not known: an ALID given
+the order asked: `cpra`, `rsid` (`NA` where not known: a CPRA given
 without an `rsid` column) and `present`.
 
 ## Details
 
 `variants` and the LD Store are as for
 [`og_ld_proxies()`](https://opengwas.github.io/opengwasr/reference/og_ld_proxies.md);
-a Local Source is refused. An rsID stands for every ALID it names, one
-row each; an rsID no GWAS Store holds has one row with `alid` `NA` and
+a Local Source is refused. An rsID stands for every CPRA it names, one
+row each; an rsID no GWAS Store holds has one row with `cpra` `NA` and
 `present` `FALSE`. A variant the LD Store doesn't hold is a row, not a
 warning. One Job takes at most 10,000 variants; more are split.
 
@@ -44,6 +44,6 @@ warning. One Job takes at most 10,000 variants; more are split.
 ``` r
 if (FALSE) { # \dontrun{
 src <- og_api(ld_store = "EUR")
-og_ld_reflookup(src, c("16:53767042:C:T", "rs1421085"))
+og_ld_reflookup(src, c("16:53767042:T:C", "rs1421085"))
 } # }
 ```

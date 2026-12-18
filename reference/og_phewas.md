@@ -31,9 +31,8 @@ og_phewas(
 
 - variants:
 
-  rsIDs and ALIDs, such as `c("rs1421085", "16:53767042:C:T")`; an ALID
-  must be in canonical form (see
-  [`og_alid()`](https://opengwas.github.io/opengwasr/reference/og_alid.md)).
+  rsIDs and CPRAs (GRCh38 `chromosome:position:REF:ALT`), such as
+  `c("rs1421085", "16:53767042:T:C")`.
 
 - threshold:
 
@@ -52,7 +51,7 @@ og_phewas(
 
 - limit:
 
-  The most Associations to return per ALID and group of up to 10 GWAS
+  The most Associations to return per CPRA and group of up to 10 GWAS
   Stores, at most 10,000.
 
 - observed_only:
@@ -74,14 +73,14 @@ attached.
 
 ## Details
 
-`variants` are rsIDs and ALIDs, mixed, as for
+`variants` are rsIDs and CPRAs, mixed, as for
 [`og_associations()`](https://opengwas.github.io/opengwasr/reference/og_associations.md).
-An rsID is resolved to every ALID it names in the Store Releases (a
-multiallelic site names several), and opengwasr runs one PheWAS per ALID
-and combines them: you get every match, in the order the variants were
-given (an rsID's ALIDs in the order the API gave them). An rsID no Store
-Release holds gives a warning of class `opengwasr_unresolved_variants`,
-as for
+An rsID is resolved to every CPRA it names in the Store Releases (a
+multiallelic site names several), and opengwasr runs one PheWAS per CPRA
+and combines them: you get every match. An rsID no Store Release holds
+gives a warning, of class `opengwasr_variant_misses` on a Local Source
+and `opengwasr_unresolved_variants` on the API Source (until
+ogdb-api#251), as for
 [`og_associations()`](https://opengwas.github.io/opengwasr/reference/og_associations.md).
 Every Job is in
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md).
@@ -99,14 +98,14 @@ Analyses in the result; name `analyses` and it is refused before any
 query runs.
 
 The columns are those of
-[`og_associations()`](https://opengwas.github.io/opengwasr/reference/og_associations.md);
-rows are in the order the Jobs returned them (one per ALID, split by
-Store Release, each in the API's order). One Job takes at most 10 GWAS
-Stores and 100 Analyses, and a larger request is split and put back
-together as for
+[`og_associations()`](https://opengwas.github.io/opengwasr/reference/og_associations.md),
+and the rows are in the API's order, as there: by GWAS Store, Store
+Release and Analysis, then genome order, whatever order you gave the
+variants in. One Job is one CPRA, from at most 10 GWAS Stores and 100
+Analyses, and a larger request is split and put back together as for
 [`og_associations()`](https://opengwas.github.io/opengwasr/reference/og_associations.md).
 
-`limit` applies to each ALID (not to all the variants together), and to
+`limit` applies to each CPRA (not to all the variants together), and to
 each group of up to 10 GWAS Stores searched (the Store Releases are
 searched in groups of that size), so you can get more than `limit` rows
 in all. When it cuts any off you get a warning of class
@@ -121,6 +120,6 @@ relies on the API's default.
 ``` r
 if (FALSE) { # \dontrun{
 src <- og_api()
-ph <- og_phewas(src, c("rs1421085", "16:53767042:C:T"), releases = "OGS-00011")
+ph <- og_phewas(src, c("rs1421085", "16:53767042:T:C"), releases = "OGS-00011")
 } # }
 ```

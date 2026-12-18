@@ -23,6 +23,7 @@
     <li><h6 class="dropdown-header" data-toc-skip>Articles</h6></li>
     <li><a class="dropdown-item" href="articles/local-source.html">Querying downloaded Store Releases</a></li>
     <li><a class="dropdown-item" href="articles/ld.html">LD operations</a></li>
+    <li><a class="dropdown-item" href="articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
   </ul></li>
@@ -51,6 +52,44 @@
 <strong>Find or open an issue.</strong> For anything larger than a small fix, discuss it in an issue first.</li>
 <li>
 <strong>Read</strong> <a href="GLOSSARY.html">GLOSSARY.md</a> and <a href="docs/adr/">docs/adr/</a>. Use the glossary’s terms in code, documentation and issues. One principle matters above all: opengwasr never silently returns a different scientific answer from the one asked for. An option is either honoured or refused with a clear error.</li>
+</ul></div>
+<div class="section level2">
+<h2 id="opengwasr-is-thin">opengwasr is thin<a class="anchor" aria-label="anchor" href="#opengwasr-is-thin"></a></h2>
+<p>opengwasr is the R face of machinery that lives elsewhere: the OpenGWAS Data API, and ogquery, the Store Reader (ADR 0003). Each piece of behaviour has one owner, and opengwasr owns very little of it.</p>
+<table class="table"><colgroup><col width="50%"><col width="50%"></colgroup><thead><tr><th>opengwasr owns</th>
+<th>upstream owns</th>
+</tr></thead><tbody><tr><td>Building Sources, and dispatching each verb on its Source (ADR 0002)</td>
+<td>What a query means: thresholds, ranking, limits, row order</td>
+</tr><tr><td>Calling the API or ogquery, and splitting work into Jobs</td>
+<td>Statistics, completion, <code>r2_pred</code>, Effective N</td>
+</tr><tr><td>Shaping rows into one schema, with upstream column names unchanged</td>
+<td>Variant identity: normalising, aligning and validating CPRAs (ogquery)</td>
+</tr><tr><td>Classed conditions that pass upstream refusals on, and name the user’s alternative</td>
+<td>LD: clumping, matrices, proxies, limits (ogquery and the API)</td>
+</tr><tr><td>Provenance</td>
+<td>Checking what the API or ogquery already checks</td>
+</tr><tr><td>Calling PLINK for a user’s PLINK Reference, the one LD path computed outside ogquery</td>
+<td></td>
+</tr></tbody></table><p><strong>An upstream gap is reported, not filled.</strong> When a change needs behaviour that neither the API nor ogquery provides, stop and say so on the issue, naming the upstream function or endpoint that is missing. The fix belongs upstream, and the opengwasr issue waits on it. This applies even when a few lines of R would appear to do it: a second implementation drifts from the first, and the API and local answers then disagree.</p>
+<p>The Local Source used to port some of the API’s query semantics into R, such as top-hit ranking, PheWAS cuts and row order, so that it agreed with the API. From ogquery 0.16 those semantics are ogquery’s (ogquery#59): the API and the Local Source both call them, and the R port is deleted (#55). Until then it is frozen, and changes only to follow an upstream change.</p>
+</div>
+<div class="section level2">
+<h2 id="interface-conventions">Interface conventions<a class="anchor" aria-label="anchor" href="#interface-conventions"></a></h2>
+<p>opengwasr is the first contact most users have with the OpenGWAS architecture, so every verb should behave like its neighbours.</p>
+<ul><li>
+<strong>Names.</strong> Every export is <code>og_&lt;noun&gt;()</code>, with the noun taken from <a href="GLOSSARY.html">GLOSSARY.md</a>. An argument has one name and one meaning everywhere (<code>threshold</code>, <code>limit</code>, <code>r2</code>, <code>kb</code>, <code>observed_only</code>, <code>releases</code>, <code>analyses</code>, <code>variants</code>).</li>
+<li>
+<strong>Argument order.</strong> A verb takes the Source first (<code>src</code>), then what it asks about (Analyses, variants or data), then options with defaults. A utility that isn’t a Source verb takes <code>data</code> first.</li>
+<li>
+<strong>Columns.</strong> Both Sources return one row schema. Columns keep the names upstream gives them, and a column means one thing on every row: it is <code>NA</code> where it doesn’t apply, and never changes meaning between rows.</li>
+<li>
+<strong>Conditions.</strong> Every error, warning and message is classed <code>opengwasr_&lt;subject&gt;[_&lt;problem&gt;]</code>, and tests assert on the class. A refusal names what the user can do instead: a function, an argument or a value. A warning about many rows counts them by reason, once per call, rather than once per row.</li>
+<li>
+<strong>Attachments.</strong> Anything a result carries beyond its rows, such as provenance or Variant Misses, is an attribute read through an <code>og_*()</code> accessor (<code><a href="reference/og_provenance.html">og_provenance()</a></code>, <code><a href="reference/og_misses.html">og_misses()</a></code>).</li>
+<li>
+<strong>Defaults</strong> are upstream’s own (an LD resource’s <code>t_far</code>, a Store Release’s recorded Clumping Configuration). opengwasr never invents a default upstream would refuse.</li>
+<li>
+<strong>The vignettes list the interface.</strong> An exported function, argument, column or condition class appears in a reviewed vignette before it appears in code. A review treats anything new in the interface that no vignette shows as a must-fix.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="how-work-proceeds-tutorial-driven-development">How work proceeds: tutorial-driven development<a class="anchor" aria-label="anchor" href="#how-work-proceeds-tutorial-driven-development"></a></h2>
@@ -108,7 +147,7 @@
 <span>  <span class="fu">check_tophits_arguments</span><span class="op">(</span><span class="va">src</span>, <span class="va">threshold</span>, <span class="va">limit</span>, <span class="va">clump</span>, <span class="va">r2</span>, <span class="va">kb</span><span class="op">)</span></span>
 <span>  <span class="fu">association_query</span><span class="op">(</span><span class="va">src</span>, <span class="st">"api/tophits"</span>, <span class="va">analyses</span>, <span class="va">observed_only</span>, <span class="va">original_units</span>, <span class="va">releases</span>,</span>
 <span>                    body <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>threshold <span class="op">=</span> <span class="va">threshold</span>, limit <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">limit</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>                    analyses_per_job <span class="op">=</span> <span class="fu">tophits_analyses_per_job</span><span class="op">(</span><span class="va">limit</span><span class="op">)</span>, order <span class="op">=</span> <span class="st">"api"</span>,</span>
+<span>                    analyses_per_job <span class="op">=</span> <span class="fu">tophits_analyses_per_job</span><span class="op">(</span><span class="va">limit</span><span class="op">)</span>, order <span class="op">=</span> <span class="st">"strength"</span>,</span>
 <span>                    truncated <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">ids</span><span class="op">)</span> <span class="fu">truncated_message</span><span class="op">(</span><span class="fu">analyses_who</span><span class="op">(</span><span class="va">ids</span><span class="op">)</span>, <span class="va">limit</span>, <span class="st">"top hits"</span>, <span class="va">threshold</span><span class="op">)</span>,</span>
 <span>                    spec <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>clump <span class="op">=</span> <span class="kw">if</span> <span class="op">(</span><span class="va">clump</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>r2 <span class="op">=</span> <span class="va">r2</span>, kb <span class="op">=</span> <span class="va">kb</span>, limit <span class="op">=</span> <span class="va">limit</span>, threshold <span class="op">=</span> <span class="va">threshold</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
@@ -116,15 +155,15 @@
 <ul><li>
 <code>body</code>: the endpoint’s own fields, the same in every Job. The engine adds <code>analyses</code>, <code>observed_only</code> and <code>releases</code> (and <code>variants</code>) itself, always explicitly, so the API’s defaults never apply. A Job’s body is <code>variants</code>/<code>variant</code>, <code>analyses</code>, <code>body</code>’s fields, any other contributed field, then <code>observed_only</code> and <code>releases</code>; the order is part of what a vignette recording matches.</li>
 <li>
-<code>variants = variants</code>: the query takes rsIDs and ALIDs. The engine resolves the rsIDs first and splits the ALIDs across Jobs (<code><a href="reference/og_associations.html">og_associations()</a></code>).</li>
+<code>variants = variants</code>: the query takes rsIDs and CPRAs. The engine resolves the rsIDs first and splits the CPRAs across Jobs (<code><a href="reference/og_associations.html">og_associations()</a></code>).</li>
 <li>
 <code>analyses_per_job</code>: fewer Analyses per Job than the API’s limit, for example when each Analysis may return many rows.</li>
 <li>
-<code>order</code>: <code>"position"</code> (the default: Analyses in the order asked, then chromosome, position, ALID), <code>"api"</code> (the API’s own order within each Analysis: top hits, strongest first) or <code>"jobs"</code> (rows as the Jobs returned them, for a query that names no Analyses).</li>
+<code>order</code>: how the rows of several Jobs are merged into the API’s order, which one Job’s rows are already in (<code>merge_jobs()</code>): <code>"genome"</code> (the default: ogdb-api’s <code>row_key</code>, GWAS Store, Store Release and Analysis as text, then genome order, by <code>order_associations()</code> on the API Source and by ogquery’s <code>genome_key</code> on a Local Source) or <code>"strength"</code> (top hits: GWAS Store, Store Release and Analysis, each Analysis’s own order kept, strongest first). So the answer never depends on how a query was split.</li>
 <li>
 <code>truncated</code>: the endpoint cuts rows off at a <code>limit</code>. Each Job must then report <code>total</code> and <code>truncated</code>, and the engine checks both against the rows it read; without it, a Job’s <code>total</code> is its rows. When a Job was cut off, the engine warns (<code>opengwasr_truncated</code>) with the message <code>truncated(ids)</code> gives; build it with <code>truncated_message()</code>.</li>
 <li>
-<code>spec</code>: one list for what a few queries add, never more named arguments. <code>all_analyses = TRUE</code> lets <code>analyses</code> be <code>NULL</code> (every Analysis of the Store Releases; metadata is looked up once, for the Analyses in the result, in <code>finish</code>: the one thing a <code>finish</code> may look up, against the pinned Store Releases; an error there is the API’s). <code>one_variant = TRUE</code> sends one ALID per Job as <code>variant</code>. <code>interval = list(chromosome, start, end, limit)</code> cuts a range into windows. <code>clump = list(r2, kb, limit, threshold)</code> clumps each Analysis’s top hits with the Source’s LD resource (no verb takes an LD argument: ADR 0006, clarification of 25 November 2026), on the server in its LD Store or, with a Local Source’s PLINK Reference, on this machine. <code><a href="reference/og_phewas.html">og_phewas()</a></code> (<code>all_analyses</code>, <code>one_variant</code>), <code><a href="reference/og_range.html">og_range()</a></code> (<code>interval</code>) and <code><a href="reference/og_tophits.html">og_tophits()</a></code> (<code>clump</code>) are each a few lines over it.</li>
+<code>spec</code>: one list for what a few queries add, never more named arguments. <code>all_analyses = TRUE</code> lets <code>analyses</code> be <code>NULL</code> (every Analysis of the Store Releases; metadata is looked up once, for the Analyses in the result, in <code>finish</code>: the one thing a <code>finish</code> may look up, against the pinned Store Releases; an error there is the API’s). <code>one_variant = TRUE</code> sends one CPRA per Job as <code>variant</code>. <code>interval = list(chromosome, start, end, limit)</code> cuts a range into windows. <code>clump = list(r2, kb, limit, threshold)</code> clumps each Analysis’s top hits with the Source’s LD resource (no verb takes an LD argument: ADR 0006, clarification of 25 November 2026), on the server in its LD Store or, with a Local Source’s PLINK Reference, on this machine. <code><a href="reference/og_phewas.html">og_phewas()</a></code> (<code>all_analyses</code>, <code>one_variant</code>), <code><a href="reference/og_range.html">og_range()</a></code> (<code>interval</code>) and <code><a href="reference/og_tophits.html">og_tophits()</a></code> (<code>clump</code>) are each a few lines over it.</li>
 </ul><p>Inside the engine every part of a request is a <strong>contribution</strong>, a list the engine reads the same way whatever made it, so the next spec field adds a contribution, not a branch:</p>
 <ul><li>
 <code>dim</code>, a split dimension (<code>split_dim()</code>, <code>split_interval()</code>), or <code>along = "&lt;name&gt;"</code> to follow another contribution’s (clumping follows the Analyses, <code>"scope"</code>);</li>
@@ -135,14 +174,14 @@
 <p>Provenance records the method’s own arguments as the user gave them, read from its frame. So call the engine directly from the method, and don’t reassign an argument before the call. An argument the method gains is recorded automatically.</p>
 <p>An LD operation (<code><a href="reference/og_ld_matrix.html">og_ld_matrix()</a></code>, <code><a href="reference/og_ld_proxies.html">og_ld_proxies()</a></code>, <code><a href="reference/og_ld_reflookup.html">og_ld_reflookup()</a></code>, <code><a href="reference/og_clump.html">og_clump()</a></code>) is a thin spec over the LD engine, <code>ld_query(src, path, variants, spec)</code> in <code>R/ld-query.R</code>. The LD is the Source’s (<code>ld_resource()</code>). Its <code>spec</code>:</p>
 <ul><li>
-<code>pieces(n)</code>: how <code>n</code> ALIDs split into Jobs, a list of index vectors, each one Job;</li>
+<code>pieces(n)</code>: how <code>n</code> CPRAs split into Jobs, a list of index vectors, each one Job;</li>
 <li>
-<code>body</code>: its fields, the same in every Job, or <code>function(alids, store, rows)</code> of a piece’s ALIDs, its LD Store’s row of <code><a href="reference/og_ld_stores.html">og_ld_stores()</a></code> and the rows of <code>variants</code> in its set (clumping’s scores and default <code>r2</code>);</li>
+<code>body</code>: its fields, the same in every Job, or <code>function(cpras, store, rows)</code> of a piece’s CPRAs, its LD Store’s row of <code><a href="reference/og_ld_stores.html">og_ld_stores()</a></code> and the rows of <code>variants</code> in its set (clumping’s scores and default <code>r2</code>);</li>
 <li>optionally <code>sets</code>, a vector over the rows of a data frame <code>variants</code>: the rows of each value are answered on their own, each set in the LD Store of its own Assigned Ancestry (<code><a href="reference/og_clump.html">og_clump()</a></code>’s <code>id</code>, unless <code>by_analysis = FALSE</code>). Without it, every variant is one set, in one LD Store;</li>
 <li>
 <code>assemble(results, ctx)</code>: its value from the Jobs’ <code>list(rows, job)</code>, in piece order (pieces in set order), whatever order they were submitted in: Jobs are submitted grouped by LD Store, through the association engine’s <code>submit_order()</code>;</li>
 <li>optionally <code>provenance(results, ctx)</code> (further provenance fields: clumping’s <code>clump</code>), <code>absence_is_answer = TRUE</code> (the answer is which variants the LD Store holds, so absent variants are rows, not a warning) and <code>local(ctx)</code>, how it reads a Local Source’s PLINK Reference, returning <code>list(value, provenance)</code>; a query without <code>local</code> has a Local Source method that refuses.</li>
-</ul><p><code>ctx</code> has <code>alids</code>, <code>absent</code>, <code>variants</code> (what the user passed), <code>rsid_map</code> (<code>rsid</code> and <code>alid</code> of each rsID resolved), <code>unresolved</code> and <code>sets</code> (each <code>id</code>, <code>rows</code>, <code>alids</code>, its LD Store’s row <code>store</code> and how it was chosen, <code>choice</code>, and its Jobs’ <code>results</code>, in piece order, and <code>absent</code>; a query without <code>sets</code> has one, whose <code>store</code> is the LD Store); <code>local</code> gets <code>matched</code> (<code>alid</code> and <code>rsid</code> of each variant the reference holds), <code>row_rsid</code> (each row of a data frame’s rsID in the reference, <code>NA</code> if none: every row is matched by its own <code>rsid</code>, else its ALID’s), <code>plink</code> and <code>call</code> (the method’s, for its conditions) instead of the Jobs’ parts. The LD engine chooses the LD Store (<code>choose_ld_store()</code>), resolves rsIDs and warns about absent variants.</p>
+</ul><p><code>ctx</code> has <code>cpras</code>, <code>absent</code>, <code>variants</code> (what the user passed), <code>rsid_map</code> (<code>rsid</code> and <code>cpra</code> of each rsID resolved), <code>unresolved</code> and <code>sets</code> (each <code>id</code>, <code>rows</code>, <code>cpras</code>, its LD Store’s row <code>store</code> and how it was chosen, <code>choice</code>, and its Jobs’ <code>results</code>, in piece order, and <code>absent</code>; a query without <code>sets</code> has one, whose <code>store</code> is the LD Store); <code>local</code> gets <code>matched</code> (<code>cpra</code> and <code>rsid</code> of each variant the reference holds), <code>row_rsid</code> (each row of a data frame’s rsID in the reference, <code>NA</code> if none: every row is matched by its own <code>rsid</code>, else its CPRA’s), <code>plink</code> and <code>call</code> (the method’s, for its conditions) instead of the Jobs’ parts. The LD engine chooses the LD Store (<code>choose_ld_store()</code>), resolves rsIDs and warns about absent variants.</p>
 <p>Both engines, and the variant lookups (<code>lookup_query()</code>), sit on one scaffold, <code>engine_query()</code> in <code>R/query-plan.R</code>: the method’s arguments, the call’s deadline, the record of the call, a plan whose finish attaches provenance, and <code>run_query()</code>, which keeps <code><a href="reference/og_submit.html">og_submit()</a></code> working. A query of a new kind builds on <code>engine_query()</code> the same way, following the query-plan contract at the top of <code>R/query-plan.R</code>.</p>
 </div>
 <div class="section level2">

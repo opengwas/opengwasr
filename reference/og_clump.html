@@ -29,6 +29,7 @@ exposures together, so that their index variants compete."></head><body>
     <li><h6 class="dropdown-header" data-toc-skip>Articles</h6></li>
     <li><a class="dropdown-item" href="../articles/local-source.html">Querying downloaded Store Releases</a></li>
     <li><a class="dropdown-item" href="../articles/ld.html">LD operations</a></li>
+    <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
   </ul></li>
@@ -69,7 +70,7 @@ exposures together, so that their index variants compete.</p>
 
 
 <dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
-<dd><p>A data frame of Associations, with <code>alid</code> and <code>z</code>, and <code>id</code>: the Analysis of each row,
+<dd><p>A data frame of Associations, with <code>cpra</code> and <code>z</code>, and <code>id</code>: the Analysis of each row,
 by which the rows are clumped and the LD Store is matched to the Analysis's Assigned Ancestry.</p></dd>
 
 
@@ -117,12 +118,12 @@ one run per Analysis. Its LD isn't adjusted for principal components, so the fir
 session to read each PLINK Reference warns, with class <code>opengwasr_plink_unadjusted</code> (see
 <code><a href="og_local.html">og_local()</a></code>). <code>r2</code> and <code>kb</code> are required (there are no defaults to take, so without them it
 stops, with class <code>opengwasr_plink_settings_required</code>). Each row is matched by rsID: its own, from
-<code>data</code>'s <code>rsid</code> column if it has one, else its ALID's, from the Source's Store Releases' variant
+<code>data</code>'s <code>rsid</code> column if it has one, else its CPRA's, from the Source's Store Releases' variant
 table; rows with no rsID match are left out, with a message (class <code>opengwasr_plink_unmatched</code>,
-<code>count</code>, <code>total</code>: the distinct ALID and rsID pairs). An
-LD-only Local Source (<code>og_local(bfile = )</code> with no <code>gwas</code>) has nothing to look an ALID up in, so
-<code>data</code> without an <code>rsid</code> column is refused (class <code>opengwasr_gwas_store_required</code>, with the ALIDs
-in <code>alids</code>, and the ways round in <code>forms</code>: see <code><a href="og_local.html">og_local()</a></code>). A Local Source with no LD resource
+<code>count</code>, <code>total</code>: the distinct CPRA and rsID pairs). An
+LD-only Local Source (<code>og_local(bfile = )</code> with no <code>gwas</code>) has nothing to look a CPRA up in, so
+<code>data</code> without an <code>rsid</code> column is refused (class <code>opengwasr_gwas_store_required</code>, with the CPRAs
+in <code>cpras</code>, and the ways round in <code>forms</code>: see <code><a href="og_local.html">og_local()</a></code>). A Local Source with no LD resource
 is refused (<code>opengwasr_ld_resource_required</code>). Provenance's <code>clump</code> names the reference's path as
 <code>ld</code>, and <code>clump_ld</code> is the same path.</p>
     </div>

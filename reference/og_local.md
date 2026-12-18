@@ -85,8 +85,8 @@ an `og_plink_reference`, or `NULL`.
 ## Details
 
 `og_local()` reads no Associations. It checks that each path is, or
-holds, a Store Release that the installed ogquery can read, and refuses
-the Source otherwise:
+holds, a Store Release of format 0.4.0 that the installed ogquery can
+read, and refuses the Source otherwise:
 
 - a path that doesn't exist, or holds no Store Release (no manifest in
   it or one level down, or one ogquery can't parse):
@@ -99,10 +99,11 @@ the Source otherwise:
   `e$release_id`, `e$releases` (`<store_id>/<release_id>`) and
   `e$paths`, so you can give the one you want;
 
-- a Store Release whose format version ogquery can't read:
-  `opengwasr_format_unsupported`, with `e$paths`, each one's version
-  (`e$format_version`) and the format series ogquery reads
-  (`e$readable`);
+- a Store Release of a format other than 0.4.0, whose variants aren't
+  CPRAs, or that the installed ogquery can't read:
+  `opengwasr_format_unsupported`, a kind of `opengwasr_refusal`, with
+  `e$paths`, each one's version (`e$format_version`) and the format
+  series opengwasr reads (`e$readable`, `"0.4"`);
 
 - two Store Releases of one GWAS Store: `opengwasr_duplicate_store`.
 
@@ -124,11 +125,11 @@ automatic one or one it found itself instead, `og_local()` refuses.
 Otherwise (and with `RETICULATE_PYTHON=managed` or
 `RETICULATE_USE_MANAGED_VENV=true`, which ask for it) reticulate sets
 one up automatically with uv
-(`reticulate::py_require("ogquery>=0.1.0,<1")`), which needs the
+(`reticulate::py_require("ogquery>=0.16,<0.17")`), which needs the
 internet the first time.
 
-opengwasr reads ogquery `>=0.1.0,<1`. An ogquery outside that range, or
-without `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is
+opengwasr reads ogquery `>=0.16,<0.17`. An ogquery outside that range,
+or without `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is
 refused before anything is read.
 
 One gap: a `use_virtualenv()`, `use_condaenv()` or `use_python()` call
@@ -146,8 +147,8 @@ whenever no Python with ogquery can be found. That error carries
 `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"`
 or `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery
 version found, or `NA` for none), `e$required` (the ogquery versions
-opengwasr supports, `">=0.1.0,<1"`), `e$python`, `e$chosen_by` (how the
-Python was chosen: `"RETICULATE_PYTHON"`, `"RETICULATE_PYTHON_ENV"`,
+opengwasr supports, `">=0.16,<0.17"`), `e$python`, `e$chosen_by` (how
+the Python was chosen: `"RETICULATE_PYTHON"`, `"RETICULATE_PYTHON_ENV"`,
 `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
 reticulate found itself), `e$started_by` (for `"chosen_python"`, how the
 Python reticulate started instead was chosen), `e$install` (the command
@@ -184,7 +185,7 @@ clumping, `clump = FALSE` (`e$clump_false`): a Local Source never calls
 the API itself.
 
 Variants are matched to a PLINK Reference by rsID, because PLINK
-References are usually on GRCh37 while ALIDs are on GRCh38: from a data
+References are usually on GRCh37 while CPRAs are on GRCh38: from a data
 frame's `rsid` column, else looked up in the Source's Store Releases. A
 variant with no rsID, or whose rsID isn't in the `.bim`, is left out,
 and a message (class `opengwasr_plink_unmatched`, with `count`) says how
@@ -210,9 +211,9 @@ and
 [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
 for data you already have, such as top hits from the API Source, when
 PLINK can match the variants by rsID: a data frame with an `rsid`
-column, or rsIDs. ALIDs would need a GWAS Store to look up their rsIDs,
+column, or rsIDs. CPRAs would need a GWAS Store to look up their rsIDs,
 so they are refused (class `opengwasr_gwas_store_required`, with the
-ALIDs in `e$alids`), naming the ways round in `e$forms`: `"gwas"`
+CPRAs in `e$cpras`), naming the ways round in `e$forms`: `"gwas"`
 (`og_local(gwas = , bfile = )`), `"rsid_column"` (a data frame with an
 `rsid` column) and `"api_rsids"` (their rsIDs looked up first with
 `og_variants_chrpos(og_api(), positions)`). Every verb that reads
@@ -252,55 +253,19 @@ Source as `inherit` is refused (class `opengwasr_argument`).
 
 ``` r
 stores <- system.file("stores", package = "opengwasr")
-# GWAS Store directories, and, for hyb, which holds two, a Store Release directory
-src <- og_local(c(file.path(stores, c("dense", "ragged")), file.path(stores, "hyb", "v1")))
+# The example GWAS Store, contract, holds six Store Releases: name one by its own directory.
+src <- og_local(file.path(stores, "dense_c"))
 src
 #> <og_local_source>
-#> • Store Releases: 3
-#> • s/r: /home/runner/work/_temp/Library/opengwasr/stores/dense/r
-#> • residual-rag/comp: /home/runner/work/_temp/Library/opengwasr/stores/ragged/comp
-#> • hyb/v1: /home/runner/work/_temp/Library/opengwasr/stores/hyb/v1
+#> • Store Releases: 1
+#> • contract/dense_completed: /home/runner/work/_temp/Library/opengwasr/stores/dense_c
 #> • LD resource: none
 # With a PLINK Reference as its LD resource, where PLINK is installed:
 bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
 ld_only <- tryCatch(og_local(bfile = bfile), error = function(e) NULL)
 if (!is.null(ld_only)) {
-  og_ld_matrix(ld_only, c("rs5000", "rs1000"))
+  og_ld_matrix(ld_only, c("rs10020", "rs10070"))
   src <- og_local(inherit = src, bfile = bfile)
-  og_tophits(src, "s:bmi_irn", r2 = 0.001, kb = 10000)
+  og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)
 }
-#> Warning: LD from a PLINK Reference is computed from its genotypes without adjusting for population structure (principal components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.
-#> ℹ PLINK Reference: /home/runner/work/_temp/Library/opengwasr/plink/ref.
-#> This warning is displayed once per session.
-#> ℹ 6 of 8 top hits matched the PLINK Reference by rsID; 2 not in it were left out.
-#>          id store_id analysis_id analysis_label       alid   rsid chromosome
-#> 1 s:bmi_irn        s     bmi_irn        BMI_IRN 1:5000:C:G rs5000          1
-#> 2 s:bmi_irn        s     bmi_irn        BMI_IRN 1:5000:A:C rs5000          1
-#> 3 s:bmi_irn        s     bmi_irn        BMI_IRN  2:300:C:T rs1005          2
-#> 4 s:bmi_irn        s     bmi_irn        BMI_IRN 1:9000:A:G rs1004          1
-#>   position effect_allele other_allele  eaf        beta         se  z
-#> 1     5000             C            G 0.75  0.08001709 0.01000214  8
-#> 2     5000             A            C 0.30  0.07001495 0.01000214  7
-#> 3      300             C            T 0.20  0.07001495 0.01000214  7
-#> 4     9000             A            G 0.40 -0.06001282 0.01000214 -6
-#>           pval effect_scale     n sample_size_kind ncase ncontrol
-#> 1 1.244192e-15           sd 5e+05             <NA>    NA       NA
-#> 2 2.559625e-12           sd 5e+05             <NA>    NA       NA
-#> 3 2.559625e-12           sd 5e+05             <NA>    NA       NA
-#> 4 1.973175e-09           sd 5e+05             <NA>    NA       NA
-#>   association_status release_id
-#> 1           observed          r
-#> 2           observed          r
-#> 3           observed          r
-#> 4           observed          r
-#>                                              clump_ld clump_ld_choice clump_r2
-#> 1 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001
-#> 2 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001
-#> 3 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001
-#> 4 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001
-#>   clump_kb clump_size
-#> 1    10000          2
-#> 2    10000          2
-#> 3    10000          2
-#> 4    10000          1
 ```

@@ -20,7 +20,7 @@ local_request <- function(src, path, body, call = rlang::caller_env()) {
   answer <- endpoint(src, body, releases, call)
   rows <- answer$rows
   rownames(rows) <- NULL
-  list(rows = rows, job = list(
+  list(rows = rows, diagnostics = answer$diagnostics, job = list(
     # A Local Source runs no Job, so has no Job id: provenance records none (attach_provenance()).
     job_id = NA_character_,
     existing = FALSE,
@@ -54,50 +54,62 @@ local_releases_held <- function(src, releases, call = rlang::caller_env()) {
 local_endpoints <- list(
   # rsIDs to the variants they name in each Store Release: one row per variant, so a multiallelic
   # rsID gives several, and an rsID the release lacks none. As the API (ogdb-api
-  # query_operations.py `variants_by_rsid`), an rsID is matched whole, never as an ALID.
+  # query_operations.py `variants_by_rsid`), an rsID is matched whole, never as a CPRA.
   "api/variants/rsid" = function(src, body, releases, call) {
     wanted <- as.character(unlist(body$rsids))
-    local_variant_lookup(src, releases, call, function(facade) {
-      rows <- local_read_variants(facade, wanted)
-      rows[rows$rsid %in% wanted, , drop = FALSE]
+    diagnostics <- local_diagnostics_keeper()
+    answer <- local_variant_lookup(src, releases, call, function(facade, release) {
+      read <- local_read_variants(facade, wanted)
+      diagnostics$keep(read$record, release$store_id)
+      # A merged rsID is answered by the variants of its current rsID (an alias, R/misses.R): its rows
+      # are kept, with that rsID, and the alias says which identifier they answer.
+      answers <- vapply(read$record$aliases, function(a) a$rsid, "")
+      read$rows[read$rows$rsid %in% c(wanted, answers), , drop = FALSE]
     })
+    answer$diagnostics <- diagnostics$all()
+    answer
   },
-  # `chromosome:position` values (a `chr` prefix allowed) to the variants there, in each Store
-  # Release, as the API (`variants_by_position`): a value that isn't `chromosome:position` names
-  # none, and a chromosome no ALID spells is refused (variants_at_positions()), as the API fails
-  # the Job.
+  # `chromosome:position` values to the variants there, in each Store Release. The chromosome is
+  # spelled as ogquery spells it (local_normalise_chromosomes(): `chr` in any case dropped, `23` is
+  # X), and refused, as the API fails the Job, when ogquery can't spell it. A value that isn't
+  # `chromosome:position` names none.
   "api/variants/chrpos" = function(src, body, releases, call) {
-    wanted <- sub("^chr", "", as.character(unlist(body$positions)))
+    wanted <- as.character(unlist(body$positions))
     at <- unique(Filter(function(m) length(m) == 3, regmatches(wanted, regexec("^(.+):([0-9]+)$", wanted))))
     # A position past any chromosome's end holds nothing (and isn't an R integer).
     at <- Filter(function(m) as.numeric(m[[3]]) <= .Machine$integer.max, at)
-    chromosome <- vapply(at, `[[`, "", 2)
+    chromosome <- local_normalise_chromosomes(local_ogquery(call), vapply(at, `[[`, "", 2), call)
     position <- as.integer(vapply(at, `[[`, "", 3))
-    local_variant_lookup(src, releases, call, function(facade) {
+    local_variant_lookup(src, releases, call, function(facade, release) {
       rows <- variants_at_positions(facade, chromosome, position, call)
-      rows[paste0(rows$chromosome, ":", rows$position) %in% wanted, , drop = FALSE]
+      rows[paste0(rows$chromosome, ":", rows$position) %in% paste0(chromosome, ":", position), , drop = FALSE]
     })
   },
-  # Associations of variants (ALIDs: the engine resolved rsIDs before) in Analyses, as the API
+  # Associations of variants (CPRAs: the engine resolved rsIDs before) in Analyses, as the API
   # (query_operations.py `execute_operation`): ogquery's `lookup()` in each Store Release, of the
-  # Analyses it holds. The engine orders them (order_associations()).
+  # Analyses it holds, in the API's order (local_source_order()).
   "api/associations" = function(src, body, releases, call) {
     local_require_associations(src, releases, call)
     ogquery <- local_ogquery(call)
     variants <- as.list(as.character(unlist(body$variants)))
+    diagnostics <- local_diagnostics_keeper()
     rows <- local_release_rows(src, releases, call, function(facade, release) {
       here <- analyses_held_here(facade, body$analyses, release$store_id)
       if (NROW(here) == 0) return(NULL)
       record <- local_read_associations(facade, "lookup", list(variants, as.list(here$analysis_id),
-                                                               observed_only = body$observed_only), call)
+                                                               observed_only = body$observed_only), call,
+                                       store_id = release$store_id)
+      diagnostics$keep(record, release$store_id)
       local_resolve_rows(ogquery, facade, record)
     })
-    list(rows = local_distinct_rows(rows, call))
+    list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)), diagnostics = diagnostics$all())
   },
+  # One Analysis's Associations at an Indexed Variant Subset (local_subset_rows(), R/variant-subset.R).
+  "api/associations/analysis" = function(src, body, releases, call) local_subset_rows(src, body, releases, call),
   # Every Association of a window of one chromosome, in the Analyses named, as the API
   # (`execute_operation`): ogquery's `range_phewas()`, cut to those Analyses before any row is
   # resolved (`keep_analyses`). A chromosome other than 1-22, X, Y or MT is refused, as the API's
-  # body model refuses it (schemas.py `check_chromosome`). The engine orders the rows.
+  # body model refuses it (schemas.py `check_chromosome`). In the API's order (local_source_order()).
   "api/associations/range" = function(src, body, releases, call) {
     ogquery <- local_ogquery(call)
     if (!local_primary_chromosome(ogquery, body$chromosome)) {
@@ -108,54 +120,64 @@ local_endpoints <- list(
       here <- analyses_held_here(facade, body$analyses, release$store_id)
       if (!is.null(here) && nrow(here) == 0) return(NULL)
       record <- local_read_associations(facade, "range_phewas", list(
-        body$chromosome, as.integer(body$start), as.integer(body$end), observed_only = body$observed_only), call)
-      index <- local_record_index(ogquery, record)
-      keep <- seq_along(index$z) - 1L
-      if (!is.null(here)) keep <- keep[index$analysis_index %in% here$analysis_index]
+        body$chromosome, as.integer(body$start), as.integer(body$end), observed_only = body$observed_only), call,
+        store_id = release$store_id)
+      analysis <- local_record_analyses(ogquery, record)
+      keep <- seq_along(analysis) - 1L
+      if (!is.null(here)) keep <- keep[analysis %in% here$analysis_index]
       local_resolve_rows(ogquery, facade, record, keep)
     })
-    list(rows = local_distinct_rows(rows, call))
+    list(rows = local_source_order(ogquery, local_distinct_rows(rows, call)))
   },
-  # Each Analysis's top hits at p <= `threshold`, at most `limit` of them, as the API
-  # (`_top_hits`): ogquery's `top_hits()` at the stored tier at or above `threshold`
-  # (top_hits.py `index_tier`), cut to `threshold` (`at_threshold`), and each Analysis's `limit`
-  # strongest kept, strongest first (`rank_per_analysis`), which the engine keeps
-  # (order_by_analysis()). `truncated` says whether any Analysis had more than `limit`.
+  # A GWAS Store's whole Rho Matrix (the API's `_rho`): ogquery's `rho_matrix()`, one row per Analysis
+  # with `analysis_id` (bare, as the API sends it), its `rho` and `n_null` over every column, and the
+  # Store Release. A Ragged one, or one with no Rho Matrix, is refused (local_read_rho()). og_rho()
+  # never sends `analyses`, so, unlike the API, this answers the whole matrix only.
+  "api/rho" = function(src, body, releases, call) {
+    release <- releases[[1]]
+    layout <- tolower(as.character(local_release(src, release$store_id, call)$manifest$primary_layout))
+    answer <- local_read_rho(local_facade(src, release$store_id, call), release$store_id, NULL, call, layout)
+    n <- length(answer$analysis_id)
+    rows <- data.frame(analysis_id = as.character(answer$analysis_id))
+    rows$n_null <- lapply(seq_len(n), function(i) as.integer(answer$n_null[i, ]))
+    rows$rho <- lapply(seq_len(n), function(i) as.numeric(answer$rho[i, ]))
+    rows$release_id <- release$release_id
+    rows$store_id <- release$store_id
+    list(rows = rows)
+  },
+  # Each Analysis's top hits at p <= `threshold`, at most `limit` of them, strongest first:
+  # ogquery's `top_hits(rank = "strength")`, which chooses the stored tier, cuts it at `threshold`
+  # and ranks each Analysis's hits (ogquery#59), as the API's `_top_hits` asks it; the Analyses in
+  # the API's order (query_operations.py `_top_hits`: `source_key`, each Analysis's own order kept,
+  # order_by_source()). `truncated` says whether `limit` left any hit out, as ogquery reports it for
+  # each read.
   "api/tophits" = function(src, body, releases, call) {
     threshold <- body$threshold
     if (!(threshold > 0 && threshold < 1)) local_malformed("threshold must be greater than 0 and less than 1", "threshold", call)
     ogquery <- local_ogquery(call)
-    # Every Store Release's tier is chosen before any is read, as the API chooses them when the Job is
-    # submitted.
-    tiers <- lapply(releases, function(r) local_top_hit_tier(ogquery, src, r$store_id, threshold, call))
-    names(tiers) <- vapply(releases, `[[`, "", "store_id")
-    cut <- local_z_critical(ogquery, threshold)
     capped <- FALSE
     rows <- local_release_rows(src, releases, call, function(facade, release) {
-      tier <- tiers[[release$store_id]]
       here <- analyses_held_here(facade, body$analyses, release$store_id)
       found <- lapply(if (is.null(here)) list(NULL) else as.list(here$analysis_id), function(analysis_id) {
-        record <- local_read_associations(facade, "top_hits", list(analysis_id = analysis_id, threshold = tier,
-                                                                   observed_only = body$observed_only), call)
-        index <- local_record_index(ogquery, record)
-        keep <- seq_along(index$z) - 1L
-        if (threshold != tier) keep <- keep[hit_strength(index$z) >= cut]
-        ranked <- rank_per_analysis(index, keep, body$limit)
-        capped <<- capped || ranked$cut
-        local_resolve_rows(ogquery, facade, record, ranked$keep)
+        record <- local_read_associations(facade, "top_hits", list(
+          analysis_id = analysis_id, threshold = threshold, limit = as.integer(body$limit), rank = "strength",
+          observed_only = body$observed_only), call, store_id = release$store_id)
+        capped <<- capped || isTRUE(record$truncated)
+        local_resolve_rows(ogquery, facade, record)
       })
-      found <- Filter(Negate(is.null), found)
+      found <- Filter(function(rows) !is.null(rows) && nrow(rows) > 0, found)
       if (length(found) > 0) bind_frames(found)
     })
+    rows <- order_by_source(rows)
     list(rows = rows, total = nrow(rows), truncated = capped,
          metadata = list(threshold = threshold, observed_only = body$observed_only, total = nrow(rows),
                          truncated = capped))
   },
   # One variant across the Analyses of the Store Releases (or those named) at p <= `threshold`, as
-  # the API (`_phewas`): ogquery's `phewas()`, cut to `threshold` (top_hits.py `significant`) and
-  # the Analyses before any row is resolved; each Store Release's first `limit`, then all of them
-  # in the API's order (local_api_order()), cut to `limit`. `total` counts every Association that
-  # passed. The engine keeps the Jobs' order, so this is the one endpoint whose order is its own.
+  # the API (`_phewas`): ogquery's `phewas(threshold = )`, which cuts at the threshold (ogquery#59),
+  # cut to the Analyses before any row is resolved; each Store Release's first `limit`, then all of
+  # them in the API's order (local_source_order()), cut to `limit`. `total` counts every Association
+  # that passed.
   "api/phewas" = function(src, body, releases, call) {
     threshold <- body$threshold
     limit <- body$limit
@@ -165,40 +187,56 @@ local_endpoints <- list(
     }
     local_require_associations(src, releases, call, phewas = TRUE)
     ogquery <- local_ogquery(call)
-    cut <- if (threshold < 1) local_z_critical(ogquery, threshold)
     total <- 0
+    diagnostics <- local_diagnostics_keeper()
     rows <- local_release_rows(src, releases, call, function(facade, release) {
-      record <- local_read_associations(facade, "phewas", list(body$variant, observed_only = body$observed_only), call)
-      index <- local_record_index(ogquery, record)
-      keep <- seq_along(index$z) - 1L
-      if (!is.null(cut)) keep <- keep[hit_strength(index$z) >= cut]
+      record <- local_read_associations(facade, "phewas", list(body$variant, threshold = threshold,
+                                                               observed_only = body$observed_only), call, store_id = release$store_id)
+      diagnostics$keep(record, release$store_id)
+      analysis <- local_record_analyses(ogquery, record)
+      keep <- seq_along(analysis) - 1L
       here <- analyses_held_here(facade, body$analyses, release$store_id)
-      if (!is.null(here)) keep <- keep[index$analysis_index[keep + 1L] %in% here$analysis_index]
+      if (!is.null(here)) keep <- keep[analysis %in% here$analysis_index]
       total <<- total + length(keep)
       local_resolve_rows(ogquery, facade, record, utils::head(keep, limit))
     })
-    rows <- utils::head(local_api_order(rows), limit)
+    rows <- utils::head(local_source_order(ogquery, rows), limit)
     rownames(rows) <- NULL
-    list(rows = rows, total = total, truncated = total > nrow(rows),
+    list(rows = rows, total = total, truncated = total > nrow(rows), diagnostics = diagnostics$all(),
          metadata = list(variant = body$variant, threshold = threshold, observed_only = body$observed_only,
                          total = total, returned = nrow(rows), truncated = total > nrow(rows)))
   }
 )
 
-# A variant lookup over each Store Release in turn: `read(facade)` gives one release's rows, in
-# variant-index order, each stamped with its Store Release by local_release_rows(). The fields are
-# the API's, in the order it sends them (name order).
-local_variant_lookup <- function(src, releases, call, read) {
-  rows <- local_release_rows(src, releases, call, function(facade, release) read(facade), empty = lookup_fields())
-  list(rows = rows[c("alid", "chromosome", "effect_allele", "other_allele", "position", "release_id",
-                     "rsid", "store_id")])
+# Chromosomes as ogquery spells them (`ogquery.identity.normalise_chromosome()`, which owns contig
+# spelling): `chr` dropped in any case, aliases such as `23` for X. One ogquery refuses, a number no
+# chromosome has (`UnsupportedChromosome`) or a missing-value token (`MissingChromosome`), is
+# refused as variants_at_positions() refuses one, named as it was given.
+local_normalise_chromosomes <- function(ogquery, chromosome, call = rlang::caller_env()) {
+  spelled <- unique(chromosome)
+  normal <- lapply(spelled, function(x) {
+    tryCatch(ogquery$identity$normalise_chromosome(x),
+             ogquery.identity.UnsupportedChromosome = function(e) NULL,
+             ogquery.identity.MissingChromosome = function(e) NULL)
+  })
+  bad <- spelled[vapply(normal, is.null, NA)]
+  if (length(bad) > 0) refuse_chromosomes(bad, call)
+  as.character(unlist(normal))[match(chromosome, spelled)]
 }
 
-# The fields of ogquery's variant rows that a lookup reads, with none.
+# A variant lookup over each Store Release in turn: `read(facade)` gives one release's rows, in
+# variant-index order (`read(facade, release)`), each stamped with its Store Release by local_release_rows(). The fields are
+# the API's, in the order it sends them (name order).
+local_variant_lookup <- function(src, releases, call, read) {
+  rows <- local_release_rows(src, releases, call, read, empty = lookup_fields())
+  list(rows = rows[names(empty_lookup())])
+}
+
+# The fields of ogquery's variant rows that a lookup reads (ogdb-api query_operations.py
+# `CPRA_VARIANT_FIELDS`), with none.
 lookup_fields <- function() {
-  data.frame(variant_index = integer(), alid = character(), chromosome = character(), position = integer(),
-             effect_allele = character(), other_allele = character(), rsid = character(),
-             stringsAsFactors = FALSE)
+  data.frame(variant_index = integer(), cpra = character(), chromosome = character(), position = integer(),
+             ref = character(), alt = character(), rsid = character(), stringsAsFactors = FALSE)
 }
 
 # Rows read from each Store Release in turn, stamped with it, as the API stamps them
@@ -242,13 +280,19 @@ local_resolve_rows <- function(ogquery, facade, record, keep = NULL) {
   api_association_rows(local_resolve(ogquery, facade, record, keep))
 }
 
-# ogquery's resolved rows as the API sends them: the fields its reader gives (ogdb-api pins
-# opengwasdb, whose `resolve_rows` gives `log10_p` and no `beta`, `pval` or `source_alid`), each a
-# column of the type the API's JSON parses to. A field ogquery may write as "." (`no_value_fields`)
-# is numbers, NA for ".", as the API Source reads it (no_value_as_null()). A missing Association's z, se and log10_p are NaN, the API's
-# intended answer (its NDJSON can't carry NaN yet: opengwas/ogdb-api#193).
+# ogquery's resolved rows as the API sends them (ogdb-api resolve.py, `resolve_rows` with
+# `include_variant_info`, on ogdb-api#221's branch): every field ogquery's reader gives, each a
+# column of the type the API's JSON parses to, in name order, as the API writes them
+# (`json.dumps(sort_keys=True)`). A field ogquery may write as "." (`no_value_fields`) is numbers,
+# NA for ".", as the API Source reads it (no_value_as_null()); `rsid` and `source_cpra` keep "."
+# as text. A missing Association's z, se, beta, pval and log10_p are NaN here, as ogquery gives
+# them; the API writes them null (ogdb-api#193), and shape_associations() makes both NA. `n` comes only from a Ragged release
+# with per-Association sample sizes (ogquery ADR 0067). `r2_pred` and `effective_n` are ogquery's own
+# (a Reference-Completed release's Imputed Associations; "." elsewhere), taken as they are, never
+# recomputed, and only when the release has them: bind_frames() and shape_associations() make the
+# rest NA.
 api_association_rows <- function(fields) {
-  n <- length(fields$alid)
+  n <- length(fields$cpra)
   column <- function(name, empty = character(n)) {
     x <- fields[[name]]
     if (is.null(x)) return(empty)
@@ -262,23 +306,23 @@ api_association_rows <- function(fields) {
     if (is.character(x)) x[x == "."] <- NA
     as.numeric(x %||% numeric(n))
   }
-  rows <- data.frame(alid = column("alid"), analysis_id = column("analysis_id"),
+  real <- function(name) as.numeric(column(name, numeric(n)))
+  rows <- data.frame(alt = column("alt"), analysis_id = column("analysis_id"),
                      analysis_label = column("analysis_label"), association_status = column("association_status"),
-                     chromosome = column("chromosome"), eaf = number("eaf"),
-                     effect_allele = column("effect_allele"), log10_p = as.numeric(column("log10_p", numeric(n))),
-                     other_allele = column("other_allele"), position = as.integer(column("position", integer(n))),
-                     rsid = column("rsid"), se = as.numeric(column("se", numeric(n))),
-                     z = as.numeric(column("z", numeric(n))), stringsAsFactors = FALSE)
-  # A Ragged release with per-Association sample sizes sends `n` (ogquery ADR 0067); others don't.
+                     beta = real("beta"), chromosome = column("chromosome"), cpra = column("cpra"), eaf = number("eaf"),
+                     log10_p = real("log10_p"), position = as.integer(column("position", integer(n))),
+                     pval = real("pval"), ref = column("ref"), rsid = column("rsid"), se = real("se"),
+                     source_cpra = column("source_cpra"), z = real("z"), stringsAsFactors = FALSE)
   if (!is.null(fields$n)) rows$n <- number("n")
-  rows
+  for (name in c("r2_pred", "effective_n")) if (!is.null(fields[[name]])) rows[[name]] <- number(name)
+  rows[sort(names(rows), method = "radix")]
 }
 
 # The rows of an endpoint the API's planner answers (`FederatedPlanner.run`, planner.py:255-266),
 # each Association once: rows with the same key that agree are one, and rows that disagree are
 # refused, as the API refuses them (`ConflictingRowsError`, code `conflicting_rows`).
 local_distinct_rows <- function(rows, call) {
-  key <- c("store_id", "release_id", "analysis_id", "alid")
+  key <- c("store_id", "release_id", "analysis_id", "cpra")
   repeated <- duplicated(rows[key])
   if (!any(repeated)) return(rows)
   distinct <- rows[!duplicated(rows), , drop = FALSE]
@@ -287,55 +331,34 @@ local_distinct_rows <- function(rows, call) {
     at <- distinct[which(clash)[[1]], key]
     og_abort(paste0("conflicting association rows for (", paste0("'", unlist(at), "'", collapse = ", "), ")"),
              class = api_error_class("conflicting_rows", 409L), api_error = "conflicting_rows",
-             store_id = at$store_id, release_id = at$release_id, analysis_id = at$analysis_id, alid = at$alid,
+             store_id = at$store_id, release_id = at$release_id, analysis_id = at$analysis_id, cpra = at$cpra,
              call = call)
   }
   rownames(distinct) <- NULL
   distinct
 }
 
-# PheWAS rows in the API's order (ordering.py `row_key`): by GWAS Store, Store Release and
-# Analysis, then genome order (chromosome_rank(), position, ALID).
-local_api_order <- function(rows) {
-  if (nrow(rows) > 1) {
-    rows <- rows[order(rows$store_id, rows$release_id, rows$analysis_id, chromosome_rank(rows$chromosome),
-                       rows$position, rows$alid, method = "radix"), , drop = FALSE]
+# Rows in the API's order (ogdb-api ordering.py `row_key`): their `source_key`, the plain
+# identifiers GWAS Store, Store Release and Analysis, compared as text, then each row's place in
+# genome order, which ogquery decides (local_genome_place()). Each endpoint's rows, as the API
+# orders a Job's, and the rows of several Jobs, merged (merge_jobs()).
+local_source_order <- function(ogquery, rows) {
+  if (NROW(rows) > 1) {
+    place <- local_genome_place(ogquery, rows)
+    rows <- rows[order(rows$store_id, rows$release_id, rows$analysis_id, place, method = "radix"), , drop = FALSE]
   }
   rownames(rows) <- NULL
   rows
 }
 
-# |z|, with a missing z weakest (top_hits.py `strength`).
-hit_strength <- function(z) ifelse(is.na(z), -1, abs(z))
-
-# Of the rows `keep` (0-based) of a top-hits record (`index`, local_record_index()), each
-# Analysis's `limit` with the largest |z|, ties in Variant Index order, strongest first
-# (top_hits.py `rank_per_analysis`); `cut` says whether any Analysis had more.
-rank_per_analysis <- function(index, keep, limit) {
-  if (length(keep) == 0) return(list(keep = keep, cut = FALSE))
-  analysis <- index$analysis_index[keep + 1L]
-  keep <- keep[order(analysis, -hit_strength(index$z[keep + 1L]), index$variant_index[keep + 1L], method = "radix")]
-  analysis <- index$analysis_index[keep + 1L]
-  rank <- stats::ave(seq_along(keep), analysis, FUN = seq_along)
-  list(keep = keep[rank <= limit], cut = any(rank > limit))
-}
-
-# The stored top-hit tier a Store Release reads for `threshold`: the tightest at or above it
-# (top_hits.py `index_tier`), or the API's refusal when none is that loose.
-local_top_hit_tier <- function(ogquery, src, store_id, threshold, call) {
-  tiers <- local_top_hit_tiers(ogquery, local_release(src, store_id, call))
-  if (length(tiers) == 0) {
-    local_unsupported(paste0("The Store Release of GWAS Store `", store_id, "` has no Top-Hit Index."),
-                      "Query its Associations with `og_associations()` or `og_range()` instead.", call = call)
-  }
-  looser <- tiers[tiers >= threshold]
-  if (length(looser) == 0) {
-    og_abort(paste0("threshold must be at most ", formatC(max(tiers), format = "g"),
-                    ", the loosest p-value the Top-Hit Index of ", store_id, " holds"),
-             class = api_error_class("unsupported_threshold", 400L), api_error = "unsupported_threshold",
-             indexed_thresholds = as.list(sort(tiers)), call = call)
-  }
-  min(looser)
+# Each row's place in genome order, as `ogquery.ordering.genome_key` decides it (it owns the
+# order): 0 for the first; rows of one variant share a place. ogquery reads each row's `cpra`,
+# `chromosome`, `position`, `ref` and `alt`.
+local_genome_place <- function(ogquery, rows) {
+  column <- function(x) as.list(as.character(x))
+  as.integer(unlist(ogquery$columns$genome_places(ogquery$ordering$genome_key, column(rows$cpra),
+                                                  column(rows$chromosome), as.list(as.integer(rows$position)),
+                                                  column(rows$ref), column(rows$alt))))
 }
 
 # The API serves Associations only from a Store Release that holds them, and a PheWAS only from one

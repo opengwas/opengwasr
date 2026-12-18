@@ -27,7 +27,7 @@ Suggests:
     webfakes,
     withr
 SystemRequirements: Optional, for a Local Source only: Python (>= 3.12)
-    with the ogquery package (>= 0.1.0, < 1), which reticulate sets up
+    with the ogquery package (>= 0.16, < 0.17), which reticulate sets up
     with uv on first use when no Python is chosen.
 VignetteBuilder: knitr
 Config/testthat/edition: 3

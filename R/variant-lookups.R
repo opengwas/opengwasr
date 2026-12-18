@@ -1,22 +1,27 @@
 #' Look up variants by rsID or position
 #'
 #' `og_variants_rsid()` returns the variants the GWAS Stores' own variant tables hold for `rsids`;
-#' `og_variants_chrpos()` those at `positions`. They are how you find ALIDs (see `vignette("opengwasr")`).
+#' `og_variants_chrpos()` those at `positions`. They are how you find CPRAs (see `vignette("opengwasr")`).
 #' Each runs as Jobs on the API, split when it is over a Job's limits (1,000 values, 10 GWAS Stores),
 #' and waits for them. A Local Source ([og_local()]) answers from the Store Releases it holds, with
 #' the same rows.
 #'
-#' You get every match: one row per ALID per Store Release that holds it, so a multiallelic rsID, or a
-#' position with several alleles, gives several rows. A value nothing matches has no row. Rows are in
+#' You get every match: one row per CPRA per Store Release that holds it, so a multiallelic rsID, or a
+#' position with several alleles, gives several rows. A value nothing matches has no row; on a Local Source an rsID it doesn't hold is a Variant Miss, with the
+#' counted warning and [og_misses()] on the result, and an rsID merged into another is answered by it, with a
+#' message of class `opengwasr_rsid_alias` (`m$aliases`). Rows are in
 #' the order the Jobs returned them. rsIDs are matched in lower case.
 #'
 #' @param src A Source, from [og_api()] or [og_local()].
 #' @param rsids rsIDs, such as `"rs1421085"`.
-#' @param positions GRCh38 positions as `"chromosome:position"`, such as `"16:53767042"` (a `chr`
-#'   prefix is allowed).
+#' @param positions GRCh38 positions as `"chromosome:position"`, such as `"16:53767042"`. A
+#'   lowercase `chr` prefix is dropped on either Source (`"chr16:53767042"`). A Local Source spells
+#'   the chromosome as the Store Reader does, so `"CHR16"` is 16 and `"23"` is X; the API Source
+#'   doesn't yet, and those spellings name no variant there. On a Local Source, a chromosome the Store Reader refuses
+#'   (`"27"`, `"NA"`) is refused with class `opengwasr_argument`.
 #' @param releases Store Releases to use, as in [og_analyses()].
-#' @return A data frame with `alid`, `chromosome`, `position`, `effect_allele`, `other_allele`,
-#'   `rsid`, `store_id` and `release_id`, with [og_provenance()] attached.
+#' @return A data frame with `alt`, `chromosome`, `cpra`, `position`, `ref`, `release_id`, `rsid` and
+#'   `store_id`, the API's fields in the order it sends them, with [og_provenance()] attached.
 #' @examples
 #' \dontrun{
 #' src <- og_api()
@@ -68,7 +73,12 @@ lookup_query <- function(src, path, field, values, releases, limit) {
     list(requests = lookup_requests(path, field, values, releases, limit), releases = releases,
          # The lookup endpoints return every match: a Job's count is its rows.
          finish = function(results) {
-           list(value = result_rows(results, empty_lookup()), jobs = job_counts(results, FALSE, method))
+           # A value nothing matches has no row, and on a Local Source is a Variant Miss; a merged rsID
+           # is answered by its current one's rows, and says so (the API reports neither until ogdb-api#251).
+           found <- collect_diagnostics(results, list(given = values))
+           misses <- report_diagnostics(found, method)
+           list(value = attach_misses(result_rows(results, empty_lookup()), misses),
+                jobs = job_counts(results, FALSE, method))
          })
   })
 }

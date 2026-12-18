@@ -10,7 +10,7 @@
 # call these.
 #
 # Variants are matched to the reference by rsID, because PLINK References are usually on GRCh37
-# while ALIDs are on GRCh38. PLINK has no option to rank by |z|, so the variants are ranked by |z| in
+# while CPRAs are on GRCh38. PLINK has no option to rank by |z|, so the variants are ranked by |z| in
 # R and PLINK is given the ranks as p-values (plink_clump()). PLINK 1.9 and PLINK 2 (2.0.0-a.6.0 or
 # later) are each asked for the same thing in their own words (plink_dialects); the version is read
 # once, when the reference is made, and kept on it and in the provenance of what it computes.
@@ -338,42 +338,42 @@ is_plink_reference <- function(x) inherits(x, "og_plink_reference")
 
 # A Local Source's PLINK Reference: the variants are matched to it by rsID now, so the message and
 # any refusal come before PLINK runs. A data frame of Associations is matched row by row: each row
-# by its own `rsid` if it has that column (as og_tophits() matches top hits), else by its ALID's
+# by its own `rsid` if it has that column (as og_tophits() matches top hits), else by its CPRA's
 # rsID in the Source's Store Releases' variant table (one lookup by position); an LD-only Local
-# Source has none, so such ALIDs are refused. A vector's ALIDs are looked up the same way.
+# Source has none, so such CPRAs are refused. A vector's CPRAs are looked up the same way.
 # `kinds` and `chosen` are what ld_prepare() classified and choose_ld_store() decided. Returns what
 # ld_prepare() does, with `plink = list(ref, map, present, row_rsid)`: `map` has one row per distinct
-# variant given (`alid`, NA for an rsID; `rsid`, NA for none), a data frame's being its rows'
-# distinct (`alid`, `rsid`) pairs; `present` says which the reference holds; `row_rsid` is each row
+# variant given (`cpra`, NA for an rsID; `rsid`, NA for none), a data frame's being its rows'
+# distinct (`cpra`, `rsid`) pairs; `present` says which the reference holds; `row_rsid` is each row
 # of a data frame's rsID in the reference (NA: not matched, so left out).
 ld_prepare_plink <- function(src, variants, kinds, chosen, deadline, call) {
   ref <- plink_with_version(chosen$plink, call)  # one made before its version was recorded: read it now
   jobs <- list()
-  lookup <- function(alids) {
-    check_gwas_source(src, call, alids = alids)
-    found <- plink_rsids_of(src, alids, deadline, call)
+  lookup <- function(cpras) {
+    check_gwas_source(src, call, cpras = cpras)
+    found <- plink_rsids_of(src, cpras, deadline, call)
     jobs <<- found$jobs
-    found$rsid[match(alids, found$alid)]
+    found$rsid[match(cpras, found$cpra)]
   }
   bim <- plink_bim(ref)
   row_rsid <- NULL
   if (is.data.frame(variants)) {
-    own <- if (is.character(variants$rsid)) variants$rsid else lookup(kinds$alids)[match(variants$alid, kinds$alids)]
+    own <- if (is.character(variants$rsid)) variants$rsid else lookup(kinds$cpras)[match(variants$cpra, kinds$cpras)]
     matched <- plink_match(own, bim)
     row_rsid <- ifelse(matched$present, matched$rsid, NA_character_)
-    first <- !duplicated(paste(variants$alid, matched$rsid, sep = "\r"))
-    map <- data.frame(alid = variants$alid[first], rsid = matched$rsid[first], stringsAsFactors = FALSE)
+    first <- !duplicated(paste(variants$cpra, matched$rsid, sep = "\r"))
+    map <- data.frame(cpra = variants$cpra[first], rsid = matched$rsid[first], stringsAsFactors = FALSE)
     present <- matched$present[first]
   } else {
-    rsid <- c(if (length(kinds$alids) > 0) lookup(kinds$alids), kinds$rsids)
+    rsid <- c(if (length(kinds$cpras) > 0) lookup(kinds$cpras), kinds$rsids)
     matched <- plink_match(rsid, bim)
-    map <- data.frame(alid = c(kinds$alids, rep(NA_character_, length(kinds$rsids))), rsid = matched$rsid,
+    map <- data.frame(cpra = c(kinds$cpras, rep(NA_character_, length(kinds$rsids))), rsid = matched$rsid,
                       stringsAsFactors = FALSE)
     present <- matched$present
   }
   inform_plink_binary(ref)
   inform_plink_unmatched(nrow(map), sum(!present))
-  list(alids = kinds$alids, from = chosen$from, unresolved = character(), jobs = jobs,
+  list(cpras = kinds$cpras, from = chosen$from, unresolved = character(), jobs = jobs,
        plink = list(ref = ref, map = map, present = present, row_rsid = row_rsid))
 }
 
@@ -384,27 +384,27 @@ plink_match <- function(rsid, bim) {
   list(rsid = rsid, present = !is.na(rsid) & rsid %in% bim$rsid)
 }
 
-# The rsID of each ALID, from the Source's GWAS Stores' variant tables (one lookup by position, in the sole
+# The rsID of each CPRA, from the Source's GWAS Stores' variant tables (one lookup by position, in the sole
 # Store Release of each GWAS Store: several is refused, as for any rsID resolution). `rsid` is NA
-# where none holds the ALID or it has no rsID ("." in the API). Also the lookup's Jobs.
-plink_rsids_of <- function(src, alids, deadline, call) {
+# where none holds the CPRA or it has no rsID ("." in the API). Also the lookup's Jobs.
+plink_rsids_of <- function(src, cpras, deadline, call) {
   releases <- resolve_releases(src, NULL, call)
-  at <- alid_parts(alids)
+  at <- cpra_parts(cpras)
   positions <- unique(paste0(at$chromosome, ":", at$position))
   out <- run_window(src, lookup_requests("api/variants/chrpos", "positions", positions, releases, "positions"),
                     deadline, call)
   rows <- result_rows(out, empty_lookup())
   rows$rsid <- rsid_or_na(rows$rsid)
-  rows <- rows[!duplicated(rows$alid) & !is.na(rows$rsid), , drop = FALSE]
-  list(alid = rows$alid, rsid = rows$rsid, jobs = lookup_jobs(lapply(out, `[[`, "job")))
+  rows <- rows[!duplicated(rows$cpra) & !is.na(rows$rsid), , drop = FALSE]
+  list(cpra = rows$cpra, rsid = rows$rsid, jobs = lookup_jobs(lapply(out, `[[`, "job")))
 }
 
 # The plan of a query over a PLINK Reference: no requests. PLINK runs when the plan is finished,
 # with what was pinned now (the variants matched).
 ld_query_plink <- function(prep, spec, method) {
   plink <- prep$plink
-  left_out <- unique(with(plink$map, ifelse(is.na(alid), rsid, alid))[!plink$present])
-  ctx <- list(alids = prep$alids, absent = left_out, matched = plink$map[plink$present, , drop = FALSE],
+  left_out <- unique(with(plink$map, ifelse(is.na(cpra), rsid, cpra))[!plink$present])
+  ctx <- list(cpras = prep$cpras, absent = left_out, matched = plink$map[plink$present, , drop = FALSE],
               row_rsid = plink$row_rsid, plink = plink$ref, sets = prep$sets, call = method)
   set <- prep$sets[[1]]  # one PLINK Reference for every set
   jobs <- prep$jobs

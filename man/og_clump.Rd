@@ -9,7 +9,7 @@ og_clump(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE)
 \arguments{
 \item{src}{A Source, from \code{\link[=og_api]{og_api()}} or \code{\link[=og_local]{og_local()}}, which carries the LD resource.}
 
-\item{data}{A data frame of Associations, with \code{alid} and \code{z}, and \code{id}: the Analysis of each row,
+\item{data}{A data frame of Associations, with \code{cpra} and \code{z}, and \code{id}: the Analysis of each row,
 by which the rows are clumped and the LD Store is matched to the Analysis's Assigned Ancestry.}
 
 \item{r2}{The r² above which a variant joins an index variant's clump; \code{NULL} for the LD Store's
@@ -57,12 +57,12 @@ one run per Analysis. Its LD isn't adjusted for principal components, so the fir
 session to read each PLINK Reference warns, with class \code{opengwasr_plink_unadjusted} (see
 \code{\link[=og_local]{og_local()}}). \code{r2} and \code{kb} are required (there are no defaults to take, so without them it
 stops, with class \code{opengwasr_plink_settings_required}). Each row is matched by rsID: its own, from
-\code{data}'s \code{rsid} column if it has one, else its ALID's, from the Source's Store Releases' variant
+\code{data}'s \code{rsid} column if it has one, else its CPRA's, from the Source's Store Releases' variant
 table; rows with no rsID match are left out, with a message (class \code{opengwasr_plink_unmatched},
-\code{count}, \code{total}: the distinct ALID and rsID pairs). An
-LD-only Local Source (\code{og_local(bfile = )} with no \code{gwas}) has nothing to look an ALID up in, so
-\code{data} without an \code{rsid} column is refused (class \code{opengwasr_gwas_store_required}, with the ALIDs
-in \code{alids}, and the ways round in \code{forms}: see \code{\link[=og_local]{og_local()}}). A Local Source with no LD resource
+\code{count}, \code{total}: the distinct CPRA and rsID pairs). An
+LD-only Local Source (\code{og_local(bfile = )} with no \code{gwas}) has nothing to look a CPRA up in, so
+\code{data} without an \code{rsid} column is refused (class \code{opengwasr_gwas_store_required}, with the CPRAs
+in \code{cpras}, and the ways round in \code{forms}: see \code{\link[=og_local]{og_local()}}). A Local Source with no LD resource
 is refused (\code{opengwasr_ld_resource_required}). Provenance's \code{clump} names the reference's path as
 \code{ld}, and \code{clump_ld} is the same path.
 }

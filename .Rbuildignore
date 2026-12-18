@@ -16,3 +16,5 @@
 ^\.git$
 ^.*\.Rproj$
 ^\.gitattributes$
+^AGENTS\.md$
+^CLAUDE\.md$

@@ -7,8 +7,8 @@
 #' One Job takes at most 10 Mb and 10 Analyses (from at most 10 GWAS Stores). A wider range or more
 #' Analyses is split into windows of at most 10 Mb, crossed with Analyses, run a few at a time
 #' (`og_api(max_in_flight = )`), and put back together: you get the rows an unsplit request would
-#' give, ordered by Analysis (in the order asked), chromosome, position and ALID, with every Job in
-#' [og_provenance()]. A range with more Associations than the API will return in one Job fails with
+#' give, with every Job in [og_provenance()], in the API's order however many Jobs answered (by GWAS
+#' Store, Store Release and Analysis, then genome order). A range with more Associations than the API will return in one Job fails with
 #' `opengwasr_request_too_large`; it is never split to get round that. The columns are those of
 #' [og_associations()].
 #'

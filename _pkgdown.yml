@@ -11,9 +11,12 @@ reference:
   - og_associations
   - og_phewas
   - og_range
+  - og_variant_subset
   - og_variants_rsid
   - og_variants_chrpos
+  - og_rho
   - og_provenance
+  - og_misses
 - title: Large queries and Jobs
   desc: Run many queries at once, or collect them yourself.
   contents:
@@ -30,8 +33,10 @@ reference:
   - og_ld_reflookup
   - og_clump
 - title: Your own data
+  desc: Bring your own summary statistics to CPRA.
   contents:
-  - og_alid
+  - og_cpra
+  - og_flip
 - title: Sources and access
   desc: Where queries are answered, and who you are signed in as.
   contents:
@@ -48,5 +53,6 @@ articles:
   - opengwasr
   - local-source
   - ld
+  - own-data
   - large-queries-and-jobs
   - migrating-from-ieugwasr

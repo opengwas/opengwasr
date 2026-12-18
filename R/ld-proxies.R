@@ -17,12 +17,13 @@
 #' @param r2 The smallest r² of a proxy.
 #' @param kb The window, in kilobases either side of the variant.
 #' @return A data frame with [og_provenance()] attached (`ld`, `ld_choice`, `absent`), one row per
-#'   proxy: `alid`, `proxy_alid`, `r` (signed, for the first alleles of both), `r2` and `distance`
-#'   (base pairs). Ordered by `alid` as asked, then by r² (strongest first).
+#'   proxy: `query` (the variant given) and `proxy` (its LD proxy), both CPRAs, as the API names
+#'   them; `r` (signed, for the ALT of both), `r2` and `distance` (base pairs). Ordered by `query`
+#'   as asked, then by r² (strongest first).
 #' @examples
 #' \dontrun{
 #' src <- og_api(ld_store = "EUR")
-#' px <- og_ld_proxies(src, "16:53767042:C:T")
+#' px <- og_ld_proxies(src, "16:53767042:T:C")
 #' head(px)
 #' }
 #' @export
@@ -43,12 +44,12 @@ og_ld_proxies.og_api_source <- function(src, variants, r2 = 0.8, kb = 10000) {
 ld_proxies_assemble <- function(results, ctx) {
   rows <- result_rows(results)
   if (nrow(rows) == 0) {
-    return(data.frame(alid = character(), proxy_alid = character(), r = numeric(), r2 = numeric(),
+    return(data.frame(query = character(), proxy = character(), r = numeric(), r2 = numeric(),
                       distance = integer(), stringsAsFactors = FALSE))
   }
-  out <- data.frame(alid = rows$query, proxy_alid = rows$proxy, r = rows$r, r2 = rows$r2,
+  out <- data.frame(query = rows$query, proxy = rows$proxy, r = rows$r, r2 = rows$r2,
                     distance = rows$distance, stringsAsFactors = FALSE)
-  out <- out[order(match(out$alid, ctx$alids), -out$r2, method = "radix"), , drop = FALSE]
+  out <- out[order(match(out$query, ctx$cpras), -out$r2, method = "radix"), , drop = FALSE]
   rownames(out) <- NULL
   out
 }

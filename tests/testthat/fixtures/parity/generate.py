@@ -1,53 +1,62 @@
 """The parity fixtures' expected answers: what the real Data API would return for each golden Job.
 
-Run from the package root with a Python that has ogquery 0.1.0:
+Run from the package root with a Python that has ogquery 0.16:
 
-    python tests/testthat/fixtures/parity/generate.py
+    python -I tests/testthat/fixtures/parity/generate.py
 
 It reads the golden set (queries.json, beside this file) and the example Store Releases bundled in
-inst/stores, and writes answers.json beside this file. test-parity.R serves those answers from the
-fake Data API (`fake_world(parity = ...)` in fake-server.R) and compares them with what a Local
-Source returns for the same calls.
+inst/stores (opengwasdb's Store Reader contract releases at format 0.4.0), and writes answers.json
+beside this file. test-parity.R serves those answers from the fake Data API
+(`fake_world(parity = ...)` in fake-server.R) and compares them with what a Local Source returns
+for the same calls.
 
-This is a second implementation of the Data API's semantics, written from ogdb-api's own code at
-OGDB_API_COMMIT (ogdb_api/query_operations.py, planner.py, ordering.py, top_hits.py, releases.py,
-resolve.py, schemas.py, jobs.py, main.py), with each step citing the lines it follows. It reads each
-Store Release through ogquery's public API: the reads ogdb-api moves to under
-opengwas/ogdb-api#192. It never calls opengwasr, so agreement between the two means something.
+This is a second implementation of the Data API's semantics. Its shape is ogdb-api's at
+OGDB_API_COMMIT (branch ticket/221-cpra-variant-ld: ogdb_api/query_operations.py, planner.py,
+ordering.py, top_hits.py, releases.py, resolve.py, schemas.py, jobs.py, main.py), with each step
+citing the code it follows; its meaning is ogquery's: each Store Release is read through ogquery's
+public API, whose `top_hits()` and `phewas()` make the threshold cuts and the ranking. It never
+calls opengwasr, so agreement between the two means something.
 
 The requests it answers (each golden query's `requests` in queries.json) were recorded once from
 the requests opengwasr's API Source makes for the query, then reviewed by hand; this answers them
 independently. When opengwasr's requests change, the fake answers the new ones with a 500 naming
 them, and the recording is redone.
 
-Where the bundled releases and the API's code part, this follows the API's code as if the API
-served the bundle's own releases:
-  * The bundled copies lack variants.tsv.gz, which ogdb-api's `_capabilities` (releases.py:137-171)
-    requires for variant lookups and PheWAS. The bundle's releases have it, so every capability is
-    taken as present (a known difference, test-parity.R).
-  * Rows carry the fields ogquery's `resolve(..., include_variant_info=True)` gives, less `beta`,
-    `pval` and `source_alid`: the API's pinned reader (opengwasdb 42850d8) sends `log10_p` and none
-    of those three (opengwasr #33's report, "Rows are ogdb-api's rows").
-  * A number that isn't finite (a missing Association's z, an infinite SE) is written as jsonlite
-    writes it, "NaN", "Inf" or "-Inf". The API writes NaN and Infinity, which aren't JSON
-    (opengwas/ogdb-api#193); test-parity.R lists this under its known differences.
+Where the bundled releases, ogdb-api's code and ogquery part, this follows ogquery, and the API's
+code where ogquery has no say:
+  * All six releases are of one GWAS Store, `contract`. The golden set reads three at a time, so,
+    as helper-local.R does, each is read from a copy whose manifest names its own GWAS Store
+    (STORE_IDS); nothing else in the copy changes.
+  * A top-hits threshold looser than every stored tier: ogdb-api refuses it for every release
+    (`_top_hit_tiers`); ogquery refuses it for a Dense or Hybrid release (UnstoredThresholdError)
+    and scans a Ragged one. This follows ogquery.
+  * Rows are ogquery's `resolve(..., include_variant_info=True)` rows, every field of them, with
+    their Store Release (resolve.py `resolve_rows`, query_operations.py `_provenance`).
+  * A number that isn't finite (a missing Association's z, an infinite SE) is written as null, as
+    ogdb-api's ndjson.py `finite` writes it (opengwas/ogdb-api#193).
 """
 
 from __future__ import annotations
 
+import atexit
 import csv
 import json
 import math
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
-from ogquery.identity import VariantNormalisationError, normalise_chromosome
+import numpy as np
+
+from ogquery.identity import VariantNormalisationError, chromosome_sort_key, normalise_chromosome
 from ogquery.release import open_release
 from ogquery.stats import z_critical
-from ogquery.top_hits import TopHitTiers
+from ogquery.top_hits import UnstoredThresholdError
 from ogquery.version import __version__ as OGQUERY_VERSION
 
-OGDB_API_COMMIT = "9d36e76"
+# ogdb-api, branch ticket/221-cpra-variant-ld.
+OGDB_API_COMMIT = "a3553ac"
 # opengwasdb-stores, whose analysis_catalog builds the rows /api/gwasinfo serves.
 CATALOG_COMMIT = "6dcf0841"
 
@@ -55,14 +64,18 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 STORES = ROOT / "inst" / "stores"
 
-# The Store Release behind each name queries.json uses (helper-local.R's `example_layout`).
-LAYOUT = {"dense": "dense/r", "ragged": "ragged/comp", "hyb": "hyb/v1", "hyb-c": "hyb/v1c"}
+# The Store Release behind each name queries.json uses, and the GWAS Store it is read as
+# (helper-local.R's `example_layout` and `example_store_ids`).
+LAYOUT = {"dense": "dense_c", "dense-obs": "dense_o", "ragged": "ragged_c", "ragged-obs": "ragged_o",
+          "hyb": "hyb_o", "hyb-c": "hyb_c"}
+STORE_IDS = {"dense": "contract", "dense-obs": "contract", "ragged": "contract-ragged",
+             "ragged-obs": "contract-ragged", "hyb": "contract-hybrid", "hyb-c": "contract-hybrid"}
 
-# schemas.py: CHROMOSOMES, the chromosomes a range may name (check_chromosome, schemas.py:35-44).
+# schemas.py: CHROMOSOMES, the chromosomes a range may name (check_chromosome).
 CHROMOSOMES = {str(n) for n in range(1, 23)} | {"X", "Y", "MT"}
-# schemas.py:192-194 (PheWAS) and 225-227 (top hits).
+# schemas.py (PheWAS and top hits).
 MAX_LIMIT = 10_000
-# query_operations.py:71: the widest range.
+# query_operations.py: the widest range.
 MAX_SPAN = 10_000_000
 
 
@@ -76,14 +89,14 @@ class Refusal(Exception):
 
 
 def invalid_query(message: str) -> Refusal:
-    # main.py:809-811: a ValueError from validate_operation is 400 invalid_query.
+    # main.py: a ValueError from validate_operation is 400 invalid_query.
     return Refusal(400, "invalid_query", message)
 
 
 def malformed() -> Refusal:
-    """A body its endpoint's model refuses: each operation's own path (main.py:773-784) takes the
+    """A body its endpoint's model refuses: each operation's own path (main.py) takes the
     body as that model, so FastAPI validates it before submit_query, and its RequestValidationError
-    is 400 invalid_request "Malformed request" (errors.py:56-64). The models' field limits and
+    is 400 invalid_request "Malformed request" (errors.py). The models' field limits and
     validators (schemas.py) are checked there, never in validate_operation."""
     return Refusal(400, "invalid_request", "Malformed request")
 
@@ -91,17 +104,15 @@ def malformed() -> Refusal:
 # Opened releases -------------------------------------------------------------------------------
 
 class Release:
-    """One Store Release as the API's registry holds it: identity, query facade, Analyses, tiers."""
+    """One Store Release as the API's registry holds it: identity, query facade, Analyses."""
 
-    def __init__(self, name: str):
-        self.path = STORES / LAYOUT[name]
+    def __init__(self, path: Path):
+        self.path = path
         self.handle = open_release(self.path)
         self.store_id = str(self.handle.manifest.store_id)
         self.release_id = str(self.handle.manifest.release_id)
         self.query = self.handle.query()
         self.analyses = self.query.analyses_table()
-        # releases.py:141-142: the tiers whose directory exists, which TopHitTiers finds.
-        self.tiers = tuple(float(t) for t in TopHitTiers(self.handle.arrays()).stored_thresholds())
 
     def analysis_ids(self) -> list[str]:
         return [str(row["analysis_id"]) for _, row in sorted(self.analyses.items())]
@@ -110,19 +121,38 @@ class Release:
         return {str(row["analysis_id"]): int(index) for index, row in self.analyses.items()}
 
 
+def relabelled(name: str, copies: Path) -> Path:
+    """The release behind `name`, from a copy whose manifest names STORE_IDS[name] (helper-local.R
+    `set_manifest_field`: one string field of manifest.json, edited in its text)."""
+    source = STORES / LAYOUT[name]
+    if STORE_IDS[name] == "contract":
+        return source
+    target = copies / name / LAYOUT[name]
+    if not target.exists():
+        shutil.copytree(source, target)
+        manifest = target / "manifest.json"
+        text = manifest.read_text(encoding="utf-8")
+        line = '"store_id": "contract"'
+        assert text.count(line) == 1, manifest
+        manifest.write_text(text.replace(line, f'"store_id": "{STORE_IDS[name]}"'), encoding="utf-8")
+    return target
+
+
 RELEASES: dict[tuple[str, str], Release] = {}
 
 
 def open_all() -> dict[str, Release]:
-    named = {name: Release(name) for name in LAYOUT}
+    copies = Path(tempfile.mkdtemp(prefix="opengwasr-parity-"))
+    atexit.register(shutil.rmtree, copies, ignore_errors=True)
+    named = {name: Release(relabelled(name, copies)) for name in LAYOUT}
     for release in named.values():
         RELEASES[(release.store_id, release.release_id)] = release
     return named
 
 
 def select(body) -> list[Release]:
-    """The releases a Job reads, in the order asked: registry.py:92-100 (`select`), which
-    planner.py:203-216 calls for explicit `releases`, as opengwasr always sends them."""
+    """The releases a Job reads, in the order asked: registry.py (`select`), which
+    planner.py calls for explicit `releases`, as opengwasr always sends them."""
     selected = []
     for item in body["releases"]:
         identity = (item["store_id"], item["release_id"])
@@ -133,7 +163,7 @@ def select(body) -> list[Release]:
 
 
 def local_analysis_ids(release: Release, requested) -> list[str]:
-    """releases.py:323-342: the release's own analysis ids among `requested`, in request order. A
+    """releases.py: the release's own analysis ids among `requested`, in request order. A
     `<store_id>:<analysis_id>` counts only for its own Store; a bare id for any that holds it."""
     known = set(release.analysis_ids())
     prefix = f"{release.store_id}:"
@@ -150,7 +180,7 @@ def local_analysis_ids(release: Release, requested) -> list[str]:
 
 
 def validate_analysis_membership(selection, analyses) -> None:
-    """query_operations.py:286-292: every Analysis named is in a selected release."""
+    """query_operations.py: every Analysis named is in a selected release."""
     for analysis in analyses or ():
         if not any(local_analysis_ids(release, [analysis]) for release in selection):
             raise Refusal(404, "analysis_not_found", f"unknown analysis ID: {analysis}")
@@ -159,36 +189,33 @@ def validate_analysis_membership(selection, analyses) -> None:
 # Order (ordering.py) -----------------------------------------------------------------------------
 
 def chromosome_rank(chromosome) -> tuple[int, str]:
-    """ordering.py:22-29 with opengwasdb's chromosome_sort_key: 1-22 by number, then X, Y and MT,
-    then any other name; a missing or unreadable one last."""
+    """ordering.py `chromosome_rank`: ogquery's chromosome_sort_key; a missing or unreadable name
+    last."""
     if chromosome is None or str(chromosome) == "":
         return (10**9, "")
-    text = str(chromosome)
-    if text.isdigit() and 1 <= int(text) <= 22:
-        return (int(text), "")
-    special = {"X": 23, "Y": 24, "MT": 25}
-    if text in special:
-        return (special[text], "")
-    return (100, text)
+    try:
+        return chromosome_sort_key(str(chromosome))
+    except ValueError:
+        return (10**9, "")
 
 
 def genome_key(row) -> tuple:
-    """ordering.py:39-46: (chromosome rank, position, ALID)."""
-    return (chromosome_rank(row.get("chromosome")), int(row["position"]), str(row.get("alid", "")))
+    """ordering.py `genome_key`: (chromosome rank, position, CPRA)."""
+    return (chromosome_rank(row.get("chromosome")), int(row["position"]), str(row.get("cpra", "")))
 
 
 def source_key(row) -> tuple:
-    """ordering.py:49-50."""
+    """ordering.py `source_key`."""
     return (str(row.get("store_id", "")), str(row.get("release_id", "")), str(row.get("analysis_id", "")))
 
 
 def row_key(row) -> tuple:
-    """ordering.py:53-55."""
+    """ordering.py `row_key`."""
     return (*source_key(row), *genome_key(row))
 
 
 def strength_of_row(row) -> float:
-    """top_hits.py:40-46: |z| of a resolved row; a missing z sorts last."""
+    """top_hits.py `strength`: |z| of a resolved row; a missing z sorts last."""
     value = abs(float(row["z"]))
     return -1.0 if math.isnan(value) else value
 
@@ -204,33 +231,25 @@ def take(record, keep):
 
 
 def resolve(release: Release, record) -> list[dict]:
-    """resolve.py:70-81: the reader's rows with their rsID. ogquery's own
-    `resolve(..., include_variant_info=True)` spells a missing rsID "." as resolve.py's MISSING
-    does. The API's pinned reader sends no `beta`, `pval` or `source_alid`."""
-    rows = []
-    for row in release.query.resolve(record, include_variant_info=True):
-        row = dict(row)
-        for name in ("beta", "pval", "source_alid"):
-            row.pop(name, None)
-        rows.append(row)
-    return rows
+    """resolve.py `resolve_rows`: ogquery's own rows, every field, a missing rsID or EAF "."."""
+    return [dict(row) for row in release.query.resolve(record, include_variant_info=True)]
 
 
 def provenance(release: Release, rows) -> list[dict]:
-    """query_operations.py:115-117 and planner.py:255: each row stamped with its Store Release."""
+    """query_operations.py `_provenance`: each row stamped with its Store Release."""
     return [{**row, "store_id": release.store_id, "release_id": release.release_id} for row in rows]
 
 
 def federated(selection, operation) -> list[dict]:
-    """planner.py:241-266 (`run`): each release's rows, sorted by row_key, then each Association
-    once; two rows with the same key that differ are refused (409 conflicting_rows)."""
+    """planner.py `run`: each release's rows, sorted by row_key, then each Association once; two
+    rows with the same key that differ are refused (409 conflicting_rows)."""
     rows = []
     for release in selection:
         rows.extend(provenance(release, operation(release)))
     rows.sort(key=row_key)
     distinct: dict[tuple, dict] = {}
     for row in rows:
-        key = (row.get("store_id"), row.get("release_id"), row.get("analysis_id"), row.get("alid"))
+        key = (row.get("store_id"), row.get("release_id"), row.get("analysis_id"), row.get("cpra"))
         previous = distinct.get(key)
         if previous is not None and previous != row:
             raise Refusal(409, "conflicting_rows", f"conflicting association rows for {key}")
@@ -241,7 +260,7 @@ def federated(selection, operation) -> list[dict]:
 # Endpoints (query_operations.py) ---------------------------------------------------------------
 
 def associations(body):
-    """validate_operation (query_operations.py:59-63), then execute_operation (245-252) through the
+    """validate_operation (query_operations.py), then execute_operation through the
     planner."""
     analyses = body.get("analyses") or body.get("ids")
     if not analyses:
@@ -262,9 +281,9 @@ def associations(body):
 
 
 def associations_range(body):
-    """The body model (schemas.py:161-166: start and end at least 1, and check_chromosome at
-    35-44, refused as malformed()), validate_operation (query_operations.py:57-72), then
-    execute_operation (245-264) and keep_analyses (267-283) through the planner."""
+    """The body model (schemas.py: start and end at least 1, and check_chromosome,
+    refused as malformed()), validate_operation (query_operations.py), then
+    execute_operation and keep_analyses through the planner."""
     chromosome = str(body["chromosome"])
     text = chromosome.strip()
     try:
@@ -302,12 +321,13 @@ def associations_range(body):
 
 
 def tophits(body):
-    """The body model (schemas.py:223-227: threshold in (0, 1), limit 1-10,000, refused as
-    malformed()), select_operation's tiers
-    (query_operations.py:94-112, index_tier at top_hits.py:49-60), then `_top_hits` (175-204):
-    each Analysis's tier read whole, cut at the threshold (`at_threshold`, top_hits.py:75-84),
-    ranked and cut to `limit` (`rank_per_analysis`, top_hits.py:18-37), then all sorted by
-    Analysis, |z| descending and genome order."""
+    """The body model (schemas.py: threshold in (0, 1), limit 1-10,000, refused as malformed()),
+    then `_top_hits` with ogquery's meaning: each Analysis's `top_hits(threshold, limit,
+    rank="strength")`, which reads the tightest stored tier at or above the threshold, cuts it at
+    |z| >= z_critical(threshold), ranks by |z| (ties in Variant Index order) and keeps `limit`; a
+    Ragged release scans when no tier is that loose, a Dense or Hybrid one refuses
+    (UnstoredThresholdError, refused as `_top_hit_tiers` words it, naming the release's GWAS Store
+    and its stored tiers). All of them sorted by Analysis, |z| descending and genome order."""
     threshold = body["threshold"]
     limit = body["limit"]
     if not 0 < threshold < 1 or not 1 <= limit <= MAX_LIMIT:
@@ -315,41 +335,22 @@ def tophits(body):
     analyses = body.get("analyses")
     selection = select(body)
     validate_analysis_membership(selection, analyses)
-    tiers = {}
-    for release in selection:
-        looser = [tier for tier in release.tiers if tier >= threshold]
-        if not looser:
-            raise Refusal(400, "unsupported_threshold",
-                          f"threshold must be at most {max(release.tiers, default=0):g}, the loosest p-value "
-                          f"the Top-Hit Index of {release.store_id} holds",
-                          indexed_thresholds=sorted(release.tiers))
-        tiers[release.store_id, release.release_id] = min(looser)
     capped = False
     rows = []
     for release in selection:
-        tier = tiers[release.store_id, release.release_id]
         local = []
         for analysis_id in (local_analysis_ids(release, analyses) if analyses else [None]):
-            raw = release.query.top_hits(analysis_id=analysis_id, threshold=tier,
-                                         observed_only=body["observed_only"])
-            z = [float(v) for v in column(raw, "z")]
-            keep = list(range(len(z)))
-            if threshold != tier:
-                cut = z_critical(threshold)
-                keep = [i for i in keep if not math.isnan(z[i]) and abs(z[i]) >= cut]
-            strength = [-1.0 if math.isnan(z[i]) else abs(z[i]) for i in range(len(z))]
-            analysis = [int(v) for v in column(raw, "analysis_index")]
-            variant = [int(v) for v in column(raw, "variant_index")]
-            keep.sort(key=lambda i: (analysis[i], -strength[i], variant[i]))
-            seen: dict[int, int] = {}
-            kept = []
-            for i in keep:
-                seen[analysis[i]] = seen.get(analysis[i], 0) + 1
-                if seen[analysis[i]] <= limit:
-                    kept.append(i)
-                else:
-                    capped = True
-            local.extend(resolve(release, take(raw, kept)))
+            try:
+                raw = release.query.top_hits(analysis_id=analysis_id, threshold=threshold, limit=limit,
+                                             rank="strength", observed_only=body["observed_only"])
+            except UnstoredThresholdError as refused:
+                stored = sorted(float(t) for t in refused.stored)
+                raise Refusal(400, "unsupported_threshold",
+                              f"threshold must be at most {max(stored, default=0):g}, the loosest p-value "
+                              f"the Top-Hit Index of {release.store_id} holds",
+                              indexed_thresholds=stored) from None
+            capped = capped or bool(raw.truncated)
+            local.extend(resolve(release, raw))
         rows.extend(provenance(release, local))
     rows.sort(key=lambda row: (*source_key(row), -strength_of_row(row), *genome_key(row)))
     return rows, {"threshold": threshold, "observed_only": body["observed_only"], "total": len(rows),
@@ -357,12 +358,10 @@ def tophits(body):
 
 
 def phewas(body):
-    """The body model (schemas.py:187-194: threshold in (0, 1], limit 1-10,000, refused as
-    malformed()), then `_phewas`
-    (query_operations.py:155-172): each release's Associations of the variant cut at the threshold
-    (`significant`, top_hits.py:63-72: threshold 1 keeps everything), to the Analyses named, its
-    count added to `total` and its first `limit` kept; all of them sorted by row_key and cut to
-    `limit`."""
+    """The body model (schemas.py: threshold in (0, 1], limit 1-10,000, refused as malformed()),
+    then `_phewas`: each release's Associations of the variant at p <= threshold (ogquery's
+    `phewas(threshold=)`, which keeps everything at 1), to the Analyses named, its count added to
+    `total` and its first `limit` kept; all of them sorted by row_key and cut to `limit`."""
     threshold = body["threshold"]
     limit = body["limit"]
     if not 0 < threshold <= 1 or not 1 <= limit <= MAX_LIMIT:
@@ -371,11 +370,7 @@ def phewas(body):
     total = 0
     rows = []
     for release in selection:
-        raw = release.query.phewas(body["variant"], observed_only=body["observed_only"])
-        if threshold < 1:
-            cut = z_critical(threshold)
-            z = [float(v) for v in column(raw, "z")]
-            raw = take(raw, [i for i in range(len(z)) if not math.isnan(z[i]) and abs(z[i]) >= cut])
+        raw = release.query.phewas(body["variant"], threshold=threshold, observed_only=body["observed_only"])
         local = resolve(release, raw)
         if body.get("analyses"):
             wanted = set(local_analysis_ids(release, body["analyses"]))
@@ -388,17 +383,20 @@ def phewas(body):
                   "total": total, "returned": len(rows), "truncated": total > len(rows)}
 
 
-VARIANT_FIELDS = ("alid", "chromosome", "position", "effect_allele", "other_allele", "rsid")
+CPRA_VARIANT_FIELDS = ("cpra", "chromosome", "position", "ref", "alt", "rsid")
 
 
 def variant_rows(release: Release, found) -> list[dict]:
-    """query_operations.py:313-319 (`_variant_rows`): the variants in index order, VARIANT_FIELDS
-    each; ogquery's `variants()` and `variants_in_range()` give the same records, keyed by index."""
-    return [{field: found[index][field] for field in VARIANT_FIELDS} for index in sorted(found)]
+    """query_operations.py `_variant_rows`: the variants in index order, CPRA_VARIANT_FIELDS each;
+    ogquery's `variants()` and `variants_in_range()` give the same records, keyed by index."""
+    return [{field: found[index][field] for field in CPRA_VARIANT_FIELDS} for index in sorted(found)]
 
 
 def variants_rsid(body):
-    """query_operations.py:131-145 and `variants_by_rsid` (322-325): an rsID matched whole."""
+    """`run_operation` and `variants_by_rsid`: the variants ogquery's `variants()` gives for the
+    rsIDs, kept where the variant's own rsID is one asked for. (At 0.4.0 the API keeps every
+    variant `variants()` gives, a merged rsID's under its current one, opengwasr #56; the golden
+    set asks for no merged rsID, so the two agree here.)"""
     wanted = {str(value) for value in body["rsids"]}
     rows = []
     for release in select(body):
@@ -408,7 +406,8 @@ def variants_rsid(body):
 
 
 def variants_chrpos(body):
-    """query_operations.py:131-145 and `variants_by_position` (328-337): `chr` dropped, values not
+    """`run_operation` and `variants_by_position`: a lowercase `chr` dropped (by `run_operation`,
+    not by `variants_by_position` or ogquery: `CHR1` and `chr23` name nothing), values not
     `chromosome:position` skipped, and a variant kept only where its own `chromosome:position` is
     one asked for."""
     wanted = {str(value).removeprefix("chr") for value in body["positions"]}
@@ -424,6 +423,53 @@ def variants_chrpos(body):
     return rows, {}
 
 
+# ogdb_api/rho.py SETTINGS_KEYS: the estimation settings a Rho result reports.
+RHO_SETTINGS_KEYS = ("method", "z_thresh", "min_nulls", "grid_n", "window_bp", "n_variants_used", "observed_only",
+                     "n_analyses")
+
+
+def rho_group(release: Release):
+    """rho.py `_rho_group`: the Rho Matrix group of a Dense release, or of a Hybrid's Dense Component; None without."""
+    handle = release.handle
+    layout = str(getattr(handle.manifest.primary_layout, "value", handle.manifest.primary_layout)).lower()
+    if layout == "hybrid":
+        handle = handle.dense_component()
+    root = handle.arrays()
+    return root["rho"] if "rho" in root else None
+
+
+def float32_values(values) -> list[float]:
+    """query_operations.py `float32_values`: float32 values as the shortest decimals that read back as the same
+    float32. Not the float32's own double: 0.70361328125 is written 0.7036133."""
+    return [float(text) for text in np.asarray(values, dtype=np.float32).astype(str)]
+
+
+def rho(body):
+    """`_check_rho` and `_rho`: the one release's Rho Matrix as one row per Analysis (`analysis_id`, `rho` and
+    `n_null` over every column, the columns being `metadata.analyses`), the whole matrix when no Analyses
+    are named. A release with none is refused, 422 `rho_unavailable`, with the API's message."""
+    [release] = select(body)
+    try:
+        group = rho_group(release)
+    except Exception:  # a layout without a Dense grid (rho.py `has_rho`)
+        group = None
+    if group is None:
+        layout = str(getattr(release.handle.manifest.primary_layout, "value",
+                             release.handle.manifest.primary_layout)).lower()
+        raise Refusal(422, "rho_unavailable",
+                      f"{release.store_id} holds no Rho Matrix. One is estimated from a Dense grid (a Dense Store, "
+                      f"or a Hybrid's Dense Component), and this {layout} Store Release carries none")
+    validate_analysis_membership([release], body.get("analyses"))
+    local = local_analysis_ids(release, body["analyses"]) if body.get("analyses") else None
+    answer = release.query.rho_matrix(local)
+    ids = [str(value) for value in answer["analysis_id"]]
+    rho_values, n_null = answer["rho"], answer["n_null"]
+    rows = [{"analysis_id": ids[i], "rho": float32_values(rho_values[i]), "n_null": n_null[i].tolist()}
+            for i in range(len(ids))]
+    settings = {key: group.attrs[key] for key in RHO_SETTINGS_KEYS if key in group.attrs}
+    return provenance(release, rows), {"analyses": ids, "n_analyses": len(ids), "settings": settings}
+
+
 ENDPOINTS = {
     "/api/associations": associations,
     "/api/associations/range": associations_range,
@@ -431,6 +477,7 @@ ENDPOINTS = {
     "/api/phewas": phewas,
     "/api/variants/rsid": variants_rsid,
     "/api/variants/chrpos": variants_chrpos,
+    "/api/rho": rho,
 }
 
 
@@ -500,9 +547,9 @@ def catalogue_rows(release: Release, keys: list[str]) -> list[dict]:
 # Writing -----------------------------------------------------------------------------------------
 
 def finite(value):
-    """A number as JSON can carry it: a non-finite one as jsonlite spells it (see the docstring)."""
+    """A number as JSON can carry it: ndjson.py `finite`, every NaN and +-Infinity null."""
     if isinstance(value, float) and not math.isfinite(value):
-        return "NaN" if math.isnan(value) else ("Inf" if value > 0 else "-Inf")
+        return None
     if isinstance(value, dict):
         return {key: finite(item) for key, item in value.items()}
     if isinstance(value, list):
@@ -528,7 +575,7 @@ def answer(endpoint: str, body) -> dict:
     except Refusal as refusal:
         out["error"] = {"status": refusal.status, "body": refusal.body}
         return finite(plain(out))
-    # jobs.py:355: each NDJSON row is written with sorted keys.
+    # jobs.py: each NDJSON row is written with sorted keys.
     out["rows"] = [dict(sorted(plain(row).items())) for row in rows]
     out["metadata"] = metadata
     return finite(plain(out))
@@ -590,7 +637,7 @@ def main() -> int:
         "catalog_commit": CATALOG_COMMIT,
         "bundle": {line.split(" ", 1)[0]: line.split(" ", 1)[1] for line in bundle.splitlines()
                    if line and not line.startswith("#") and " " in line},
-        "z_critical": {format(t, "g"): z_critical(t) for t in (5e-8, 1e-5, 5e-6, 1e-4, 5e-4)},
+        "z_critical": {format(t, "g"): z_critical(t) for t in (5e-8, 1e-5, 5e-6, 1e-4, 5e-4, 1e-3)},
     }
     out = {"header": header, "sources": sources, "catalogue": catalogue, "answers": answers}
     (HERE / "answers.json").write_text(dump(out), encoding="utf-8")

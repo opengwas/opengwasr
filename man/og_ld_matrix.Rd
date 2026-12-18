@@ -9,7 +9,7 @@ og_ld_matrix(src, variants, fill_below_t_far = FALSE)
 \arguments{
 \item{src}{A Source, from \code{\link[=og_api]{og_api()}} or \code{\link[=og_local]{og_local()}}, which carries the LD resource.}
 
-\item{variants}{ALIDs and rsIDs, or a data frame of Associations.}
+\item{variants}{CPRAs and rsIDs, or a data frame of Associations.}
 
 \item{fill_below_t_far}{Set pairs below the Far Threshold to 0, as above.}
 }
@@ -22,9 +22,11 @@ A numeric matrix (class \code{og_ld_matrix}, which is also a \code{matrix}) with
 an LD Store. See \code{vignette("ld")}.
 }
 \details{
-The matrix is named by ALID, on both dimensions; the sign of r refers to the first allele in each
-name. \code{variants} are ALIDs or rsIDs (an rsID stands for every ALID it names), or a data frame of
-Associations, whose \code{alid} column names the variants and whose Analyses' Assigned Ancestry chooses
+From an LD Store, the matrix is named by CPRA, on both dimensions, and r is for the ALT allele
+of each: a positive r means the ALT alleles of the two variants go together, as \code{beta}, \code{z} and
+\code{eaf} are for ALT on every Association (ADR 0007). From a PLINK Reference, r is for each
+variant's \code{.bim} A1 allele instead, which is ALT only where the reference puts it first (below). \code{variants} are CPRAs or rsIDs (an rsID stands for every CPRA it names), or a data frame of
+Associations, whose \code{cpra} column names the variants and whose Analyses' Assigned Ancestry chooses
 the LD Store when the Source has no LD resource. A variant the LD Store doesn't hold is left out of the matrix,
 with a warning of class \code{opengwasr_ld_absent_variants} (\code{count}, \code{ids}); they are in
 \code{og_provenance(m)$absent}.
@@ -43,15 +45,17 @@ or mixed ancestries, and for variants given without Analyses). For other LD, pas
 such as \code{og_api(inherit = src, ld_store = "EUR")}.
 
 On a Local Source, PLINK computes the matrix on your machine from its PLINK Reference
-(\code{og_local(bfile = )}). Its LD isn't adjusted for principal components, so the first call in a session to read each PLINK Reference warns, with class \code{opengwasr_plink_unadjusted} (see \code{\link[=og_local]{og_local()}}). Variants are matched to the reference by rsID (an ALID by its \code{rsid}
+(\code{og_local(bfile = )}). Its LD isn't adjusted for principal components, so the first call in a session to read each PLINK Reference warns, with class \code{opengwasr_plink_unadjusted} (see \code{\link[=og_local]{og_local()}}). Variants are matched to the reference by rsID (a CPRA by its \code{rsid}
 column, if \code{variants} is a data frame that has one, else by the Source's Store Releases' variant
 table); those with no rsID, or not in the reference, are left out, with a message (class
 \code{opengwasr_plink_unmatched}, \code{count}). An LD-only Local Source (\code{og_local(bfile = )} with no
-\code{gwas}) has nothing to look an ALID up in, so ALIDs without an \code{rsid} column are refused (class
-\code{opengwasr_gwas_store_required}, with the ALIDs in \code{alids}, and the ways round in \code{forms}: see
+\code{gwas}) has nothing to look a CPRA up in, so CPRAs without an \code{rsid} column are refused (class
+\code{opengwasr_gwas_store_required}, with the CPRAs in \code{cpras}, and the ways round in \code{forms}: see
 \code{\link[=og_local]{og_local()}}). A Local Source with no LD resource is refused (\code{opengwasr_ld_resource_required}).
 The matrix holds every pair, in the order of \code{variants}, and is named
-\verb{<rsid>_<allele>_<allele>} with the reference's alleles: the sign of r refers to the first one.
+\verb{<rsid>_<allele>_<allele>} with the reference's alleles, A1 first: the sign of r refers to A1,
+the first one, which is not necessarily ALT. Check it against the CPRA's ALT before reading r
+with an Association's \code{beta}.
 \code{fill_below_t_far} doesn't apply. Provenance's \code{ld} is the reference's path.
 
 A request the LD Store can't answer is refused by the API (\code{opengwasr_ld_refusal}, with \code{reason},
@@ -61,7 +65,7 @@ refused by opengwasr (\code{opengwasr_ld_unmatched}, with the LD Stores in \code
 \examples{
 \dontrun{
 src <- og_api(ld_store = "EUR")
-m <- og_ld_matrix(src, c("16:53772541:A:G", "16:53767042:C:T"))
+m <- og_ld_matrix(src, c("16:53772541:A:G", "16:53767042:T:C"))
 og_provenance(m)$ld
 }
 }

@@ -30,14 +30,14 @@ lifted <- function(expr) {   # no limits, on the fake or in opengwasr: the unspl
 
 # ---- PheWAS ----
 
-test_api("og_phewas() of an ALID: columns match og_associations(), threshold and observed_only apply", {
+test_api("og_phewas() of a CPRA: columns match og_associations(), threshold and observed_only apply", {
   both <- c(cad, bmi)
   ph <- og_phewas(src, snv, threshold = 1, analyses = both, releases = rel)
   expect_equal(names(ph)[seq_along(association_columns)], association_columns)
   expect_false("log10_p" %in% names(ph))
   expect_equal(nrow(ph), 2)
   expect_setequal(ph$id, both)
-  expect_equal(unique(ph$alid), snv)
+  expect_equal(unique(ph$cpra), snv)
   expect_equal(unique(ph$effect_scale[ph$id == bmi]), "sd")
   expect_equal(og_provenance(ph)$truncated, FALSE)
   # observed_only leaves out the Imputed ones (on the fake, the insertion is Imputed in both Analyses).
@@ -65,56 +65,56 @@ test_api("og_phewas() with `analyses = NULL` searches every Analysis of the Stor
   }
 })
 
-test_api("og_phewas() of a multiallelic rsID runs one PheWAS per ALID and combines them", {
+test_api("og_phewas() of a multiallelic rsID runs one PheWAS per CPRA and combines them", {
   both <- c(cad, bmi)
   ph <- og_phewas(src, "rs1421085", threshold = 1, analyses = both, releases = rel)
-  # rs1421085 names two ALIDs; (on the fake) only BMI holds the second.
-  expect_true(all(ph$alid %in% c(snv, other_snv)))
-  expect_true(snv %in% ph$alid)
+  # rs1421085 names two CPRAs; (on the fake) only BMI holds the second.
+  expect_true(all(ph$cpra %in% c(snv, other_snv)))
+  expect_true(snv %in% ph$cpra)
   if (backend == "fake") {
     expect_equal(nrow(ph), 3)
-    expect_equal(sort(ph$alid), sort(c(snv, snv, other_snv)))
-    expect_equal(ph$id[ph$alid == other_snv], bmi)
+    expect_equal(sort(ph$cpra), sort(c(snv, snv, other_snv)))
+    expect_equal(ph$id[ph$cpra == other_snv], bmi)
   }
-  # One ALID's rows are together, in the order the ALIDs were resolved.
-  expect_equal(ph$alid, ph$alid[order(match(ph$alid, unique(ph$alid)))])
+  # The API's order (ordering.py `row_key`): by Analysis, as text, then genome order.
+  expect_equal(ph$analysis_id, sort(ph$analysis_id, method = "radix"))
   if (backend == "fake") {
-    expect_equal(length(og_provenance(ph)$job_ids), 3)   # the rsID lookup and one Job per ALID
+    expect_equal(paste(ph$id, ph$cpra), paste(c(cad, bmi, bmi), c(snv, other_snv, snv)))
+    expect_equal(length(og_provenance(ph)$job_ids), 3)   # the rsID lookup and one Job per CPRA
     sent <- fake_bodies("/api/phewas")
     expect_setequal(vapply(tail(sent, 2), function(b) b$body$variant, ""), c(other_snv, snv))
     # With no `analyses`, the same search, every Analysis.
     every <- og_phewas(src, "rs1421085", threshold = 1, releases = rel)
-    expect_equal(sort(paste(every$id, every$alid)), sort(paste(ph$id, ph$alid)))
+    expect_equal(sort(paste(every$id, every$cpra)), sort(paste(ph$id, ph$cpra)))
   }
 })
 
-test_that("og_phewas() of several variants runs one PheWAS per ALID, combined in the order given", {
+test_that("og_phewas() of several variants runs one PheWAS per CPRA, combined in the API's order", {
   src <- fake_source(fake)
   both <- c(cad, bmi)
   insertion <- "5:75701728:A:AAAAT"
   expect_warning(
     ph <- og_phewas(src, c(insertion, "rs1421085", "rs0000001"), threshold = 1, analyses = both, releases = rel),
     class = "opengwasr_unresolved_variants")
-  # The ALID first, then the rsID's two ALIDs in the order it resolved; one ALID's rows together.
-  expect_equal(unique(ph$alid)[1], insertion)
-  expect_setequal(ph$alid, c(insertion, snv, other_snv))
-  expect_equal(ph$alid, ph$alid[order(match(ph$alid, unique(ph$alid)))])
-  expect_equal(nrow(ph), 5)    # 2 for the insertion, 1 (BMI only) for A:G, 2 for C:T
-  # Jobs: the rsID lookup, then one PheWAS per ALID; every one is in provenance.
+  # 2 for the insertion, 1 (BMI only) for A:G, 2 for C:T, in the API's order (ordering.py
+  # `row_key`): by Analysis, as text, then genome order, whatever the order asked.
+  expect_equal(paste(ph$id, ph$cpra),
+               paste(c(cad, cad, bmi, bmi, bmi), c(insertion, snv, insertion, other_snv, snv)))
+  # Jobs: the rsID lookup, then one PheWAS per CPRA; every one is in provenance.
   expect_equal(length(og_provenance(ph)$job_ids), 4)
   back <- suppressWarnings(og_phewas(src, c("rs1421085", insertion), threshold = 1, analyses = both, releases = rel))
-  expect_equal(unique(back$alid)[3], insertion)
-  expect_setequal(paste(back$id, back$alid), paste(ph$id, ph$alid))
+  expect_identical(bare(back), bare(ph))
   # The same variant twice is one PheWAS.
   expect_equal(nrow(og_phewas(src, c(snv, snv), threshold = 1, analyses = both, releases = rel)), 2)
 })
 
-test_api("og_phewas() of an ALID and an rsID, combined in the order given [small]", {
+test_api("og_phewas() of a CPRA and an rsID, combined in the API's order [small]", {
   both <- c(cad, bmi)
-  ph <- og_phewas(src, c(snv, "rs6567160"), threshold = 1, analyses = both, releases = rel)
-  expect_equal(unique(ph$alid)[1], snv)
-  expect_true("18:60161902:C:T" %in% ph$alid)
-  expect_equal(ph$alid, ph$alid[order(match(ph$alid, unique(ph$alid)))])
+  ph <- og_phewas(src, c("rs6567160", snv), threshold = 1, analyses = both, releases = rel)
+  expect_true(all(c(snv, "18:60161902:C:T") %in% ph$cpra))
+  # By Analysis, as text, then genome order (chromosome 16 before 18), not the order asked.
+  expect_equal(ph$analysis_id, sort(ph$analysis_id, method = "radix"))
+  for (id in unique(ph$id)) expect_equal(ph$chromosome[ph$id == id], sort(ph$chromosome[ph$id == id]))
 })
 
 test_api("og_phewas() warns when `limit` cuts the PheWAS off", {
@@ -129,10 +129,9 @@ test_api("og_phewas() checks its own arguments", {
   expect_error(og_phewas(src, character()), class = "opengwasr_argument")
   expect_error(og_phewas(src, snv, limit = 1.5), class = "opengwasr_argument")
   expect_error(og_phewas(src, snv, threshold = "1"), class = "opengwasr_argument")
-  expect_error(og_phewas(src, "not-a-variant", releases = rel), class = "opengwasr_argument")
   expect_warning(none <- og_phewas(src, "rs0000001", releases = rel), class = "opengwasr_unresolved_variants")
   expect_equal(nrow(none), 0)
-  expect_equal(names(none)[1:5], c("id", "store_id", "analysis_id", "analysis_label", "alid"))
+  expect_equal(names(none)[1:5], c("id", "store_id", "analysis_id", "analysis_label", "cpra"))
 })
 
 # ---- Ranges ----
@@ -189,7 +188,7 @@ test_that("provenance leaves out long arguments, counts neutrally, and the warni
   p <- og_variants_chrpos(src, "16:53767042", releases = "OGS-00011")
   expect_false(grepl("53767042", og_provenance(p)$query))
   expect_warning(ph <- og_phewas(src, snv, threshold = 1, analyses = c(cad, bmi), releases = rel, limit = 1),
-                 "ALID")
+                 "CPRA")
   text <- paste(format(og_provenance(ph)), collapse = "\n")
   expect_false(grepl("Top hits", text))
   expect_match(text, "1 returned of 2 matching \\(truncated\\)")
@@ -221,11 +220,14 @@ test_that("og_range() over more than 10 Mb and 10 Analyses equals the windows fe
   expect_equal(length(og_provenance(split)$job_ids), 6)
   # Every Analysis holds 3:1000 and 3:2000+i, and 3:12e6+i and 3:25e6+i: four rows each.
   expect_equal(nrow(split), 11 * 4)
-  expect_equal(split$id, rep(ids, each = 4))   # Analyses in the order asked, not sorted
-  expect_equal(split$position[1:4], c(1000, 2011, 12000011, 25000011))
+  # Merged in the API's order (ordering.py `row_key`), whatever the order asked: Analyses by
+  # id as text, each in genome order (literals, not opengwasr's sorter).
+  expect_equal(split$id, rep(syn, each = 4))
+  expect_equal(split$position[1:8], c(1000, 2001, 12000001, 25000001, 1000, 2002, 12000002, 25000002))
   whole <- lifted(og_range(src, ids, "3", 1, 30000000, releases = syn_rel))
   expect_equal(length(og_provenance(whole)$job_ids), 1)
-  expect_equal(bare(split), bare(whole))
+  # One Job gives the same data frame.
+  expect_identical(bare(split), bare(whole))
   # Windows are at most 10 Mb and inclusive; the last is cut short.
   windows <- lapply(sent, function(b) c(b$body$start, b$body$end))
   expect_equal(unique(windows), list(c(1, 1e7), c(1e7 + 1, 2e7), c(2e7 + 1, 3e7)))
@@ -239,29 +241,29 @@ test_that("og_range() is not split round a refusal", {
 
 # ---- Variant lookups ----
 
-test_api("og_variants_rsid() returns every ALID an rsID names, one row each", {
+test_api("og_variants_rsid() returns every CPRA an rsID names, one row each", {
   # (matched in lower case; the unknown rsID has no row)
   v <- og_variants_rsid(src, c("rs34159589", "RS1421085", "rs6567160", "rs0000001"), releases = "OGS-00011")
-  expect_setequal(names(v), c("alid", "chromosome", "position", "effect_allele", "other_allele", "rsid",
+  expect_setequal(names(v), c("cpra", "chromosome", "position", "ref", "alt", "rsid",
                               "store_id", "release_id"))
-  expect_true(all(c(other_snv, snv, "18:60161902:C:T") %in% v$alid))
+  expect_true(all(c(other_snv, snv, "18:60161902:C:T") %in% v$cpra))
   expect_true(all(c("rs1421085", "rs6567160") %in% v$rsid))
   expect_false("rs0000001" %in% v$rsid)
   if (backend == "fake") {
-    expect_setequal(v$alid, c("5:75701728:A:AAAAT", "5:75701728:AAAAT:AAAATAAAT", other_snv, snv, "18:60161902:C:T"))
+    expect_setequal(v$cpra, c("5:75701728:A:AAAAT", "5:75701728:AAAAT:AAAATAAAT", other_snv, snv, "18:60161902:C:T"))
     expect_equal(nrow(v), 5)
     expect_setequal(v$rsid, c("rs34159589", "rs1421085", "rs6567160"))
   }
   expect_s3_class(og_provenance(v), "og_provenance")
 })
 
-test_api("og_variants_chrpos() returns every ALID at a position", {
+test_api("og_variants_chrpos() returns every CPRA at a position", {
   v <- og_variants_chrpos(src, c("16:53767042", "chr5:75701728", "1:1"), releases = "OGS-00011")
-  expect_true(all(c("5:75701728:A:AAAAT", other_snv, snv) %in% v$alid))
+  expect_true(all(c("5:75701728:A:AAAAT", other_snv, snv) %in% v$cpra))
   expect_true(all(paste0(v$chromosome, ":", v$position) %in% c("16:53767042", "5:75701728")))
   if (backend == "fake") {
     expect_equal(nrow(v), 4)
-    expect_setequal(v$alid, c("5:75701728:A:AAAAT", "5:75701728:AAAAT:AAAATAAAT", other_snv, snv))
+    expect_setequal(v$cpra, c("5:75701728:A:AAAAT", "5:75701728:AAAAT:AAAATAAAT", other_snv, snv))
   }
   expect_equal(unique(v$store_id), "OGS-00011")
   expect_error(og_variants_chrpos(src, 5), class = "opengwasr_argument")
@@ -274,7 +276,7 @@ test_that("variant lookups split over the Job limits and put the rows back toget
   withr::local_options(opengwasr.job_limits = list(positions = 1))
   p <- og_variants_chrpos(src, c("18:60161902", "16:53767042"), releases = "OGS-00011")
   expect_equal(length(og_provenance(p)$job_ids), 2)
-  expect_equal(p$alid, c("18:60161902:C:T", other_snv, snv))
+  expect_equal(p$cpra, c("18:60161902:C:T", other_snv, snv))
 })
 
 # ---- og_submit() ----

@@ -50,9 +50,7 @@
 og_provenance <- function(x) {
   prov <- attr(x, "og_provenance", exact = TRUE)
   if (!is.null(prov) && !identical(prov$fingerprint, provenance_fingerprint(x))) {
-    og_warn(c("The rows of `x` are no longer the ones the query returned, so its provenance no longer applies.",
-              i = "Combining (`rbind()`, `merge()`) or subsetting the rows makes provenance stale. Keep `og_provenance()` before you do."),
-            class = "opengwasr_provenance_stale")
+    warn_provenance_stale()
     return(NULL)
   }
   if (is.null(prov)) {
@@ -61,6 +59,14 @@ og_provenance <- function(x) {
              class = "opengwasr_no_provenance")
   }
   prov
+}
+
+# The warning for a result whose rows are no longer the ones the query returned: og_provenance()'s, and
+# og_misses()'s, which rides beside it.
+warn_provenance_stale <- function() {
+  og_warn(c("The rows of `x` are no longer the ones the query returned, so its provenance no longer applies.",
+            i = "Combining (`rbind()`, `merge()`) or subsetting the rows makes provenance stale. Keep `og_provenance()` before you do."),
+          class = "opengwasr_provenance_stale", call = rlang::caller_env(2))
 }
 
 #' Attach provenance to a query's result.
@@ -104,8 +110,8 @@ attach_provenance <- function(x, query, args, jobs, ...) {
 # The number of rows and a hash of their identity columns, so provenance can tell the rows it
 # describes from other rows.
 provenance_fingerprint <- function(x) {
-  if (is.matrix(x)) return(rlang::hash(list(dim(x), dimnames(x))))  # an LD matrix: named by ALID
-  rlang::hash(list(nrow(x), x$id, x$alid))
+  if (is.matrix(x)) return(rlang::hash(list(dim(x), dimnames(x))))  # an LD matrix: named by CPRA
+  rlang::hash(list(nrow(x), x$id, x$cpra))
 }
 
 # "og_tophits(threshold = 5e-08, limit = 3)" from a function name and arguments (named or not),

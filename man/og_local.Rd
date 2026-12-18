@@ -59,8 +59,8 @@ Source holds at most one Store Release of each GWAS Store, so no query ever choo
 Store Releases.
 }
 \details{
-\code{og_local()} reads no Associations. It checks that each path is, or holds, a Store Release that
-the installed ogquery can read, and refuses the Source otherwise:
+\code{og_local()} reads no Associations. It checks that each path is, or holds, a Store Release of
+format 0.4.0 that the installed ogquery can read, and refuses the Source otherwise:
 \itemize{
 \item a path that doesn't exist, or holds no Store Release (no manifest in it or one level down, or
 one ogquery can't parse): \code{opengwasr_not_store_release}, with \code{e$paths} and why each was
@@ -69,9 +69,10 @@ refused, \code{e$reasons};
 element per Store Release found in \code{e$directory} (the GWAS Store directory given),
 \code{e$store_id}, \code{e$release_id}, \code{e$releases} (\verb{<store_id>/<release_id>}) and \code{e$paths}, so you
 can give the one you want;
-\item a Store Release whose format version ogquery can't read: \code{opengwasr_format_unsupported},
-with \code{e$paths}, each one's version (\code{e$format_version}) and the format series ogquery reads
-(\code{e$readable});
+\item a Store Release of a format other than 0.4.0, whose variants aren't CPRAs, or that the installed
+ogquery can't read: \code{opengwasr_format_unsupported}, a kind of \code{opengwasr_refusal}, with
+\code{e$paths}, each one's version (\code{e$format_version}) and the format series opengwasr reads
+(\code{e$readable}, \code{"0.4"});
 \item two Store Releases of one GWAS Store: \code{opengwasr_duplicate_store}.
 }
 }
@@ -86,9 +87,9 @@ there. opengwasr never swaps it for another: if reticulate can't start the Pytho
 starts a lower choice, its automatic one or one it found itself instead, \code{og_local()} refuses.
 Otherwise (and with \code{RETICULATE_PYTHON=managed} or \code{RETICULATE_USE_MANAGED_VENV=true}, which ask
 for it) reticulate sets one up automatically with uv
-(\code{reticulate::py_require("ogquery>=0.1.0,<1")}), which needs the internet the first time.
+(\code{reticulate::py_require("ogquery>=0.16,<0.17")}), which needs the internet the first time.
 
-opengwasr reads ogquery \verb{>=0.1.0,<1}. An ogquery outside that range, or without
+opengwasr reads ogquery \verb{>=0.16,<0.17}. An ogquery outside that range, or without
 \code{ogquery.release} (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.
 
 One gap: a \code{use_virtualenv()}, \code{use_condaenv()} or \code{use_python()} call can't be seen before
@@ -102,7 +103,7 @@ Without reticulate, \code{og_local()} offers to install it, or, when R isn't int
 with \code{opengwasr_local_unavailable}, as it does whenever no Python with ogquery can be found.
 That error carries \code{e$need} (\code{"reticulate"}, \code{"python"}, \code{"ogquery"}, \code{"ogquery_version"} or
 \code{"chosen_python"}), \code{e$found} (for \code{"ogquery_version"}, the ogquery version found, or \code{NA} for
-none), \code{e$required} (the ogquery versions opengwasr supports, \code{">=0.1.0,<1"}),
+none), \code{e$required} (the ogquery versions opengwasr supports, \code{">=0.16,<0.17"}),
 \code{e$python}, \code{e$chosen_by} (how the Python was chosen: \code{"RETICULATE_PYTHON"},
 \code{"RETICULATE_PYTHON_ENV"}, \code{"use_python"}, \code{"VIRTUAL_ENV"}, \code{"automatic"} or \code{"reticulate"}, one
 reticulate found itself), \code{e$started_by} (for \code{"chosen_python"}, how the Python reticulate
@@ -128,7 +129,7 @@ API Source you name, \code{og_clump(og_api(), og_tophits(src, ids, clump = FALSE
 clumping, \code{clump = FALSE} (\code{e$clump_false}): a Local Source never calls the API itself.
 
 Variants are matched to a PLINK Reference by rsID, because PLINK References are usually on GRCh37
-while ALIDs are on GRCh38: from a data frame's \code{rsid} column, else looked up in the Source's Store
+while CPRAs are on GRCh38: from a data frame's \code{rsid} column, else looked up in the Source's Store
 Releases. A variant with no rsID, or whose rsID isn't in the \code{.bim}, is left out, and a message
 (class \code{opengwasr_plink_unmatched}, with \code{count}) says how many. PLINK 1.9 and PLINK 2
 (2.0.0-a.6.0 or later) both work, and give the same answer: each is asked for the same thing in its
@@ -143,8 +144,8 @@ found or \code{NA}, \code{supported}, and \code{suggest}, a supported \code{"pli
 \strong{An LD-only Local Source.} \code{og_local(bfile = )} with no \code{gwas} holds no Store Releases and
 needs no Python. It answers \code{\link[=og_clump]{og_clump()}} and \code{\link[=og_ld_matrix]{og_ld_matrix()}} for data you already have, such as
 top hits from the API Source, when PLINK can match the variants by rsID: a data frame with an
-\code{rsid} column, or rsIDs. ALIDs would need a GWAS Store to look up their rsIDs, so they are refused
-(class \code{opengwasr_gwas_store_required}, with the ALIDs in \code{e$alids}), naming the ways round in
+\code{rsid} column, or rsIDs. CPRAs would need a GWAS Store to look up their rsIDs, so they are refused
+(class \code{opengwasr_gwas_store_required}, with the CPRAs in \code{e$cpras}), naming the ways round in
 \code{e$forms}: \code{"gwas"} (\code{og_local(gwas = , bfile = )}), \code{"rsid_column"} (a data frame with an \code{rsid}
 column) and \code{"api_rsids"} (their rsIDs looked up first with \code{og_variants_chrpos(og_api(), positions)}). Every verb that reads Associations or Analyses refuses it with the same class, and
 \code{e$forms} \code{"gwas"}.
@@ -172,16 +173,16 @@ checked as for any other Local Source. Anything but a Local Source as \code{inhe
 \examples{
 \dontshow{if (nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")) withAutoprint(\{ # examplesIf}
 stores <- system.file("stores", package = "opengwasr")
-# GWAS Store directories, and, for hyb, which holds two, a Store Release directory
-src <- og_local(c(file.path(stores, c("dense", "ragged")), file.path(stores, "hyb", "v1")))
+# The example GWAS Store, contract, holds six Store Releases: name one by its own directory.
+src <- og_local(file.path(stores, "dense_c"))
 src
 # With a PLINK Reference as its LD resource, where PLINK is installed:
 bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
 ld_only <- tryCatch(og_local(bfile = bfile), error = function(e) NULL)
 if (!is.null(ld_only)) {
-  og_ld_matrix(ld_only, c("rs5000", "rs1000"))
+  og_ld_matrix(ld_only, c("rs10020", "rs10070"))
   src <- og_local(inherit = src, bfile = bfile)
-  og_tophits(src, "s:bmi_irn", r2 = 0.001, kb = 10000)
+  og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)
 }
 \dontshow{\}) # examplesIf}
 }

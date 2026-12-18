@@ -24,9 +24,21 @@ _Avoid_: version, snapshot
 The scale an Analysis's effects are expressed on: SD units for continuous traits, log odds for binary ones.
 _Avoid_: units, original scale
 
+**CPRA**:
+A variant's identity, `chromosome:position:REF:ALT` on GRCh38, normalised as VCF normalises it: left-aligned, with REF taken from the reference genome. Every effect and allele frequency is for ALT.
+_Avoid_: ALID, SNP id, variant id, chrpos
+
 **ALID**:
-Short for Alphabetic Variant ID: a variant's identity, `chromosome:position:A1:A2` on GRCh38: alleles of one length in alphabetical order, an indel's reference allele first. `A1` is the effect allele.
-_Avoid_: SNP id, variant id, chrpos
+Short for Alphabetic Variant ID: the variant identity of Store Releases before format 0.4.0, `chromosome:position:A1:A2` with alleles of one length in alphabetical order and `A1` the effect allele. Superseded by the CPRA; opengwasr does not return it.
+_Avoid_: CPRA (they differ whenever REF sorts after ALT)
+
+**Byte Genome**:
+GRCh38's 25 primary contigs as one file of one byte per base, with a sequence digest. Every CPRA is formed against it. A Store Release names the digest of the one it was built with.
+_Avoid_: reference FASTA (a Byte Genome may be built from one), reference panel
+
+**Variant Miss**:
+An identifier a query named that matches no variant in a Store Release, with the reason when one can be given, such as its alleles being swapped.
+_Avoid_: missing Association (the variant exists but the Analysis has no value for it)
 
 **Rho Matrix**:
 The null correlation (sample overlap times phenotypic correlation) between every pair of Analyses in a GWAS Store with a Dense Layout.
@@ -43,6 +55,14 @@ _Avoid_: imputed store, filled
 **Association Status**:
 Whether an Association is Observed (reported by the source), Imputed (added by Reference Completion) or Missing.
 _Avoid_: proxy, source flag
+
+**r2_pred Score**:
+How well an Imputed Association is predicted: the r² of the target from the Analysis's observed variants nearby, read like an imputation INFO score. Nothing is withheld for a low one; users filter on it.
+_Avoid_: INFO score (a source's own imputation quality)
+
+**Effective N**:
+The sample size an Imputed Association's standard error corresponds to: the Analysis's sample size times its r2_pred Score. Not a participant count; Observed Associations have none.
+_Avoid_: N, sample size (unqualified)
 
 **LD Store**:
 Short for OpenGWAS LD Store: the published LD of one reference panel of one ancestry on one Reference Assembly, used for clumping, LD Proxies and LD matrices. Not a kind of GWAS Store.
@@ -65,12 +85,16 @@ A user-supplied PLINK binary genotype fileset used for LD operations on the user
 _Avoid_: bfile, LD Store, LD panel
 
 **Genotype Store**:
-Short for OpenGWAS Genotype Store: the published genotypes of one reference panel of one ancestry, from which LD is computed when it is asked for, rather than read precomputed as from an LD Store. Neither the API nor opengwasr serves one yet.
+Short for OpenGWAS Genotype Store: the published genotypes of one reference panel of one ancestry, from which LD is computed when it is asked for, rather than read precomputed as from an LD Store. LD computed from one is adjusted for population structure, as an LD Store's is.
 _Avoid_: genotype panel, bfile, LD Store
 
 **LD resource**:
-Where a Source's LD comes from: an LD Store, a Genotype Store or a PLINK Reference, on the API or on the user's machine. A Source carries at most one (`og_api(ld_store = )`, `og_local(bfile = )`); without one, the API Source lets each Analysis's Assigned Ancestry choose its LD Store, and a Local Source has none. It is chosen only on the Source: other LD for one call is another Source (`og_api(inherit = src, ld_store = )`).
+Where a Source's LD comes from: an LD Store, a Genotype Store or a PLINK Reference, on the API or on the user's machine. A Source carries at most one. The API's LD resources are named by `OGL-` ids in the LD Resource Registry. Without one chosen, the API Source lets each Analysis's Assigned Ancestry choose its LD resource. It is chosen only on the Source: other LD for one call is another Source.
 _Avoid_: LD reference, LD panel, LD source
+
+**LD Resource Registry**:
+The published list of the API's LD resources: each one's `OGL-` id, kind, ancestry, thresholds, and which is its ancestry's default.
+_Avoid_: LD store list, catalogue
 
 **Clumps**:
 The index variants of an Analysis's top hits, each standing for the weaker top hits in LD with it, together with the configuration that made them: the LD resource, `r2` and `kb`. Stored Clumps are made when a Store Release is built: its 5e-8 top hits, clumped with each ancestry's default LD resource and its `r2` and `kb`, and used only when a request matches that configuration exactly. Any other Clumps are computed on the fly. Provenance says which.

@@ -69,7 +69,11 @@ you are signed in as, and your allowance.</p>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list (class <code>og_status</code> or <code>og_user</code>, with a print method). Read its fields in scripts:
 <code>status$ready</code>, <code>status$execution$limits</code>; <code>user$user</code>, <code>user$tier</code>, <code>user$allowance</code>,
-<code>user$concurrency_budget</code>.</p>
+<code>user$concurrency_budget</code>. Through the OpenGWAS Gateway, <code>user$allowance_limit</code> and
+<code>user$allowance_remaining</code> are the requests your allowance holds and has left, and
+<code>user$allowance_reset</code> when it resets; an error for a used-up allowance (class
+<code>opengwasr_rate_limited</code>) carries the same three fields. Signed in with <code>OPENGWAS_JWT</code>,
+<code>user$token_expires</code> is when your token expires, read from the token (<code>NA</code> if it doesn't say).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

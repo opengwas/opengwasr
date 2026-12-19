@@ -44,9 +44,8 @@ and the sign of r is for ALT.
 >
 > *Developer note:* The API responses in this vignette are recorded
 > against the development Data API, directly, with a developer key (see
-> `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18),
-> re-record through it, so the vignettes show the access users will
-> have.
+> `vignettes/recordings.R`). The Gateway is now live (#18): re-recording
+> through it, so the vignettes show the access users have, is \#66’s.
 
 ``` r
 

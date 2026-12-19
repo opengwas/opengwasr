@@ -181,9 +181,9 @@ Source’s <code><a href="../reference/og_misses.html">og_misses()</a></code> is
 identity errors are the API’s own.</p>
 <p><em>Developer note:</em> The API responses in this vignette are
 recorded against the development Data API, directly, with a developer
-key (see <code>vignettes/recordings.R</code>). Once the OpenGWAS Gateway
-is live (#18), re-record through it, so the vignettes show the access
-users will have.</p>
+key (see <code>vignettes/recordings.R</code>). The Gateway is now live
+(#18): re-recording through it, so the vignettes show the access users
+have, is #66’s.</p>
 </blockquote>
 <p>The examples follow one Mendelian randomization question: does body
 mass index (BMI) affect coronary artery disease (CAD)?</p>
@@ -263,29 +263,39 @@ ieugwasr uses. Get it from your <a href="https://api.opengwas.io/profile/" class
 to your <code>.Renviron</code> file, which you can open with
 <code>usethis::edit_r_environ()</code>:</p>
 <pre class="text"><code>OPENGWAS_JWT=&lt;your token&gt;</code></pre>
-<p>Restart R so the new setting is read. opengwasr never prints your
-token, and never writes it into errors or logs.</p>
-<blockquote>
-<p><strong>Not yet available.</strong> The Gateway doesn’t serve the new
-OpenGWAS API yet. Until it does, only the developer access below
-works.</p>
-</blockquote>
+<p>Restart R so the new setting is read. <code><a href="../reference/og_api.html">og_api()</a></code> then
+sends your token to the OpenGWAS Gateway,
+<code>https://api.opengwas.io/ogdb</code>, which passes your queries on
+to the OpenGWAS API. opengwasr never prints your token, and never writes
+it into errors or logs.</p>
+<p>A token is valid for 14 days. Printing the Source shows until when;
+<code><a href="../reference/og_api.html">og_api()</a></code> refuses one that has already expired, and tells
+you where to get a new one. Generating a new token retires the old one
+at once, whatever its date.</p>
 </div>
 <div class="section level3">
 <h3 id="credentials-developer">Developer access (development and tests only)<a class="anchor" aria-label="anchor" href="#credentials-developer"></a>
 </h3>
-<p>Before the Gateway is live, opengwasr’s developers reach the Data API
-directly with a developer key. This is for developing opengwasr, running
-its live tests and recording these vignettes. Don’t use it for
-analyses.</p>
+<p>opengwasr’s developers can also reach the Data API directly,
+bypassing the Gateway, with a developer key. This is for developing
+opengwasr, running its live tests and recording these vignettes. Don’t
+use it for analyses.</p>
 <pre class="text"><code>OPENGWAS_URL=http://localhost:6433
 OPENGWAS_DEV_KEY=&lt;developer key&gt;
 OPENGWAS_DEV_USER=opengwasr-dev</code></pre>
-<p>When <code>OPENGWAS_DEV_KEY</code> is set, <code><a href="../reference/og_api.html">og_api()</a></code>
-sends it to <code>OPENGWAS_URL</code>, naming
-<code>OPENGWAS_DEV_USER</code> (default <code>opengwasr-dev</code>) as
-the user. Keep these settings in a <code>.Renviron</code> that is never
-committed.</p>
+<p>When <code>OPENGWAS_DEV_KEY</code> is set, <code><a href="../reference/og_api.html">og_api()</a></code> uses
+it instead of <code>OPENGWAS_JWT</code>: it sends it to
+<code>OPENGWAS_URL</code>, naming <code>OPENGWAS_DEV_USER</code>
+(default <code>opengwasr-dev</code>) as the user, and never to the
+Gateway. Keep these settings in a <code>.Renviron</code> that is never
+committed, such as one in the package’s own directory.</p>
+<p>The live tests run against a real API only when
+<code>OPENGWAS_URL</code> is set: the dev Data API with
+<code>OPENGWAS_DEV_KEY</code>, or the Gateway with
+<code>OPENGWAS_JWT</code> alone and
+<code>OPENGWAS_URL=https://api.opengwas.io/ogdb</code>. A token in your
+own <code>.Renviron</code> never sends a test run to the Gateway
+unasked.</p>
 </div>
 <div class="section level3">
 <h3 id="og-api">Creating the API Source<a class="anchor" aria-label="anchor" href="#og-api"></a>
@@ -305,25 +315,31 @@ sessions by default.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>opengwasr.timeout <span class="op">=</span> <span class="fl">600</span><span class="op">)</span></span>
 <span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p>Without a key, <code><a href="../reference/og_api.html">og_api()</a></code> stops straight away:</p>
+<p>Without a token, <code><a href="../reference/og_api.html">og_api()</a></code> stops straight away:</p>
 <pre class="text"><code># illustrative
 Error in `og_api()`:
-! No OpenGWAS key found.
-ℹ Set `OPENGWAS_DEV_KEY` in your .Renviron to your developer key, then restart R.</code></pre>
-<p>That error has class <code>opengwasr_auth</code>. A key the API
-doesn’t accept is reported on the first query that needs one, such as
-<code><a href="../reference/og_status.html">og_user()</a></code> (<code><a href="../reference/og_status.html">og_status()</a></code> doesn’t, because the
-API serves it without a key), with the API’s own message,
-<code>Invalid bearer token</code>, and class
-<code>opengwasr_unauthorized</code>. Printing the Source shows the
-setting that supplied the key, never the key.</p>
+! No OpenGWAS token found.
+ℹ Get a token from your OpenGWAS profile, &lt;https://api.opengwas.io/profile/&gt;, set `OPENGWAS_JWT` to it in your .Renviron, then restart R.</code></pre>
+<p>That error has class <code>opengwasr_auth</code>, as has the one for
+a token that has expired. A token the Gateway doesn’t accept is reported
+on the first call, with the Gateway’s own message followed by the same
+advice, and class <code>opengwasr_unauthorized</code>. Printing the
+Source shows the setting that supplied the key and, for a token, when it
+expires; never the key.</p>
 </div>
 <div class="section level3">
 <h3 id="checking-access">Checking your access<a class="anchor" aria-label="anchor" href="#checking-access"></a>
 </h3>
 <p><code><a href="../reference/og_status.html">og_status()</a></code> reports whether the API is up.
-<code><a href="../reference/og_status.html">og_user()</a></code> reports who you are signed in as, and your
-allowance, and is the call that checks your key.</p>
+<code><a href="../reference/og_status.html">og_user()</a></code> reports who you are signed in as and your
+allowance, and is the call that checks your key. Through the Gateway,
+your allowance is a number of requests in a ten-minute window:
+<code><a href="../reference/og_status.html">og_user()</a></code> shows how many are left, when the window resets
+(<code>allowance_remaining</code>, <code>allowance_limit</code>,
+<code>allowance_reset</code>) and when your token expires
+(<code>token_expires</code>). A call made when the allowance is used up
+stops with class <code>opengwasr_rate_limited</code>, which carries the
+same fields; wait until <code>allowance_reset</code>.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_status.html">og_status</a></span><span class="op">(</span><span class="va">src</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_status.html">og_user</a></span><span class="op">(</span><span class="va">src</span><span class="op">)</span></span></code></pre></div>

@@ -62,9 +62,8 @@ a different answer.
 >
 > *Developer note:* The API responses in this vignette are recorded
 > against the development Data API, directly, with a developer key (see
-> `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18),
-> re-record through it, so the vignettes show the access users will
-> have.
+> `vignettes/recordings.R`). The Gateway is now live (#18): re-recording
+> through it, so the vignettes show the access users have, is \#66’s.
 
 The examples follow one Mendelian randomization question: does body mass
 index (BMI) affect coronary artery disease (CAD)?
@@ -167,17 +166,25 @@ profile](https://api.opengwas.io/profile/) and add it to your
 OPENGWAS_JWT=<your token>
 ```
 
-Restart R so the new setting is read. opengwasr never prints your token,
-and never writes it into errors or logs.
+Restart R so the new setting is read.
+[`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md)
+then sends your token to the OpenGWAS Gateway,
+`https://api.opengwas.io/ogdb`, which passes your queries on to the
+OpenGWAS API. opengwasr never prints your token, and never writes it
+into errors or logs.
 
-> **Not yet available.** The Gateway doesn’t serve the new OpenGWAS API
-> yet. Until it does, only the developer access below works.
+A token is valid for 14 days. Printing the Source shows until when;
+[`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md)
+refuses one that has already expired, and tells you where to get a new
+one. Generating a new token retires the old one at once, whatever its
+date.
 
 ### Developer access (development and tests only)
 
-Before the Gateway is live, opengwasr’s developers reach the Data API
-directly with a developer key. This is for developing opengwasr, running
-its live tests and recording these vignettes. Don’t use it for analyses.
+opengwasr’s developers can also reach the Data API directly, bypassing
+the Gateway, with a developer key. This is for developing opengwasr,
+running its live tests and recording these vignettes. Don’t use it for
+analyses.
 
 ``` text
 OPENGWAS_URL=http://localhost:6433
@@ -187,9 +194,16 @@ OPENGWAS_DEV_USER=opengwasr-dev
 
 When `OPENGWAS_DEV_KEY` is set,
 [`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md)
-sends it to `OPENGWAS_URL`, naming `OPENGWAS_DEV_USER` (default
-`opengwasr-dev`) as the user. Keep these settings in a `.Renviron` that
-is never committed.
+uses it instead of `OPENGWAS_JWT`: it sends it to `OPENGWAS_URL`, naming
+`OPENGWAS_DEV_USER` (default `opengwasr-dev`) as the user, and never to
+the Gateway. Keep these settings in a `.Renviron` that is never
+committed, such as one in the package’s own directory.
+
+The live tests run against a real API only when `OPENGWAS_URL` is set:
+the dev Data API with `OPENGWAS_DEV_KEY`, or the Gateway with
+`OPENGWAS_JWT` alone and `OPENGWAS_URL=https://api.opengwas.io/ogdb`. A
+token in your own `.Renviron` never sends a test run to the Gateway
+unasked.
 
 ### Creating the API Source
 
@@ -214,33 +228,37 @@ options(opengwasr.timeout = 600)
 src <- og_api()
 ```
 
-Without a key,
+Without a token,
 [`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md)
 stops straight away:
 
 ``` text
 # illustrative
 Error in `og_api()`:
-! No OpenGWAS key found.
-ℹ Set `OPENGWAS_DEV_KEY` in your .Renviron to your developer key, then restart R.
+! No OpenGWAS token found.
+ℹ Get a token from your OpenGWAS profile, <https://api.opengwas.io/profile/>, set `OPENGWAS_JWT` to it in your .Renviron, then restart R.
 ```
 
-That error has class `opengwasr_auth`. A key the API doesn’t accept is
-reported on the first query that needs one, such as
-[`og_user()`](https://opengwas.github.io/opengwasr/reference/og_status.md)
-([`og_status()`](https://opengwas.github.io/opengwasr/reference/og_status.md)
-doesn’t, because the API serves it without a key), with the API’s own
-message, `Invalid bearer token`, and class `opengwasr_unauthorized`.
-Printing the Source shows the setting that supplied the key, never the
-key.
+That error has class `opengwasr_auth`, as has the one for a token that
+has expired. A token the Gateway doesn’t accept is reported on the first
+call, with the Gateway’s own message followed by the same advice, and
+class `opengwasr_unauthorized`. Printing the Source shows the setting
+that supplied the key and, for a token, when it expires; never the key.
 
 ### Checking your access
 
 [`og_status()`](https://opengwas.github.io/opengwasr/reference/og_status.md)
 reports whether the API is up.
 [`og_user()`](https://opengwas.github.io/opengwasr/reference/og_status.md)
-reports who you are signed in as, and your allowance, and is the call
-that checks your key.
+reports who you are signed in as and your allowance, and is the call
+that checks your key. Through the Gateway, your allowance is a number of
+requests in a ten-minute window:
+[`og_user()`](https://opengwas.github.io/opengwasr/reference/og_status.md)
+shows how many are left, when the window resets (`allowance_remaining`,
+`allowance_limit`, `allowance_reset`) and when your token expires
+(`token_expires`). A call made when the allowance is used up stops with
+class `opengwasr_rate_limited`, which carries the same fields; wait
+until `allowance_reset`.
 
 ``` r
 

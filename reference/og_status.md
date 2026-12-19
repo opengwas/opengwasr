@@ -23,6 +23,12 @@ og_user(src)
 A list (class `og_status` or `og_user`, with a print method). Read its
 fields in scripts: `status$ready`, `status$execution$limits`;
 `user$user`, `user$tier`, `user$allowance`, `user$concurrency_budget`.
+Through the OpenGWAS Gateway, `user$allowance_limit` and
+`user$allowance_remaining` are the requests your allowance holds and has
+left, and `user$allowance_reset` when it resets; an error for a used-up
+allowance (class `opengwasr_rate_limited`) carries the same three
+fields. Signed in with `OPENGWAS_JWT`, `user$token_expires` is when your
+token expires, read from the token (`NA` if it doesn't say).
 
 ## Details
 

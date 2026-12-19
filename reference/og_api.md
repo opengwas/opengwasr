@@ -22,7 +22,7 @@ og_api(
 - url:
 
   The API's base URL. Defaults to the `opengwasr.url` option, then
-  `OPENGWAS_URL`.
+  `OPENGWAS_URL`, then the Gateway's.
 
 - timeout:
 
@@ -88,11 +88,18 @@ An `og_api_source`.
 
 ## Details
 
-Credentials come from the environment: `OPENGWAS_URL` and
-`OPENGWAS_DEV_KEY`, with `OPENGWAS_DEV_USER` naming the user (default
-`opengwasr-dev`). This developer access reaches the Data API directly
-and is for developing opengwasr, not for analyses. The key is never
-printed.
+Credentials come from the environment. `OPENGWAS_JWT`, your OpenGWAS
+token (from your [OpenGWAS profile](https://api.opengwas.io/profile/)),
+signs you in to the OpenGWAS Gateway, `https://api.opengwas.io/ogdb`.
+The token is never printed; when it expires is (read from the token),
+and a token that has expired is refused at once (class
+`opengwasr_auth`).
+
+Developer access, for developing opengwasr, its live tests and its
+recordings, and not for analyses: `OPENGWAS_DEV_KEY` reaches the Data
+API at `OPENGWAS_URL` directly, with `OPENGWAS_DEV_USER` naming the user
+(default `opengwasr-dev`). When it is set, it is used instead of
+`OPENGWAS_JWT`.
 
 ## Examples
 

@@ -68,7 +68,8 @@ its first argument.</p>
 
 
 <dl><dt id="arg-url">url<a class="anchor" aria-label="anchor" href="#arg-url"></a></dt>
-<dd><p>The API's base URL. Defaults to the <code>opengwasr.url</code> option, then <code>OPENGWAS_URL</code>.</p></dd>
+<dd><p>The API's base URL. Defaults to the <code>opengwasr.url</code> option, then <code>OPENGWAS_URL</code>, then
+the Gateway's.</p></dd>
 
 
 <dt id="arg-timeout">timeout<a class="anchor" aria-label="anchor" href="#arg-timeout"></a></dt>
@@ -119,9 +120,14 @@ arguments are checked as for any other Source. Anything but an API Source is ref
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Credentials come from the environment: <code>OPENGWAS_URL</code> and <code>OPENGWAS_DEV_KEY</code>, with
-<code>OPENGWAS_DEV_USER</code> naming the user (default <code>opengwasr-dev</code>). This developer access reaches the
-Data API directly and is for developing opengwasr, not for analyses. The key is never printed.</p>
+    <p>Credentials come from the environment. <code>OPENGWAS_JWT</code>, your OpenGWAS token (from your
+<a href="https://api.opengwas.io/profile/" class="external-link">OpenGWAS profile</a>), signs you in to the OpenGWAS Gateway,
+<code>https://api.opengwas.io/ogdb</code>. The token is never printed; when it expires is (read from the
+token), and a token that has expired is refused at once (class <code>opengwasr_auth</code>).</p>
+<p>Developer access, for developing opengwasr, its live tests and its recordings, and not for
+analyses: <code>OPENGWAS_DEV_KEY</code> reaches the Data API at <code>OPENGWAS_URL</code> directly, with
+<code>OPENGWAS_DEV_USER</code> naming the user (default <code>opengwasr-dev</code>). When it is set, it is used instead
+of <code>OPENGWAS_JWT</code>.</p>
     </div>
 
     <div class="section level2">

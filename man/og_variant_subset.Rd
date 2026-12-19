@@ -45,9 +45,10 @@ A subset the Store Release doesn't index, and any subset of a Ragged Store Relea
 carries none, is refused, with class \code{opengwasr_indexed_subset_unavailable}, a kind of
 \code{opengwasr_refusal}. The subsets the Store Release does index are in \code{e$indexed_subsets}.
 
-On the API Source (\code{og_api()}) this isn't available yet: the Data API's answer for a subset
-(ogdb-api#254) doesn't yet carry every statistic of an Association, and opengwasr doesn't
-compute them. It stops with an error naming ogdb-api#254.
+On the API Source (\code{og_api()}) the Data API sends the subset's statistics as columns and its
+variant identities once per Store Release. The answer has the same rows and columns as a Local
+Source's, except that the lean payload carries no \code{beta} or \code{pval}, so those are \code{NA}. Call
+\code{\link[=og_statistics]{og_statistics()}} to fill them from \code{z} and \code{se} with ogquery's own derivation.
 }
 \examples{
 \dontrun{

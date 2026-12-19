@@ -62,6 +62,11 @@
 #    label_from_source) are NA on a Local Source (#32's ruling): compared only on the shared
 #    columns, and those five asserted NA. A Local Source's further analyses.tsv columns follow
 #    the API's and aren't compared.
+#  * Indexed Variant Subset `beta` and `pval`. The API's lean column payload sends `z` and `se`
+#    but not these two, so the API Source returns them NA; a Local Source has ogquery's derived
+#    values. Use `og_statistics()` to fill the API answer. The two are left out of this comparison;
+#    the helper's own test below compares its answer with the Local Source: beta exactly, pval to
+#    a relative 1e-12.
 #  * HTTP. A refusal from the API Source carries what came over HTTP: `status`, `api_message` and
 #    `api_body`. A Local Source has no HTTP, so carries none of them, and carries the reason for a
 #    malformed request in `reason`, which the API gives only as "Malformed request". Permanent: the
@@ -69,7 +74,12 @@
 
 fake_three <- local_fake_api(n_synthetic = 0, parity = "three")
 fake_completed <- local_fake_api(n_synthetic = 0, parity = "completed")
-parity_fakes <- list(three = fake_three, completed = fake_completed)
+# The three hybrid-subset queries with an empty Analysis each get their own fake: the fake
+# reattaches a repeated request to its Job (`existing`), and they share the identities request.
+parity_fakes <- list(three = fake_three, completed = fake_completed,
+                     "three-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
+                     "three-with-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
+                     "three-empty-observed" = local_fake_api(n_synthetic = 0, parity = "three"))
 
 parity_dir <- fixture_file("parity")
 # Each query's arguments as R values (simplified), its requests as parsed JSON (not simplified),
@@ -262,7 +272,11 @@ generated_differences <- function(result, query, answers = parity_answers) {
     c("store_id", "release_id", "analysis_id", "cpra", "chromosome", "position", "ref", "alt",
       "rsid", "eaf", "beta", "z", "se", "pval", "r2_pred", "effective_n", "association_status")
   }
-  expected <- generated_frame(answer$rows, fields)
+  # A subset's generated answer carries the API's column chunks in `rows`, and the independent
+  # ogquery resolution of the same read in `resolved`: the oracle for the joined Association rows.
+  # Its known difference (above): beta and pval are NA on the API, and og_statistics() fills them.
+  if (query$verb == "og_variant_subset") fields <- setdiff(fields, c("beta", "pval"))
+  expected <- generated_frame(if (query$verb == "og_variant_subset") answer$resolved else answer$rows, fields)
   key <- function(x) paste(x$store_id, x$release_id, if (!lookup) x$analysis_id, x$cpra)
   at <- match(key(expected), key(value))
   if (nrow(value) != nrow(expected) || anyNA(at)) {
@@ -331,7 +345,7 @@ expect_generated_analyses <- function(result, query) {
 test_that("the golden set covers every verb, with refusals, truncation and pins", {
   verbs <- table(vapply(parity_queries, `[[`, "", "verb"))
   expect_setequal(names(verbs), c("og_analyses", "og_variants_rsid", "og_variants_chrpos", "og_associations",
-                                  "og_tophits", "og_phewas", "og_range", "og_rho"))
+                                  "og_tophits", "og_phewas", "og_range", "og_rho", "og_variant_subset"))
   # Every request of every query has a generated answer.
   keys <- vapply(parity_answers$answers, function(a) server_env$parity_key(a$endpoint, a$body), "")
   for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)
@@ -392,9 +406,29 @@ for (query in parity_queries) local({
     } else if (inherits(api$value, "condition") || inherits(here$value, "condition")) {
       expect_identical(condition_differences(here$value, api$value), character())
     } else {
+      if (query$verb == "og_variant_subset") {
+        expect_true(all(is.na(api$value$beta)) && all(is.na(api$value$pval)))
+        # Known difference: the API's lean payload; og_statistics() fills these on request.
+        here$value[c("beta", "pval")] <- api$value[c("beta", "pval")]
+      }
       expect_identical(comparable(within_ulps(here$value, api$value)), comparable(api$value))
     }
   })
+})
+
+# The optional helper closes the subset's one known difference: beta exactly, pval to a relative
+# 1e-12 (with an absolute floor of 1e-320 in the subnormal range), as in test-statistics.R.
+test_that("og_statistics() gives the Local Source's beta exactly and pval to a relative 1e-12", {
+  skip_if_no_local()
+  query <- parity_queries[["variant-subset-dense"]]
+  api <- og_statistics(api_run(query)$value)
+  here <- local_run(query)$value
+  expect_identical(api$beta, here$beta)
+  expect_identical(is.na(api$pval), is.na(here$pval))
+  at <- !is.na(here$pval)
+  expect_true(all(abs(api$pval[at] - here$pval[at]) <= pmax(1e-12 * abs(here$pval[at]), 1e-320)))
+  rest <- setdiff(names(here), c("beta", "pval"))
+  expect_identical(comparable(api[rest]), comparable(here[rest]))
 })
 
 # pval agrees across machines to four ulps, every other value exactly ---------------------------

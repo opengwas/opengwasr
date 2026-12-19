@@ -1,6 +1,9 @@
 {
  "sources": {
   "three": ["dense","ragged","hyb"],
+  "three-empty": ["dense","ragged","hyb"],
+  "three-with-empty": ["dense","ragged","hyb"],
+  "three-empty-observed": ["dense","ragged","hyb"],
   "completed": ["dense","ragged","hyb-c"]
  },
  "queries": [
@@ -166,6 +169,37 @@
    "args": {"variants":"chr1:799999:c:t","threshold":1,"releases":["contract"]},
    "requests": [
     {"endpoint":"/api/phewas","body":{"variant":"chr1:799999:c:t","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "variant-subset-dense", "source": "three", "verb": "og_variant_subset",
+   "args": {"analyses":["contract:a"], "subset":"contract"},
+   "requests": [
+    {"endpoint":"/api/variants/subset","body":{"indexed_subset":"contract","releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
+    {"endpoint":"/api/associations/analysis","body":{"analyses":["contract:a"],"indexed_subset":"contract","observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "variant-subset-hybrid", "source": "three", "verb": "og_variant_subset",
+   "args": {"analyses":["contract-hybrid:a"], "subset":"contract"},
+   "requests": [
+    {"endpoint":"/api/variants/subset","body":{"indexed_subset":"contract","releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}},
+    {"endpoint":"/api/associations/analysis","body":{"analyses":["contract-hybrid:a"],"indexed_subset":"contract","observed_only":false,"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
+   ]},
+  {"name": "variant-subset-hybrid-empty", "source": "three-empty", "verb": "og_variant_subset",
+   "args": {"analyses":["contract-hybrid:d"], "subset":"contract"},
+   "requests": [
+    {"endpoint":"/api/variants/subset","body":{"indexed_subset":"contract","releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}},
+    {"endpoint":"/api/associations/analysis","body":{"analyses":["contract-hybrid:d"],"indexed_subset":"contract","observed_only":false,"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
+   ]},
+  {"name": "variant-subset-hybrid-with-empty", "source": "three-with-empty", "verb": "og_variant_subset",
+   "args": {"analyses":["contract-hybrid:d", "contract-hybrid:a"], "subset":"contract"},
+   "requests": [
+    {"endpoint":"/api/variants/subset","body":{"indexed_subset":"contract","releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}},
+        {"endpoint":"/api/associations/analysis","body":{"analyses":["contract-hybrid:d"],"indexed_subset":"contract","observed_only":false,"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}},
+    {"endpoint":"/api/associations/analysis","body":{"analyses":["contract-hybrid:a"],"indexed_subset":"contract","observed_only":false,"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
+   ]},
+  {"name": "variant-subset-hybrid-empty-observed", "source": "three-empty-observed", "verb": "og_variant_subset",
+   "args": {"analyses":["contract-hybrid:d"], "subset":"contract", "observed_only":true},
+   "requests": [
+    {"endpoint":"/api/variants/subset","body":{"indexed_subset":"contract","releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}},
+    {"endpoint":"/api/associations/analysis","body":{"analyses":["contract-hybrid:d"],"indexed_subset":"contract","observed_only":true,"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
    ]},
   {"name": "rho-dense", "source": "three", "verb": "og_rho",
    "args": {"store":"contract"},

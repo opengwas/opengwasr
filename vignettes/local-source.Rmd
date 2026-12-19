@@ -34,7 +34,7 @@ This vignette follows one journey: set up Python, open your Store Releases, run 
 >
 > #62's `local-rho` is on, with real output; its `local-rho-parity` and `opengwasr.Rmd`'s `rho-matrix` call the API, so they stay off until #66 records them.
 >
-> These stay `eval = FALSE` once their ticket is done, and say why: `local-python-hpc-shell`, `local-python-conda-shell`, `local-python-conda` and `local-genotype-extra-shell` set up Python on your machine; `local-translate`, `local-ld-api`, `local-rho-parity` and `local-subset-parity` call the OpenGWAS API (`local-subset-parity` also waits on ogdb-api#254, which the API Source needs to answer a subset), and this vignette never touches the network (the parity tests compare the two Sources on the example Store Releases); `local-format-refused` needs a Store Release of format 0.3.0, which the package doesn't carry.
+> These stay `eval = FALSE` once their ticket is done, and say why: `local-python-hpc-shell`, `local-python-conda-shell`, `local-python-conda` and `local-genotype-extra-shell` set up Python on your machine; `local-translate`, `local-ld-api`, `local-rho-parity` and `local-subset-parity` call the OpenGWAS API, and this vignette never touches the network (the parity tests compare the two Sources on the example Store Releases); `local-format-refused` needs a Store Release of format 0.3.0, which the package doesn't carry.
 
 ```{r setup, include = FALSE}
 # The chunks that read the bundled example Store Releases run only where a Python with ogquery is
@@ -551,7 +551,7 @@ top <- og_clump(og_api(ld = "EUR"), hits)     # or each in EUR's
 
 ## Rho and Indexed Variant Subsets {#local-rho}
 
-`og_rho()` and `og_variant_subset()` work on a Local Source as on the API Source, from the same Store Release, with the same answers. (`og_variant_subset()` answers on the API Source once ogdb-api#254 lands.) The example Dense Store Release carries a Rho Matrix and an Indexed Variant Subset named `contract`:
+`og_rho()` and `og_variant_subset()` work on a Local Source as on the API Source, from the same Store Release. They return the same columns and, apart from `og_variant_subset()`'s `beta` and `pval`, the same answers: those two are `NA` in the API's lean subset answer. Call `og_statistics()` on that answer to fill them with ogquery's own derivation. The example Dense Store Release carries a Rho Matrix and an Indexed Variant Subset named `contract`:
 
 ```{r local-rho, eval = local_ready}
 og_rho(local, store = "contract")
@@ -594,16 +594,20 @@ mine <- og_local("/data/opengwas/OGS-00009")
 hm3_api <- og_variant_subset(og_api(), "OGS-00009:ukb-b-19953", subset = "hm3")
 hm3_local <- og_variant_subset(mine, "OGS-00009:ukb-b-19953", subset = "hm3")
 unique(hm3_local$release_id)
-identical(lapply(hm3_api, identity), lapply(hm3_local, identity))
+hm3_api <- og_statistics(hm3_api)
+same <- setdiff(names(hm3_local), "pval")
+identical(lapply(hm3_api[same], identity), lapply(hm3_local[same], identity))
+all(abs(hm3_api$pval - hm3_local$pval) <= pmax(1e-12 * hm3_local$pval, 1e-320))
 ```
 
 ```text
 # illustrative
 [1] "OGS-00009-completed"
 [1] TRUE
+[1] TRUE
 ```
 
-`lapply(x, identity)` gives a data frame's columns, by name, as a plain list, without its attributes, so `identical()` compares every column, `release_id` included, and not the provenance. A data frame's own `[` and `as.list()` keep the provenance, so they would compare it too, and give `FALSE`.
+`lapply(x, identity)` gives a data frame's columns, by name, as a plain list, without its attributes, so `identical()` compares every column, `release_id` included, and not the provenance. A data frame's own `[` and `as.list()` keep the provenance, so they would compare it too, and give `FALSE`. Before the comparison, `og_statistics()` fills the `beta` and `pval` the API's lean subset answer leaves `NA`; values already present are always left untouched. Every column but `pval` is then identical, `beta` included; `pval` agrees to ogquery's formula within a relative 1e-12, which the last line checks.
 
 ## TwoSampleMR on a Local Source {#local-twosamplemr}
 

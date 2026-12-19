@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import atexit
 import csv
+import hashlib
 import json
 import math
 import shutil
@@ -476,6 +477,139 @@ def variants_chrpos(body):
     return rows, {}
 
 
+# Indexed Variant Subsets (ogdb-api subsets.py and query_operations.py `_subset`, b1cd167) ---------
+
+SUBSET_CHUNK = 5_000
+SUBSET_IDENTITIES = ("cpra", "chromosome", "position", "ref", "alt", "rsid")
+
+
+def subset_release(body):
+    """The one release, checked as `_check_subset` does; the API's 422 when the name isn't held."""
+    [release] = select(body)
+    from ogquery.indexed import list_indexed_subsets
+
+    name = body["indexed_subset"]
+    try:
+        held = tuple(str(value) for value in list_indexed_subsets(str(release.path)))
+    except Exception:  # subsets.py `list_subsets`: a Ragged Layout, or one whose subset can't open
+        held = ()
+    if name not in held:
+        raise Refusal(422, "indexed_subset_unavailable",
+                      f"{release.store_id} holds no Indexed Variant Subset {name!r}; it holds "
+                      + (", ".join(repr(value) for value in held) if held
+                         else "none (a Ragged Store Release holds none)"))
+    return release
+
+
+def subset_facts(release: Release, name: str):
+    """subsets.py `facts`: shared-axis indices, index space, component and release-scoped digest."""
+    from ogquery.indexed import open_indexed_subset
+
+    subset = open_indexed_subset(str(release.path), name)
+    layout = str(getattr(release.handle.manifest.primary_layout, "value",
+                         release.handle.manifest.primary_layout)).lower()
+    shared = np.asarray(subset.variant_index, dtype=np.int64)
+    space = subset.spaces.variant
+    if layout == "hybrid":
+        axis = release.handle.dense_component().variant_axis(aliases=False)
+        try:
+            shared = np.asarray(axis.dense_to_shared, dtype=np.int64)[shared]
+        finally:
+            axis.close()
+        axis = release.handle.variant_axis(aliases=False)
+        try:
+            space = axis.index_space
+        finally:
+            axis.close()
+    digest = hashlib.sha256(f"{subset.source_store_id}\0{subset.source_release_id}\0{name}\0".encode())
+    digest.update(np.ascontiguousarray(shared, dtype="<i8").tobytes())
+    return {"indexed_subset": name, "n_variants": int(subset.n_subset_variants),
+            "subset_digest": "sha256:" + digest.hexdigest(),
+            "input_sha256": "sha256:" + str(subset.input_sha256),
+            "component": "dense_component" if layout == "hybrid" else "store",
+            "shared": shared, "space": space}
+
+
+def subset_metadata(found):
+    return {key: found[key] for key in ("indexed_subset", "n_variants", "subset_digest", "input_sha256", "component")}
+
+
+def subset_chunks(columns, n):
+    for start in range(0, n, SUBSET_CHUNK):
+        yield {"offset": start, **{name: values[start:start + SUBSET_CHUNK] for name, values in columns.items()}}
+
+
+def subset_statistics(body):
+    """subsets.py `statistics`: null-padded columns in subset order, plus ogquery's resolved rows
+    in `resolved` solely as the parity oracle (the fake serves only the real API's chunks)."""
+    from ogquery.guard import require_space
+
+    release = subset_release(body)
+    name = body["indexed_subset"]
+    [analysis] = local_analysis_ids(release, body["analyses"])
+    raw = release.query.analysis(analysis, observed_only=body["observed_only"], indexed_subset=name)
+    found = subset_facts(release, name)
+    require_space(found["space"], raw.variant_space, f"Indexed Variant Subset {name!r}'s statistics")
+    shared, n = found["shared"], len(found["shared"])
+    order = np.argsort(shared, kind="stable")
+    rows = np.asarray(raw["variant_index"], dtype=np.int64)
+    at = np.searchsorted(shared[order], rows)
+    if len(rows) and (np.any(at >= n) or np.any(shared[order][np.minimum(at, n - 1)] != rows)):
+        raise ValueError(f"the reader returned a variant outside Indexed Variant Subset {name!r}")
+    position = order[at]
+    columns = {}
+    for name in ("z", "se", "eaf"):
+        values = np.full(n, np.nan, dtype=np.float32)
+        if name in raw:
+            values[position] = np.asarray(raw[name], dtype=np.float32)
+        columns[name] = float32_values(values)
+    imputed = [None] * n
+    status = np.asarray(raw["association_status"]).astype(str)
+    for where, value in zip(position.tolist(), (status == "imputed").tolist(), strict=True):
+        imputed[where] = value
+    columns["imputed"] = imputed
+    for name in ("r2_pred", "effective_n"):
+        quality = [None] * n
+        if name in raw:
+            for where, value in zip(position.tolist(), np.asarray(raw[name], dtype=np.float64).tolist(), strict=True):
+                quality[where] = None if np.isnan(value) else value
+        columns[name] = quality
+    if "n" in raw:
+        counts = [None] * n
+        for where, value in zip(position.tolist(), np.asarray(raw["n"]).tolist(), strict=True):
+            counts[where] = None if value is None or (isinstance(value, float) and np.isnan(value)) else value
+        columns["n"] = counts
+    row = next((r for r in release.analyses.values() if r.get("analysis_id") == analysis), {})
+    metadata = {"format": "columns", "store_id": release.store_id, "release_id": release.release_id,
+                **subset_metadata(found), "columns": list(columns), "analysis_id": analysis,
+                "observed_only": body["observed_only"],
+                **{key: row.get(key) or None for key in ("sample_size", "n_cases", "n_controls")}}
+    resolved = provenance(release, resolve(release, raw))
+    return list(subset_chunks(columns, n)), metadata, resolved
+
+
+def subset_identities(body):
+    """subsets.py `identities` and `_subset`: CPRA identities once, in the same subset order."""
+    release = subset_release(body)
+    name = body["indexed_subset"]
+    found = subset_facts(release, name)
+    shared = found["shared"]
+    axis = release.handle.variant_axis(aliases=False)
+    try:
+        identity = axis.identity_by_indices(shared, expect_space=found["space"])
+        rsids = axis.rsids_by_indices(shared, expect_space=found["space"])
+    finally:
+        axis.close()
+    columns = {"cpra": [str(v) for v in identity["cpra"]],
+               "chromosome": [str(v) for v in identity["chromosome"]],
+               "position": [int(v) for v in identity["position"]],
+               "ref": [str(v) for v in identity["ref"]], "alt": [str(v) for v in identity["alt"]],
+               "rsid": [None if v is None else str(v) for v in rsids]}
+    metadata = {"format": "columns", "store_id": release.store_id, "release_id": release.release_id,
+                **subset_metadata(found), "columns": list(columns)}
+    return list(subset_chunks(columns, len(shared))), metadata
+
+
 # ogdb_api/rho.py SETTINGS_KEYS: the estimation settings a Rho result reports.
 RHO_SETTINGS_KEYS = ("method", "z_thresh", "min_nulls", "grid_n", "window_bp", "n_variants_used", "observed_only",
                      "n_analyses")
@@ -623,14 +757,22 @@ def plain(value):
 
 def answer(endpoint: str, body) -> dict:
     out = {"endpoint": endpoint, "body": body}
+    resolved = None
     try:
-        rows, metadata = ENDPOINTS[endpoint](body)
+        if endpoint == "/api/associations/analysis":
+            rows, metadata, resolved = subset_statistics(body)
+        elif endpoint == "/api/variants/subset":
+            rows, metadata = subset_identities(body)
+        else:
+            rows, metadata = ENDPOINTS[endpoint](body)
     except Refusal as refusal:
         out["error"] = {"status": refusal.status, "body": refusal.body}
         return finite(plain(out))
     # jobs.py: each NDJSON row is written with sorted keys.
     out["rows"] = [dict(sorted(plain(row).items())) for row in rows]
     out["metadata"] = metadata
+    if resolved is not None:
+        out["resolved"] = [dict(sorted(plain(row).items())) for row in resolved]
     return finite(plain(out))
 
 
@@ -656,9 +798,13 @@ def dump(out) -> str:
             if item["rows"]:
                 head.append('   "rows": [')
                 head.append(",\n".join(f"    {compact(row)}" for row in item["rows"]))
-                head.append("   ]}")
+                head.append("   ]," if "resolved" in item else "   ]}")
             else:
-                head.append('   "rows": []}')
+                head.append('   "rows": [],' if "resolved" in item else '   "rows": []}')
+            if "resolved" in item:
+                head.append('   "resolved": [')
+                head.append(",\n".join(f"    {compact(row)}" for row in item["resolved"]))
+                head.append("   ]}")
         blocks.append("\n".join(head))
     lines.append(",\n".join(blocks))
     lines.append(" ]")

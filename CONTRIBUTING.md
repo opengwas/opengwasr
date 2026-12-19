@@ -19,6 +19,8 @@ opengwasr is the R face of machinery that lives elsewhere: the OpenGWAS Data API
 | Provenance | Checking what the API or ogquery already checks |
 | Calling PLINK for a user's PLINK Reference, the one LD path computed outside ogquery | |
 
+**One deliberate exception: `og_statistics()`.** The API's Indexed Variant Subset answer is lean: it sends `z` and `se`, so `og_variant_subset()` on an API Source leaves `beta` and `pval` `NA`. `og_statistics(data)` is a helper the user calls to fill them, with ogquery's own derivation (`association_statistics`, ogquery ADR 0104: `beta = z * se`, `pval = erfc(|z| / sqrt(2))`). No verb calls it, it fills only `NA` values, and parity holds it to ogquery's formula, to a relative 1e-12 (`beta` exactly). It is the one place opengwasr computes a statistic, because the subset payload is large. It is not a precedent: see ADR 0007's clarification of 19 December 2026.
+
 **An upstream gap is reported, not filled.** When a change needs behaviour that neither the API nor ogquery provides, stop and say so on the issue, naming the upstream function or endpoint that is missing. The fix belongs upstream, and the opengwasr issue waits on it. This applies even when a few lines of R would appear to do it: a second implementation drifts from the first, and the API and local answers then disagree.
 
 The Local Source used to port some of the API's query semantics into R, such as top-hit ranking, PheWAS cuts and row order, so that it agreed with the API. From ogquery 0.16 those semantics are ogquery's (ogquery#59): the API and the Local Source both call them, and the R port is deleted (#55). Until then it is frozen, and changes only to follow an upstream change.

@@ -113,6 +113,18 @@
       }
     }
   },
+  "indexed_subset_unavailable": {
+    "status": 422,
+    "source": "ogdb-api ogdb_api/main.py:879-881, query_operations.py:133-144 @ b1cd167",
+    "body": {
+      "error": "indexed_subset_unavailable",
+      "message": "OGS-00011 holds no Indexed Variant Subset 'hm3'; it holds 'contract'",
+      "detail": {
+        "error": "indexed_subset_unavailable",
+        "message": "OGS-00011 holds no Indexed Variant Subset 'hm3'; it holds 'contract'"
+      }
+    }
+  },
   "rho_unavailable": {
     "status": 422,
     "source": "ogdb-api ogdb_api/main.py, query_operations.py @ a3553ac",

@@ -1,11 +1,13 @@
-# og_variant_subset() on a Local Source (#63): an Analysis's Associations at an Indexed Variant
-# Subset, in the standard row shape. The API half waits on ogdb-api#254, so only the Local Source
-# is tested here.
+# og_variant_subset() (#63): an Analysis's Associations at an Indexed Variant Subset, in the
+# standard row shape. API/Local parity, including the API's lean beta and pval columns, is in
+# test-parity.R; the Local Source's contract values and both Sources' refusals are pinned here.
 #
 # Reads use opengwasdb's 0.4.0 contract bundle (helper-local.R); each of its Dense and Hybrid
 # releases carries one subset, `contract`; the Ragged ones carry none. Every number is a literal
 # read by eye from ogquery 0.16's `StoreQuery.analysis(analysis_id, indexed_subset = "contract")`,
 # resolved with `resolve(include_variant_info = True)`, never through opengwasr.
+
+fake_subset <- local_fake_api(n_synthetic = 0)
 
 test_that("a Dense release's subset is its Associations in the columns of og_associations()", {
   skip_if_no_local()
@@ -55,6 +57,21 @@ test_that("a Hybrid release's subset comes from its Dense Component", {
   expect_equal(names(x), names(og_associations(local_source_of(), "1:600001:T:A", "contract-hybrid:a")))
 })
 
+test_that("an Analysis with no Association at the subset gives zero rows of the standard columns", {
+  skip_if_no_local()
+  columns <- names(og_associations(local_source_of(), "1:600001:T:A", "contract-hybrid:a"))
+  # contract-hybrid:d holds no Association at the subset (a Local Source's answer, and the API's
+  # in test-parity.R's variant-subset-hybrid-empty*).
+  for (observed_only in c(FALSE, TRUE)) {
+    x <- og_variant_subset(local_source_of(), "contract-hybrid:d", subset = "contract", observed_only = observed_only)
+    expect_equal(nrow(x), 0L)
+    expect_equal(names(x), columns)
+  }
+  both <- og_variant_subset(local_source_of(), c("contract-hybrid:a", "contract-hybrid:d"), subset = "contract")
+  expect_equal(nrow(both), 77L)
+  expect_equal(unique(both$id), "contract-hybrid:a")
+})
+
 test_that("several Analyses, in two GWAS Stores, are each read and their rows kept in the API's order", {
   skip_if_no_local()
   x <- og_variant_subset(local_source_of(), c("contract-hybrid:a", "contract:b", "contract:a"), subset = "contract")
@@ -71,6 +88,17 @@ test_that("the subset's name is in provenance", {
 })
 
 # Refusals --------------------------------------------------------------------------------------
+
+test_that("the API refusal keeps its message and carries the indexed subset names", {
+  e <- expect_error(
+    og_variant_subset(fake_source(fake_subset), "OGS-00011:GCST003116", subset = "hm3",
+                      releases = "OGS-00011/OGS-00011-completed"),
+    class = "opengwasr_indexed_subset_unavailable")
+  expect_s3_class(e, "opengwasr_refusal")
+  expect_equal(e$indexed_subsets, "contract")
+  expect_identical(conditionMessage(e),
+                   "OGS-00011 holds no Indexed Variant Subset 'hm3'; it holds 'contract'")
+})
 
 test_that("a subset the Store Release doesn't index is refused, naming the ones it does", {
   skip_if_no_local()
@@ -102,12 +130,6 @@ test_that("`subset` and `analyses` are checked as arguments", {
   expect_error(og_variant_subset(NULL, "contract:a", subset = "contract"), class = "opengwasr_source_required")
 })
 
-test_that("the API Source stops, naming ogdb-api#254, rather than building rows in R", {
-  withr::local_envvar(OPENGWAS_URL = "http://localhost:1", OPENGWAS_DEV_KEY = "k")
-  # An internal stop(), with no public class: the message names the upstream issue.
-  expect_error(og_variant_subset(og_api(), "OGS-00013:GCST90475090", subset = "hm3"), "ogdb-api#254", fixed = TRUE)
-})
-
 test_that("a corrupt subset is an unreadable Store Release, not an absent subset", {
   skip_if_no_local()
   path <- copy_release("dense", environment())
@@ -120,4 +142,19 @@ test_that("a corrupt subset is an unreadable Store Release, not an absent subset
                     class = "opengwasr_not_store_release")
   expect_false(inherits(e, "opengwasr_indexed_subset_unavailable"))
   expect_match(conditionMessage(e), "source_release_id", fixed = TRUE)
+})
+
+test_that("a Store Release's subset identities are decoded once, however many Analyses read it", {
+  fake <- local_fake_api(n_synthetic = 0, parity = "three")
+  real <- api_column_chunks
+  local_mocked_bindings(api_column_chunks = function(chunks, columns, n, job_id, call) {
+    seen <<- c(seen, columns[[1]])
+    real(chunks, columns, n, job_id, call)
+  })
+  seen <- character()
+  x <- og_variant_subset(fake_source(fake), c("contract-hybrid:d", "contract-hybrid:a"), subset = "contract")
+  expect_equal(nrow(x), 77L)
+  # Identity chunks lead with cpra; two statistics Jobs, one identities decode.
+  expect_equal(sum(seen == "cpra"), 1L)
+  expect_equal(length(seen), 3L)
 })

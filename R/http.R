@@ -149,6 +149,7 @@ api_error_parents <- list(
   request_too_large = "opengwasr_refusal",
   ld_refusal = "opengwasr_refusal",
   rho_unavailable = "opengwasr_refusal",
+  indexed_subset_unavailable = "opengwasr_refusal",
   user_queue_full = "opengwasr_busy",
   queue_wait_too_long = "opengwasr_busy",
   results_quota_exceeded = "opengwasr_busy",
@@ -216,6 +217,14 @@ api_body_abort <- function(src, body, status, call, fields = NULL, class = NULL,
   own <- c(own, list(status = status, api_error = code, api_message = message, api_body = body), fields)
   # The API names the candidates only in its message.
   if (identical(code, "ambiguous_analysis")) own$candidates <- analysis_candidates(message)
+  # b1cd167's indexed_subset_unavailable likewise names the held subsets only in its message
+  # (query_operations.py `_check_subset`): "...; it holds 'hm3', 'core'" or "none ...".
+  # Keep the API's message and body untouched, and expose the same field a Local Source gives.
+  if (identical(code, "indexed_subset_unavailable") && is.null(own$indexed_subsets)) {
+    held <- sub("^.*; it holds ", "", message)
+    quoted <- regmatches(held, gregexpr("'[A-Za-z0-9_.-]+'", held))[[1]]
+    own$indexed_subsets <- if (length(quoted)) gsub("^'|'$", "", quoted) else character()
+  }
   if ("opengwasr_busy" %in% classes) own$retry_after <- busy()
   rlang::exec(og_abort, c(message, bullets), class = classes, !!!own, call = call)
 }

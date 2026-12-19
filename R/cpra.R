@@ -10,8 +10,9 @@ cpra_columns <- c("cpra", "ref", "alt", "effect_is_alt", "status")
 #' GRCh38, against a reference genome, and says whether your effect allele `a1` is ALT. It leaves
 #' your statistics alone: re-sign them with [og_flip()].
 #'
-#' With a **Byte Genome** (`genome`, a path) it aligns offline, with the Store Reader's alignment,
-#' and needs Python with ogquery as a Local Source does (see [og_local()]).
+#' By default it aligns through the OpenGWAS API, with the same credentials as [og_api()]. With a
+#' **Byte Genome** (`genome`, a path) it aligns offline, with the Store Reader's alignment, and
+#' needs Python with ogquery as a Local Source does (see [og_local()]).
 #'
 #' @param data A data frame, one row per variant.
 #' @param chr,pos,a1,a2 The names of the columns holding the chromosome, the 1-based GRCh38
@@ -19,7 +20,7 @@ cpra_columns <- c("cpra", "ref", "alt", "effect_is_alt", "status")
 #' @param ref The name of a column holding the allele your table declares to be REF (`NA` or `""`
 #'   for rows that declare none), or `NULL`. An indel's alleles alone don't say which is REF, so name
 #'   it for indels.
-#' @param genome The path of a Byte Genome file.
+#' @param genome The path of a Byte Genome file, or `NULL` (the default) to align through the API.
 #' @return `data`, every row in its order, with five columns added: `cpra`, `ref`, `alt`,
 #'   `effect_is_alt` and `status`. Where `status` isn't `"ok"` the first four are `NA`, and one
 #'   warning (class `opengwasr_cpra_unaligned`, with `w$counts`, the rows by status) says so. The
@@ -44,20 +45,18 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
   columns <- list(chr = chr, pos = pos, a1 = a1, a2 = a2)
   if (!is.null(ref)) columns$ref <- ref
   cpra_check_columns(data, columns, call)
-  if (is.null(genome)) {
-    # Plain stop(): no class is public before the API path (#65) exists.
-    stop("`og_cpra()` without a `genome` aligns through the OpenGWAS API, which isn't built yet (#65). ",
-         "Give `genome`, the path of a Byte Genome, to align offline.", call. = FALSE)
-  }
-  if (!is.character(genome) || length(genome) != 1 || is.na(genome) || !file.exists(genome)) {
-    og_abort("`genome` must be the path of a Byte Genome file.", class = "opengwasr_argument")
-  }
   positions <- data[[pos]]
   # Until ogquery accepts a missing position (ogquery#68): `align` needs an integer array.
   if (!is.numeric(positions) || anyNA(positions) || any(positions != round(positions))) {
     og_abort(c(paste0("`", pos, "` must hold whole numbers, with none missing."),
                i = "ogquery's alignment needs every position; it can't take a missing one."),
-             class = "opengwasr_argument")
+             class = "opengwasr_argument", call = call)
+  }
+  if (is.null(genome)) {
+    return(cpra_api(data, columns, positions, call))
+  }
+  if (!is.character(genome) || length(genome) != 1 || is.na(genome) || !file.exists(genome)) {
+    og_abort("`genome` must be the path of a Byte Genome file.", class = "opengwasr_argument", call = call)
   }
   ogquery <- local_ogquery(call)
   handle <- byte_genome_open(ogquery, genome)
@@ -137,6 +136,39 @@ og_flip <- function(data, flip, beta = "beta", z = NULL, eaf = "eaf", a1 = "a1",
     }
   }
   data
+}
+
+# The API path is synchronous, not a Job. Its info answer states the batch limit and status order;
+# the alignment itself and every error are the API's.
+cpra_api <- function(data, columns, positions, call) {
+  src <- og_api()
+  info <- api_perform(src, "api/align/info", call = call)
+  body <- lapply(seq_len(nrow(data)), function(i) {
+    row <- list(chr = as.character(data[[columns$chr]][i]), pos = positions[i],
+                a1 = as.character(data[[columns$a1]][i]), a2 = as.character(data[[columns$a2]][i]))
+    if (!is.null(columns$ref)) row$ref <- as.character(data[[columns$ref]][i])
+    row
+  })
+  resp <- api_response(src, "api/align", body = body, call = call)
+  found <- api_parse(resp, call = call)
+  text <- function(name) vapply(found, function(row) as.character(row[[name]] %||% NA_character_), "")
+  out <- data
+  out$cpra <- text("cpra")
+  out$ref <- text("ref")
+  out$alt <- text("alt")
+  out$effect_is_alt <- vapply(found, function(row) as.logical(row$effect_is_alt %||% NA), NA)
+  out$status <- text("status")
+  counts <- table(factor(out$status, levels = unlist(info$statuses)))
+  counts <- counts[names(counts) != "ok" & counts > 0]
+  if (length(counts)) {
+    counts <- stats::setNames(as.integer(counts), names(counts))
+    og_warn(c(paste0(sum(counts), " of ", nrow(out), " rows weren't aligned: ",
+                     paste0(counts, " `", names(counts), "`", collapse = ", "), "."),
+              i = "Their `cpra`, `ref`, `alt` and `effect_is_alt` are `NA`; `status` says why."),
+            class = "opengwasr_cpra_unaligned", counts = counts, call = call)
+  }
+  digest <- httr2::resp_header(resp, "X-OGDB-Genome-Digest")
+  attach_provenance(out, "og_cpra()", list(genome = NULL), list(), sequence_digest = digest)
 }
 
 # Opens a Byte Genome; ogquery's ByteGenomeError family (unreadable, mismatched, a refused contig)

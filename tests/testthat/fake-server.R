@@ -180,6 +180,20 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   world$variants <- fake_variants()
   world$associations <- fake_associations()
   world$ranges <- list()
+  # POST /api/align answers only the shared table, from ogquery's recorded answers. It never
+  # computes an alignment. `align_max_rows` makes the client split a table into small batches.
+  input <- utils::read.csv(file.path(fixture_dir, "align-table.csv"), stringsAsFactors = FALSE, na.strings = "")
+  expected <- utils::read.csv(file.path(fixture_dir, "align-expected.csv"), stringsAsFactors = FALSE, na.strings = "",
+                              colClasses = c(effect_is_alt = "logical"))
+  world$align <- list(
+    keys = paste(input$chr, input$pos, input$a1, input$a2,
+                 ifelse(is.na(input$ref_allele), "", input$ref_allele), sep = "\r"),
+    answers = lapply(seq_len(nrow(expected)), function(i) list(
+      cpra = if (is.na(expected$cpra[i])) NULL else expected$cpra[i],
+      ref = if (is.na(expected$ref[i])) NULL else expected$ref[i],
+      alt = if (is.na(expected$alt[i])) NULL else expected$alt[i],
+      effect_is_alt = if (is.na(expected$effect_is_alt[i])) NULL else expected$effect_is_alt[i],
+      status = expected$status[i])))
   # The Analyses the splitting tests spread queries over (first 120 synthetic, and the 11 of
   # `many_stores`) each hold the variant every one of them shares (3:1000:A:C) and one of their own.
   # The same rows are their top hits.
@@ -215,7 +229,8 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   world$mode <- list(paging = "cursor", lift_limits = FALSE, malformed = FALSE, two_releases = FALSE, leak = FALSE,
                      plain401 = FALSE, no_analyses = FALSE, many_stores = FALSE, job = "normal",
                      page_rows = 1000L, poll_after_ms = 10, delay_ms = 0,
-                     busy = "none", busy_times = 0L, busy_after = 3L, busy_route = "submit")
+                     busy = "none", busy_times = 0L, busy_after = 3L, busy_route = "submit",
+                     align_max_rows = 100000L)
   world$key <- fake_key
   world$ld_stores <- fake_ld_stores()
   if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit)
@@ -595,6 +610,52 @@ fake_api <- function(world = fake_world()) {
     value <- req$params$value
     req$app$locals$world$mode[[req$params$setting]] <- if (value %in% c("true", "false")) value == "true" else value
     res$send_json(list(ok = TRUE), auto_unbox = TRUE)
+  })
+
+  # Synchronous CPRA alignment (ogdb-api align.py). The answers are the shared fixture's, in the
+  # request's row order; no alignment is computed here. Info needs authentication, POST a user too.
+  align_headers <- function(res, world) {
+    res$set_header("X-OGDB-Genome-Digest", "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032")
+    res$set_header("X-OGDB-Genome-Assembly", "GRCh38")
+    res$set_header("X-OGDB-Reader-Version", "0.16.0")
+    res$set_header("X-OGDB-Align-Max-Rows", as.character(world$mode$align_max_rows))
+  }
+  app$get("/api/align/info", function(req, res) {
+    if (!authorised(req, res)) return()
+    world <- req$app$locals$world
+    align_headers(res, world)
+    res$send_json(list(assembly = "GRCh38",
+                       sequence_digest = "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032",
+                       reader = "ogquery", reader_version = "0.16.0",
+                       max_rows = as.integer(world$mode$align_max_rows),
+                       statuses = list("ok", "ref_mismatch", "allele_not_reference", "indel_unresolved",
+                                       "off_sequence", "contig_not_primary", "invalid_allele")),
+                  auto_unbox = TRUE, null = "null")
+  })
+  app$post("/api/align", function(req, res) {
+    if (!authorised(req, res) || !needs_user(req, res)) return()
+    world <- req$app$locals$world
+    body <- req$json %||% list()
+    limit <- as.integer(world$mode$align_max_rows)
+    if (length(body) > limit) {
+      detail <- list(error = "batch_too_large", limit = limit, rows = length(body),
+                     message = paste0("The batch holds ", length(body), " rows; at most ", limit,
+                                      " per request (OGDB_ALIGN_MAX_ROWS). Split it: nothing was aligned"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    byte_limit <- limit * 1024 + 1048576
+    if (length(req$.body) > byte_limit) {
+      detail <- list(error = "batch_too_large", limit = limit,
+                     message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    key <- function(row, name) as.character(row[[name]] %||% "")
+    keys <- vapply(body, function(row) paste(key(row, "chr"), key(row, "pos"), key(row, "a1"),
+                                             key(row, "a2"), key(row, "ref"), sep = "\r"), "")
+    found <- match(keys, world$align$keys)
+    if (anyNA(found)) stop("The align fake was asked for a row outside fixtures/align-table.csv")
+    align_headers(res, world)
+    res$send_json(world$align$answers[found], auto_unbox = TRUE, null = "null", digits = NA)
   })
 
   # The job protocol. A Job's status follows the number of times it has been asked about: the

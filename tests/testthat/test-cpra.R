@@ -7,6 +7,14 @@ align_table <- function() utils::read.csv("fixtures/align-table.csv", stringsAsF
 align_genome <- function() system.file("genome", "grch38.bytes", package = "opengwasr")
 digest_of_genome <- "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
 
+fake <- local_fake_api()
+api_cpra <- function(data, ...) {
+  withr::with_options(list(opengwasr.url = NULL),
+    withr::with_envvar(c(OPENGWAS_URL = fake$url(), OPENGWAS_DEV_KEY = fake_key,
+                         OPENGWAS_DEV_USER = NA, OPENGWAS_JWT = NA),
+      og_cpra(data, ...)))
+}
+
 test_that("og_cpra() aligns the shared table to ogquery's answers, row for row", {
   skip_if_no_local()
   x <- align_table()
@@ -17,6 +25,15 @@ test_that("og_cpra() aligns the shared table to ogquery's answers, row for row",
   expect_equal(got[names(want)], want, ignore_attr = TRUE)
   # Statistics and the user's own spelling are untouched.
   expect_equal(got[names(x)], x)
+  expect_identical(og_provenance(got)$sequence_digest, digest_of_genome)
+})
+
+test_that("og_cpra() gives the same answers through the API and offline", {
+  skip_if_no_local()
+  x <- align_table()
+  want <- suppressWarnings(og_cpra(x, ref = "ref_allele", genome = align_genome()))
+  got <- suppressWarnings(api_cpra(x, ref = "ref_allele"))
+  expect_equal(got, want, ignore_attr = TRUE)
   expect_identical(og_provenance(got)$sequence_digest, digest_of_genome)
 })
 
@@ -99,11 +116,6 @@ test_that("og_cpra() takes positions as numbers or integers, and refuses others"
   x$pos <- c(1.5, 2)
   expect_error(og_cpra(x, genome = align_genome()), class = "opengwasr_argument")
   expect_error(og_cpra(x, chr = "nope", genome = align_genome()), class = "opengwasr_argument")
-})
-
-test_that("og_cpra() with no genome stops until the API path exists (#65), with no public class", {
-  e <- expect_error(og_cpra(align_table()), "API")
-  expect_false(inherits(e, "opengwasr_error"))
 })
 
 test_that("og_flip() re-signs the rows flip is TRUE, and only those", {

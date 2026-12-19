@@ -352,6 +352,16 @@
    "rows": [
     {"alt": "T", "chromosome": "1", "cpra": "1:629030:G:T", "position": 629030, "ref": "G", "release_id": "dense_completed", "rsid": "rs10030", "store_id": "contract"}
    ]},
+  {"endpoint": "/api/associations",
+   "body": {"variants": ["chr1:799999:c:t", "1:619020:A:G"], "analyses": ["contract:a"], "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"misses": [{"identifier": "1:799999:C:T", "reason": "position_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [], "aliases_total": 0},
+   "rows": [
+    {"alt": "G", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.44935423135757446, "chromosome": "1", "cpra": "1:619020:A:G", "eaf": 0.33639997243881226, "effective_n": ".", "log10_p": -18.64643441990841, "position": 619020, "pval": 2.2571768119076845e-19, "r2_pred": ".", "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "se": 0.049928247928619385, "source_cpra": "1:619020:A:G", "store_id": "contract", "z": 9.0}
+   ]},
+  {"endpoint": "/api/phewas",
+   "body": {"variant": "chr1:799999:c:t", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"variant": "chr1:799999:c:t", "threshold": 1, "observed_only": false, "total": 0, "returned": 0, "truncated": false, "misses": [{"identifier": "1:799999:C:T", "reason": "position_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [], "aliases_total": 0},
+   "rows": []},
   {"endpoint": "/api/rho",
    "body": {"releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
    "metadata": {"analyses": ["a", "b", "c"], "n_analyses": 3, "settings": {"method": "pleiodb-cml", "z_thresh": 2.0, "min_nulls": 2, "grid_n": 2000, "window_bp": 1, "n_variants_used": 332, "observed_only": true, "n_analyses": 3}},

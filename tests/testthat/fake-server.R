@@ -553,7 +553,14 @@ fake_diagnostics <- function(world, identifiers, releases, cap = 1000L) {
                              vapply(Filter(function(h) same(h, r), hits), `[[`, "", "cpra")
                            }))))
     where <- list(store_id = r$store_id, release_id = r$release_id)
-    for (id in unique(as.character(identifiers))) {
+    # A CPRA is named as the API canonicalises it (schemas.py `check_variant`: `chr` dropped, alleles upper case).
+    canonical <- function(id) {
+      if (grepl("^rs[0-9]+$", id)) return(id)
+      p <- strsplit(id, ":", fixed = TRUE)[[1]]
+      if (length(p) != 4) return(id)
+      paste(c(toupper(sub("^chr", "", p[[1]], ignore.case = TRUE)), p[[2]], toupper(p[3:4])), collapse = ":")
+    }
+    for (id in unique(vapply(as.character(identifiers), canonical, ""))) {
       if (grepl("^rs[0-9]+$", id)) {
         current <- world$merged[[id]]
         if (id %in% held_rsids) next
@@ -921,6 +928,10 @@ fake_api <- function(world = fake_world()) {
     problems <- body_problems(req, body, "/api/variants/rsid")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")
+    # `RsidBody` (schemas.py `check_rsids`, `_dbsnp_rsid`): rs and a number with no leading zero.
+    if (any(!grepl("^rs[1-9][0-9]*$", unlist(body$rsids)))) {
+      return(fail(req, res, "invalid_query", problems = "not an rsID"))
+    }
     # A merged rsID is answered by its current rsID's variants, whose rows name the current rsID.
     asked <- unlist(body$rsids)
     asked <- c(asked, unlist(world$merged[intersect(asked, names(world$merged))]))

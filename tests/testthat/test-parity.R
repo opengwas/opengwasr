@@ -36,6 +36,12 @@
 #    every identity refusal as a generic `400 invalid_query`, and a missing sample size as null, not refused.
 #    ogdb-api#311 asks for distinct codes. Left out: no golden query asks one; test-local-misses.R covers them on
 #    a Local Source.
+#  * Spelling of a miss's identifier. The Data API canonicalises a valid CPRA before it reads it
+#    (ogdb-api schemas.py `check_variant`: `chr1:799999:c:t` is `1:799999:C:T`) and names its miss so; a
+#    Local Source names it as ogquery was given it. opengwasr normalises nothing, so `og_misses()` has the
+#    API's spelling on one Source and the typed one on the other. Compared: everything else; the
+#    identifier is asserted for each Source separately (`spelling_queries` below).
+#    Reported upstream as a question for ogdb-api and ogquery, not worked around.
 #  * Missing Top-Hit Index. The API answers a release without one with an untyped 501
 #    (`opengwasr_api_error`); a Local Source refuses with `opengwasr_local_unsupported`. No issue
 #    resolves it, and none is planned: the API's 501 "Not yet implemented" is its one answer for a
@@ -360,12 +366,23 @@ for (query in parity_queries) local({
   })
 })
 
+# The golden queries that name a CPRA in a spelling the Data API canonicalises (the known difference "Spelling
+# of a miss's identifier"): the Local Source names the miss as typed.
+spelling_queries <- c("associations-chr-spelling", "phewas-chr-spelling")
+
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("the API Source and a Local Source return the same: ", query$name), {
     skip_if_no_local()
     api <- api_run(query)
     here <- local_run(query)
+    if (query$name %in% spelling_queries) {
+      typed <- attr(here$value, "og_misses")$misses
+      canonical <- attr(api$value, "og_misses")$misses
+      expect_identical(typed$identifier, "chr1:799999:c:t")
+      expect_identical(canonical$identifier, "1:799999:C:T")
+      attr(here$value, "og_misses")$misses$identifier <- canonical$identifier
+    }
     expect_identical(here$warnings, api$warnings)
     expect_identical(here$messages, api$messages)
     if (query$verb == "og_analyses") {

@@ -49,6 +49,8 @@ from pathlib import Path
 
 import numpy as np
 
+from ogquery.cpra import format_cpra
+from ogquery.cpra_query import is_rsid, parse_cpra
 from ogquery.identity import VariantNormalisationError, chromosome_sort_key, normalise_chromosome
 from ogquery.release import open_release
 from ogquery.stats import z_critical
@@ -290,6 +292,15 @@ def federated(selection, operation) -> list[dict]:
 
 # Endpoints (query_operations.py) ---------------------------------------------------------------
 
+def canonical_variant(value: str) -> str:
+    """schemas.py `check_variant`: a CPRA in its canonical spelling (`chr1:799999:c:t` is `1:799999:C:T`); an
+    rsID as given. The API reads, and names its misses by, the canonical spelling."""
+    if is_rsid(value):
+        return value
+    parsed = parse_cpra(value)
+    return format_cpra(parsed.chromosome, parsed.position, parsed.ref, parsed.alt)
+
+
 def associations(body):
     """validate_operation (query_operations.py), then execute_operation through the
     planner."""
@@ -306,7 +317,8 @@ def associations(body):
         local = local_analysis_ids(release, analyses)
         if not local:
             return []
-        raw = release.query.lookup(list(body["variants"]), local, observed_only=body["observed_only"])
+        raw = release.query.lookup(list(dict.fromkeys(canonical_variant(v) for v in body["variants"])), local,
+                                   observed_only=body["observed_only"])
         found.extend(diagnostics_of(release, raw))
         return resolve(release, raw)
 
@@ -404,7 +416,8 @@ def phewas(body):
     rows = []
     found: list[dict] = []
     for release in selection:
-        raw = release.query.phewas(body["variant"], threshold=threshold, observed_only=body["observed_only"])
+        raw = release.query.phewas(canonical_variant(body["variant"]), threshold=threshold,
+                                   observed_only=body["observed_only"])
         found.extend(diagnostics_of(release, raw))
         local = resolve(release, raw)
         if body.get("analyses"):

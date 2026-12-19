@@ -199,3 +199,42 @@ test_that("`omitted` counts the misses of identifiers the user gave, not of open
                       class = "opengwasr_variant_misses")
   expect_gt(w$omitted, 0L)
 })
+
+# Fix round 2 ---------------------------------------------------------------------------------------------
+
+test_that("a valid CPRA spelling the API canonicalises still reports its Variant Miss, on both verbs", {
+  # The Data API names the miss by the canonical `1:799999:C:T` (ogdb-api's `check_variant`); opengwasr
+  # normalises nothing, and drops only the misses of CPRAs it expanded from an rsID.
+  w <- expect_warning(a <- og_associations(plain, "chr1:799999:c:t", cad), class = "opengwasr_variant_misses")
+  expect_equal(w$counts, c(position_absent = 1L))
+  expect_equal(og_misses(a)$identifier, "1:799999:C:T")
+  w <- expect_warning(p <- og_phewas(plain, "chr1:799999:c:t", threshold = 1, analyses = cad),
+                      class = "opengwasr_variant_misses")
+  expect_equal(w$counts, c(position_absent = 1L))
+  expect_equal(og_misses(p)$identifier, "1:799999:C:T")
+})
+
+test_that("a Job that mixes the user's CPRAs with expanded ones flags truncation, and gives no `omitted`", {
+  # rs1421085 expands to 16:53767042:A:G and :C:T; the user also gave :C:T. In OGS-00009 the Association Job
+  # misses both; with a cap of 1 it sends one of two, and which user misses are left out can't be known.
+  fake_set(plain_fake, "diagnostics_cap", "1", "1000")
+  w <- expect_warning(a <- og_associations(plain, c("rs1421085", "16:53767042:C:T"), c(cad, "OGS-00009:ukb-b-19953")),
+                      class = "opengwasr_variant_misses")
+  expect_identical(w$omitted, 0L)
+  expect_true(w$truncated)
+  expect_match(conditionMessage(w), "may be more", fixed = TRUE)
+  expect_true(attr(og_misses(a), "truncated"))
+  expect_null(attr(og_misses(a), "omitted"))
+})
+
+test_that("expanded-only Jobs never flag truncation", {
+  fake_set(plain_fake, "diagnostics_cap", "1", "1000")
+  w <- expect_warning(a <- og_associations(plain, "rs1421085", c(cad, "OGS-00009:ukb-b-19953")),
+                      class = "opengwasr_variant_misses")
+  expect_false(w$truncated)
+  expect_null(attr(og_misses(a), "truncated"))
+})
+
+test_that("the Data API refuses an rsID with a leading zero, as ogdb-api's RsidBody does", {
+  expect_error(og_variants_rsid(plain, "rs0000001", releases = "OGS-00011"), class = "opengwasr_invalid_query")
+})

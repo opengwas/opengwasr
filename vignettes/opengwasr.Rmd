@@ -323,7 +323,7 @@ An identifier that names no variant in a Store Release is a **Variant Miss**. op
 - `indel_absent`: an indel the Store Release doesn't hold, often because it isn't left-aligned.
 - `rsid_absent`: an rsID the Store Release doesn't hold.
 
-Every identifier that names no row is one of these, so an empty answer always says why. The Data API sends at most 1,000 Variant Misses a Job. When it had more, the warning says so (`w$omitted`), the counts are of the misses it sent, and `og_misses()` carries the attribute `omitted`.
+Every identifier that names no row is one of these, so an empty answer always says why. The Data API sends at most 1,000 Variant Misses a Job. When it had more, the warning says so (`w$omitted`), the counts are of the misses it sent, and `og_misses()` carries the attribute `omitted`. When a request mixed your CPRAs with ones opengwasr expanded from an rsID, the Data API's cut can't be split between them: `w$truncated` and the attribute `truncated` say there may be more, with no number.
 
 One warning counts the Variant Misses of a call by reason:
 

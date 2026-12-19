@@ -69,7 +69,7 @@ association_query <- function(src, path, analyses, observed_only, original_units
       none <- list(given = character())
       found <- join_diagnostics(kinds %||% none,
                                 resolved$diagnostics %||% list(misses = empty_misses(), aliases = empty_aliases()),
-                                collect_diagnostics(results, kinds %||% none, releases, asked))
+                                collect_diagnostics(results, kinds %||% none, releases, asked, resolved$map$cpra))
       unresolved <- setdiff(resolved$unresolved, tolower(found$misses$identifier))
       if (!is.null(kinds) && length(unresolved) > 0 && !isTRUE(resolved$reported)) warn_unresolved(unresolved, method)
       shaped <- shape_associations(rows, info, original_units, method)

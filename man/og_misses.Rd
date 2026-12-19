@@ -12,7 +12,7 @@ og_misses(x)
 \value{
 A data frame with \code{identifier} (as the Store Reader spells it: an rsID in lower case), \code{reason}, and the \code{store_id} and
 \code{release_id} of the Store Release that missed it, in the order you asked; no rows when there
-were none; its attribute \code{omitted}, when the Data API had misses it didn't send, is at least how many.
+were none; its attribute \code{omitted}, when the Data API had misses it didn't send, is at least how many, and \code{truncated} is \code{TRUE} when there may be more (see above).
 As \code{\link[=og_provenance]{og_provenance()}} does, it stops (class \code{opengwasr_no_provenance}) for a data
 frame that carries none, and warns (class \code{opengwasr_provenance_stale}) and returns \code{NULL} for
 one whose rows have changed.
@@ -39,7 +39,8 @@ returned, so read it before you combine or subset the data frame.
 Both Sources report them: a Local Source from the Store Reader, the API Source from the Data API's Job.
 The Data API sends at most 1,000 misses a Job. When it had more, the warning says so (\code{w$omitted}: at
 least how many it didn't send), as does the attribute \code{omitted} of \code{og_misses()}; the counts by reason are
-of the misses sent only.
+of the misses sent only. When a Job mixed your CPRAs with ones opengwasr expanded from an rsID, the cut can't be
+split between them: \code{w$truncated} and the attribute \code{truncated} say there may be more, with no number.
 }
 \examples{
 \dontrun{

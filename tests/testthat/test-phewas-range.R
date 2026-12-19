@@ -94,9 +94,9 @@ test_that("og_phewas() of several variants runs one PheWAS per CPRA, combined in
   both <- c(cad, bmi)
   insertion <- "5:75701728:A:AAAAT"
   expect_warning(
-    ph <- og_phewas(src, c(insertion, "rs1421085", "rs0000001"), threshold = 1, analyses = both, releases = rel),
+    ph <- og_phewas(src, c(insertion, "rs1421085", "rs9999999"), threshold = 1, analyses = both, releases = rel),
     class = "opengwasr_variant_misses")
-  expect_equal(og_misses(ph)$identifier, "rs0000001")
+  expect_equal(og_misses(ph)$identifier, "rs9999999")
   # 2 for the insertion, 1 (BMI only) for A:G, 2 for C:T, in the API's order (ordering.py
   # `row_key`): by Analysis, as text, then genome order, whatever the order asked.
   expect_equal(paste(ph$id, ph$cpra),
@@ -131,7 +131,7 @@ test_api("og_phewas() checks its own arguments", {
   expect_error(og_phewas(src, character()), class = "opengwasr_argument")
   expect_error(og_phewas(src, snv, limit = 1.5), class = "opengwasr_argument")
   expect_error(og_phewas(src, snv, threshold = "1"), class = "opengwasr_argument")
-  expect_warning(none <- og_phewas(src, "rs0000001", releases = rel), class = "opengwasr_variant_misses")
+  expect_warning(none <- og_phewas(src, "rs9999999", releases = rel), class = "opengwasr_variant_misses")
   expect_equal(nrow(none), 0)
   expect_equal(names(none)[1:5], c("id", "store_id", "analysis_id", "analysis_label", "cpra"))
 })
@@ -245,13 +245,13 @@ test_that("og_range() is not split round a refusal", {
 
 test_api("og_variants_rsid() returns every CPRA an rsID names, one row each", {
   # (matched in lower case; the unknown rsID has no row)
-  v <- suppressWarnings(og_variants_rsid(src, c("rs34159589", "RS1421085", "rs6567160", "rs0000001"), releases = "OGS-00011"),
+  v <- suppressWarnings(og_variants_rsid(src, c("rs34159589", "RS1421085", "rs6567160", "rs9999999"), releases = "OGS-00011"),
                         classes = "opengwasr_variant_misses")
   expect_setequal(names(v), c("cpra", "chromosome", "position", "ref", "alt", "rsid",
                               "store_id", "release_id"))
   expect_true(all(c(other_snv, snv, "18:60161902:C:T") %in% v$cpra))
   expect_true(all(c("rs1421085", "rs6567160") %in% v$rsid))
-  expect_false("rs0000001" %in% v$rsid)
+  expect_false("rs9999999" %in% v$rsid)
   if (backend == "fake") {
     expect_setequal(v$cpra, c("5:75701728:A:AAAAT", "5:75701728:AAAAT:AAAATAAAT", other_snv, snv, "18:60161902:C:T"))
     expect_equal(nrow(v), 5)

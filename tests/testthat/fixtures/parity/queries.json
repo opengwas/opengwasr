@@ -157,6 +157,16 @@
    "requests": [
     {"endpoint":"/api/variants/rsid","body":{"rsids":["rs90001","rs10030","rs30002"],"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
+  {"name": "associations-chr-spelling", "source": "three", "verb": "og_associations",
+   "args": {"variants":["chr1:799999:c:t","1:619020:A:G"],"analyses":["contract:a"]},
+   "requests": [
+    {"endpoint":"/api/associations","body":{"variants":["chr1:799999:c:t","1:619020:A:G"],"analyses":["contract:a"],"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "phewas-chr-spelling", "source": "three", "verb": "og_phewas",
+   "args": {"variants":"chr1:799999:c:t","threshold":1,"releases":["contract"]},
+   "requests": [
+    {"endpoint":"/api/phewas","body":{"variant":"chr1:799999:c:t","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
   {"name": "rho-dense", "source": "three", "verb": "og_rho",
    "args": {"store":"contract"},
    "requests": [

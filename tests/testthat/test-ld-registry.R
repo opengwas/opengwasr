@@ -1,0 +1,213 @@
+# The API Source's LD resource (#58): `og_api(ld = )`, resolved against the LD Resource Registry
+# (`GET /api/ld/stores`), sent as the API's `store` or `ancestry`; `og_ld_stores()` and
+# `og_ld_resource()`; the API's own defaults; `fill`; and its refusals, by class, with their limits.
+#
+# The fake serves the registry as ogdb-api b1cd167 lists it (ld_registry.py `as_dict`), with the
+# served rows of opengwasdb-stores' ld-resources.tsv (OGL-00001 to OGL-00006). Expected values are
+# literals from that registry, from ogquery's reading of the stores, or from ogdb-api's code.
+
+fake <- local_fake_api(n_synthetic = 1)
+withr::local_options(opengwasr.poll_cap = 0.05, opengwasr.progress = FALSE)
+
+cad <- "OGS-00011:GCST003116"
+afr_analysis <- "OGS-00011:GCST90475090"
+unassigned <- "OGS-00017:finngen-r13-I9_CHD"
+rel <- "OGS-00011/OGS-00011-completed"
+snv <- "16:53767042:C:T"
+pair <- c("16:53772541:A:G", snv)
+panukb <- "panukb-EUR-X-k15-cpra"   # OGL-00006, EUR's default
+hgdp_eur <- "hgdp1kgp-v2-EUR-k10"   # OGL-00001
+hgdp_afr <- "hgdp1kgp-v2-AFR-k10"   # OGL-00002
+
+ld_bodies <- function(endpoint) {
+  all <- raw_api(fake$url(), fake_key, "_fake/bodies")
+  lapply(Filter(function(b) identical(b$endpoint, endpoint), all), `[[`, "body")
+}
+last_body <- function(endpoint) utils::tail(ld_bodies(endpoint), 1)[[1]]
+n_bodies <- function() length(raw_api(fake$url(), fake_key, "_fake/bodies"))
+# The LD resource a request body names, as the API reads it (ld_models.py LDStoreChoice).
+selector <- function(body) body[intersect(names(body), c("store", "ancestry"))]
+
+# --- The registry ------------------------------------------------------------------------------
+
+test_api("og_ld_stores() lists the LD Resource Registry with the vignette's columns", {
+  stores <- og_ld_stores(src)
+  expect_s3_class(stores, "data.frame")
+  expect_equal(names(stores), c("ld_id", "label", "kind", "ancestry", "t_far", "t_far_by_chromosome", "t_partner",
+                                "near_bp", "far_bp", "format_version", "default"))
+  expect_type(stores$t_far_by_chromosome, "list")
+  expect_true(all(stores$kind %in% c("ld_store", "genotype_store")))
+  expect_true(all(grepl("^OGL-[0-9]{5}$", stores$ld_id)))
+  # Each ancestry has one default, and `t_far` is the autosomes' value.
+  expect_true(all(table(stores$ancestry[stores$default]) == 1))
+  for (i in seq_len(nrow(stores))) {
+    expect_equal(unname(stores$t_far_by_chromosome[[i]]["1"]), stores$t_far[[i]])
+  }
+  if (backend == "fake") {
+    # ld-resources.tsv's served rows, and ogquery's t_far_of() for each chromosome of each.
+    expect_equal(stores$ld_id, sprintf("OGL-%05d", 1:6))
+    expect_equal(stores$label, c(paste0("hgdp1kgp-v2-", c("EUR", "AFR", "AMR", "EAS", "SAS"), "-k10"), panukb))
+    expect_equal(stores$kind, c(rep("genotype_store", 5), "ld_store"))
+    expect_equal(stores$ancestry, c("EUR", "AFR", "AMR", "EAS", "SAS", "EUR"))
+    expect_equal(stores$default, c(FALSE, TRUE, TRUE, TRUE, TRUE, TRUE))
+    expect_equal(stores$t_far, c(0.03186544342507645, 0.03490787269681742, 0.06315151515151515,
+                                 0.029228611500701263, 0.03152798789712557, 0.001))
+    expect_equal(stores$t_partner, c(rep(0.01, 5), 0.001))
+    expect_equal(stores$far_bp, c(rep(1e7, 5), 8032456))
+    expect_equal(stores$near_bp, rep(3e6, 6))
+    expect_equal(stores$format_version, rep("0.3.0", 6))
+    expect_equal(names(stores$t_far_by_chromosome[[1]]), c(as.character(1:22), "X", "Y", "MT"))
+    expect_equal(stores$t_far_by_chromosome[[1]][c("22", "X", "Y", "MT")],
+                 c(`22` = 0.03186544342507645, X = 0.03186544342507645, Y = 0.08237154150197629, MT = 0.04143141153081511))
+    expect_equal(names(stores$t_far_by_chromosome[[6]]), c(as.character(1:22), "X"))
+  }
+})
+
+test_api("og_ld_resource() gives the LD resource's registry entry, the same on every way of naming it", {
+  stores <- og_ld_stores(src)
+  expect_null(og_ld_resource(src))
+  row <- which(stores$kind == "genotype_store")[[1]]
+  for (ld in c(stores$ld_id[[row]], stores$label[[row]])) {
+    res <- og_ld_resource(og_api(inherit = src, ld = ld))
+    expect_equal(names(res), c("ld", "ld_id", "label", "kind", "ancestry", "t_far", "t_far_by_chromosome", "t_partner",
+                               "near_bp", "far_bp"))
+    expect_equal(res$ld, ld)
+    expect_equal(res$ld_id, stores$ld_id[[row]])
+    expect_identical(res$t_far_by_chromosome, stores$t_far_by_chromosome[[row]])
+    expect_equal(res[c("label", "kind", "ancestry", "t_far", "t_partner", "near_bp", "far_bp")],
+                 as.list(stores[row, c("label", "kind", "ancestry", "t_far", "t_partner", "near_bp", "far_bp")]))
+  }
+  # An ancestry code names that ancestry's default.
+  eur <- og_ld_resource(og_api(inherit = src, ld = "EUR"))
+  expect_equal(eur$ld, "EUR")
+  expect_equal(eur$ld_id, stores$ld_id[stores$ancestry == "EUR" & stores$default])
+  if (backend == "fake") expect_equal(eur$label, panukb)
+})
+
+# --- og_api(ld = ) -----------------------------------------------------------------------------
+
+test_that("og_api(ld = ) takes an OGL- id, a registry label or an ancestry code, and every LD verb sends it as the API's `store` or `ancestry`", {
+  src <- fake_source(fake)
+  data <- data.frame(id = cad, cpra = pair, z = c(5, 4))
+  cases <- list(list(ld = "OGL-00006", sent = list(store = "OGL-00006"), choice = "user"),
+                list(ld = panukb, sent = list(store = panukb), choice = "user"),
+                list(ld = "EUR", sent = list(ancestry = "EUR"), choice = "ancestry_default"))
+  for (case in cases) {
+    s <- og_api(inherit = src, ld = case$ld)
+    expect_equal(og_ld_resource(s)$ld_id, "OGL-00006")
+    m <- og_ld_matrix(s, pair)
+    px <- og_ld_proxies(s, snv)
+    rl <- og_ld_reflookup(s, snv)
+    cl <- og_clump(s, data)
+    top <- suppressWarnings(og_tophits(s, cad, limit = 2, releases = rel))
+    for (x in list(m, px, rl, cl)) {
+      expect_equal(og_provenance(x)[c("ld", "ld_choice", "ld_from")],
+                   list(ld = panukb, ld_choice = case$choice, ld_from = "source"), info = case$ld)
+    }
+    expect_equal(unique(cl$clump_ld), panukb)
+    expect_equal(unique(top$clump_ld), panukb)
+    expect_equal(unique(top$clump_ld_choice), case$choice)
+    for (endpoint in c("/api/ld/matrix", "/api/ld/proxies", "/api/ld/reflookup", "/api/ld/clump")) {
+      expect_equal(selector(last_body(endpoint)), case$sent, info = paste(case$ld, endpoint))
+    }
+    expect_equal(selector(last_body("/api/tophits")$clump), case$sent, info = case$ld)
+  }
+})
+
+test_that("with no `ld`, each Analysis's Assigned Ancestry is sent as `ancestry`, and its default answers", {
+  fake_set(fake, "afr_analysis", "true", "false")
+  src <- fake_source(fake)
+  m <- og_ld_matrix(src, data.frame(id = cad, cpra = pair))
+  expect_equal(og_provenance(m)[c("ld", "ld_choice", "ld_from")], list(ld = panukb, ld_choice = "matched", ld_from = "ancestry"))
+  expect_equal(selector(last_body("/api/ld/matrix")), list(ancestry = "EUR"))
+  hits <- data.frame(id = c(cad, cad, afr_analysis), cpra = c(pair, "1:5000:A:G"), z = c(5, 4, 6))
+  before <- length(ld_bodies("/api/ld/clump"))
+  each <- og_clump(src, hits)
+  sent <- utils::tail(ld_bodies("/api/ld/clump"), -before)
+  expect_equal(lapply(sent, selector), list(list(ancestry = "EUR"), list(ancestry = "AFR")))
+  expect_equal(unique(each[c("id", "clump_ld", "clump_ld_choice")]),
+               data.frame(id = c(cad, afr_analysis), clump_ld = c(panukb, hgdp_afr), clump_ld_choice = "matched"),
+               ignore_attr = TRUE)
+  suppressWarnings(og_tophits(src, afr_analysis, limit = 2))
+  expect_equal(selector(last_body("/api/tophits")$clump), list(ancestry = "AFR"))
+})
+
+test_api("an `ld` that names nothing in the registry is refused when the Source is first used for LD", {
+  bad <- og_api(inherit = src, ld = "OGL-09999")   # made without a call
+  before <- if (backend == "fake") n_bodies()
+  e <- expect_error(og_ld_matrix(bad, c(snv, "18:60161902:C:T")), class = "opengwasr_ld_unmatched")
+  expect_s3_class(e, "opengwasr_refusal")
+  expect_true(all(c("ld_id", "label", "ancestry") %in% names(e$ld_stores)))
+  expect_match(conditionMessage(e), "The Source's `ld` = \"OGL-09999\" is neither", fixed = TRUE)
+  expect_match(conditionMessage(e), "og_api(inherit = src, ld = \"EUR\")", fixed = TRUE)
+  expect_error(og_ld_resource(bad), class = "opengwasr_ld_unmatched")
+  expect_error(og_ld_proxies(og_api(inherit = src, ld = "MARS"), snv), class = "opengwasr_ld_unmatched")
+  expect_error(og_clump(bad, data.frame(id = cad, cpra = pair, z = c(5, 4))), class = "opengwasr_ld_unmatched")
+  expect_error(og_tophits(bad, cad, limit = 2), class = "opengwasr_ld_unmatched")
+  if (backend == "fake") expect_equal(n_bodies(), before)   # no Job was sent
+})
+
+test_that("og_api(ld = ) is one argument: `ld_store` and `geno_store` are gone, `inherit` replaces `ld` whole", {
+  src <- fake_source(fake, ld = "EUR")
+  expect_false(any(c("ld_store", "geno_store") %in% names(formals(og_api))))
+  expect_error(fake_source(fake, ld_store = "EUR"), regexp = "unused argument")
+  expect_error(fake_source(fake, ld = c("EUR", "AFR")), class = "opengwasr_argument")
+  expect_error(fake_source(fake, ld = NA_character_), class = "opengwasr_argument")
+  expect_error(fake_source(fake, ld = 1), class = "opengwasr_argument")
+  expect_true("\u2022 LD resource: \"EUR\"" %in% format(src))
+  amr <- og_api(inherit = src, ld = "AMR")
+  expect_equal(og_ld_resource(amr)$label, "hgdp1kgp-v2-AMR-k10")
+  expect_equal(og_ld_resource(src)$ld, "EUR")                       # unchanged
+  expect_equal(og_ld_resource(og_api(inherit = src, timeout = 5))$ld, "EUR")
+  expect_null(og_ld_resource(og_api(inherit = src, ld = NULL)))
+  expect_equal(og_provenance(og_ld_matrix(og_api(inherit = src, ld = "OGL-00001"), pair))$ld, hgdp_eur)
+})
+
+test_that("an ancestry with several LD resources and no default is refused by ancestry, and answered by id", {
+  fake_set(fake, "ld_no_default", "true", "false")
+  src <- fake_source(fake)
+  stores <- og_ld_stores(src)
+  expect_false(any(stores$default[stores$ancestry == "EUR"]))
+  before <- n_bodies()
+  e <- expect_error(og_ld_matrix(og_api(inherit = src, ld = "EUR"), pair), class = "opengwasr_ld_unmatched")
+  expect_s3_class(e, "opengwasr_refusal")
+  expect_error(og_ld_matrix(src, data.frame(id = cad, cpra = pair)), class = "opengwasr_ld_unmatched")
+  expect_equal(n_bodies(), before)
+  expect_equal(og_provenance(og_ld_matrix(og_api(inherit = src, ld = "OGL-00001"), pair))$ld, hgdp_eur)
+})
+
+# --- Defaults are upstream's ---------------------------------------------------------------------
+
+test_that("with no r2 or kb, none is sent: the API applies each chromosome's t_far and its own window, and the columns say what it used", {
+  fake_set(fake, "afr_analysis", "true", "false")
+  src <- fake_source(fake)
+  eur <- og_api(inherit = src, ld = "EUR")
+  og_ld_proxies(eur, snv)
+  expect_false(any(c("r2", "kb") %in% names(last_body("/api/ld/proxies"))))
+  # Clumping in Pan-UKB (t_far 0.001, far_bp 8,032,456): min(8,000 kb, far_bp).
+  data <- data.frame(id = cad, cpra = pair, z = c(5, 4))
+  cl <- og_clump(eur, data)
+  expect_false(any(c("r2", "kb") %in% names(last_body("/api/ld/clump"))))
+  expect_equal(unique(cl$clump_r2), 0.001)
+  expect_equal(unique(cl$clump_kb), 8000)
+  expect_equal(og_provenance(cl)$clump[c("r2", "kb")], data.frame(r2 = 0.001, kb = 8000))
+  top <- suppressWarnings(og_tophits(eur, cad, limit = 2, releases = rel))
+  expect_false(any(c("r2", "kb") %in% names(last_body("/api/tophits")$clump)))
+  expect_equal(unique(top$clump_r2), 0.001)
+  expect_equal(unique(top$clump_kb), 8000)
+  # In a Genotype Store, each chromosome at its own t_far: Y's is its own (ogquery's t_far_of()).
+  geno <- og_api(inherit = src, ld = "OGL-00002")
+  ychr <- data.frame(id = afr_analysis, cpra = c("1:5000:A:G", "Y:3000000:A:G"), z = c(6, 5))
+  cl <- og_clump(geno, ychr)
+  expect_equal(cl$clump_r2, c(0.03490787269681742, 0.07923954372623575))
+  expect_equal(unique(cl$clump_kb), 8000)
+  expect_true(is.na(og_provenance(cl)$clump$r2))   # it varies by chromosome
+  # Given, they are sent as given and reported so.
+  cl <- og_clump(eur, data, r2 = 0.05, kb = 3000)
+  expect_equal(last_body("/api/ld/clump")[c("r2", "kb")], list(r2 = 0.05, kb = 3000))
+  expect_equal(unique(cl[c("clump_r2", "clump_kb")]), data.frame(clump_r2 = 0.05, clump_kb = 3000), ignore_attr = TRUE)
+  og_ld_proxies(eur, snv, r2 = 0.9, kb = 100)
+  expect_equal(last_body("/api/ld/proxies")[c("r2", "kb")], list(r2 = 0.9, kb = 100))
+  expect_null(formals(og_ld_proxies)$kb)
+  expect_null(formals(og_ld_proxies)$r2)
+})

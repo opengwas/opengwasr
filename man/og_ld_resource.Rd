@@ -10,10 +10,13 @@ og_ld_resource(src)
 \item{src}{A Source, from \code{\link[=og_api]{og_api()}} or \code{\link[=og_local]{og_local()}}.}
 }
 \value{
-For an API Source, its \code{ld_store} (an LD Store's name or an ancestry code), as given to
-\code{og_api(ld_store = )}. For a Local Source, its PLINK Reference, from \code{og_local(bfile = , plink = )}: an \code{og_plink_reference}, a list of \code{path} (absolute, with forward slashes on every platform),
-\code{plink_bin} (the binary's absolute path) and \code{plink_version} (as PLINK reports it, such as
-\code{"1.90b6.21"} or \code{"2.0.0-b.1.4"}). \code{NULL} when the Source carries none:
+For an API Source, a list: \code{ld} (as given to \code{og_api(ld = )}), then the LD resource's
+registry entry, as \code{\link[=og_ld_stores]{og_ld_stores()}} gives it: \code{ld_id}, \code{label}, \code{kind}, \code{ancestry}, \code{t_far},
+\code{t_far_by_chromosome} (named by chromosome), \code{t_partner}, \code{near_bp} and \code{far_bp}. For an ancestry
+code, the entry is that ancestry's default. For a Local Source, its PLINK Reference, from
+\code{og_local(bfile = , plink = )}: an \code{og_plink_reference}, a list of \code{path} (absolute, with forward
+slashes on every platform), \code{plink_bin} (the binary's absolute path) and \code{plink_version} (as
+PLINK reports it, such as \code{"1.90b6.21"} or \code{"2.0.0-b.1.4"}). \code{NULL} when the Source carries none:
 the API Source then matches each Analysis's Assigned Ancestry, and a Local Source refuses
 anything that needs LD. Anything that isn't a Source is refused as every query function refuses
 it (class \code{opengwasr_source_required} for \code{NULL}, else \code{opengwasr_argument}).
@@ -23,9 +26,14 @@ it (class \code{opengwasr_source_required} for \code{NULL}, else \code{opengwasr
 "The Source's LD resource"): the one every verb that needs LD uses. Packages built on opengwasr,
 such as TwoSampleMR, read it to honour the Source's LD resource.
 }
+\details{
+For an API Source with an LD resource, it reads the LD Resource Registry (\code{\link[=og_ld_stores]{og_ld_stores()}}), and
+an \code{ld} that names nothing in it is refused, as the LD verbs refuse it (class
+\code{opengwasr_ld_unmatched}, with the registry in \code{ld_stores}).
+}
 \examples{
 \dontrun{
 og_ld_resource(og_api())                    # NULL
-og_ld_resource(og_api(ld_store = "EUR"))    # "EUR"
+og_ld_resource(og_api(ld = "EUR"))$ld_id    # EUR's default LD resource
 }
 }

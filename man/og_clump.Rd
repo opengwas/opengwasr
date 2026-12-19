@@ -12,21 +12,23 @@ og_clump(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE)
 \item{data}{A data frame of Associations, with \code{cpra} and \code{z}, and \code{id}: the Analysis of each row,
 by which the rows are clumped and the LD Store is matched to the Analysis's Assigned Ancestry.}
 
-\item{r2}{The r² above which a variant joins an index variant's clump; \code{NULL} for the LD Store's
-\code{t_far}. Required with a PLINK Reference.}
+\item{r2}{The r² above which a variant joins an index variant's clump; \code{NULL} for the LD
+resource's own, each chromosome's \code{t_far}. Required with a PLINK Reference.}
 
-\item{kb}{The window, in kilobases; \code{NULL} for the LD Store's far window. Required with a PLINK
-Reference.}
+\item{kb}{The window, in kilobases; \code{NULL} for the LD resource's own, 8,000 kb or its far reach,
+whichever is less. Required with a PLINK Reference.}
 
 \item{by_analysis}{\code{TRUE} (the default) clumps the rows of each Analysis (\code{id}) on their own;
 \code{FALSE} clumps all the rows as one set. Rows with no \code{id} column are one set either way.}
 }
 \value{
 The rows of \code{data} whose variant is an index variant of their set, in their order in
-\code{data}, with columns \code{clump_ld}, \code{clump_ld_choice}, \code{clump_r2}, \code{clump_kb} and \code{clump_size}
-(the variants the index variant stands for, itself included), and \code{\link[=og_provenance]{og_provenance()}} attached:
-\code{ld} and \code{ld_choice} (each LD Store used, and how they were chosen), \code{absent} and \code{clump}, one
-row per Analysis clumped (one, with \code{id} \code{NA}, for one set), whose \code{clumps} is \code{"computed"}.
+\code{data}, with columns \code{clump_ld} (the LD resource's label), \code{clump_ld_choice}, \code{clump_r2} (the r²
+applied to the row's chromosome), \code{clump_kb} and \code{clump_size} (the variants the index variant
+stands for, itself included), and \code{\link[=og_provenance]{og_provenance()}} attached: \code{ld} and \code{ld_choice} (each LD
+resource used, and how they were chosen), \code{absent} and \code{clump}, one row per Analysis clumped
+(one, with \code{id} \code{NA}, for one set), whose \code{r2} is \code{NA} where it varies by chromosome and whose
+\code{clumps} is \code{"computed"}.
 }
 \description{
 \code{og_clump()} clumps a data frame of Associations, such as top hits fetched unclumped from another
@@ -41,16 +43,18 @@ each index variant absorbs every weaker variant within \code{kb} kilobases whose
 \code{r2} (the rule \code{plink --clump} uses). Variants the LD Store doesn't hold can't be clumped: they
 are left out, with a warning of class \code{opengwasr_ld_absent_variants} (one for each LD Store).
 
-\code{r2} and \code{kb} default to the LD Store's Far Threshold (\code{t_far}) and its far window (\code{far_bp},
-10,000 kb), which it can always answer exactly. A pair it can't answer exactly is refused by the
-API (\code{opengwasr_ld_refusal}, with \code{reason}, \code{t_far}, \code{near_bp} and \code{far_bp}).
+Left out, \code{r2} and \code{kb} are the LD resource's own: each chromosome's Far Threshold (\code{t_far}), and
+8,000 kb or the resource's far reach (\code{far_bp}), whichever is less, which it can always answer
+exactly; \code{clump_r2} and \code{clump_kb} say what was used. Given, they are sent as given, and a request
+the LD resource can't answer exactly is refused by the API (\code{opengwasr_ld_refusal}, with \code{reason}
+and the resource's limits: see \code{vignette("ld")}, "Limits are refused").
 
-The LD is the Source's LD resource. On the API Source that is its \code{ld_store}
-(\code{og_api(ld_store = )}), else, for each Analysis, the LD Store matching its Assigned Ancestry, one
-Job per Analysis. An Unassigned Analysis is refused, with class \code{opengwasr_ld_unmatched}, before
-any Job runs; so is \code{data} with no \code{id} (one set, with no ancestry to match), and, with
-\code{by_analysis = FALSE}, Analyses whose Assigned Ancestries differ. For other LD, pass another
-Source, such as \code{og_api(inherit = src, ld_store = "EUR")}.
+The LD is the Source's LD resource. On the API Source that is its \code{ld} (\code{og_api(ld = )}), else,
+for each Analysis, the default LD resource of its Assigned Ancestry, one Job per Analysis. An
+Unassigned Analysis is refused, with class \code{opengwasr_ld_unmatched}, before any Job runs; so is
+\code{data} with no \code{id} (one set, with no ancestry to match), and, with \code{by_analysis = FALSE},
+Analyses whose Assigned Ancestries differ. For other LD, pass another Source, such as
+\code{og_api(inherit = src, ld = "EUR")}.
 
 On a Local Source, PLINK clumps on your machine with its PLINK Reference (\code{og_local(bfile = )}),
 one run per Analysis. Its LD isn't adjusted for principal components, so the first call in a

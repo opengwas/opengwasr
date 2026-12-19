@@ -20,10 +20,10 @@
 #' `far_bp` of each other, that it doesn't hold (so its r² is below the LD Store's Far Threshold)
 #' is set to 0. Pairs further apart, or on different chromosomes, stay `NA`.
 #'
-#' The LD is the Source's LD resource: on the API Source its `ld_store` (`og_api(ld_store = )`), else
-#' the LD Store matching the Assigned Ancestry of the Associations' Analyses (refused for Unassigned
+#' The LD is the Source's LD resource: on the API Source its `ld` (`og_api(ld = )`), else the
+#' default LD resource of the Assigned Ancestry of the Associations' Analyses (refused for Unassigned
 #' or mixed ancestries, and for variants given without Analyses). For other LD, pass another Source,
-#' such as `og_api(inherit = src, ld_store = "EUR")`.
+#' such as `og_api(inherit = src, ld = "EUR")`.
 #'
 #' On a Local Source, PLINK computes the matrix on your machine from its PLINK Reference
 #' (`og_local(bfile = )`). Its LD isn't adjusted for principal components, so the first call in a session to read each PLINK Reference warns, with class `opengwasr_plink_unadjusted` (see [og_local()]). Variants are matched to the reference by rsID (a CPRA by its `rsid`
@@ -39,18 +39,19 @@
 #' with an Association's `beta`.
 #' `fill_below_t_far` doesn't apply. Provenance's `ld` is the reference's path.
 #'
-#' A request the LD Store can't answer is refused by the API (`opengwasr_ld_refusal`, with `reason`,
-#' `t_far`, `near_bp` and `far_bp`); a choice of LD Store that can't be made without guessing is
-#' refused by opengwasr (`opengwasr_ld_unmatched`, with the LD Stores in `ld_stores`).
+#' A request the LD resource can't answer is refused by the API (`opengwasr_ld_refusal`, with
+#' `reason` and the resource's limits); an `ld` the registry doesn't know, or a choice of LD resource
+#' that can't be made without guessing, is refused by opengwasr (`opengwasr_ld_unmatched`, with the
+#' registry in `ld_stores`).
 #'
 #' @param src A Source, from [og_api()] or [og_local()], which carries the LD resource.
 #' @param variants CPRAs and rsIDs, or a data frame of Associations.
 #' @param fill_below_t_far Set pairs below the Far Threshold to 0, as above.
 #' @return A numeric matrix (class `og_ld_matrix`, which is also a `matrix`) with [og_provenance()] attached: `ld` (the LD Store that answered),
-#'   `ld_choice` (`"user"`, `"ancestry_default"` or `"matched"`) and `absent`.
+#'   `ld_choice` (`"user"`, `"ancestry_default"` or `"matched"`), `ld_from` and `absent`.
 #' @examples
 #' \dontrun{
-#' src <- og_api(ld_store = "EUR")
+#' src <- og_api(ld = "EUR")
 #' m <- og_ld_matrix(src, c("16:53772541:A:G", "16:53767042:T:C"))
 #' og_provenance(m)$ld
 #' }

@@ -7,7 +7,7 @@ of `variants`, read from an LD Store. See
 ## Usage
 
 ``` r
-og_ld_matrix(src, variants, fill_below_t_far = FALSE)
+og_ld_matrix(src, variants, fill = NULL)
 ```
 
 ## Arguments
@@ -24,16 +24,17 @@ og_ld_matrix(src, variants, fill_below_t_far = FALSE)
 
   CPRAs and rsIDs, or a data frame of Associations.
 
-- fill_below_t_far:
+- fill:
 
-  Set pairs below the Far Threshold to 0, as above.
+  A number for every pair the LD resource doesn't hold, sent as the
+  API's `fill`; `NULL` (the default) leaves them `NA`.
 
 ## Value
 
 A numeric matrix (class `og_ld_matrix`, which is also a `matrix`) with
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 attached: `ld` (the LD Store that answered), `ld_choice` (`"user"`,
-`"ancestry_default"` or `"matched"`) and `absent`.
+`"ancestry_default"` or `"matched"`), `ld_from` and `absent`.
 
 ## Details
 
@@ -50,20 +51,24 @@ hold is left out of the matrix, with a warning of class
 `opengwasr_ld_absent_variants` (`count`, `ids`); they are in
 `og_provenance(m)$absent`.
 
-An LD Store doesn't hold every pair: a pair it doesn't hold is `NA`. One
-Job takes at most 500 variants; more are split into several Jobs and put
-back together, so the matrix covers every pair.
+An LD resource doesn't hold every pair: a pair it doesn't hold is `NA`,
+whether its r² is below the resource's Far Threshold (`t_far`) or it
+isn't measured at all (further apart than `far_bp`, or on different
+chromosomes). `fill` gives a number for every such pair, of either kind,
+as the LD resource's own `fill` does: see
+[`vignette("ld")`](https://opengwas.github.io/opengwasr/articles/ld.md).
+One Job takes at most 500 variants; more are split into several Jobs and
+put back together, so the matrix covers every pair. The API judges each
+Job on its own, so a Job of only variants on a chromosome the LD
+resource doesn't hold, such as Y in Pan-UKB, is refused
+(`chromosome_not_held`) even where the whole request, in one Job, would
+have answered with them absent.
 
-With `fill_below_t_far = TRUE`, a pair of variants on one chromosome,
-within the LD Store's `far_bp` of each other, that it doesn't hold (so
-its r² is below the LD Store's Far Threshold) is set to 0. Pairs further
-apart, or on different chromosomes, stay `NA`.
-
-The LD is the Source's LD resource: on the API Source its `ld_store`
-(`og_api(ld_store = )`), else the LD Store matching the Assigned
-Ancestry of the Associations' Analyses (refused for Unassigned or mixed
+The LD is the Source's LD resource: on the API Source its `ld`
+(`og_api(ld = )`), else the default LD resource of the Assigned Ancestry
+of the Associations' Analyses (refused for Unassigned or mixed
 ancestries, and for variants given without Analyses). For other LD, pass
-another Source, such as `og_api(inherit = src, ld_store = "EUR")`.
+another Source, such as `og_api(inherit = src, ld = "EUR")`.
 
 On a Local Source, PLINK computes the matrix on your machine from its
 PLINK Reference (`og_local(bfile = )`). Its LD isn't adjusted for
@@ -85,20 +90,20 @@ A Local Source with no LD resource is refused
 order of `variants`, and is named `<rsid>_<allele>_<allele>` with the
 reference's alleles, A1 first: the sign of r refers to A1, the first
 one, which is not necessarily ALT. Check it against the CPRA's ALT
-before reading r with an Association's `beta`. `fill_below_t_far`
-doesn't apply. Provenance's `ld` is the reference's path.
+before reading r with an Association's `beta`. `fill` has nothing to
+fill. Provenance's `ld` is the reference's path.
 
-A request the LD Store can't answer is refused by the API
-(`opengwasr_ld_refusal`, with `reason`, `t_far`, `near_bp` and
-`far_bp`); a choice of LD Store that can't be made without guessing is
-refused by opengwasr (`opengwasr_ld_unmatched`, with the LD Stores in
-`ld_stores`).
+A request the LD resource can't answer is refused by the API
+(`opengwasr_ld_refusal`, with `reason` and the resource's limits); an
+`ld` the registry doesn't know, or a choice of LD resource that can't be
+made without guessing, is refused by opengwasr
+(`opengwasr_ld_unmatched`, with the registry in `ld_stores`).
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
-src <- og_api(ld_store = "EUR")
+src <- og_api(ld = "EUR")
 m <- og_ld_matrix(src, c("16:53772541:A:G", "16:53767042:T:C"))
 og_provenance(m)$ld
 } # }

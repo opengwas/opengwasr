@@ -57,8 +57,8 @@ attached.
 
 You get every match: one row per CPRA per Store Release that holds it,
 so a multiallelic rsID, or a position with several alleles, gives
-several rows. A value nothing matches has no row; on a Local Source an
-rsID it doesn't hold is a Variant Miss, with the counted warning and
+several rows. A value nothing matches has no row; an rsID the Store
+Release doesn't hold is a Variant Miss, with the counted warning and
 [`og_misses()`](https://opengwas.github.io/opengwasr/reference/og_misses.md)
 on the result, and an rsID merged into another is answered by it, with a
 message of class `opengwasr_rsid_alias` (`m$aliases`). Rows are in the

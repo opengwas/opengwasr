@@ -52,7 +52,7 @@ an LD Store. See <code><a href="../articles/ld.html">vignette("ld")</a></code>.<
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">og_ld_matrix</span><span class="op">(</span><span class="va">src</span>, <span class="va">variants</span>, fill_below_t_far <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">og_ld_matrix</span><span class="op">(</span><span class="va">src</span>, <span class="va">variants</span>, fill <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -67,14 +67,15 @@ an LD Store. See <code><a href="../articles/ld.html">vignette("ld")</a></code>.<
 <dd><p>CPRAs and rsIDs, or a data frame of Associations.</p></dd>
 
 
-<dt id="arg-fill-below-t-far">fill_below_t_far<a class="anchor" aria-label="anchor" href="#arg-fill-below-t-far"></a></dt>
-<dd><p>Set pairs below the Far Threshold to 0, as above.</p></dd>
+<dt id="arg-fill">fill<a class="anchor" aria-label="anchor" href="#arg-fill"></a></dt>
+<dd><p>A number for every pair the LD resource doesn't hold, sent as the API's <code>fill</code>;
+<code>NULL</code> (the default) leaves them <code>NA</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A numeric matrix (class <code>og_ld_matrix</code>, which is also a <code>matrix</code>) with <code><a href="og_provenance.html">og_provenance()</a></code> attached: <code>ld</code> (the LD Store that answered),
-<code>ld_choice</code> (<code>"user"</code>, <code>"ancestry_default"</code> or <code>"matched"</code>) and <code>absent</code>.</p>
+<code>ld_choice</code> (<code>"user"</code>, <code>"ancestry_default"</code> or <code>"matched"</code>), <code>ld_from</code> and <code>absent</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -86,16 +87,18 @@ Associations, whose <code>cpra</code> column names the variants and whose Analys
 the LD Store when the Source has no LD resource. A variant the LD Store doesn't hold is left out of the matrix,
 with a warning of class <code>opengwasr_ld_absent_variants</code> (<code>count</code>, <code>ids</code>); they are in
 <code>og_provenance(m)$absent</code>.</p>
-<p>An LD Store doesn't hold every pair: a pair it doesn't hold is <code>NA</code>. One Job takes at most 500
-variants; more are split into several Jobs and put back together, so the matrix covers every
-pair.</p>
-<p>With <code>fill_below_t_far = TRUE</code>, a pair of variants on one chromosome, within the LD Store's
-<code>far_bp</code> of each other, that it doesn't hold (so its r² is below the LD Store's Far Threshold)
-is set to 0. Pairs further apart, or on different chromosomes, stay <code>NA</code>.</p>
-<p>The LD is the Source's LD resource: on the API Source its <code>ld_store</code> (<code>og_api(ld_store = )</code>), else
-the LD Store matching the Assigned Ancestry of the Associations' Analyses (refused for Unassigned
+<p>An LD resource doesn't hold every pair: a pair it doesn't hold is <code>NA</code>, whether its r² is below
+the resource's Far Threshold (<code>t_far</code>) or it isn't measured at all (further apart than <code>far_bp</code>,
+or on different chromosomes). <code>fill</code> gives a number for every such pair, of either kind, as the
+LD resource's own <code>fill</code> does: see <code><a href="../articles/ld.html">vignette("ld")</a></code>. One Job takes at most 500 variants; more are
+split into several Jobs and put back together, so the matrix covers every pair.
+The API judges each Job on its own, so a Job of only variants on a chromosome the LD resource
+doesn't hold, such as Y in Pan-UKB, is refused (<code>chromosome_not_held</code>) even where the whole
+request, in one Job, would have answered with them absent.</p>
+<p>The LD is the Source's LD resource: on the API Source its <code>ld</code> (<code>og_api(ld = )</code>), else the
+default LD resource of the Assigned Ancestry of the Associations' Analyses (refused for Unassigned
 or mixed ancestries, and for variants given without Analyses). For other LD, pass another Source,
-such as <code>og_api(inherit = src, ld_store = "EUR")</code>.</p>
+such as <code>og_api(inherit = src, ld = "EUR")</code>.</p>
 <p>On a Local Source, PLINK computes the matrix on your machine from its PLINK Reference
 (<code>og_local(bfile = )</code>). Its LD isn't adjusted for principal components, so the first call in a session to read each PLINK Reference warns, with class <code>opengwasr_plink_unadjusted</code> (see <code><a href="og_local.html">og_local()</a></code>). Variants are matched to the reference by rsID (a CPRA by its <code>rsid</code>
 column, if <code>variants</code> is a data frame that has one, else by the Source's Store Releases' variant
@@ -108,16 +111,17 @@ The matrix holds every pair, in the order of <code>variants</code>, and is named
 <code>&lt;rsid&gt;_&lt;allele&gt;_&lt;allele&gt;</code> with the reference's alleles, A1 first: the sign of r refers to A1,
 the first one, which is not necessarily ALT. Check it against the CPRA's ALT before reading r
 with an Association's <code>beta</code>.
-<code>fill_below_t_far</code> doesn't apply. Provenance's <code>ld</code> is the reference's path.</p>
-<p>A request the LD Store can't answer is refused by the API (<code>opengwasr_ld_refusal</code>, with <code>reason</code>,
-<code>t_far</code>, <code>near_bp</code> and <code>far_bp</code>); a choice of LD Store that can't be made without guessing is
-refused by opengwasr (<code>opengwasr_ld_unmatched</code>, with the LD Stores in <code>ld_stores</code>).</p>
+<code>fill</code> has nothing to fill. Provenance's <code>ld</code> is the reference's path.</p>
+<p>A request the LD resource can't answer is refused by the API (<code>opengwasr_ld_refusal</code>, with
+<code>reason</code> and the resource's limits); an <code>ld</code> the registry doesn't know, or a choice of LD resource
+that can't be made without guessing, is refused by opengwasr (<code>opengwasr_ld_unmatched</code>, with the
+registry in <code>ld_stores</code>).</p>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="og_api.html">og_api</a></span><span class="op">(</span>ld_store <span class="op">=</span> <span class="st">"EUR"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="og_api.html">og_api</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"EUR"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu">og_ld_matrix</span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53772541:A:G"</span>, <span class="st">"16:53767042:T:C"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span><span class="op">$</span><span class="va">ld</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>

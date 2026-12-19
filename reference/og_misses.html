@@ -70,7 +70,8 @@ miss one reason:</p>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame with <code>identifier</code> (as the Store Reader spells it: an rsID in lower case), <code>reason</code>, and the <code>store_id</code> and
 <code>release_id</code> of the Store Release that missed it, in the order you asked; no rows when there
-were none. As <code><a href="og_provenance.html">og_provenance()</a></code> does, it stops (class <code>opengwasr_no_provenance</code>) for a data
+were none; its attribute <code>omitted</code>, when the Data API had misses it didn't send, is at least how many, and <code>truncated</code> is <code>TRUE</code> when there may be more (see above).
+As <code><a href="og_provenance.html">og_provenance()</a></code> does, it stops (class <code>opengwasr_no_provenance</code>) for a data
 frame that carries none, and warns (class <code>opengwasr_provenance_stale</code>) and returns <code>NULL</code> for
 one whose rows have changed.</p>
     </div>
@@ -86,8 +87,11 @@ swap, whose effects would be for the other allele.</p></li>
 </ul><p>A call that had misses also warns once, with class <code>opengwasr_variant_misses</code> and the counts by
 reason in <code>w$counts</code>. Like <code><a href="og_provenance.html">og_provenance()</a></code>, <code>og_misses()</code> describes the rows a query function
 returned, so read it before you combine or subset the data frame.</p>
-<p>A Local Source (<code><a href="og_local.html">og_local()</a></code>) reports Variant Misses. The API Source reports none yet, so its
-<code>og_misses()</code> is an empty data frame.</p>
+<p>Both Sources report them: a Local Source from the Store Reader, the API Source from the Data API's Job.
+The Data API sends at most 1,000 misses a Job. When it had more, the warning says so (<code>w$omitted</code>: at
+least how many it didn't send), as does the attribute <code>omitted</code> of <code>og_misses()</code>; the counts by reason are
+of the misses sent only. When a Job mixed your CPRAs with ones opengwasr expanded from an rsID, the cut can't be
+split between them: <code>w$truncated</code> and the attribute <code>truncated</code> say there may be more, with no number.</p>
     </div>
 
     <div class="section level2">

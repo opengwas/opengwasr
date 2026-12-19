@@ -70,14 +70,12 @@ reports it as a Variant Miss (reason `rsid_absent`): one warning of
 class `opengwasr_variant_misses`, counted by reason in `counts`, and
 [`og_misses()`](https://opengwas.github.io/opengwasr/reference/og_misses.md)
 lists it; an rsID dbSNP has merged is answered by its current one, with
-a message of class `opengwasr_rsid_alias`. The API Source gives, until
-the Data API reports Variant Misses (ogdb-api#251), a warning of class
-`opengwasr_unresolved_variants`, with the number as `count` and the
-rsIDs as `ids`, and an empty
-[`og_misses()`](https://opengwas.github.io/opengwasr/reference/og_misses.md).
-A variant an Analysis doesn't hold has no row. There is no LD-proxy
-option (ADR 0004): Reference-Completed Store Releases already hold an
-Imputed Association for most variants a source didn't report.
+a message of class `opengwasr_rsid_alias`. The API Source reports the
+same, from the Data API's Job (a Job reports at most 1,000 misses; the
+warning says when there were more). A variant an Analysis doesn't hold
+has no row. There is no LD-proxy option (ADR 0004): Reference-Completed
+Store Releases already hold an Imputed Association for most variants a
+source didn't report.
 
 The columns are those of
 [`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md).

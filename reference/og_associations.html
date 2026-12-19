@@ -105,9 +105,8 @@ several), and you get every match; opengwasr never picks one. An rsID no GWAS St
 Associations. A Local Source (<code><a href="og_local.html">og_local()</a></code>) reports it as a Variant Miss (reason <code>rsid_absent</code>):
 one warning of class <code>opengwasr_variant_misses</code>, counted by reason in <code>counts</code>, and <code><a href="og_misses.html">og_misses()</a></code>
 lists it; an rsID dbSNP has merged is answered by its current one, with a message of class
-<code>opengwasr_rsid_alias</code>. The API Source gives, until the Data API reports Variant Misses
-(ogdb-api#251), a warning of class <code>opengwasr_unresolved_variants</code>, with the number as <code>count</code>
-and the rsIDs as <code>ids</code>, and an empty <code><a href="og_misses.html">og_misses()</a></code>. A variant an Analysis doesn't hold has no row. There is no
+<code>opengwasr_rsid_alias</code>. The API Source reports the same, from the Data API's Job (a Job reports at most
+1,000 misses; the warning says when there were more). A variant an Analysis doesn't hold has no row. There is no
 LD-proxy option (ADR 0004): Reference-Completed Store Releases already hold an Imputed Association
 for most variants a source didn't report.</p>
 <p>The columns are those of <code><a href="og_tophits.html">og_tophits()</a></code>. Every row has a <code>cpra</code>; its <code>rsid</code> is <code>NA</code> for a variant

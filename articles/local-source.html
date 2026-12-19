@@ -196,7 +196,9 @@ CPRA that names no row a reason (<code>position_absent</code>,
 chunks (<code>variant-misses</code>, <code>og-misses</code>,
 <code>rsid-alias</code>, <code>identity-errors</code> and
 <code>swapped-miss</code>) stay off until #66 records them against a
-Data API that reports Variant Misses (ogdb-api#251).</p>
+Data API (the Variant Misses and aliases are built: the API Source reads
+them from the Job’s metadata, ogdb-api#251, done);
+<code>identity-errors</code> also waits for ogdb-api#311.</p>
 <p>The PLINK chunks read the bundled PLINK Reference,
 <code>inst/plink/ref</code>, matched by rsID. #55 regenerated it
 (<code>inst/plink/make-reference.R</code>) with the top-hit rsIDs of the
@@ -471,7 +473,7 @@ warning the API Source gives (<code>opengwasr_truncated</code>):</p>
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 5 returned of 5 matching (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-19 12:50:05 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-19 15:04:47 UTC</span></span></code></pre>
 <p>A local result’s provenance names the Store Releases read, and no
 Jobs: a Local Source answers at once.</p>
 <p>The other verbs work the same way. The Associations of variants in
@@ -498,8 +500,7 @@ deletion <code>1:690591:CATG:C</code> has no rsID:</p>
 <h3 id="local-misses">Variant Misses<a class="anchor" aria-label="anchor" href="#local-misses"></a>
 </h3>
 <p>Variant Misses come from the Store Reader. A Local Source reports
-them now, and the API Source will give the same ones once ogdb-api#251
-lands (<a href="opengwasr.html#variant-misses">Variant Misses</a>). Here
+them, and so does the API Source, from the Data API’s Job (<a href="opengwasr.html#variant-misses">Variant Misses</a>). Here
 <code>1:619020:G:A</code> has REF and ALT swapped,
 <code>1:700000:A:AT</code> is an indel the Store Release doesn’t hold,
 <code>1:799999:C:T</code> is at a position where it holds no variant,
@@ -1055,7 +1056,7 @@ a Rho Matrix and an Indexed Variant Subset named
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 3 returned of 3 matching</span></span>
-<span><span class="co">## • Retrieved: 2026-12-19 12:50:07 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-19 15:04:49 UTC</span></span></code></pre>
 <p><code><a href="../reference/og_provenance.html">og_provenance()</a></code> of the matrix gives the Store Release it
 came from, <code>contract/dense_completed</code>, and
 <code>n_null</code>, how many null variants supported each pair.</p>

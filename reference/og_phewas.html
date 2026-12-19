@@ -115,8 +115,7 @@ for them (see <code><a href="../articles/large-queries-and-jobs.html">vignette("
     <p><code>variants</code> are rsIDs and CPRAs, mixed, as for <code><a href="og_associations.html">og_associations()</a></code>. An rsID is resolved to every CPRA
 it names in the Store Releases (a multiallelic site names several), and opengwasr runs one PheWAS per
 CPRA and combines them: you get every match. An rsID no Store Release holds gives a warning, of class
-<code>opengwasr_variant_misses</code> on a Local Source and <code>opengwasr_unresolved_variants</code> on the API
-Source (until ogdb-api#251), as for <code><a href="og_associations.html">og_associations()</a></code>. Every Job is in <code><a href="og_provenance.html">og_provenance()</a></code>.</p>
+<code>opengwasr_variant_misses</code> on either Source, as for <code><a href="og_associations.html">og_associations()</a></code>. Every Job is in <code><a href="og_provenance.html">og_provenance()</a></code>.</p>
 <p>With <code>analyses = NULL</code> (the default) every Analysis of the Store Releases is searched. The
 Analyses' metadata (<code>beta</code>'s effect scale, <code>n</code>, <code>ncase</code>) is then looked up once, after the rows, for
 the Analyses that appear in them. What can be queried is the API's say: an Analysis in the result

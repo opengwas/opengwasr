@@ -285,6 +285,10 @@ the API’s error, and returns nothing: never part of a table. The
 reference genome the rows were aligned against is recorded by its
 sequence digest, in
 <code>og_provenance(aligned)$sequence_digest</code>.</p>
+<p>Every batch must carry the same Byte Genome sequence digest. If a
+digest is missing or differs, the call is refused with class
+<code>opengwasr_cpra_digest_mismatch</code>, and <code>e$digests</code>
+holds the digests the API returned.</p>
 </div>
 <div class="section level2">
 <h2 id="cpra-offline">Working offline, with a Byte Genome<a class="anchor" aria-label="anchor" href="#cpra-offline"></a>

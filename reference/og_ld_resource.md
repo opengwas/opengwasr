@@ -24,23 +24,34 @@ og_ld_resource(src)
 
 ## Value
 
-For an API Source, its `ld_store` (an LD Store's name or an ancestry
-code), as given to `og_api(ld_store = )`. For a Local Source, its PLINK
-Reference, from `og_local(bfile = , plink = )`: an `og_plink_reference`,
-a list of `path` (absolute, with forward slashes on every platform),
-`plink_bin` (the binary's absolute path) and `plink_version` (as PLINK
-reports it, such as `"1.90b6.21"` or `"2.0.0-b.1.4"`). `NULL` when the
-Source carries none: the API Source then matches each Analysis's
-Assigned Ancestry, and a Local Source refuses anything that needs LD.
-Anything that isn't a Source is refused as every query function refuses
-it (class `opengwasr_source_required` for `NULL`, else
-`opengwasr_argument`).
+For an API Source, a list: `ld` (as given to `og_api(ld = )`), then the
+LD resource's registry entry, as
+[`og_ld_stores()`](https://opengwas.github.io/opengwasr/reference/og_ld_stores.md)
+gives it: `ld_id`, `label`, `kind`, `ancestry`, `t_far`,
+`t_far_by_chromosome` (named by chromosome), `t_partner`, `near_bp` and
+`far_bp`. For an ancestry code, the entry is that ancestry's default.
+For a Local Source, its PLINK Reference, from
+`og_local(bfile = , plink = )`: an `og_plink_reference`, a list of
+`path` (absolute, with forward slashes on every platform), `plink_bin`
+(the binary's absolute path) and `plink_version` (as PLINK reports it,
+such as `"1.90b6.21"` or `"2.0.0-b.1.4"`). `NULL` when the Source
+carries none: the API Source then matches each Analysis's Assigned
+Ancestry, and a Local Source refuses anything that needs LD. Anything
+that isn't a Source is refused as every query function refuses it (class
+`opengwasr_source_required` for `NULL`, else `opengwasr_argument`).
+
+## Details
+
+For an API Source with an LD resource, it reads the LD Resource Registry
+([`og_ld_stores()`](https://opengwas.github.io/opengwasr/reference/og_ld_stores.md)),
+and an `ld` that names nothing in it is refused, as the LD verbs refuse
+it (class `opengwasr_ld_unmatched`, with the registry in `ld_stores`).
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
 og_ld_resource(og_api())                    # NULL
-og_ld_resource(og_api(ld_store = "EUR"))    # "EUR"
+og_ld_resource(og_api(ld = "EUR"))$ld_id    # EUR's default LD resource
 } # }
 ```

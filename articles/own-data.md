@@ -163,6 +163,11 @@ API’s error, and returns nothing: never part of a table. The reference
 genome the rows were aligned against is recorded by its sequence digest,
 in `og_provenance(aligned)$sequence_digest`.
 
+Every batch must carry the same Byte Genome sequence digest. If a digest
+is missing or differs, the call is refused with class
+`opengwasr_cpra_digest_mismatch`, and `e$digests` holds the digests the
+API returned.
+
 ## Working offline, with a Byte Genome
 
 To align with no network calls, as on an air-gapped machine, give

@@ -39,7 +39,8 @@ og_cpra(
 
 - genome:
 
-  The path of a Byte Genome file.
+  The path of a Byte Genome file, or `NULL` (the default) to align
+  through the API.
 
 ## Value
 
@@ -53,6 +54,9 @@ has any of the five columns is refused, class
 
 ## Details
 
+By default it aligns through the OpenGWAS API, with the same credentials
+as
+[`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md).
 With a **Byte Genome** (`genome`, a path) it aligns offline, with the
 Store Reader's alignment, and needs Python with ogquery as a Local
 Source does (see

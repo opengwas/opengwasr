@@ -78,9 +78,8 @@ attached.
 An rsID is resolved to every CPRA it names in the Store Releases (a
 multiallelic site names several), and opengwasr runs one PheWAS per CPRA
 and combines them: you get every match. An rsID no Store Release holds
-gives a warning, of class `opengwasr_variant_misses` on a Local Source
-and `opengwasr_unresolved_variants` on the API Source (until
-ogdb-api#251), as for
+gives a warning, of class `opengwasr_variant_misses` on either Source,
+as for
 [`og_associations()`](https://opengwas.github.io/opengwasr/reference/og_associations.md).
 Every Job is in
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md).

@@ -73,13 +73,13 @@ Run many queries at once, or collect them yourself.
 LD Stores, LD matrices, proxies and reflookup, and clumping.
 
 - [`og_ld_stores()`](https://opengwas.github.io/opengwasr/reference/og_ld_stores.md)
-  : List the LD Stores
+  : List the LD Resource Registry
 - [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
   : LD matrices
 - [`og_ld_proxies()`](https://opengwas.github.io/opengwasr/reference/og_ld_proxies.md)
   : LD proxies
 - [`og_ld_reflookup()`](https://opengwas.github.io/opengwasr/reference/og_ld_reflookup.md)
-  : Is a variant in the LD Store?
+  : Is a variant in the LD resource?
 - [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
   : Clump Associations you already have
 

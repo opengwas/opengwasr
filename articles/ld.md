@@ -66,27 +66,27 @@ lists them:
 src <- og_api()
 stores <- og_ld_stores(src)
 stores[, names(stores) != "t_far_by_chromosome"]
-str(stores[4, ])
+str(stores[1, ])
 ```
 
 ``` text
 # illustrative
-      ld_id           label           kind ancestry      t_far t_partner near_bp   far_bp format_version default
-1 OGL-00001 hgdp1kgp-v2-AFR genotype_store      AFR 0.02084932      0.01 3000000 10000000          0.3.0    TRUE
-2 OGL-00002 hgdp1kgp-v2-AMR genotype_store      AMR 0.06309911      0.01 3000000 10000000          0.3.0    TRUE
-3 OGL-00003 hgdp1kgp-v2-EAS genotype_store      EAS 0.02923304      0.01 3000000 10000000          0.3.0    TRUE
-4 OGL-00004 hgdp1kgp-v2-EUR genotype_store      EUR 0.03186544      0.01 3000000 10000000          0.3.0   FALSE
-5 OGL-00005 hgdp1kgp-v2-SAS genotype_store      SAS 0.03401205      0.01 3000000 10000000          0.3.0    TRUE
-6 OGL-00006      panukb-EUR       ld_store      EUR 0.01601123      0.01 3000000 10000000          0.3.0    TRUE
+      ld_id                 label           kind ancestry      t_far t_partner near_bp   far_bp format_version default
+1 OGL-00001   hgdp1kgp-v2-EUR-k10 genotype_store      EUR 0.03186544     0.010 3000000 10000000          0.3.0   FALSE
+2 OGL-00002   hgdp1kgp-v2-AFR-k10 genotype_store      AFR 0.03490787     0.010 3000000 10000000          0.3.0    TRUE
+3 OGL-00003   hgdp1kgp-v2-AMR-k10 genotype_store      AMR 0.06315152     0.010 3000000 10000000          0.3.0    TRUE
+4 OGL-00004   hgdp1kgp-v2-EAS-k10 genotype_store      EAS 0.02922861     0.010 3000000 10000000          0.3.0    TRUE
+5 OGL-00005   hgdp1kgp-v2-SAS-k10 genotype_store      SAS 0.03152799     0.010 3000000 10000000          0.3.0    TRUE
+6 OGL-00006 panukb-EUR-X-k15-cpra       ld_store      EUR 0.00100000     0.001 3000000  8032456          0.3.0    TRUE
 'data.frame':   1 obs. of  11 variables:
- $ ld_id              : chr "OGL-00004"
- $ label              : chr "hgdp1kgp-v2-EUR"
+ $ ld_id              : chr "OGL-00001"
+ $ label              : chr "hgdp1kgp-v2-EUR-k10"
  $ kind               : chr "genotype_store"
  $ ancestry           : chr "EUR"
  $ t_far              : num 0.0319
  $ t_far_by_chromosome:List of 1
   ..$ : Named num  0.0319 0.0319 0.0319 0.0319 0.0319 ...
-  .. ..- attr(*, "names")= chr [1:24] "1" "2" "3" "4" ...
+  .. ..- attr(*, "names")= chr [1:25] "1" "2" "3" "4" ...
  $ t_partner          : num 0.01
  $ near_bp            : num 3e+06
  $ far_bp             : num 1e+07
@@ -98,15 +98,15 @@ The registry has one more column, `t_far_by_chromosome`, a list column,
 so the first print leaves it out and
 [`str()`](https://rdrr.io/r/utils/str.html) shows one row whole.
 
-- `ld_id` is the LD resource’s id, and `label` its name in the registry,
-  the name the LD resource records for its panel of people. `kind` is
-  `"ld_store"` or `"genotype_store"`.
+- `ld_id` is the LD resource’s id, and `label` its name in the registry
+  (the API’s `store`). `kind` is `"ld_store"` or `"genotype_store"`.
 - An LD resource doesn’t hold every pair of variants. Within `near_bp`
   (3 Mb) of each other, it holds every pair’s r. From `near_bp` to
-  `far_bp` (10 Mb), it holds r only for pairs whose r² reaches its **Far
-  Threshold**, `t_far`; for the rest it knows only that r² is below
-  `t_far`. Beyond `far_bp`, and across chromosomes, it holds nothing.
-  `t_partner` is the smallest r² it holds at all.
+  `far_bp` (10 Mb for the Genotype Stores, about 8 Mb for Pan-UKB), it
+  holds r only for pairs whose r² reaches its **Far Threshold**,
+  `t_far`; for the rest it knows only that r² is below `t_far`. Beyond
+  `far_bp`, and across chromosomes, it holds nothing. `t_partner` is the
+  smallest r² it holds at all.
 - `default` marks each ancestry’s default LD resource today: the one
   used for an Analysis of that ancestry when you don’t choose and LD is
   computed. A Store Release’s stored Clumps are a different thing: they
@@ -116,23 +116,23 @@ so the first print leaves it out and
   LD operation tells you how many variants were absent.
 
 A Genotype Store’s Far Threshold differs by chromosome, because each
-chromosome’s depends on how many people it holds (X, Y and MT differ).
-The registry’s `t_far` is the autosomes’ value, and
-`t_far_by_chromosome` holds each chromosome’s, named by chromosome. The
-LD resource a Source carries gives the same in
+chromosome’s depends on how many people it holds (Y and MT, read from
+fewer people, differ). The registry’s `t_far` is the autosomes’ value,
+and `t_far_by_chromosome` holds each chromosome’s, named by chromosome.
+The LD resource a Source carries gives the same in
 [`og_ld_resource()`](https://opengwas.github.io/opengwasr/reference/og_ld_resource.md)
 ([below](#ld-resource)), the same way on either Source:
 
 ``` r
 
-stores$t_far_by_chromosome[[4]]
-identical(stores$t_far_by_chromosome[[4]], og_ld_resource(og_api(ld = "OGL-00004"))$t_far_by_chromosome)
+stores$t_far_by_chromosome[[1]]
+identical(stores$t_far_by_chromosome[[1]], og_ld_resource(og_api(ld = "OGL-00001"))$t_far_by_chromosome)
 ```
 
 ``` text
 # illustrative
-         1          2  ...         22          X         MT
-0.03186544 0.03186544  ... 0.03186544 0.04102771 0.13986577
+         1          2  ...         22          X          Y         MT
+0.03186544 0.03186544  ... 0.03186544 0.03186544 0.08237154 0.04143142
 [1] TRUE
 ```
 
@@ -147,7 +147,7 @@ argument, and only there: no verb takes an LD argument.
 | LD resource | On the API | On your machine |
 |----|----|----|
 | **LD Store**: the precomputed LD of one panel of people | `og_api(ld = "OGL-00006")`: its `OGL-` id, its label in the LD Resource Registry, or an ancestry code such as `"EUR"` | `og_local(gwas = ..., ld = path)`: a downloaded LD Store |
-| **Genotype Store**: genotypes of one panel of people, from which LD is computed when asked | `og_api(ld = "OGL-00004")`, named the same ways | `og_local(gwas = ..., ld = path)`: a downloaded Genotype Store |
+| **Genotype Store**: genotypes of one panel of people, from which LD is computed when asked | `og_api(ld = "OGL-00001")`, named the same ways | `og_local(gwas = ..., ld = path)`: a downloaded Genotype Store |
 | **PLINK Reference**: your own PLINK binary fileset (`.bed`, `.bim`, `.fam`) | None: the API doesn’t read your files | `og_local(gwas = ..., bfile = prefix)`, and `plink =` the PLINK 1.9 or 2 binary if opengwasr can’t find it |
 | None given | [`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md): each Analysis’s Assigned Ancestry chooses its default LD resource | `og_local(gwas = ...)`: stored Clumps are read; anything else that needs LD stops and asks you to give one |
 
@@ -155,33 +155,33 @@ argument, and only there: no verb takes an LD argument.
 registry:
 
 - an `OGL-` id, such as `"OGL-00006"`;
-- a registry label, such as `"panukb-EUR"`;
+- a registry label, such as `"panukb-EUR-X-k15-cpra"`;
 - an ancestry code, such as `"EUR"`, for that ancestry’s default LD
   resource.
 
 ``` r
 
 src_ogl <- og_api(ld = "OGL-00006")
-src_label <- og_api(ld = "panukb-EUR")
+src_label <- og_api(ld = "panukb-EUR-X-k15-cpra")
 src_eur <- og_api(ld = "EUR")
-m <- og_ld_matrix(src_eur, c("16:53767042:T:C", "16:53772541:G:A"))
+m <- og_ld_matrix(src_eur, c("16:53767042:T:C", "16:53772541:A:G"))
 og_provenance(m)[c("ld", "ld_choice")]
 ```
 
 ``` text
 # illustrative
 $ld
-[1] "panukb-EUR"
+[1] "panukb-EUR-X-k15-cpra"
 
 $ld_choice
 [1] "ancestry_default"
 ```
 
-`ld` is the `label` of the LD resource that answered, the name it
-records for its panel, and `ld_choice` how it was chosen: `"user"` for
-an id or label, `"ancestry_default"` for an ancestry code, `"matched"`
-for an Analysis’s own Assigned Ancestry, and `"recorded"` for stored
-Clumps ([below](#stored-clumps)).
+`ld` is the `label` of the LD resource that answered, its name in the
+registry, and `ld_choice` how it was chosen: `"user"` for an id or
+label, `"ancestry_default"` for an ancestry code, `"matched"` for an
+Analysis’s own Assigned Ancestry, and `"recorded"` for stored Clumps
+([below](#stored-clumps)).
 
 A value that names nothing in the registry is refused, listing the
 registry, when the Source is first used for LD:
@@ -218,15 +218,15 @@ og_ld_resource(og_api())
 List of 10
  $ ld                 : chr "EUR"
  $ ld_id              : chr "OGL-00006"
- $ label              : chr "panukb-EUR"
+ $ label              : chr "panukb-EUR-X-k15-cpra"
  $ kind               : chr "ld_store"
  $ ancestry           : chr "EUR"
- $ t_far              : num 0.016
- $ t_far_by_chromosome: Named num [1:23] 0.016 0.016 0.016 0.016 0.016 ...
+ $ t_far              : num 0.001
+ $ t_far_by_chromosome: Named num [1:23] 0.001 0.001 0.001 0.001 0.001 ...
   ..- attr(*, "names")= chr [1:23] "1" "2" "3" "4" ...
- $ t_partner          : num 0.01
+ $ t_partner          : num 0.001
  $ near_bp            : num 3e+06
- $ far_bp             : num 1e+07
+ $ far_bp             : num 8032456
 NULL
 ```
 
@@ -246,7 +246,7 @@ a whole.
 ``` r
 
 src_amr <- og_api(inherit = src_eur, ld = "AMR")
-m <- og_ld_matrix(src_amr, c("16:53767042:T:C", "16:53772541:G:A"))
+m <- og_ld_matrix(src_amr, c("16:53767042:T:C", "16:53772541:A:G"))
 og_provenance(m)$ld
 ```
 
@@ -295,9 +295,9 @@ unique(both[, c("id", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb")])
 
 ``` text
 # illustrative
-                      id        clump_ld clump_ld_choice   clump_r2 clump_kb
-1   OGS-00011:GCST003116      panukb-EUR         matched 0.01601123     8000
-2 OGS-00013:GCST90475090 hgdp1kgp-v2-AFR         matched 0.02084932     8000
+                      id              clump_ld clump_ld_choice   clump_r2 clump_kb
+1   OGS-00011:GCST003116 panukb-EUR-X-k15-cpra         matched 0.00100000     8000
+2 OGS-00013:GCST90475090   hgdp1kgp-v2-AFR-k10         matched 0.03490787     8000
 ```
 
 `OGS-00013:GCST90475090` (HbA1c, Assigned Ancestry AFR) is clumped
@@ -355,18 +355,18 @@ from `src_eur`’s LD resource:
 
 m <- og_ld_matrix(
   src_eur,
-  c("18:60161902:T:C", "16:53767042:T:C", "16:53772541:G:A", "5:75701728:A:AAAAT")
+  c("18:60161902:T:C", "16:53767042:T:C", "16:53772541:A:G", "5:75701701:C:T")
 )
 round(m, 3)
 ```
 
 ``` text
 # illustrative
-                   18:60161902:T:C 16:53767042:T:C 16:53772541:G:A 5:75701728:A:AAAAT
-18:60161902:T:C              1.000              NA              NA                 NA
-16:53767042:T:C                 NA           1.000           0.871                 NA
-16:53772541:G:A                 NA           0.871           1.000                 NA
-5:75701728:A:AAAAT              NA              NA              NA              1.000
+                18:60161902:T:C 16:53767042:T:C 16:53772541:A:G 5:75701701:C:T
+18:60161902:T:C               1              NA              NA             NA
+16:53767042:T:C              NA           1.000           0.998             NA
+16:53772541:A:G              NA           0.998           1.000             NA
+5:75701701:C:T               NA              NA              NA              1
 ```
 
 - **The rows and columns are in the order you gave the variants**, named
@@ -409,7 +409,7 @@ the LD resource’s own `fill` does. The two kinds aren’t told apart:
 
 ``` r
 
-v <- c("7:105919152:C:T", "7:105920689:G:A", "7:110998200:C:T", "7:117559403:G:A", "16:53767042:T:C")
+v <- c("7:105919152:C:T", "7:105920689:A:G", "7:110998200:C:T", "7:117559403:A:G", "16:53767042:T:C")
 round(og_ld_matrix(src_eur, v), 3)
 round(og_ld_matrix(src_eur, v, fill = 0), 3)
 ```
@@ -426,8 +426,9 @@ fill.
 
 [`og_ld_proxies()`](https://opengwas.github.io/opengwasr/reference/og_ld_proxies.md)
 finds the variants in LD with each variant you give: every variant
-within `kb` kilobases whose r² with it is at least `r2` (defaults 0.8
-and 10,000 kb). Strongest first:
+within `kb` kilobases whose r² with it is at least `r2` (left out, the
+LD resource’s own: r² 0.8, within 10,000 kb or its `far_bp`, whichever
+is less). Strongest first:
 
 ``` r
 
@@ -438,9 +439,9 @@ head(px, 3)
 ``` text
 # illustrative
             query           proxy         r        r2 distance
-1 16:53767042:T:C 16:53768582:G:A 0.9960146 0.9920451     1540
-2 16:53767042:T:C 16:53769662:T:C 0.9940191 0.9880740     2620
-3 16:53767042:T:C 16:53766842:G:A 0.9920236 0.9841108      200
+1 16:53767042:T:C 16:53768582:C:T 0.9995115 0.9990232     1540
+2 16:53767042:T:C 16:53769311:G:A 0.9995115 0.9990232     2269
+3 16:53767042:T:C 16:53769662:T:A 0.9995115 0.9990232     2620
 ```
 
 - `query` is the variant you gave, and `proxy` its LD proxy, both CPRAs:
@@ -521,8 +522,8 @@ records for the LD resource it was clumped with: the name of that
 resource’s panel, which is its `label` in the registry. Here it is
 `hgdp1kgp-v2-EUR`, the HGDP and 1000 Genomes EUR Genotype Store, which
 was EUR’s default when this Store Release was built; EUR’s default today
-is `panukb-EUR`. `clump_ld_choice` is `"recorded"`, and `clump_r2` and
-`clump_kb` are the recorded configuration.
+is `panukb-EUR-X-k15-cpra`. `clump_ld_choice` is `"recorded"`, and
+`clump_r2` and `clump_kb` are the recorded configuration.
 
 ### Stored Clumps, and clumping on the fly
 
@@ -547,8 +548,8 @@ are the Store Reader’s rules, the same on either Source:
     Clumps record, its **Y Store** and its MT one. A Genotype Store
     reads Y and MT from its own people, so for one it is the same
     Genotype Store throughout. Naming today’s default doesn’t match an
-    earlier one: `og_api(ld = "EUR")` names `panukb-EUR`, which isn’t
-    the recorded `hgdp1kgp-v2-EUR`, so it clumps on the fly.
+    earlier one: `og_api(ld = "EUR")` names `panukb-EUR-X-k15-cpra`,
+    which isn’t the recorded `hgdp1kgp-v2-EUR`, so it clumps on the fly.
 
 Otherwise the top hits are clumped on the fly, with the Source’s LD
 resource, or, on the API Source with none, each Analysis’s ancestry
@@ -579,8 +580,8 @@ og_provenance(cad_strict)$clump[, c("id", "ld", "ld_choice", "r2", "kb", "leads"
 
 ``` text
 # illustrative
-                    id         ld        ld_choice   r2   kb leads   clumps
-1 OGS-00011:GCST003116 panukb-EUR ancestry_default 0.05 3000    63 computed
+                    id                    ld        ld_choice   r2   kb leads   clumps
+1 OGS-00011:GCST003116 panukb-EUR-X-k15-cpra ancestry_default 0.05 3000    63 computed
 ```
 
 Top hits the LD resource doesn’t hold, absent from it or ambiguous in
@@ -625,14 +626,10 @@ og_clump(src_eur, cad_all, r2 = 0.001, kb = 10000)
 ``` text
 # illustrative
 Error in `og_clump()`:
-! r2 = 0.001 within 10,000 kb is more than OGL-00006 (panukb-EUR) can answer exactly.
-ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.01601123; within 3,000 kb, only where r² is at least t_partner = 0.01.
-ℹ Ask for r2 of at least 0.01601123 within 10,000 kb, or of at least 0.01 within 3,000 kb.
+! a 10,000,000 bp window reaches past 8,032,456 bp, where pairs are Not Measured
 ```
 
-The message rounds each limit up to 7 significant digits, never down, so
-the request it suggests is one the LD resource answers; the fields below
-hold the full values.
+The message is the LD resource’s own; the fields below hold its limits.
 
 The error has class `opengwasr_ld_refusal`, a kind of
 `opengwasr_refusal`. It carries the reason and the LD resource’s limits
@@ -640,10 +637,23 @@ as fields, so a script can ask again inside them:
 
 - `e$reason`: `"threshold_below_t_far"` (an `r2` below `t_far` beyond
   `near_bp`), `"threshold_below_t_partner"` (an `r2` below the smallest
-  r² the resource holds), `"window_over_far"` (a `kb` beyond `far_bp`)
-  or `"region_over_far"` (an LD region wider than `far_bp`);
+  r² the resource holds), `"window_over_far"` (a `kb` beyond `far_bp`),
+  `"region_over_far"` (an LD region wider than `far_bp`) or
+  `"chromosome_not_held"` (variants only on chromosomes the resource
+  doesn’t hold, such as Y for Pan-UKB);
 - the limits: `e$t_far`, `e$t_partner`, `e$near_bp` and `e$far_bp`, and
-  the LD resource, `e$store` and `e$ancestry`.
+  the LD resource, `e$store` (its label), `e$ld_id`, `e$kind` and
+  `e$ancestry`. A Genotype Store’s Y and MT are judged at their own
+  `t_far`. When the request names them, as
+  [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md),
+  [`og_ld_proxies()`](https://opengwas.github.io/opengwasr/reference/og_ld_proxies.md)
+  and an LD matrix do, the refusal comes when it is sent, and
+  `e$chromosome` names the chromosome and `e$t_far` is its own. Clumped
+  top hits reach Y and MT only while their Job runs: that refusal names
+  the chromosome and its `t_far` only in its message, its fields are the
+  LD resource’s own limits (each resource the Job read is in
+  `e$resources`), and it is also a failed Job (class
+  `opengwasr_job_failed`).
 
 A Local Source’s LD Store or Genotype Store refuses with the same class
 and fields.

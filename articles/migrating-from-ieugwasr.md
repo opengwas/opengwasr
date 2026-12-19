@@ -27,11 +27,12 @@ Familiar names that quietly behaved differently would be worse.
 > or a ticket that lands after the API serves them. Until then a
 > ticket’s API chunks stay `eval = FALSE`, even when its code is merged.
 > \#56’s `swapped-miss` needs ogquery 0.16, which gives every CPRA that
-> names no row a reason; \#55 sets the pin, `>=0.16,<0.17`. It stays off
-> until the API reports Variant Misses (ogdb-api#251, recorded by \#66);
-> a Local Source reports them already. Output blocks are hand-written,
-> marked `# illustrative`, and shaped exactly as opengwasr will return
-> them. ieugwasr code is shown for comparison only, and isn’t run.
+> names no row a reason; \#55 sets the pin, `>=0.16,<0.17`. The API
+> Source reports Variant Misses now (ogdb-api#251 is done; \#56 built
+> it); it stays off until \#66 records it against a Data API. Output
+> blocks are hand-written, marked `# illustrative`, and shaped exactly
+> as opengwasr will return them. ieugwasr code is shown for comparison
+> only, and isn’t run.
 >
 > | Ticket | Chunks |
 > |----|----|

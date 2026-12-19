@@ -22,7 +22,9 @@ og_misses(x)
 A data frame with `identifier` (as the Store Reader spells it: an rsID
 in lower case), `reason`, and the `store_id` and `release_id` of the
 Store Release that missed it, in the order you asked; no rows when there
-were none. As
+were none; its attribute `omitted`, when the Data API had misses it
+didn't send, is at least how many, and `truncated` is `TRUE` when there
+may be more (see above). As
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 does, it stops (class `opengwasr_no_provenance`) for a data frame that
 carries none, and warns (class `opengwasr_provenance_stale`) and returns
@@ -50,10 +52,14 @@ A call that had misses also warns once, with class
 `og_misses()` describes the rows a query function returned, so read it
 before you combine or subset the data frame.
 
-A Local Source
-([`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md))
-reports Variant Misses. The API Source reports none yet, so its
-`og_misses()` is an empty data frame.
+Both Sources report them: a Local Source from the Store Reader, the API
+Source from the Data API's Job. The Data API sends at most 1,000 misses
+a Job. When it had more, the warning says so (`w$omitted`: at least how
+many it didn't send), as does the attribute `omitted` of `og_misses()`;
+the counts by reason are of the misses sent only. When a Job mixed your
+CPRAs with ones opengwasr expanded from an rsID, the cut can't be split
+between them: `w$truncated` and the attribute `truncated` say there may
+be more, with no number.
 
 ## Examples
 

@@ -172,13 +172,14 @@ that names no row a reason (<code>position_absent</code>,
 <code>cpra_absent</code>); #55 sets the pin,
 <code>&gt;=0.16,&lt;0.17</code>. On the API Source, Variant Misses and
 rsID aliases (<code>variant-misses</code>, <code>og-misses</code>,
-<code>rsid-alias</code>) also need ogdb-api#251, and they evaluate only
-once it reports them; its identity error codes
-(<code>identity-errors</code>) are part of that work. #56 built the
-Local half, shown in <code>local-misses</code> of <a href="local-source.html#local-misses">Querying downloaded Store
-Releases</a>, and left these four chunks off: until ogdb-api#251 the API
-Source’s <code><a href="../reference/og_misses.html">og_misses()</a></code> is an empty data frame, and its
-identity errors are the API’s own.</p>
+<code>rsid-alias</code>) are built: ogdb-api#251 is done and the API
+Source reads them from the Job’s metadata, as a Local Source reads them
+from the Store Reader (<code>local-misses</code> of <a href="local-source.html#local-misses">Querying downloaded Store
+Releases</a>). These chunks stay off only until #66 records them against
+a Data API. <code>identity-errors</code> waits on more: the API sends
+every identity refusal as a generic <code>400 invalid_query</code>, and
+a missing sample size as null, until ogdb-api#311 gives them codes; its
+API handling is unchanged.</p>
 <p><em>Developer note:</em> The API responses in this vignette are
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). The Gateway is now live
@@ -606,7 +607,13 @@ often because it isn’t left-aligned.</li>
 hold.</li>
 </ul>
 <p>Every identifier that names no row is one of these, so an empty
-answer always says why.</p>
+answer always says why. The Data API sends at most 1,000 Variant Misses
+a Job. When it had more, the warning says so (<code>w$omitted</code>),
+the counts are of the misses it sent, and <code><a href="../reference/og_misses.html">og_misses()</a></code>
+carries the attribute <code>omitted</code>. When a request mixed your
+CPRAs with ones opengwasr expanded from an rsID, the Data API’s cut
+can’t be split between them: <code>w$truncated</code> and the attribute
+<code>truncated</code> say there may be more, with no number.</p>
 <p>One warning counts the Variant Misses of a call by reason:</p>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">assoc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53767042:C:T"</span>, <span class="st">"rs1421085"</span>, <span class="st">"rs999999999"</span>, <span class="st">"16:53767042:T:G"</span><span class="op">)</span>,</span>

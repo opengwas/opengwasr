@@ -38,12 +38,13 @@ og_clump(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE)
 - r2:
 
   The r² above which a variant joins an index variant's clump; `NULL`
-  for the LD Store's `t_far`. Required with a PLINK Reference.
+  for the LD resource's own, each chromosome's `t_far`. Required with a
+  PLINK Reference.
 
 - kb:
 
-  The window, in kilobases; `NULL` for the LD Store's far window.
-  Required with a PLINK Reference.
+  The window, in kilobases; `NULL` for the LD resource's own, 8,000 kb
+  or its far reach, whichever is less. Required with a PLINK Reference.
 
 - by_analysis:
 
@@ -54,13 +55,15 @@ og_clump(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE)
 ## Value
 
 The rows of `data` whose variant is an index variant of their set, in
-their order in `data`, with columns `clump_ld`, `clump_ld_choice`,
-`clump_r2`, `clump_kb` and `clump_size` (the variants the index variant
+their order in `data`, with columns `clump_ld` (the LD resource's
+label), `clump_ld_choice`, `clump_r2` (the r² applied to the row's
+chromosome), `clump_kb` and `clump_size` (the variants the index variant
 stands for, itself included), and
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
-attached: `ld` and `ld_choice` (each LD Store used, and how they were
+attached: `ld` and `ld_choice` (each LD resource used, and how they were
 chosen), `absent` and `clump`, one row per Analysis clumped (one, with
-`id` `NA`, for one set), whose `clumps` is `"computed"`.
+`id` `NA`, for one set), whose `r2` is `NA` where it varies by
+chromosome and whose `clumps` is `"computed"`.
 
 ## Details
 
@@ -72,20 +75,24 @@ above `r2` (the rule `plink --clump` uses). Variants the LD Store
 doesn't hold can't be clumped: they are left out, with a warning of
 class `opengwasr_ld_absent_variants` (one for each LD Store).
 
-`r2` and `kb` default to the LD Store's Far Threshold (`t_far`) and its
-far window (`far_bp`, 10,000 kb), which it can always answer exactly. A
-pair it can't answer exactly is refused by the API
-(`opengwasr_ld_refusal`, with `reason`, `t_far`, `near_bp` and
-`far_bp`).
+Left out, `r2` and `kb` are the LD resource's own: each chromosome's Far
+Threshold (`t_far`), and 8,000 kb or the resource's far reach
+(`far_bp`), whichever is less, which it can always answer exactly;
+`clump_r2` and `clump_kb` say what was used. Given, they are sent as
+given, and a request the LD resource can't answer exactly is refused by
+the API (`opengwasr_ld_refusal`, with `reason` and the resource's
+limits: see
+[`vignette("ld")`](https://opengwas.github.io/opengwasr/articles/ld.md),
+"Limits are refused").
 
-The LD is the Source's LD resource. On the API Source that is its
-`ld_store` (`og_api(ld_store = )`), else, for each Analysis, the LD
-Store matching its Assigned Ancestry, one Job per Analysis. An
-Unassigned Analysis is refused, with class `opengwasr_ld_unmatched`,
-before any Job runs; so is `data` with no `id` (one set, with no
-ancestry to match), and, with `by_analysis = FALSE`, Analyses whose
-Assigned Ancestries differ. For other LD, pass another Source, such as
-`og_api(inherit = src, ld_store = "EUR")`.
+The LD is the Source's LD resource. On the API Source that is its `ld`
+(`og_api(ld = )`), else, for each Analysis, the default LD resource of
+its Assigned Ancestry, one Job per Analysis. An Unassigned Analysis is
+refused, with class `opengwasr_ld_unmatched`, before any Job runs; so is
+`data` with no `id` (one set, with no ancestry to match), and, with
+`by_analysis = FALSE`, Analyses whose Assigned Ancestries differ. For
+other LD, pass another Source, such as
+`og_api(inherit = src, ld = "EUR")`.
 
 On a Local Source, PLINK clumps on your machine with its PLINK Reference
 (`og_local(bfile = )`), one run per Analysis. Its LD isn't adjusted for

@@ -75,13 +75,13 @@ by which the rows are clumped and the LD Store is matched to the Analysis's Assi
 
 
 <dt id="arg-r-">r2<a class="anchor" aria-label="anchor" href="#arg-r-"></a></dt>
-<dd><p>The r² above which a variant joins an index variant's clump; <code>NULL</code> for the LD Store's
-<code>t_far</code>. Required with a PLINK Reference.</p></dd>
+<dd><p>The r² above which a variant joins an index variant's clump; <code>NULL</code> for the LD
+resource's own, each chromosome's <code>t_far</code>. Required with a PLINK Reference.</p></dd>
 
 
 <dt id="arg-kb">kb<a class="anchor" aria-label="anchor" href="#arg-kb"></a></dt>
-<dd><p>The window, in kilobases; <code>NULL</code> for the LD Store's far window. Required with a PLINK
-Reference.</p></dd>
+<dd><p>The window, in kilobases; <code>NULL</code> for the LD resource's own, 8,000 kb or its far reach,
+whichever is less. Required with a PLINK Reference.</p></dd>
 
 
 <dt id="arg-by-analysis">by_analysis<a class="anchor" aria-label="anchor" href="#arg-by-analysis"></a></dt>
@@ -92,10 +92,12 @@ Reference.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>The rows of <code>data</code> whose variant is an index variant of their set, in their order in
-<code>data</code>, with columns <code>clump_ld</code>, <code>clump_ld_choice</code>, <code>clump_r2</code>, <code>clump_kb</code> and <code>clump_size</code>
-(the variants the index variant stands for, itself included), and <code><a href="og_provenance.html">og_provenance()</a></code> attached:
-<code>ld</code> and <code>ld_choice</code> (each LD Store used, and how they were chosen), <code>absent</code> and <code>clump</code>, one
-row per Analysis clumped (one, with <code>id</code> <code>NA</code>, for one set), whose <code>clumps</code> is <code>"computed"</code>.</p>
+<code>data</code>, with columns <code>clump_ld</code> (the LD resource's label), <code>clump_ld_choice</code>, <code>clump_r2</code> (the r²
+applied to the row's chromosome), <code>clump_kb</code> and <code>clump_size</code> (the variants the index variant
+stands for, itself included), and <code><a href="og_provenance.html">og_provenance()</a></code> attached: <code>ld</code> and <code>ld_choice</code> (each LD
+resource used, and how they were chosen), <code>absent</code> and <code>clump</code>, one row per Analysis clumped
+(one, with <code>id</code> <code>NA</code>, for one set), whose <code>r2</code> is <code>NA</code> where it varies by chromosome and whose
+<code>clumps</code> is <code>"computed"</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -104,15 +106,17 @@ and every Association of an index variant in that set is returned. Starting from
 each index variant absorbs every weaker variant within <code>kb</code> kilobases whose r² with it is above
 <code>r2</code> (the rule <code>plink --clump</code> uses). Variants the LD Store doesn't hold can't be clumped: they
 are left out, with a warning of class <code>opengwasr_ld_absent_variants</code> (one for each LD Store).</p>
-<p><code>r2</code> and <code>kb</code> default to the LD Store's Far Threshold (<code>t_far</code>) and its far window (<code>far_bp</code>,
-10,000 kb), which it can always answer exactly. A pair it can't answer exactly is refused by the
-API (<code>opengwasr_ld_refusal</code>, with <code>reason</code>, <code>t_far</code>, <code>near_bp</code> and <code>far_bp</code>).</p>
-<p>The LD is the Source's LD resource. On the API Source that is its <code>ld_store</code>
-(<code>og_api(ld_store = )</code>), else, for each Analysis, the LD Store matching its Assigned Ancestry, one
-Job per Analysis. An Unassigned Analysis is refused, with class <code>opengwasr_ld_unmatched</code>, before
-any Job runs; so is <code>data</code> with no <code>id</code> (one set, with no ancestry to match), and, with
-<code>by_analysis = FALSE</code>, Analyses whose Assigned Ancestries differ. For other LD, pass another
-Source, such as <code>og_api(inherit = src, ld_store = "EUR")</code>.</p>
+<p>Left out, <code>r2</code> and <code>kb</code> are the LD resource's own: each chromosome's Far Threshold (<code>t_far</code>), and
+8,000 kb or the resource's far reach (<code>far_bp</code>), whichever is less, which it can always answer
+exactly; <code>clump_r2</code> and <code>clump_kb</code> say what was used. Given, they are sent as given, and a request
+the LD resource can't answer exactly is refused by the API (<code>opengwasr_ld_refusal</code>, with <code>reason</code>
+and the resource's limits: see <code><a href="../articles/ld.html">vignette("ld")</a></code>, "Limits are refused").</p>
+<p>The LD is the Source's LD resource. On the API Source that is its <code>ld</code> (<code>og_api(ld = )</code>), else,
+for each Analysis, the default LD resource of its Assigned Ancestry, one Job per Analysis. An
+Unassigned Analysis is refused, with class <code>opengwasr_ld_unmatched</code>, before any Job runs; so is
+<code>data</code> with no <code>id</code> (one set, with no ancestry to match), and, with <code>by_analysis = FALSE</code>,
+Analyses whose Assigned Ancestries differ. For other LD, pass another Source, such as
+<code>og_api(inherit = src, ld = "EUR")</code>.</p>
 <p>On a Local Source, PLINK clumps on your machine with its PLINK Reference (<code>og_local(bfile = )</code>),
 one run per Analysis. Its LD isn't adjusted for principal components, so the first call in a
 session to read each PLINK Reference warns, with class <code>opengwasr_plink_unadjusted</code> (see

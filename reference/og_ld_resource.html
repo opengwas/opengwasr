@@ -68,20 +68,29 @@ such as TwoSampleMR, read it to honour the Source's LD resource.</p>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>For an API Source, its <code>ld_store</code> (an LD Store's name or an ancestry code), as given to
-<code>og_api(ld_store = )</code>. For a Local Source, its PLINK Reference, from <code>og_local(bfile = , plink = )</code>: an <code>og_plink_reference</code>, a list of <code>path</code> (absolute, with forward slashes on every platform),
-<code>plink_bin</code> (the binary's absolute path) and <code>plink_version</code> (as PLINK reports it, such as
-<code>"1.90b6.21"</code> or <code>"2.0.0-b.1.4"</code>). <code>NULL</code> when the Source carries none:
+    <p>For an API Source, a list: <code>ld</code> (as given to <code>og_api(ld = )</code>), then the LD resource's
+registry entry, as <code><a href="og_ld_stores.html">og_ld_stores()</a></code> gives it: <code>ld_id</code>, <code>label</code>, <code>kind</code>, <code>ancestry</code>, <code>t_far</code>,
+<code>t_far_by_chromosome</code> (named by chromosome), <code>t_partner</code>, <code>near_bp</code> and <code>far_bp</code>. For an ancestry
+code, the entry is that ancestry's default. For a Local Source, its PLINK Reference, from
+<code>og_local(bfile = , plink = )</code>: an <code>og_plink_reference</code>, a list of <code>path</code> (absolute, with forward
+slashes on every platform), <code>plink_bin</code> (the binary's absolute path) and <code>plink_version</code> (as
+PLINK reports it, such as <code>"1.90b6.21"</code> or <code>"2.0.0-b.1.4"</code>). <code>NULL</code> when the Source carries none:
 the API Source then matches each Analysis's Assigned Ancestry, and a Local Source refuses
 anything that needs LD. Anything that isn't a Source is refused as every query function refuses
 it (class <code>opengwasr_source_required</code> for <code>NULL</code>, else <code>opengwasr_argument</code>).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>For an API Source with an LD resource, it reads the LD Resource Registry (<code><a href="og_ld_stores.html">og_ld_stores()</a></code>), and
+an <code>ld</code> that names nothing in it is refused, as the LD verbs refuse it (class
+<code>opengwasr_ld_unmatched</code>, with the registry in <code>ld_stores</code>).</p>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="fu">og_ld_resource</span><span class="op">(</span><span class="fu"><a href="og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>                    <span class="co"># NULL</span></span></span>
-<span class="r-in"><span><span class="fu">og_ld_resource</span><span class="op">(</span><span class="fu"><a href="og_api.html">og_api</a></span><span class="op">(</span>ld_store <span class="op">=</span> <span class="st">"EUR"</span><span class="op">)</span><span class="op">)</span>    <span class="co"># "EUR"</span></span></span>
+<span class="r-in"><span><span class="fu">og_ld_resource</span><span class="op">(</span><span class="fu"><a href="og_api.html">og_api</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"EUR"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">ld_id</span>    <span class="co"># EUR's default LD resource</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

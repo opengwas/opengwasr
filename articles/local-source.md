@@ -46,7 +46,9 @@ the Source LD of its own.
 > pin, `>=0.16,<0.17`. It is on, with real output. \#56’s API chunks
 > (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and
 > `swapped-miss`) stay off until \#66 records them against a Data API
-> that reports Variant Misses (ogdb-api#251).
+> (the Variant Misses and aliases are built: the API Source reads them
+> from the Job’s metadata, ogdb-api#251, done); `identity-errors` also
+> waits for ogdb-api#311.
 >
 > The PLINK chunks read the bundled PLINK Reference, `inst/plink/ref`,
 > matched by rsID. \#55 regenerated it (`inst/plink/make-reference.R`)
@@ -382,7 +384,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-12-19 12:50:05 UTC
+    ## • Retrieved: 2026-12-19 15:04:47 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -414,9 +416,8 @@ og_associations(local, c("rs5000", "1:690591:CATG:C"), c("contract:a", "contract
 
 ### Variant Misses
 
-Variant Misses come from the Store Reader. A Local Source reports them
-now, and the API Source will give the same ones once ogdb-api#251 lands
-([Variant
+Variant Misses come from the Store Reader. A Local Source reports them,
+and so does the API Source, from the Data API’s Job ([Variant
 Misses](https://opengwas.github.io/opengwasr/articles/opengwasr.html#variant-misses)).
 Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel
 the Store Release doesn’t hold, `1:799999:C:T` is at a position where it
@@ -1082,7 +1083,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned of 3 matching
-    ## • Retrieved: 2026-12-19 12:50:07 UTC
+    ## • Retrieved: 2026-12-19 15:04:49 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,

@@ -86,7 +86,7 @@ it for indels.</p></dd>
 
 
 <dt id="arg-genome">genome<a class="anchor" aria-label="anchor" href="#arg-genome"></a></dt>
-<dd><p>The path of a Byte Genome file.</p></dd>
+<dd><p>The path of a Byte Genome file, or <code>NULL</code> (the default) to align through the API.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -100,8 +100,9 @@ clashing names in <code>e$columns</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>With a <strong>Byte Genome</strong> (<code>genome</code>, a path) it aligns offline, with the Store Reader's alignment,
-and needs Python with ogquery as a Local Source does (see <code><a href="og_local.html">og_local()</a></code>).</p>
+    <p>By default it aligns through the OpenGWAS API, with the same credentials as <code><a href="og_api.html">og_api()</a></code>. With a
+<strong>Byte Genome</strong> (<code>genome</code>, a path) it aligns offline, with the Store Reader's alignment, and
+needs Python with ogquery as a Local Source does (see <code><a href="og_local.html">og_local()</a></code>).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

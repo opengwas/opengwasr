@@ -57,8 +57,7 @@ its first argument.</p>
 <span>  timeout <span class="op">=</span> <span class="fu">default_timeout</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  max_in_flight <span class="op">=</span> <span class="fu">default_max_in_flight</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  caller <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  ld_store <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  geno_store <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  ld <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  inherit <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -90,28 +89,23 @@ short string of printable characters (at most 100), <code>name/version</code> by
 (the default) adds nothing.</p></dd>
 
 
-<dt id="arg-ld-store">ld_store<a class="anchor" aria-label="anchor" href="#arg-ld-store"></a></dt>
-<dd><p>The Source's LD resource: an LD Store's name, such as <code>"hgdp1kgp-v2-EUR-k10"</code>, or
-an ancestry code, such as <code>"EUR"</code>, for that ancestry's LD Store (an exact name wins). Every verb
-that needs LD (<code><a href="og_tophits.html">og_tophits()</a></code> when it clumps, <code><a href="og_clump.html">og_clump()</a></code>, <code><a href="og_ld_matrix.html">og_ld_matrix()</a></code>, <code><a href="og_ld_proxies.html">og_ld_proxies()</a></code>,
+<dt id="arg-ld">ld<a class="anchor" aria-label="anchor" href="#arg-ld"></a></dt>
+<dd><p>The Source's LD resource, from the LD Resource Registry (<code><a href="og_ld_stores.html">og_ld_stores()</a></code>): an <code>OGL-</code>
+id, such as <code>"OGL-00006"</code>; a registry label, such as <code>"panukb-EUR-X-k15-cpra"</code>; or an ancestry
+code, such as <code>"EUR"</code>, for that ancestry's default LD resource. Every verb that needs LD
+(<code><a href="og_tophits.html">og_tophits()</a></code> when it clumps, <code><a href="og_clump.html">og_clump()</a></code>, <code><a href="og_ld_matrix.html">og_ld_matrix()</a></code>, <code><a href="og_ld_proxies.html">og_ld_proxies()</a></code>,
 <code><a href="og_ld_reflookup.html">og_ld_reflookup()</a></code>) uses it: the LD is chosen on the Source, and nowhere else. <code>NULL</code> (the
-default): each Analysis's Assigned Ancestry chooses its LD Store. It is checked against
-<code><a href="og_ld_stores.html">og_ld_stores()</a></code> when a call first needs it. See <code><a href="../articles/ld.html">vignette("ld")</a></code>.</p></dd>
-
-
-<dt id="arg-geno-store">geno_store<a class="anchor" aria-label="anchor" href="#arg-geno-store"></a></dt>
-<dd><p>A Genotype Store, from which LD would be computed when asked. Not available
-yet: anything but <code>NULL</code> is refused (class <code>opengwasr_ld_resource_unavailable</code>) until the API
-serves Genotype Stores.</p></dd>
+default): each Analysis's Assigned Ancestry chooses its default LD resource. It is resolved
+against the registry when the Source is first used for LD, and an <code>ld</code> that names nothing in it
+is refused then (class <code>opengwasr_ld_unmatched</code>). See <code><a href="../articles/ld.html">vignette("ld")</a></code>.</p></dd>
 
 
 <dt id="arg-inherit">inherit<a class="anchor" aria-label="anchor" href="#arg-inherit"></a></dt>
 <dd><p>An API Source to build this one like: every argument given replaces the inherited
 one, and the rest (<code>url</code> and the key it was made with, <code>timeout</code>, <code>max_in_flight</code>, <code>caller</code>, and
-the LD resource) come from <code>inherit</code>. Giving <code>ld_store</code> or <code>geno_store</code> replaces the inherited LD
-resource whole. So other LD for one call is <code>og_api(inherit = src, ld_store = "AFR")</code>. The
-arguments are checked as for any other Source. Anything but an API Source is refused (class
-<code>opengwasr_argument</code>).</p></dd>
+<code>ld</code>) come from <code>inherit</code>. Giving <code>ld</code> replaces the inherited LD resource whole. So other LD for
+one call is <code>og_api(inherit = src, ld = "AFR")</code>. The arguments are checked as for any other
+Source. Anything but an API Source is refused (class <code>opengwasr_argument</code>).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -135,8 +129,9 @@ of <code>OPENGWAS_JWT</code>.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu">og_api</span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">src</span></span></span>
-<span class="r-in"><span><span class="fu">og_api</span><span class="op">(</span>ld_store <span class="op">=</span> <span class="st">"EUR"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">og_api</span><span class="op">(</span>inherit <span class="op">=</span> <span class="va">src</span>, ld_store <span class="op">=</span> <span class="st">"AFR"</span><span class="op">)</span>  <span class="co"># src's URL, key, timeout; AFR LD</span></span></span>
+<span class="r-in"><span><span class="fu">og_api</span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"EUR"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">og_api</span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"OGL-00006"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">og_api</span><span class="op">(</span>inherit <span class="op">=</span> <span class="va">src</span>, ld <span class="op">=</span> <span class="st">"AFR"</span><span class="op">)</span>  <span class="co"># src's URL, key, timeout; AFR's default LD resource</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

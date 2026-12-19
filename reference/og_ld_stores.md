@@ -1,7 +1,7 @@
-# List the LD Stores
+# List the LD Resource Registry
 
-`og_ld_stores()` lists the LD Stores the API serves, one row each, with
-what each holds: see
+`og_ld_stores()` lists the API's LD resources, the LD Resource Registry,
+one row each: see
 [`vignette("ld")`](https://opengwas.github.io/opengwasr/articles/ld.md).
 
 ## Usage
@@ -19,12 +19,13 @@ og_ld_stores(src)
 
 ## Value
 
-A data frame: `ld_store` (the LD Store's name), `ancestry`, `n` (people
-in the reference panel), `t_far` (the Far Threshold), `near_bp`,
-`far_bp`, `n_variants`, `default`, which will mark each ancestry's
-default LD Store once the API declares one (`NA` until then), and
-`ready`. An LD Store that isn't ready can't answer: choosing it is
-refused.
+A data frame: `ld_id` (the LD resource's `OGL-` id), `label` (its name
+in the registry, the API's `store`), `kind` (`"ld_store"` or
+`"genotype_store"`), `ancestry`, `t_far` (the Far Threshold of the
+autosomes), `t_far_by_chromosome` (a list column: each chromosome's Far
+Threshold, a numeric vector named by chromosome), `t_partner` (the
+smallest r² it holds at all), `near_bp`, `far_bp`, `format_version` and
+`default` (`TRUE` for each ancestry's default LD resource).
 
 ## Examples
 

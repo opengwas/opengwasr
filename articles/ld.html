@@ -169,24 +169,24 @@ Genotype Store of HGDP and 1000 Genomes for each ancestry.
 <code class="sourceCode R"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">stores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_stores.html">og_ld_stores</a></span><span class="op">(</span><span class="va">src</span><span class="op">)</span></span>
 <span><span class="va">stores</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">stores</span><span class="op">)</span> <span class="op">!=</span> <span class="st">"t_far_by_chromosome"</span><span class="op">]</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="va">stores</span><span class="op">[</span><span class="fl">4</span>, <span class="op">]</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="va">stores</span><span class="op">[</span><span class="fl">1</span>, <span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
-      ld_id           label           kind ancestry      t_far t_partner near_bp   far_bp format_version default
-1 OGL-00001 hgdp1kgp-v2-AFR genotype_store      AFR 0.02084932      0.01 3000000 10000000          0.3.0    TRUE
-2 OGL-00002 hgdp1kgp-v2-AMR genotype_store      AMR 0.06309911      0.01 3000000 10000000          0.3.0    TRUE
-3 OGL-00003 hgdp1kgp-v2-EAS genotype_store      EAS 0.02923304      0.01 3000000 10000000          0.3.0    TRUE
-4 OGL-00004 hgdp1kgp-v2-EUR genotype_store      EUR 0.03186544      0.01 3000000 10000000          0.3.0   FALSE
-5 OGL-00005 hgdp1kgp-v2-SAS genotype_store      SAS 0.03401205      0.01 3000000 10000000          0.3.0    TRUE
-6 OGL-00006      panukb-EUR       ld_store      EUR 0.01601123      0.01 3000000 10000000          0.3.0    TRUE
+      ld_id                 label           kind ancestry      t_far t_partner near_bp   far_bp format_version default
+1 OGL-00001   hgdp1kgp-v2-EUR-k10 genotype_store      EUR 0.03186544     0.010 3000000 10000000          0.3.0   FALSE
+2 OGL-00002   hgdp1kgp-v2-AFR-k10 genotype_store      AFR 0.03490787     0.010 3000000 10000000          0.3.0    TRUE
+3 OGL-00003   hgdp1kgp-v2-AMR-k10 genotype_store      AMR 0.06315152     0.010 3000000 10000000          0.3.0    TRUE
+4 OGL-00004   hgdp1kgp-v2-EAS-k10 genotype_store      EAS 0.02922861     0.010 3000000 10000000          0.3.0    TRUE
+5 OGL-00005   hgdp1kgp-v2-SAS-k10 genotype_store      SAS 0.03152799     0.010 3000000 10000000          0.3.0    TRUE
+6 OGL-00006 panukb-EUR-X-k15-cpra       ld_store      EUR 0.00100000     0.001 3000000  8032456          0.3.0    TRUE
 'data.frame':   1 obs. of  11 variables:
- $ ld_id              : chr "OGL-00004"
- $ label              : chr "hgdp1kgp-v2-EUR"
+ $ ld_id              : chr "OGL-00001"
+ $ label              : chr "hgdp1kgp-v2-EUR-k10"
  $ kind               : chr "genotype_store"
  $ ancestry           : chr "EUR"
  $ t_far              : num 0.0319
  $ t_far_by_chromosome:List of 1
   ..$ : Named num  0.0319 0.0319 0.0319 0.0319 0.0319 ...
-  .. ..- attr(*, "names")= chr [1:24] "1" "2" "3" "4" ...
+  .. ..- attr(*, "names")= chr [1:25] "1" "2" "3" "4" ...
  $ t_partner          : num 0.01
  $ near_bp            : num 3e+06
  $ far_bp             : num 1e+07
@@ -198,17 +198,17 @@ shows one row whole.</p>
 <ul>
 <li>
 <code>ld_id</code> is the LD resource’s id, and <code>label</code>
-its name in the registry, the name the LD resource records for its panel
-of people. <code>kind</code> is <code>"ld_store"</code> or
+its name in the registry (the API’s <code>store</code>).
+<code>kind</code> is <code>"ld_store"</code> or
 <code>"genotype_store"</code>.</li>
 <li>An LD resource doesn’t hold every pair of variants. Within
 <code>near_bp</code> (3 Mb) of each other, it holds every pair’s r. From
-<code>near_bp</code> to <code>far_bp</code> (10 Mb), it holds r only for
-pairs whose r² reaches its <strong>Far Threshold</strong>,
-<code>t_far</code>; for the rest it knows only that r² is below
-<code>t_far</code>. Beyond <code>far_bp</code>, and across chromosomes,
-it holds nothing. <code>t_partner</code> is the smallest r² it holds at
-all.</li>
+<code>near_bp</code> to <code>far_bp</code> (10 Mb for the Genotype
+Stores, about 8 Mb for Pan-UKB), it holds r only for pairs whose r²
+reaches its <strong>Far Threshold</strong>, <code>t_far</code>; for the
+rest it knows only that r² is below <code>t_far</code>. Beyond
+<code>far_bp</code>, and across chromosomes, it holds nothing.
+<code>t_partner</code> is the smallest r² it holds at all.</li>
 <li>
 <code>default</code> marks each ancestry’s default LD resource
 today: the one used for an Analysis of that ancestry when you don’t
@@ -221,18 +221,17 @@ from it. Every LD operation tells you how many variants were
 absent.</li>
 </ul>
 <p>A Genotype Store’s Far Threshold differs by chromosome, because each
-chromosome’s depends on how many people it holds (X, Y and MT differ).
-The registry’s <code>t_far</code> is the autosomes’ value, and
-<code>t_far_by_chromosome</code> holds each chromosome’s, named by
-chromosome. The LD resource a Source carries gives the same in
-<code><a href="../reference/og_ld_resource.html">og_ld_resource()</a></code> (<a href="#ld-resource">below</a>), the
-same way on either Source:</p>
+chromosome’s depends on how many people it holds (Y and MT, read from
+fewer people, differ). The registry’s <code>t_far</code> is the
+autosomes’ value, and <code>t_far_by_chromosome</code> holds each
+chromosome’s, named by chromosome. The LD resource a Source carries
+gives the same in <code><a href="../reference/og_ld_resource.html">og_ld_resource()</a></code> (<a href="#ld-resource">below</a>), the same way on either Source:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">stores</span><span class="op">$</span><span class="va">t_far_by_chromosome</span><span class="op">[[</span><span class="fl">4</span><span class="op">]</span><span class="op">]</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">stores</span><span class="op">$</span><span class="va">t_far_by_chromosome</span><span class="op">[[</span><span class="fl">4</span><span class="op">]</span><span class="op">]</span>, <span class="fu"><a href="../reference/og_ld_resource.html">og_ld_resource</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"OGL-00004"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">t_far_by_chromosome</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">stores</span><span class="op">$</span><span class="va">t_far_by_chromosome</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">stores</span><span class="op">$</span><span class="va">t_far_by_chromosome</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, <span class="fu"><a href="../reference/og_ld_resource.html">og_ld_resource</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"OGL-00001"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">t_far_by_chromosome</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
-         1          2  ...         22          X         MT
-0.03186544 0.03186544  ... 0.03186544 0.04102771 0.13986577
+         1          2  ...         22          X          Y         MT
+0.03186544 0.03186544  ... 0.03186544 0.03186544 0.08237154 0.04143142
 [1] TRUE</code></pre>
 </div>
 <div class="section level2">
@@ -275,7 +274,7 @@ Store</td>
 <strong>Genotype Store</strong>: genotypes of one panel of people,
 from which LD is computed when asked</td>
 <td>
-<code>og_api(ld = "OGL-00004")</code>, named the same ways</td>
+<code>og_api(ld = "OGL-00001")</code>, named the same ways</td>
 <td>
 <code>og_local(gwas = ..., ld = path)</code>: a downloaded Genotype
 Store</td>
@@ -305,25 +304,25 @@ else that needs LD stops and asks you to give one</td>
 against the registry:</p>
 <ul>
 <li>an <code>OGL-</code> id, such as <code>"OGL-00006"</code>;</li>
-<li>a registry label, such as <code>"panukb-EUR"</code>;</li>
+<li>a registry label, such as <code>"panukb-EUR-X-k15-cpra"</code>;</li>
 <li>an ancestry code, such as <code>"EUR"</code>, for that ancestry’s
 default LD resource.</li>
 </ul>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">src_ogl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"OGL-00006"</span><span class="op">)</span></span>
-<span><span class="va">src_label</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"panukb-EUR"</span><span class="op">)</span></span>
+<span><span class="va">src_label</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"panukb-EUR-X-k15-cpra"</span><span class="op">)</span></span>
 <span><span class="va">src_eur</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="st">"EUR"</span><span class="op">)</span></span>
-<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">src_eur</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53767042:T:C"</span>, <span class="st">"16:53772541:G:A"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">src_eur</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53767042:T:C"</span>, <span class="st">"16:53772541:A:G"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ld"</span>, <span class="st">"ld_choice"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <pre class="text"><code># illustrative
 $ld
-[1] "panukb-EUR"
+[1] "panukb-EUR-X-k15-cpra"
 
 $ld_choice
 [1] "ancestry_default"</code></pre>
 <p><code>ld</code> is the <code>label</code> of the LD resource that
-answered, the name it records for its panel, and <code>ld_choice</code>
-how it was chosen: <code>"user"</code> for an id or label,
+answered, its name in the registry, and <code>ld_choice</code> how it
+was chosen: <code>"user"</code> for an id or label,
 <code>"ancestry_default"</code> for an ancestry code,
 <code>"matched"</code> for an Analysis’s own Assigned Ancestry, and
 <code>"recorded"</code> for stored Clumps (<a href="#stored-clumps">below</a>).</p>
@@ -350,15 +349,15 @@ TwoSampleMR, use it to honour the Source’s LD resource:</p>
 List of 10
  $ ld                 : chr "EUR"
  $ ld_id              : chr "OGL-00006"
- $ label              : chr "panukb-EUR"
+ $ label              : chr "panukb-EUR-X-k15-cpra"
  $ kind               : chr "ld_store"
  $ ancestry           : chr "EUR"
- $ t_far              : num 0.016
- $ t_far_by_chromosome: Named num [1:23] 0.016 0.016 0.016 0.016 0.016 ...
+ $ t_far              : num 0.001
+ $ t_far_by_chromosome: Named num [1:23] 0.001 0.001 0.001 0.001 0.001 ...
   ..- attr(*, "names")= chr [1:23] "1" "2" "3" "4" ...
- $ t_partner          : num 0.01
+ $ t_partner          : num 0.001
  $ near_bp            : num 3e+06
- $ far_bp             : num 1e+07
+ $ far_bp             : num 8032456
 NULL</code></pre>
 <p>On a Local Source, <code>path</code> stands in place of
 <code>ld</code> and <code>ld_id</code> (<a href="local-source.html#local-ld-store">With an LD Store</a>).</p>
@@ -374,7 +373,7 @@ Store Releases of a Local Source) comes from <code>inherit</code>.
 <code>ld</code> replaces the inherited LD resource as a whole.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">src_amr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span>inherit <span class="op">=</span> <span class="va">src_eur</span>, ld <span class="op">=</span> <span class="st">"AMR"</span><span class="op">)</span></span>
-<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">src_amr</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53767042:T:C"</span>, <span class="st">"16:53772541:G:A"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">src_amr</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53767042:T:C"</span>, <span class="st">"16:53772541:A:G"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span><span class="op">$</span><span class="va">ld</span></span></code></pre></div>
 <p><code>src_eur</code> is unchanged. <code>inherit</code> must be the
 same kind of Source: <code>og_api(inherit = local)</code> is refused
@@ -452,9 +451,9 @@ two Analyses’ top hits are clumped with <code><a href="../reference/og_clump.h
 <span><span class="va">both</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">hits</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">both</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"clump_ld"</span>, <span class="st">"clump_ld_choice"</span>, <span class="st">"clump_r2"</span>, <span class="st">"clump_kb"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
-                      id        clump_ld clump_ld_choice   clump_r2 clump_kb
-1   OGS-00011:GCST003116      panukb-EUR         matched 0.01601123     8000
-2 OGS-00013:GCST90475090 hgdp1kgp-v2-AFR         matched 0.02084932     8000</code></pre>
+                      id              clump_ld clump_ld_choice   clump_r2 clump_kb
+1   OGS-00011:GCST003116 panukb-EUR-X-k15-cpra         matched 0.00100000     8000
+2 OGS-00013:GCST90475090   hgdp1kgp-v2-AFR-k10         matched 0.03490787     8000</code></pre>
 <p><code>OGS-00013:GCST90475090</code> (HbA1c, Assigned Ancestry AFR) is
 clumped against African LD, at that LD resource’s own
 <code>t_far</code>. A non-European Analysis is never given European LD
@@ -502,15 +501,15 @@ resource:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span></span>
 <span>  <span class="va">src_eur</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"18:60161902:T:C"</span>, <span class="st">"16:53767042:T:C"</span>, <span class="st">"16:53772541:G:A"</span>, <span class="st">"5:75701728:A:AAAAT"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"18:60161902:T:C"</span>, <span class="st">"16:53767042:T:C"</span>, <span class="st">"16:53772541:A:G"</span>, <span class="st">"5:75701701:C:T"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">m</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
-                   18:60161902:T:C 16:53767042:T:C 16:53772541:G:A 5:75701728:A:AAAAT
-18:60161902:T:C              1.000              NA              NA                 NA
-16:53767042:T:C                 NA           1.000           0.871                 NA
-16:53772541:G:A                 NA           0.871           1.000                 NA
-5:75701728:A:AAAAT              NA              NA              NA              1.000</code></pre>
+                18:60161902:T:C 16:53767042:T:C 16:53772541:A:G 5:75701701:C:T
+18:60161902:T:C               1              NA              NA             NA
+16:53767042:T:C              NA           1.000           0.998             NA
+16:53772541:A:G              NA           0.998           1.000             NA
+5:75701701:C:T               NA              NA              NA              1</code></pre>
 <ul>
 <li>
 <strong>The rows and columns are in the order you gave the
@@ -553,7 +552,7 @@ one: every pair the LD resource doesn’t hold, of either kind, becomes
 that number, as the LD resource’s own <code>fill</code> does. The two
 kinds aren’t told apart:</p>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"7:105919152:C:T"</span>, <span class="st">"7:105920689:G:A"</span>, <span class="st">"7:110998200:C:T"</span>, <span class="st">"7:117559403:G:A"</span>, <span class="st">"16:53767042:T:C"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"7:105919152:C:T"</span>, <span class="st">"7:105920689:A:G"</span>, <span class="st">"7:110998200:C:T"</span>, <span class="st">"7:117559403:A:G"</span>, <span class="st">"16:53767042:T:C"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">src_eur</span>, <span class="va">v</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">src_eur</span>, <span class="va">v</span>, fill <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <p>In the second matrix every <code>NA</code> of the first is 0, the
@@ -571,16 +570,17 @@ fill.</p>
 </h2>
 <p><code><a href="../reference/og_ld_proxies.html">og_ld_proxies()</a></code> finds the variants in LD with each
 variant you give: every variant within <code>kb</code> kilobases whose
-r² with it is at least <code>r2</code> (defaults 0.8 and 10,000 kb).
+r² with it is at least <code>r2</code> (left out, the LD resource’s own:
+r² 0.8, within 10,000 kb or its <code>far_bp</code>, whichever is less).
 Strongest first:</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">px</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_proxies.html">og_ld_proxies</a></span><span class="op">(</span><span class="va">src_eur</span>, <span class="st">"16:53767042:T:C"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">px</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
             query           proxy         r        r2 distance
-1 16:53767042:T:C 16:53768582:G:A 0.9960146 0.9920451     1540
-2 16:53767042:T:C 16:53769662:T:C 0.9940191 0.9880740     2620
-3 16:53767042:T:C 16:53766842:G:A 0.9920236 0.9841108      200</code></pre>
+1 16:53767042:T:C 16:53768582:C:T 0.9995115 0.9990232     1540
+2 16:53767042:T:C 16:53769311:G:A 0.9995115 0.9990232     2269
+3 16:53767042:T:C 16:53769662:T:A 0.9995115 0.9990232     2620</code></pre>
 <ul>
 <li>
 <code>query</code> is the variant you gave, and <code>proxy</code>
@@ -656,10 +656,10 @@ name the Store Release records for the LD resource it was clumped with:
 the name of that resource’s panel, which is its <code>label</code> in
 the registry. Here it is <code>hgdp1kgp-v2-EUR</code>, the HGDP and 1000
 Genomes EUR Genotype Store, which was EUR’s default when this Store
-Release was built; EUR’s default today is <code>panukb-EUR</code>.
-<code>clump_ld_choice</code> is <code>"recorded"</code>, and
-<code>clump_r2</code> and <code>clump_kb</code> are the recorded
-configuration.</p>
+Release was built; EUR’s default today is
+<code>panukb-EUR-X-k15-cpra</code>. <code>clump_ld_choice</code> is
+<code>"recorded"</code>, and <code>clump_r2</code> and
+<code>clump_kb</code> are the recorded configuration.</p>
 </div>
 <div class="section level3">
 <h3 id="stored-clumps">Stored Clumps, and clumping on the fly<a class="anchor" aria-label="anchor" href="#stored-clumps"></a>
@@ -690,7 +690,7 @@ the Clumps record, its <strong>Y Store</strong> and its MT one. A
 Genotype Store reads Y and MT from its own people, so for one it is the
 same Genotype Store throughout. Naming today’s default doesn’t match an
 earlier one: <code>og_api(ld = "EUR")</code> names
-<code>panukb-EUR</code>, which isn’t the recorded
+<code>panukb-EUR-X-k15-cpra</code>, which isn’t the recorded
 <code>hgdp1kgp-v2-EUR</code>, so it clumps on the fly.</li>
 </ol>
 <p>Otherwise the top hits are clumped on the fly, with the Source’s LD
@@ -710,8 +710,8 @@ Source</a>). Provenance says which happened:</p>
 <code class="sourceCode R"><span><span class="va">cad_strict</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src_eur</span>, <span class="st">"OGS-00011:GCST003116"</span>, r2 <span class="op">=</span> <span class="fl">0.05</span>, kb <span class="op">=</span> <span class="fl">3000</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">cad_strict</span><span class="op">)</span><span class="op">$</span><span class="va">clump</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"ld"</span>, <span class="st">"ld_choice"</span>, <span class="st">"r2"</span>, <span class="st">"kb"</span>, <span class="st">"leads"</span>, <span class="st">"clumps"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <pre class="text"><code># illustrative
-                    id         ld        ld_choice   r2   kb leads   clumps
-1 OGS-00011:GCST003116 panukb-EUR ancestry_default 0.05 3000    63 computed</code></pre>
+                    id                    ld        ld_choice   r2   kb leads   clumps
+1 OGS-00011:GCST003116 panukb-EUR-X-k15-cpra ancestry_default 0.05 3000    63 computed</code></pre>
 <p>Top hits the LD resource doesn’t hold, absent from it or ambiguous in
 it, are dropped from clumped results, stored or computed, and never made
 index variants of their own. A warning (class
@@ -748,12 +748,9 @@ unclumped, are clumped at ieugwasr’s default:</p>
 <span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">src_eur</span>, <span class="va">cad_all</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
 Error in `og_clump()`:
-! r2 = 0.001 within 10,000 kb is more than OGL-00006 (panukb-EUR) can answer exactly.
-ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.01601123; within 3,000 kb, only where r² is at least t_partner = 0.01.
-ℹ Ask for r2 of at least 0.01601123 within 10,000 kb, or of at least 0.01 within 3,000 kb.</code></pre>
-<p>The message rounds each limit up to 7 significant digits, never down,
-so the request it suggests is one the LD resource answers; the fields
-below hold the full values.</p>
+! a 10,000,000 bp window reaches past 8,032,456 bp, where pairs are Not Measured</code></pre>
+<p>The message is the LD resource’s own; the fields below hold its
+limits.</p>
 <p>The error has class <code>opengwasr_ld_refusal</code>, a kind of
 <code>opengwasr_refusal</code>. It carries the reason and the LD
 resource’s limits as fields, so a script can ask again inside them:</p>
@@ -763,12 +760,24 @@ resource’s limits as fields, so a script can ask again inside them:</p>
 <code>r2</code> below <code>t_far</code> beyond <code>near_bp</code>),
 <code>"threshold_below_t_partner"</code> (an <code>r2</code> below the
 smallest r² the resource holds), <code>"window_over_far"</code> (a
-<code>kb</code> beyond <code>far_bp</code>) or
+<code>kb</code> beyond <code>far_bp</code>),
 <code>"region_over_far"</code> (an LD region wider than
-<code>far_bp</code>);</li>
+<code>far_bp</code>) or <code>"chromosome_not_held"</code> (variants
+only on chromosomes the resource doesn’t hold, such as Y for
+Pan-UKB);</li>
 <li>the limits: <code>e$t_far</code>, <code>e$t_partner</code>,
 <code>e$near_bp</code> and <code>e$far_bp</code>, and the LD resource,
-<code>e$store</code> and <code>e$ancestry</code>.</li>
+<code>e$store</code> (its label), <code>e$ld_id</code>,
+<code>e$kind</code> and <code>e$ancestry</code>. A Genotype Store’s Y
+and MT are judged at their own <code>t_far</code>. When the request
+names them, as <code><a href="../reference/og_clump.html">og_clump()</a></code>, <code><a href="../reference/og_ld_proxies.html">og_ld_proxies()</a></code> and
+an LD matrix do, the refusal comes when it is sent, and
+<code>e$chromosome</code> names the chromosome and <code>e$t_far</code>
+is its own. Clumped top hits reach Y and MT only while their Job runs:
+that refusal names the chromosome and its <code>t_far</code> only in its
+message, its fields are the LD resource’s own limits (each resource the
+Job read is in <code>e$resources</code>), and it is also a failed Job
+(class <code>opengwasr_job_failed</code>).</li>
 </ul>
 <p>A Local Source’s LD Store or Genotype Store refuses with the same
 class and fields. <code><a href="../reference/og_tophits.html">og_tophits()</a></code> and

@@ -234,3 +234,63 @@ test_that("og_ld_matrix(fill = ) sends the API's `fill`, which stands for every 
     expect_error(og_ld_matrix(src, v, fill = bad), class = "opengwasr_argument")
   }
 })
+
+# --- Limits are refused, by class, with the limits ---------------------------------------------
+# The messages are ogquery 0.16's `judge_partner_request()` and ogdb-api's `coverage_refusal()` and
+# `chromosome_refusal()` (ld_models.py, b1cd167); the limits are the registry's (the fake's literals).
+
+hgdp_limits <- list(store = hgdp_eur, ld_id = "OGL-00001", kind = "genotype_store", ancestry = "EUR",
+                    t_far = 0.03186544342507645, t_partner = 0.01, near_bp = 3000000, far_bp = 10000000)
+panukb_limits <- list(store = panukb, ld_id = "OGL-00006", kind = "ld_store", ancestry = "EUR",
+                      t_far = 0.001, t_partner = 0.001, near_bp = 3000000, far_bp = 8032456)
+refused <- function(expr, reason, limits) {
+  e <- expect_error(expr, class = "opengwasr_ld_refusal")
+  expect_s3_class(e, "opengwasr_refusal")
+  expect_equal(e$reason, reason)
+  expect_equal(e[names(limits)], limits)
+  e
+}
+
+test_that("r2 below t_far beyond near_bp is refused, threshold_below_t_far, with the LD resource's limits", {
+  src <- og_api(inherit = fake_source(fake), ld = "OGL-00001")
+  e <- refused(og_ld_proxies(src, snv, r2 = 0.02, kb = 5000), "threshold_below_t_far", hgdp_limits)
+  expect_match(conditionMessage(e), paste0(
+    "r2=0.02 is below t_far=0.03186544342507645: beyond 3,000,000 bp the store holds only the Bound r\u00b2 < t_far ",
+    "for unstored pairs, which does not decide r\u0302\u00b2 \u2265 r2"), fixed = TRUE)
+  expect_equal(last_body("/api/ld/proxies")[c("r2", "kb")], list(r2 = 0.02, kb = 5000L))  # sent as given
+  data <- data.frame(id = cad, cpra = pair, z = c(5, 4))
+  refused(og_clump(src, data, r2 = 0.02, kb = 5000), "threshold_below_t_far", hgdp_limits)
+  refused(suppressMessages(og_tophits(src, cad, r2 = 0.02, kb = 5000, releases = rel)), "threshold_below_t_far", hgdp_limits)
+})
+
+test_that("r2 below t_partner within near_bp is refused, threshold_below_t_partner", {
+  src <- og_api(inherit = fake_source(fake), ld = "OGL-00001")
+  e <- refused(og_ld_proxies(src, snv, r2 = 0.005, kb = 1000), "threshold_below_t_partner", hgdp_limits)
+  expect_match(conditionMessage(e), "r2=0.005 is below the t_partner=0.01 hgdp1kgp-v2-EUR-k10 records, over a window within 3,000,000 bp",
+               fixed = TRUE)
+  refused(og_clump(src, data.frame(id = cad, cpra = pair, z = c(5, 4)), r2 = 0.005, kb = 1000),
+          "threshold_below_t_partner", hgdp_limits)
+})
+
+test_that("a window past far_bp is refused, window_over_far", {
+  src <- og_api(inherit = fake_source(fake), ld = "OGL-00006")
+  e <- refused(og_ld_proxies(src, snv, r2 = 0.5, kb = 10000), "window_over_far", panukb_limits)
+  expect_match(conditionMessage(e), "a 10,000,000 bp window reaches past 8,032,456 bp, where pairs are Not Measured",
+               fixed = TRUE)
+  refused(og_clump(src, data.frame(id = cad, cpra = pair, z = c(5, 4)), kb = 9000), "window_over_far", panukb_limits)
+})
+
+test_that("a chromosome the LD resource doesn't hold is refused, chromosome_not_held; a restricted one at its own t_far", {
+  src <- og_api(inherit = fake_source(fake), ld = "OGL-00006")
+  e <- refused(og_ld_matrix(src, c("Y:3000000:A:G", "Y:3000100:A:G")), "chromosome_not_held", panukb_limits)
+  expect_match(conditionMessage(e), paste0("LD resource panukb-EUR-X-k15-cpra holds none of the chromosomes the ",
+                                           "request names (Y); it holds ", paste(c(1:22, "X"), collapse = ", ")), fixed = TRUE)
+  # A Genotype Store reads Y from a mask of fewer samples: r2 between the autosomes' t_far and Y's own.
+  geno <- og_api(inherit = fake_source(fake), ld = "OGL-00001")
+  e <- refused(og_ld_proxies(geno, "Y:3000000:A:G", r2 = 0.05, kb = 5000), "threshold_below_t_far",
+               modifyList(hgdp_limits, list(t_far = 0.08237154150197629)))
+  expect_equal(e$chromosome, "Y")
+  expect_match(conditionMessage(e), "chromosome Y, read from its own sample mask: r2=0.05 is below t_far=0.08237154150197629",
+               fixed = TRUE)
+  expect_s3_class(og_ld_proxies(geno, "1:3000000:A:G", r2 = 0.05, kb = 5000), "data.frame")  # the autosomes answer
+})

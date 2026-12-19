@@ -620,9 +620,21 @@ fake_api <- function(world = fake_world()) {
     res$set_header("X-OGDB-Reader-Version", "0.16.0")
     res$set_header("X-OGDB-Align-Max-Rows", as.character(world$mode$align_max_rows))
   }
+  align_error <- function(res, code) {
+    detail <- list(error = code, message = switch(code,
+      invalid_request = "rows[0].a1 must be text, not null",
+      unsupported_assembly = "Only GRCh38 is supported; 'GRCh37' was named. Nothing is guessed or lifted",
+      genome_incomplete = "The server's GRCh38 byte genome lacks a primary contig a row names: 3",
+      align_unavailable = "Alignment is unavailable: OGDB_GENOME names no readable GRCh38 byte genome on this server"))
+    status <- switch(code, invalid_request = 400L, unsupported_assembly = 422L,
+                     genome_incomplete = 500L, align_unavailable = 503L)
+    body <- if (identical(code, "genome_incomplete")) detail else c(detail, list(detail = detail))
+    res$set_status(status)$send_json(body, auto_unbox = TRUE, null = "null")
+  }
   app$get("/api/align/info", function(req, res) {
     if (!authorised(req, res)) return()
     world <- req$app$locals$world
+    if (identical(world$mode$align_fail, "align_unavailable")) return(align_error(res, "align_unavailable"))
     align_headers(res, world)
     res$send_json(list(assembly = "GRCh38",
                        sequence_digest = "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032",
@@ -653,6 +665,9 @@ fake_api <- function(world = fake_world()) {
       detail <- list(error = "batch_too_large", limit = limit,
                      message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
       return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    if (world$mode$align_fail %in% c("invalid_request", "unsupported_assembly", "genome_incomplete", "align_unavailable")) {
+      return(align_error(res, world$mode$align_fail))
     }
     key <- function(row, name) as.character(row[[name]] %||% "")
     keys <- vapply(body, function(row) paste(key(row, "chr"), key(row, "pos"), key(row, "a1"),

@@ -55,6 +55,22 @@ test_that("a refused alignment batch fails the whole API call", {
   expect_equal(e$limit, 3L)
 })
 
+test_that("alignment API errors keep their class, status and message", {
+  cases <- list(
+    invalid_request = list(status = 400L, message = "rows[0].a1 must be text, not null"),
+    unsupported_assembly = list(status = 422L, message = "Only GRCh38 is supported; 'GRCh37' was named. Nothing is guessed or lifted"),
+    genome_incomplete = list(status = 500L, message = "The server's GRCh38 byte genome lacks a primary contig a row names: 3"),
+    align_unavailable = list(status = 503L, message = "Alignment is unavailable: OGDB_GENOME names no readable GRCh38 byte genome on this server")
+  )
+  for (code in names(cases)) {
+    fake_set(fake, "align_fail", code, "none")
+    e <- expect_error(api_cpra(align_table()[1, ]), class = paste0("opengwasr_", code))
+    expect_equal(e$status, cases[[code]]$status)
+    expect_identical(e$api_message, cases[[code]]$message)
+    expect_identical(conditionMessage(e), cases[[code]]$message)
+  }
+})
+
 test_that("the unaligned rows warn once, with counts by status", {
   skip_if_no_local()
   w <- expect_warning(og_cpra(align_table(), ref = "ref_allele", genome = align_genome()),

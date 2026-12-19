@@ -143,7 +143,7 @@
   planned: "epic #2 (existing)"
   implemented: "yes"
   tests: [test-local-source.R:340-591]
-  chunks: [local-source#local-python-conda]
+  chunks: [local-source#local-python-hpc-shell, local-source#local-python-conda]
 
 - area: "Sources and credentials"
   capability: "ogquery outside >=0.16,<0.17 refused before any read"
@@ -255,7 +255,7 @@
   planned: "epic #2 (existing)"
   implemented: "yes"
   tests: [test-local-lookups.R:13, test-local-lookups.R:116, test-local-lookups.R:149, test-parity.R:331]
-  chunks: [local-source#local-names]
+  vignette: prose
 
 - area: "Catalogue and metadata"
   capability: "og_analyses(src): the whole catalogue, page by page"
@@ -542,7 +542,8 @@
   source: "API + Local"
   planned: "#55"
   implemented: "yes"
-  note: "not in NAMESPACE; no test needed for an absence"
+  tests: [test-capabilities.R:65]
+  note: "asserted by an exports test: og_alid is not exported"
   vignette: prose
 
 - area: "Top hits and clumping"
@@ -1018,7 +1019,7 @@
   chunks: [local-source#local-genotype-limits]
 
 - area: "Your own data"
-  capability: "og_cpra(data, chr, pos, a1, a2, ref) through the Data API's /api/align: batched under stated limits, order kept, a failed batch fails the call, digest attached"
+  capability: "og_cpra(data, chr, pos, a1, a2, ref) through the Data API's /api/align: batched under stated limits, order kept, a failed batch fails the call, digest attached, refused when response digests are missing or inconsistent"
   source: "API"
   planned: "#65"
   implemented: "yes"
@@ -1047,7 +1048,7 @@
   planned: "#64, #65"
   implemented: "yes"
   tests: [test-cpra.R:85, test-cpra.R:151, test-cpra.R:166]
-  chunks: [own-data#cpra-offline]
+  chunks: [own-data#cpra-api, own-data#cpra-offline]
 
 - area: "Your own data"
   capability: "og_cpra() refuses data that already has cpra/ref/alt/effect_is_alt/status (opengwasr_cpra_column_clash)"
@@ -1062,7 +1063,7 @@
   source: "API + Offline"
   planned: "#64"
   implemented: "partial"
-  note: "refused (opengwasr_argument) until ogquery#68 accepts it; missing chr/a1/a2 keep their row with a status"
+  note: "refused (opengwasr_argument) until ogquery#68 accepts it; missing chr/a1/a2 keep their rows with a status offline (test-cpra.R:205) but fail the whole call on the API, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312)"
   vignette: absent
 
 - area: "Your own data"

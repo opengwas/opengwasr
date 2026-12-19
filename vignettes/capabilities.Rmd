@@ -12,7 +12,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 ```{r read, include = FALSE}
-caps <- yaml::read_yaml("capabilities.yml")
+caps_file <- system.file("capabilities.yml", package = "opengwasr")
+if (!nzchar(caps_file)) caps_file <- file.path("..", "inst", "capabilities.yml")
+caps <- yaml::read_yaml(caps_file)
 
 # The vignette column is derived: read each named chunk's header from its
 # vignette and look at `eval`.
@@ -22,15 +24,20 @@ chunk_headers <- local({
   function(v) {
     if (is.null(cache[[v]])) {
       lines <- readLines(vignette_file(v), warn = FALSE)
-      cache[[v]] <<- lines[grepl("^```\\{r ", lines)]
+      cache[[v]] <<- lines[grepl("^```\\{(r|bash|sh) ", lines)]
     }
     cache[[v]]
   }
 })
 chunk_eval <- function(ref) {
   parts <- strsplit(ref, "#", fixed = TRUE)[[1]]
-  header <- grep(paste0("^```\\{r ", parts[2], "[,}]"), chunk_headers(parts[1]),
+  header <- grep(paste0("^```\\{(r|bash|sh) ", parts[2], "[,}]"),
+                 if (file.exists(vignette_file(parts[1]))) chunk_headers(parts[1]),
                  value = TRUE)
+  if (length(header) != 1L) {
+    stop("capabilities.yml: chunk '", ref, "' not found in its vignette (",
+         length(header), " matches)", call. = FALSE)
+  }
   m <- regmatches(header, regexpr("eval\\s*=\\s*[A-Za-z_.]+", header))
   if (length(m) == 0) return("TRUE")
   sub("eval\\s*=\\s*", "", m)
@@ -39,7 +46,9 @@ vignette_cell <- function(e) {
   if (length(e$chunks) == 0) {
     return(if (identical(e$vignette, "absent")) "not shown" else "prose only")
   }
-  ev <- vapply(e$chunks, chunk_eval, "")
+  ev <- tryCatch(vapply(e$chunks, chunk_eval, ""), error = function(err) {
+    stop(conditionMessage(err), "; entry: ", e$capability, call. = FALSE)
+  })
   runs <- ev != "FALSE"
   needs <- any(ev %in% c("local_ready", "plink_ready"))
   if (all(runs)) paste0("runs", if (needs) " \u2020" else "")
@@ -64,7 +73,7 @@ tab <- data.frame(
 ```
 
 This page lists what opengwasr can do, what is planned, and where the vignettes show it. It is generated from
-[`vignettes/capabilities.yml`](https://github.com/opengwas/opengwasr/blob/main/vignettes/capabilities.yml): a ticket that adds or changes a capability edits that file in the same pull request, and a test keeps it honest.
+[`inst/capabilities.yml`](https://github.com/opengwas/opengwasr/blob/main/inst/capabilities.yml): a ticket that adds or changes a capability edits that file in the same pull request, and a test keeps it honest.
 
 **Built** says whether the capability exists on the main branch:
 
@@ -97,7 +106,11 @@ cat(sprintf(
 for (a in unique(tab$area)) {
   cat("\n\n## ", a, "\n\n", sep = "")
   sub_tab <- tab[tab$area == a, c("Capability", "Source", "Planned", "Built", "Vignette")]
-  sub_tab[] <- lapply(sub_tab, function(x) gsub("$", "\\$", x, fixed = TRUE))
+  # Escape what Pandoc reads as markup: <...> would vanish as an HTML tag.
+  sub_tab[] <- lapply(sub_tab, function(x) {
+    x <- gsub("([\\\\$<>*|])", "\\\\\\1", x)
+    x
+  })
   rownames(sub_tab) <- NULL
   print(knitr::kable(sub_tab, format = "pipe"))
 }

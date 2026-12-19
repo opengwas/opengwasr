@@ -1,15 +1,18 @@
-# vignettes/capabilities.yml is the package's capability table. These checks keep
-# it honest: it must name real functions, vignette chunks and test files.
+# inst/capabilities.yml is the package's capability table. These checks keep it
+# honest: it must name real functions, vignette chunks and test files.
 
 skip_if_not_installed("yaml")
 
-# Tests run from tests/testthat; the vignettes are in the source tree two up
-# (and absent from an installed package, where this is skipped).
-vignettes_dir <- file.path("..", "..", "vignettes")
-skip_if_not(file.exists(file.path(vignettes_dir, "capabilities.yml")),
-            "vignettes/capabilities.yml not available")
+caps_file <- system.file("capabilities.yml", package = "opengwasr")
+if (!nzchar(caps_file)) caps_file <- file.path("..", "..", "inst", "capabilities.yml")
+skip_if_not(file.exists(caps_file), "capabilities.yml not available")
+caps <- yaml::read_yaml(caps_file)
 
-caps <- yaml::read_yaml(file.path(vignettes_dir, "capabilities.yml"))
+# Vignette sources: the source tree when testing from source; under R CMD check
+# the .Rmd copies in the installed package's doc/. Skip only when neither exists.
+vignettes_dir <- Find(function(d) nzchar(d) && file.exists(file.path(d, "opengwasr.Rmd")),
+                      c(file.path("..", "..", "vignettes"),
+                        system.file("doc", package = "opengwasr")))
 
 test_that("every status is one of the allowed values", {
   field <- function(name) lapply(caps, function(e) e[[name]])
@@ -31,11 +34,13 @@ test_that("every status is one of the allowed values", {
 test_that("every exported og_* function appears in a capability", {
   exports <- grep("^og_", getNamespaceExports("opengwasr"), value = TRUE)
   text <- paste(vapply(caps, function(e) e$capability, ""), collapse = "\n")
-  missing <- exports[!vapply(exports, grepl, NA, text, fixed = TRUE)]
+  mentioned <- unique(regmatches(text, gregexpr("og_[A-Za-z0-9_.]*[A-Za-z0-9]", text))[[1]])
+  missing <- setdiff(exports, mentioned)
   expect_equal(missing, character())
 })
 
 test_that("every chunk names a vignette and chunk label that exist", {
+  skip_if(is.null(vignettes_dir), "vignette sources not available")
   refs <- unlist(lapply(caps, function(e) e$chunks))
   parts <- strsplit(refs, "#", fixed = TRUE)
   expect_true(all(lengths(parts) == 2))
@@ -44,7 +49,7 @@ test_that("every chunk names a vignette and chunk label that exist", {
     file <- file.path(vignettes_dir, paste0(v, ".Rmd"))
     if (!file.exists(file)) return(NULL)
     lines <- readLines(file, warn = FALSE)
-    sub("^```\\{r ([^,}]+).*$", "\\1", grep("^```\\{r ", lines, value = TRUE))
+    sub("^```\\{(r|bash|sh) ([^,}]+).*$", "\\2", grep("^```\\{(r|bash|sh) ", lines, value = TRUE))
   })
   names(labels) <- vignette_names
   expect_false(any(vapply(labels, is.null, NA)))
@@ -55,4 +60,8 @@ test_that("every chunk names a vignette and chunk label that exist", {
 test_that("every tests entry names an existing test file", {
   files <- unique(sub(":.*$", "", unlist(lapply(caps, function(e) e$tests))))
   expect_equal(files[!file.exists(file.path(test_path(), files))], character())
+})
+
+test_that("og_alid() is not exported (capabilities.yml cites this test)", {
+  expect_false("og_alid" %in% getNamespaceExports("opengwasr"))
 })

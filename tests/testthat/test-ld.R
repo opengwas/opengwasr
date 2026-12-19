@@ -126,6 +126,18 @@ test_that("rsIDs are resolved to every CPRA they name; one that resolves to none
   expect_equal(og_provenance(m)$absent, "rs1")
 })
 
+test_that("an rsID's CPRAs stay where the rsID was asked, among CPRAs given as such", {
+  src <- with_ld(fake_source(fake), eur_id)
+  m <- og_ld_matrix(src, c("rs6567160", "16:53772541:A:G"))
+  expect_equal(dimnames(m), rep(list(c("18:60161902:C:T", "16:53772541:A:G")), 2))
+  m <- og_ld_matrix(src, c("16:53772541:A:G", "rs6567160"))
+  expect_equal(dimnames(m), rep(list(c("16:53772541:A:G", "18:60161902:C:T")), 2))
+  # An rsID that names two CPRAs, between two CPRAs: both in its place.
+  m <- og_ld_matrix(src, c("18:60161902:C:T", "rs1421085", "16:53772541:A:G"))
+  expect_equal(rownames(m), c("18:60161902:C:T", "16:53767042:A:G", "16:53767042:C:T", "16:53772541:A:G"))
+  expect_equal(colnames(m), rownames(m))
+})
+
 test_that("more variants than one Job takes are split, and the matrix equals the unsplit one", {
   expect_equal(job_limits()$ld_matrix, 500)
   expect_equal(job_limits()$ld_proxies, 1000)

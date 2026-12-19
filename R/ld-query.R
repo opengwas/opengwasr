@@ -103,11 +103,13 @@ ld_prepare <- function(src, variants, deadline, call, by = NULL) {
   }
   resolved <- resolve_variants(src, kinds, if (length(kinds$rsids) > 0) resolve_releases(src, NULL, call),
                                deadline, call)
+  # In the order asked, each rsID's CPRAs where the rsID was (`ordered`), not CPRAs first (`cpras`).
+  cpras <- resolved$ordered
   for (k in seq_along(sets)) {
     rows <- sets[[k]]$rows
-    sets[[k]]$cpras <- if (is.null(rows)) resolved$cpras else resolved$cpras[resolved$cpras %in% variants$cpra[rows]]
+    sets[[k]]$cpras <- if (is.null(rows)) cpras else cpras[cpras %in% variants$cpra[rows]]
   }
-  list(cpras = resolved$cpras, from = chosen$from, unresolved = resolved$unresolved, jobs = resolved$jobs,
+  list(cpras = cpras, from = chosen$from, unresolved = resolved$unresolved, jobs = resolved$jobs,
        rsid_map = resolved$map, sets = sets)
 }
 

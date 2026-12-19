@@ -551,7 +551,7 @@ top <- og_clump(og_api(ld = "EUR"), hits)     # or each in EUR's
 
 ## Rho and Indexed Variant Subsets {#local-rho}
 
-`og_rho()` and `og_variant_subset()` work on a Local Source as on the API Source, from the same Store Release. They return the same columns and, apart from `og_variant_subset()`'s `beta` and `pval`, the same answers: those two are `NA` on the API Source until ogdb-api#310 sends them, and opengwasr computes neither. The example Dense Store Release carries a Rho Matrix and an Indexed Variant Subset named `contract`:
+`og_rho()` and `og_variant_subset()` work on a Local Source as on the API Source, from the same Store Release. They return the same columns and, apart from `og_variant_subset()`'s `beta` and `pval`, the same answers: those two are `NA` in the API's lean subset answer. Call `og_statistics()` on that answer to fill them with ogquery's own derivation. The example Dense Store Release carries a Rho Matrix and an Indexed Variant Subset named `contract`:
 
 ```{r local-rho, eval = local_ready}
 og_rho(local, store = "contract")
@@ -594,19 +594,17 @@ mine <- og_local("/data/opengwas/OGS-00009")
 hm3_api <- og_variant_subset(og_api(), "OGS-00009:ukb-b-19953", subset = "hm3")
 hm3_local <- og_variant_subset(mine, "OGS-00009:ukb-b-19953", subset = "hm3")
 unique(hm3_local$release_id)
-shared <- setdiff(names(hm3_api), c("beta", "pval"))
-identical(lapply(hm3_api[shared], identity), lapply(hm3_local[shared], identity))
-all(is.na(hm3_api$beta), is.na(hm3_api$pval))
+hm3_api <- og_statistics(hm3_api)
+identical(lapply(hm3_api, identity), lapply(hm3_local, identity))
 ```
 
 ```text
 # illustrative
 [1] "OGS-00009-completed"
 [1] TRUE
-[1] TRUE
 ```
 
-`lapply(x, identity)` gives a data frame's columns, by name, as a plain list, without its attributes, so `identical()` compares every shared column, `release_id` included, and not the provenance. A data frame's own `[` and `as.list()` keep the provenance, so they would compare it too, and give `FALSE`. The API Source's `beta` and `pval` are left out until ogdb-api#310 sends them; the last expression shows that both are `NA`, not computed by opengwasr.
+`lapply(x, identity)` gives a data frame's columns, by name, as a plain list, without its attributes, so `identical()` compares every column, `release_id` included, and not the provenance. A data frame's own `[` and `as.list()` keep the provenance, so they would compare it too, and give `FALSE`. Before the comparison, `og_statistics()` fills the `beta` and `pval` the API's lean subset answer leaves `NA`; values already present are always left untouched.
 
 ## TwoSampleMR on a Local Source {#local-twosamplemr}
 

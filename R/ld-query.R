@@ -32,9 +32,9 @@ ld_query <- function(src, path, variants, spec) {
       set <- sets[[p$set]]
       cpras <- set$cpras[p$idx]
       own <- if (is.function(spec$body)) spec$body(cpras, set$store, set$rows) else spec$body
-      # The CPRAs go in the API's own field, which ogdb-api still names `alids` (ld_models.py, on
-      # ogdb-api#221's branch): its LD resources are keyed by CPRA.
-      list(path = path, body = c(list(store = set$store$ld_store, alids = as.list(cpras)), own))
+      # The CPRAs go in the API's `variants` (ogdb-api#244 renamed `alids`): its LD resources are
+      # keyed by CPRA.
+      list(path = path, body = c(list(store = set$store$ld_store, variants = as.list(cpras)), own))
     })
     list(requests = requests, releases = NULL, finish = function(results) {
       results[submitted] <- results

@@ -267,6 +267,10 @@ parity_key <- function(endpoint, body) {
   paste(endpoint, jsonlite::toJSON(canonical(body), auto_unbox = TRUE, null = "null", digits = NA))
 }
 
+# What ogdb-api says to a client that still sends `alids` (errors.py ALIDS_RENAMED, at b1cd167).
+fake_alids_renamed <- paste0("alids is now variants: send `variants`, the CPRAs (chromosome:position:REF:ALT on GRCh38) ",
+                             "that `alids` held as ALIDs")
+
 # The LD Stores, as `GET /api/ld/stores` gives them (the real five, with their real limits). Under the
 # `ld_declared_default` scenario the API declares a default; under `ld_two_eur` a second EUR store is served.
 fake_ld_stores <- function() {
@@ -914,16 +918,20 @@ fake_api <- function(world = fake_world()) {
     if (busy_refusal(req, res, "submit")) return()
     body <- req$json %||% list()
     received(req, endpoint, body)
+    # Renamed in ogdb-api#244: a body that still sends `alids` is told so (ld_models.py:146-149,
+    # errors.py ALIDS_RENAMED), before anything else is checked.
+    if (!is.null(body$alids) && is.null(body$variants)) {
+      return(fail(req, res, "invalid_query", edit = function(b) { b$message <- b$detail$message <- fake_alids_renamed; b }))
+    }
     problems <- body_problems(req, body, endpoint)
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     store <- ld_store_of(req, res, body)
     if (is.null(store)) return()
-    if (identical(endpoint, "/api/ld/matrix") && length(body$alids) > 500 && !isTRUE(req$app$locals$world$mode$lift_limits)) {
-      return(fail(req, res, "invalid_request", problems = "at most 500 alids"))
+    if (identical(endpoint, "/api/ld/matrix") && length(body$variants) > 500 && !isTRUE(req$app$locals$world$mode$lift_limits)) {
+      return(fail(req, res, "invalid_request", problems = "at most 500 variants"))
     }
     if (endpoint %in% c("/api/ld/proxies", "/api/ld/clump") && ld_refusal(req, res, store, body)) return()
-    # The CPRAs come in the API's field `alids` (ogdb-api#221's ld_models.py keeps its name).
-    cpras <- unlist(body$alids)
+    cpras <- unlist(body$variants)
     held <- cpras[vapply(cpras, fake_ld_holds, NA)]
     made <- make_rows(held, store, body)
     metadata <- c(list(store = store$store, ancestry = store$ancestry, t_far = store$t_far, near_bp = store$near_bp,
@@ -946,7 +954,7 @@ fake_api <- function(world = fake_world()) {
   # Clumping a set of variants by their scores: every held variant's row, with its lead and r with it.
   app$post("/api/ld/clump", function(req, res) {
     ld_job(req, res, "/api/ld/clump", function(held, store, body) {
-      cpras <- unlist(body$alids)
+      cpras <- unlist(body$variants)
       scores <- unlist(body$scores)[match(held, cpras)]
       clumped <- fake_clump(held, scores, store, body$r2, body$kb)
       rows <- lapply(seq_along(held), function(i) {
@@ -979,7 +987,7 @@ fake_api <- function(world = fake_world()) {
   # Whether the LD Store holds each CPRA asked: one row each, in the order asked.
   app$post("/api/ld/reflookup", function(req, res) {
     ld_job(req, res, "/api/ld/reflookup", function(held, store, body) {
-      list(rows = lapply(unlist(body$alids), function(a) list(cpra = a, present = a %in% held)),
+      list(rows = lapply(unlist(body$variants), function(a) list(cpra = a, present = a %in% held)),
            metadata = list(variants = length(held)))
     })
   })

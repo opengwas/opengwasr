@@ -22,6 +22,29 @@ ld_bodies <- function(endpoint) {
 # A data frame of Associations as far as LD reads it: `id` and `cpra`.
 associations_of <- function(ids, cpras) data.frame(id = ids, cpra = cpras)
 
+# ogdb-api#244 renamed the LD Jobs' variant list `alids` to `variants`, and refuses `alids` with
+# `400 invalid_query`, naming the rename (errors.py ALIDS_RENAMED, at ogdb-api b1cd167).
+alids_renamed <- paste0("alids is now variants: send `variants`, the CPRAs (chromosome:position:REF:ALT on GRCh38) ",
+                        "that `alids` held as ALIDs")
+
+test_that("every LD Job sends its CPRAs as `variants`; the API refuses `alids`, naming the rename", {
+  src <- with_ld(fake_source(fake), "EUR")
+  data <- data.frame(id = cad, cpra = pair, z = c(5, 4))
+  og_ld_matrix(src, pair)
+  og_ld_proxies(src, snv)
+  og_ld_reflookup(src, snv)
+  og_clump(src, data)
+  for (endpoint in c("/api/ld/matrix", "/api/ld/proxies", "/api/ld/reflookup", "/api/ld/clump")) {
+    sent <- utils::tail(ld_bodies(endpoint), 1)[[1]]
+    expect_false("alids" %in% names(sent), info = endpoint)
+    expect_equal(unlist(sent$variants), if (endpoint == "/api/ld/proxies" || endpoint == "/api/ld/reflookup") snv else pair,
+                 info = endpoint)
+    # A client that still sends `alids` is told to send `variants`.
+    old <- raw_api(fake$url(), fake_key, sub("^/", "", endpoint), list(store = eur, alids = as.list(pair)))
+    expect_equal(old[c("error", "message")], list(error = "invalid_query", message = alids_renamed), info = endpoint)
+  }
+})
+
 test_api("og_ld_stores() lists the LD Stores with the columns the vignette shows", {
   stores <- og_ld_stores(src)
   expect_s3_class(stores, "data.frame")
@@ -180,10 +203,10 @@ test_that("more variants than one Job takes are split, and the matrix equals the
   sent <- utils::tail(ld_bodies("/api/ld/matrix"), length(ld_bodies("/api/ld/matrix")) - before)
   expect_equal(split, whole, ignore_attr = "og_provenance")
   expect_gt(length(sent), 1)
-  expect_true(all(lengths(lapply(sent, `[[`, "alids")) <= 4))
+  expect_true(all(lengths(lapply(sent, `[[`, "variants")) <= 4))
   expect_equal(og_provenance(split)$job_ids |> length(), length(sent))
   # Every pair is asked about together in some Job.
-  together <- function(a, b) any(vapply(sent, function(s) all(c(a, b) %in% unlist(s$alids)), NA))
+  together <- function(a, b) any(vapply(sent, function(s) all(c(a, b) %in% unlist(s$variants)), NA))
   expect_true(all(outer(v, v, Vectorize(together))))
   # The values are the fake LD Store's own.
   expect_equal(whole[v[1], v[2]], fake_ld_r(v[1], v[2], fake_ld_stores()[[1]]))
@@ -474,7 +497,7 @@ test_that("og_clump() clumps each Analysis on its own, one Job each in the LD St
   # One Job per Analysis, submitted grouped by LD Store; each scored by its own rows.
   sent <- utils::tail(ld_bodies("/api/ld/clump"), -before)
   expect_equal(vapply(sent, `[[`, "", "store"), c(eur, eur, "hgdp1kgp-v2-AFR-k10"))
-  expect_equal(lapply(sent, function(b) unlist(b$alids)),
+  expect_equal(lapply(sent, function(b) unlist(b$variants)),
                list(c("16:53767042:A:C", "16:53800000:A:G"), hits$cpra[1:5], hits$cpra[6:8]))
   # Provenance: one row per Analysis, in order of first appearance, and each LD Store used.
   prov <- og_provenance(each)
@@ -501,7 +524,7 @@ test_that("og_clump()'s Jobs are submitted grouped by LD Store, and answered in 
   handle <- og_submit(src, og_clump, hits)
   sent <- utils::tail(ld_bodies("/api/ld/clump"), -before)
   expect_equal(vapply(sent, `[[`, "", "store"), c(eur, eur, "hgdp1kgp-v2-AFR-k10"))
-  expect_equal(lapply(sent, function(b) unlist(b$alids)), list(hits$cpra[1:5], hits$cpra[9:10], hits$cpra[6:8]))
+  expect_equal(lapply(sent, function(b) unlist(b$variants)), list(hits$cpra[1:5], hits$cpra[9:10], hits$cpra[6:8]))
   # The Jobs (the fake gives the same body the same Job) come back in piece order: CAD, AFR, BMI.
   each <- suppressWarnings(og_clump(src, hits))
   expect_equal(og_provenance(each)$job_ids, handle$job_ids[c(1, 3, 2)])

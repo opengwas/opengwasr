@@ -40,10 +40,14 @@ test_that("og_cpra() gives the same answers through the API and offline", {
 test_that("og_cpra() batches under the API's row limit and keeps row order", {
   skip_if_no_local()
   fake_set(fake, "align_max_rows", 3, "100000")
+  before <- raw_api(fake$url(), fake_key, "_fake/align")
   x <- align_table()
   got <- suppressWarnings(api_cpra(x, ref = "ref_allele"))
+  after <- raw_api(fake$url(), fake_key, "_fake/align")
   want <- suppressWarnings(og_cpra(x, ref = "ref_allele", genome = align_genome()))
   expect_equal(got, want, ignore_attr = TRUE)
+  expect_equal(after$info - before$info, 1L)
+  expect_equal(after$post - before$post, 4L)
 })
 
 test_that("a refused alignment batch fails the whole API call", {

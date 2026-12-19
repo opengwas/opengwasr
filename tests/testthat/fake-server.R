@@ -614,6 +614,9 @@ fake_api <- function(world = fake_world()) {
 
   # Synchronous CPRA alignment (ogdb-api align.py). The answers are the shared fixture's, in the
   # request's row order; no alignment is computed here. Info needs authentication, POST a user too.
+  app$locals$align_calls <- new.env()
+  app$locals$align_calls$info <- 0L
+  app$locals$align_calls$post <- 0L
   align_headers <- function(res, world) {
     res$set_header("X-OGDB-Genome-Digest", "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032")
     res$set_header("X-OGDB-Genome-Assembly", "GRCh38")
@@ -634,6 +637,7 @@ fake_api <- function(world = fake_world()) {
   app$get("/api/align/info", function(req, res) {
     if (!authorised(req, res)) return()
     world <- req$app$locals$world
+    req$app$locals$align_calls$info <- req$app$locals$align_calls$info + 1L
     if (identical(world$mode$align_fail, "align_unavailable")) return(align_error(res, "align_unavailable"))
     align_headers(res, world)
     res$send_json(list(assembly = "GRCh38",
@@ -647,6 +651,7 @@ fake_api <- function(world = fake_world()) {
   app$post("/api/align", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()
     world <- req$app$locals$world
+    req$app$locals$align_calls$post <- req$app$locals$align_calls$post + 1L
     body <- req$json %||% list()
     limit <- as.integer(world$mode$align_max_rows)
     if (length(body) > limit) {
@@ -708,6 +713,10 @@ fake_api <- function(world = fake_world()) {
     if (anyNA(found)) stop("The align fake was asked for a row outside fixtures/align-table.csv")
     align_headers(res, world)
     res$send_json(world$align$answers[found], auto_unbox = TRUE, null = "null", digits = NA)
+  })
+  app$get("/_fake/align", function(req, res) {
+    calls <- req$app$locals$align_calls
+    res$send_json(list(info = calls$info, post = calls$post), auto_unbox = TRUE)
   })
 
   # The job protocol. A Job's status follows the number of times it has been asked about: the

@@ -24,7 +24,7 @@ position (whole numbers), the effect allele and the other allele.}
 for rows that declare none), or \code{NULL}. An indel's alleles alone don't say which is REF, so name
 it for indels.}
 
-\item{genome}{The path of a Byte Genome file.}
+\item{genome}{The path of a Byte Genome file, or \code{NULL} (the default) to align through the API.}
 }
 \value{
 \code{data}, every row in its order, with five columns added: \code{cpra}, \code{ref}, \code{alt},
@@ -40,8 +40,9 @@ GRCh38, against a reference genome, and says whether your effect allele \code{a1
 your statistics alone: re-sign them with \code{\link[=og_flip]{og_flip()}}.
 }
 \details{
-With a \strong{Byte Genome} (\code{genome}, a path) it aligns offline, with the Store Reader's alignment,
-and needs Python with ogquery as a Local Source does (see \code{\link[=og_local]{og_local()}}).
+By default it aligns through the OpenGWAS API, with the same credentials as \code{\link[=og_api]{og_api()}}. With a
+\strong{Byte Genome} (\code{genome}, a path) it aligns offline, with the Store Reader's alignment, and
+needs Python with ogquery as a Local Source does (see \code{\link[=og_local]{og_local()}}).
 }
 \examples{
 \dontrun{

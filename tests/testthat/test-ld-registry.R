@@ -335,3 +335,16 @@ test_that("a failed Job without a structured error stays opengwasr_job_failed", 
   expect_false(inherits(e, "opengwasr_ld_refusal"))
   expect_equal(conditionMessage(e), "worker rejected the query")
 })
+
+test_that("a region wider than far_bp is refused, region_over_far, with the LD resource's limits", {
+  # No verb reads a region yet: ogdb-api b1cd167's 422 for a 5 Mb radius on chromosome 22 in Pan-UKB
+  # (tests/test_ld_structured_refusals.py, `region_over_far`; ogquery's `judge_region()`), replayed
+  # at the transport, top-level and under `detail` as errors.py `error_body` sends it.
+  body <- c(list(error = "ld_refusal", reason = "region_over_far",
+                 message = "a region 10,000,000 bp wide is wider than the 8,032,456 bp the store measured"),
+            panukb_limits)
+  httr2::local_mocked_responses(list(httr2::response_json(422, body = c(body, list(detail = body)))))
+  e <- refused(api_response(fake_source(fake), "api/ld/region"), "region_over_far", panukb_limits)
+  expect_equal(conditionMessage(e), "a region 10,000,000 bp wide is wider than the 8,032,456 bp the store measured")
+  expect_equal(e$status, 422L)
+})

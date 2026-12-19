@@ -315,6 +315,8 @@ collect_job <- function(src, job, deadline, call) {
   metadata <- status$result$metadata
   list(
     rows = rows,
+    # What the Data API says of the identifiers (`misses`, `aliases`: R/misses.R), as a Local Source's own.
+    diagnostics = api_diagnostics(metadata),
     job = list(
       job_id = job$job_id,
       existing = isTRUE(job$existing),

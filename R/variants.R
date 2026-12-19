@@ -57,20 +57,21 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
                              call = rlang::caller_env()) {
   kinds <- classify_variants(variants, call = call)
   lookup <- empty_lookup()
+  asked <- list()
   jobs <- list()
   out <- list()
   if (length(kinds$rsids) > 0) {
     # A lookup over more rsIDs, or Store Releases, than one Job takes is split like any query, and
     # runs with the same bounded concurrency inside the call's deadline.
-    out <- run_window(src, lookup_requests("api/variants/rsid", "rsids", kinds$rsids, releases, "rsids"),
-                      deadline, call)
+    asked <- lookup_requests("api/variants/rsid", "rsids", kinds$rsids, releases, "rsids")
+    out <- run_window(src, asked, deadline, call)
     lookup <- result_rows(out, empty_lookup())
     jobs <- lapply(out, `[[`, "job")
   }
   map <- unique(lookup[c("rsid", "cpra")])
-  # What the Store Reader said of the rsIDs (a Local Source's; the API reports none until
-  # ogdb-api#251): a merged rsID is answered by its current one's variants.
-  found <- collect_diagnostics(out, kinds)
+  # What the Store Reader said of the rsIDs (a Local Source's, or the Data API's Job metadata): a merged
+  # rsID is answered by its current one's variants.
+  found <- collect_diagnostics(out, kinds, releases, asked)
   for (i in seq_len(nrow(found$aliases))) {
     answered <- lookup$cpra[lookup$rsid == found$aliases$rsid[[i]]]
     map <- unique(rbind(map, data.frame(rsid = rep(found$aliases$identifier[[i]], length(answered)), cpra = answered,
@@ -78,8 +79,14 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
   }
   # In the order the variants were given: a CPRA, or the CPRAs its rsID names (in the API's order).
   ordered <- unlist(lapply(kinds$given, function(v) if (v %in% kinds$cpras) v else map$cpra[map$rsid == v]))
-  list(cpras = unique(c(kinds$cpras, map$cpra)), ordered = unique(ordered), map = map, lookup = lookup,
-       unresolved = setdiff(kinds$rsids, map$rsid), jobs = jobs, diagnostics = found)
+  # Planned from every CPRA the lookup returned: the aliases (at most 1,000 sent) only report, so a capped
+  # list never drops a variant from the plan.
+  cpras <- unique(c(kinds$cpras, map$cpra))
+  list(cpras = cpras, ordered = unique(c(ordered, cpras)), map = map, lookup = lookup,
+       unresolved = setdiff(kinds$rsids, map$rsid), jobs = jobs, diagnostics = found,
+       # Whether every lookup Job said what it knew of the rsIDs: then a missing one is a Variant Miss, and
+       # the old "unresolved" warning (an API that reports none) is not needed.
+       reported = all(vapply(out, function(r) !is.null(r$diagnostics), NA)))
 }
 
 # The variant lookups (rsIDs here, positions in og_variants_chrpos()) share one shape: values to look

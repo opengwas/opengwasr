@@ -2,8 +2,8 @@
 #
 # The expected values are ogquery 0.16's own, read by eye from `StoreQuery.lookup()` and `.variants()`
 # on the bundled dense_completed release (`Associations.misses`, `.aliases`; `VariantMissWarning.miss`,
-# `RsidAliasWarning.alias`), never through opengwasr. The API half waits for ogdb-api#251: the fake
-# Data API reports no misses, and invents none.
+# `RsidAliasWarning.alias`), never through opengwasr. The API half is test-api-misses.R: the fake
+# Data API reports them as ogdb-api main does (#251), from generated answers.
 
 asked <- c("1:619020:G:A", "1:700000:A:AT", "1:799999:C:T", "1:619020:A:T", "rs30002", "rs90001", "rs10030")
 

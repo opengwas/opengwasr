@@ -171,13 +171,15 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   # Analyses has too few shared nulls to estimate, so its Rho is NaN (sent null, ogdb-api#193).
   world$rho <- list("OGS-00011/OGS-00011-completed" = list(
     ids = c("GCST003116", "GCST90029007", "GCST90000001"),
-    rho = rbind(c(1, 0.5, -0.25), c(0.5, 1, NaN), c(-0.25, NaN, 1)),
+    rho = rbind(c(1, 0.7036133, -0.25), c(0.7036133, 1, NaN), c(-0.25, NaN, 1)),
     n_null = rbind(c(0L, 120L, 40L), c(120L, 0L, 3L), c(40L, 3L, 0L)),
     settings = list(method = "pleiodb-cml", z_thresh = 2, min_nulls = 5L, n_analyses = 3L)),
     "OGS-00012/OGS-00012-completed" = list(
       ids = "GCST90000001", rho = matrix(1, 1, 1), n_null = matrix(0L, 1, 1),
       settings = list(method = "pleiodb-cml", z_thresh = 2, min_nulls = 5L, n_analyses = 1L)))
   world$variants <- fake_variants()
+  # Merged rsIDs (old = current), which the Store Reader answers by the current one's variants.
+  world$merged <- list(rs90001 = "rs6567160", rs90002 = "rs1421085")
   world$associations <- fake_associations()
   world$ranges <- list()
   # POST /api/align answers only recorded tables, from ogquery's answers. It never computes an
@@ -232,7 +234,7 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   world$ranges[["OGS-00011:GCST003116"]] <- world$tophits[["OGS-00011:GCST003116"]]  # five on chromosome 9
   # Limits: the Job routes enforce the contract's array limits (100 Analyses, 1,000 variants, 10 Store
   # Releases) as the API does; `lift_limits` lifts them, for the reference run of a split query.
-  world$mode <- list(paging = "cursor", lift_limits = FALSE, malformed = FALSE, two_releases = FALSE, leak = FALSE,
+  world$mode <- list(diagnostics_cap = 1000L, paging = "cursor", lift_limits = FALSE, malformed = FALSE, two_releases = FALSE, leak = FALSE,
                      plain401 = FALSE, no_analyses = FALSE, many_stores = FALSE, job = "normal",
                      page_rows = 1000L, poll_after_ms = 10, delay_ms = 0,
                      busy = "none", busy_times = 0L, busy_after = 3L, busy_route = "submit",
@@ -242,6 +244,14 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   world$ld_stores <- fake_ld_stores()
   if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit)
   world
+}
+
+# A stored float32's own double, as ogdb-api's `float32_values` sends it (ogdb-api#255): 0.7036133 is sent
+# 0.70361328125. NaN stays NaN.
+fake_float32_double <- function(x) {
+  kept <- !is.nan(x)
+  x[kept] <- readBin(writeBin(as.numeric(x[kept]), raw(), size = 4), "numeric", n = sum(kept), size = 4)
+  x
 }
 
 # The parity world (test-parity.R): the Data API as it would serve the example Store Releases of
@@ -636,6 +646,62 @@ fake_associations <- function() {
   )
 }
 
+# The Data API's `misses` and `aliases` of a Job (ogdb-api main b1cd167, query_operations.py
+# `diagnostics_of` and `lookup_diagnostics`), for the identifiers a Job was asked, in each Store Release it
+# reads. The fake's variant table is `world$variants` and the CPRAs of `world$associations`; an rsID in
+# `world$merged` (old = current) is an alias where its current rsID is held. A CPRA the release doesn't hold
+# is `swapped_alleles` (its swap is held), `indel_absent`, `cpra_absent` (the position is held) or
+# `position_absent`. Sorted by Store Release and identifier, at most `cap` of each kept, with the totals.
+fake_diagnostics <- function(world, identifiers, releases, cap = 1000L) {
+  same <- function(x, r) identical(x$store_id, r$store_id) && identical(x$release_id, r$release_id)
+  found <- list()
+  for (r in releases) {
+    variants <- Filter(function(v) same(v, r), world$variants)
+    held_rsids <- vapply(variants, `[[`, "", "rsid")
+    held_cpras <- unique(c(vapply(variants, `[[`, "", "cpra"),
+                           unlist(lapply(world$associations, function(hits) {
+                             vapply(Filter(function(h) same(h, r), hits), `[[`, "", "cpra")
+                           }))))
+    where <- list(store_id = r$store_id, release_id = r$release_id)
+    # A CPRA is named as the API canonicalises it (schemas.py `check_variant`: `chr` dropped, alleles upper case).
+    canonical <- function(id) {
+      if (grepl("^rs[0-9]+$", id)) return(id)
+      p <- strsplit(id, ":", fixed = TRUE)[[1]]
+      if (length(p) != 4) return(id)
+      paste(c(toupper(sub("^chr", "", p[[1]], ignore.case = TRUE)), p[[2]], toupper(p[3:4])), collapse = ":")
+    }
+    for (id in unique(vapply(as.character(identifiers), canonical, ""))) {
+      if (grepl("^rs[0-9]+$", id)) {
+        current <- world$merged[[id]]
+        if (id %in% held_rsids) next
+        found[[length(found) + 1]] <- if (!is.null(current) && current %in% held_rsids) {
+          c(list(kind = "alias", identifier = id, rsid = current), where)
+        } else {
+          c(list(kind = "miss", identifier = id, reason = "rsid_absent", cpra = NULL), where)
+        }
+      } else {
+        if (id %in% held_cpras) next
+        p <- strsplit(id, ":", fixed = TRUE)[[1]]
+        swapped <- paste(p[[1]], p[[2]], p[[4]], p[[3]], sep = ":")
+        position <- paste0(p[[1]], ":", p[[2]], ":")
+        reason <- if (swapped %in% held_cpras) "swapped_alleles"
+                  else if (nchar(p[[3]]) > 1 || nchar(p[[4]]) > 1) "indel_absent"
+                  else if (any(startsWith(held_cpras, position))) "cpra_absent"
+                  else "position_absent"
+        found[[length(found) + 1]] <- c(list(kind = "miss", identifier = id, reason = reason,
+                                             cpra = if (reason == "swapped_alleles") swapped), where)
+      }
+    }
+  }
+  order_of <- function(rows) rows[order(vapply(rows, function(x) paste(x$store_id, x$release_id, x$identifier), ""))]
+  strip <- function(x) x[names(x) != "kind"]
+  kind <- function(k) lapply(order_of(Filter(function(x) x$kind == k, found)), strip)
+  misses <- kind("miss")
+  aliases <- kind("alias")
+  list(misses = as.list(utils::head(misses, cap)), misses_total = length(misses),
+       aliases = as.list(utils::head(aliases, cap)), aliases_total = length(aliases))
+}
+
 served_releases <- function(world) {
   c(world$releases, if (isTRUE(world$mode$two_releases)) world$extra_releases,
     if (isTRUE(world$mode$many_stores)) world$many_releases)
@@ -1022,7 +1088,7 @@ fake_api <- function(world = fake_world()) {
     }
     # The whole matrix: og_rho() never names Analyses. Each row's `rho` and `n_null` are arrays, even for one Analysis.
     rows <- lapply(seq_along(held$ids), function(i) {
-      list(analysis_id = held$ids[[i]], n_null = as.list(held$n_null[i, ]), rho = as.list(held$rho[i, ]),
+      list(analysis_id = held$ids[[i]], n_null = as.list(held$n_null[i, ]), rho = as.list(fake_float32_double(held$rho[i, ])),
            release_id = release$release_id, store_id = release$store_id)
     })
     submit_job(req, res, "/api/rho", body, rows,
@@ -1157,7 +1223,8 @@ fake_api <- function(world = fake_world()) {
       hits <- Filter(function(h) h$association_status == "observed" || !isTRUE(body$observed_only %||% TRUE), hits)
       rows <- c(rows, hits)
     }
-    submit_job(req, res, "/api/associations", body, fake_distinct(fake_api_order(rows)), NULL)
+    metadata <- fake_diagnostics(world, cpras, body$releases, as.integer(world$mode$diagnostics_cap))
+    submit_job(req, res, "/api/associations", body, fake_distinct(fake_api_order(rows)), metadata)
   })
   # rsIDs to the variants they name, in each Store Release asked for; one row per CPRA, so a
   # multiallelic rsID gives several. An rsID no variant table holds gives no row.
@@ -1170,9 +1237,17 @@ fake_api <- function(world = fake_world()) {
     problems <- body_problems(req, body, "/api/variants/rsid")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")
-    rows <- Filter(function(v) v$rsid %in% unlist(body$rsids) &&
+    # `RsidBody` (schemas.py `check_rsids`, `_dbsnp_rsid`): rs and a number with no leading zero.
+    if (any(!grepl("^rs[1-9][0-9]*$", unlist(body$rsids)))) {
+      return(fail(req, res, "invalid_query", problems = "not an rsID"))
+    }
+    # A merged rsID is answered by its current rsID's variants, whose rows name the current rsID.
+    asked <- unlist(body$rsids)
+    asked <- c(asked, unlist(world$merged[intersect(asked, names(world$merged))]))
+    rows <- Filter(function(v) v$rsid %in% asked &&
                      paste0(v$store_id, "/", v$release_id) %in% wanted, world$variants)
-    submit_job(req, res, "/api/variants/rsid", body, rows, NULL)
+    metadata <- fake_diagnostics(world, unlist(body$rsids), body$releases, as.integer(world$mode$diagnostics_cap))
+    submit_job(req, res, "/api/variants/rsid", body, rows, metadata)
   })
 
   # LD, as ogdb-api b1cd167 serves it (main.py `submit_ld`, ld_models.py, ld_operations.py):
@@ -1420,8 +1495,9 @@ fake_api <- function(world = fake_world()) {
     }
     rows <- utils::head(fake_api_order(rows), limit)
     submit_job(req, res, "/api/phewas", body, rows,
-               list(variant = body$variant, threshold = threshold, observed_only = isTRUE(body$observed_only %||% TRUE),
-                    total = total, returned = length(rows), truncated = total > length(rows)))
+               c(list(variant = body$variant, threshold = threshold, observed_only = isTRUE(body$observed_only %||% TRUE),
+                      total = total, returned = length(rows), truncated = total > length(rows)),
+                 fake_diagnostics(world, body$variant, body$releases, as.integer(world$mode$diagnostics_cap))))
   })
   # Every Association in a window of one chromosome, in the Analyses asked for, in the API's order. A
   # chromosome other than 1-22, X, Y or MT, and a window over 10 Mb, are refused as the API refuses

@@ -15,7 +15,9 @@ fake_bodies <- function(endpoint) {
 }
 
 fake_ids <- c("OGS-00011:GCST003116", "OGS-00011:GCST90029007", "OGS-00011:GCST90000001")
-fake_rho <- rbind(c(1, 0.5, -0.25), c(0.5, 1, NA), c(-0.25, NA, 1))
+# The fake stores 0.7036133 (a decimal no float32 holds) and sends the float32's own double, as ogdb-api's
+# `float32_values` does (ogdb-api#255): 0.70361328125, as ogquery gives it.
+fake_rho <- rbind(c(1, 0.70361328125, -0.25), c(0.70361328125, 1, NA), c(-0.25, NA, 1))
 fake_n_null <- rbind(c(0L, 120L, 40L), c(120L, 0L, 3L), c(40L, 3L, 0L))
 
 # ogquery 0.16 `rho_matrix()` of the example Dense and Hybrid releases (identical in all three).

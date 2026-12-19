@@ -25,7 +25,8 @@ Suggests:
     rmarkdown,
     testthat (>= 3.0.0),
     webfakes,
-    withr
+    withr,
+    yaml
 SystemRequirements: Optional, for a Local Source only: Python (>= 3.12)
     with the ogquery package (>= 0.16, < 0.17), which reticulate sets up
     with uv on first use when no Python is chosen.

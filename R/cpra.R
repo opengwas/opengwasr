@@ -149,8 +149,9 @@ cpra_api <- function(data, columns, positions, call) {
     if (!is.null(columns$ref)) row$ref <- as.character(data[[columns$ref]][i])
     row
   })
-  resp <- api_response(src, "api/align", body = body, call = call)
-  found <- api_parse(resp, call = call)
+  batches <- cpra_batches(body, as.integer(info$max_rows))
+  responses <- lapply(batches, function(rows) api_response(src, "api/align", body = body[rows], call = call))
+  found <- do.call(c, lapply(responses, api_parse, call = call))
   text <- function(name) vapply(found, function(row) as.character(row[[name]] %||% NA_character_), "")
   out <- data
   out$cpra <- text("cpra")
@@ -167,8 +168,34 @@ cpra_api <- function(data, columns, positions, call) {
               i = "Their `cpra`, `ref`, `alt` and `effect_is_alt` are `NA`; `status` says why."),
             class = "opengwasr_cpra_unaligned", counts = counts, call = call)
   }
-  digest <- httr2::resp_header(resp, "X-OGDB-Genome-Digest")
+  digest <- httr2::resp_header(responses[[1]], "X-OGDB-Genome-Digest")
   attach_provenance(out, "og_cpra()", list(genome = NULL), list(), sequence_digest = digest)
+}
+
+# Indices of batches under both limits. Serialising one row with api_request()'s JSON settings gives
+# its exact byte size; a body adds brackets and commas. An individually oversized row is still sent:
+# the API's 413 is the refusal the whole call returns.
+cpra_batches <- function(body, max_rows) {
+  if (!length(body)) return(list(integer()))
+  sizes <- vapply(body, function(row) {
+    nchar(jsonlite::toJSON(row, auto_unbox = TRUE, null = "null", digits = NA), type = "bytes")
+  }, 0)
+  cap <- max_rows * 1024 + 1048576
+  batches <- list()
+  rows <- integer()
+  bytes <- 2
+  for (i in seq_along(body)) {
+    extra <- sizes[[i]] + if (length(rows)) 1 else 0
+    if (length(rows) >= max_rows || (length(rows) && bytes + extra > cap)) {
+      batches[[length(batches) + 1]] <- rows
+      rows <- integer()
+      bytes <- 2
+      extra <- sizes[[i]]
+    }
+    rows <- c(rows, i)
+    bytes <- bytes + extra
+  }
+  c(batches, list(rows))
 }
 
 # Opens a Byte Genome; ogquery's ByteGenomeError family (unreadable, mismatched, a refused contig)

@@ -36,3 +36,28 @@ test_that("og_statistics()'s pval is ogquery's to a relative 1e-12, from z = 3.5
   expect_true(close_to_ogquery(x$pval, expected))
   expect_identical(x$beta, z)
 })
+
+test_that("og_statistics() reads columns by exact name, not by partial match", {
+  x <- og_statistics(data.frame(z = 2, se = 0.1, beta_unadjusted = 0.8, pval_adjusted = 0.4))
+  expect_identical(x$beta, 0.2)
+  expect_identical(x$pval, 2 * pnorm(-2))
+  expect_identical(x$beta_unadjusted, 0.8)
+  expect_identical(x$pval_adjusted, 0.4)
+})
+
+test_that("og_statistics() keeps double columns, on a frame with no rows too", {
+  x <- og_statistics(data.frame(z = numeric(), se = numeric()))
+  expect_identical(x, data.frame(z = numeric(), se = numeric(), beta = numeric(), pval = numeric()))
+  y <- og_statistics(data.frame(z = 1L, se = 2L, beta = NA, pval = NA))
+  expect_type(y$beta, "double")
+  expect_type(y$pval, "double")
+})
+
+test_that("og_statistics() of an API zero-row subset answer keeps its schema", {
+  fake <- local_fake_api(n_synthetic = 0, parity = "three")
+  x <- og_variant_subset(fake_source(fake), "contract-hybrid:d", subset = "contract")
+  expect_equal(nrow(x), 0L)
+  y <- og_statistics(x)
+  expect_identical(vapply(y, typeof, ""), vapply(x, typeof, ""))
+  expect_identical(names(y), names(x))
+})

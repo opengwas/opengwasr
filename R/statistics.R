@@ -31,16 +31,18 @@ og_statistics <- function(data) {
                      paste0("`", missing, "`", collapse = " and ")),
              class = "opengwasr_argument", call = call)
   }
-  z <- as.numeric(data$z)
-  se <- as.numeric(data$se)
+  z <- as.numeric(data[["z"]])
+  se <- as.numeric(data[["se"]])
   usable <- !is.na(z) & !is.na(se) & is.finite(se)
-  beta <- ifelse(usable, z * se, NA_real_)
-  pval <- ifelse(usable, two_sided_p(z), NA_real_)
-  fill <- function(old) if (is.null(old)) rep(NA_real_, nrow(data)) else as.numeric(old)
-  old_beta <- fill(data$beta)
-  old_pval <- fill(data$pval)
-  data$beta <- ifelse(is.na(old_beta), beta, old_beta)
-  data$pval <- ifelse(is.na(old_pval), pval, old_pval)
+  # Exact names, and double columns (created when absent), with only the NA entries assigned.
+  fill <- function(name, derived) {
+    old <- if (name %in% names(data)) as.numeric(data[[name]]) else rep(NA_real_, nrow(data))
+    at <- which(is.na(old) & usable)
+    old[at] <- derived(at)
+    old
+  }
+  data[["beta"]] <- fill("beta", function(at) z[at] * se[at])
+  data[["pval"]] <- fill("pval", function(at) two_sided_p(z[at]))
   data
 }
 

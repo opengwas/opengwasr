@@ -42,7 +42,7 @@ ld_stores <- function(src, call = rlang::caller_env()) {
   rows <- api_perform(src, "api/ld/stores", call = call)$stores
   value <- function(name, type, row) {
     x <- row[[name]]
-    if (is.null(x) || length(x) != 1) vector(type, 1)[NA] else methods::as(x, type)
+    if (is.null(x) || length(x) != 1) vector(type, 1)[NA] else as.vector(x, type)
   }
   column <- function(name, type) vapply(rows, function(row) value(name, type, row), vector(type, 1))
   stores <- data.frame(ld_id = column("ld_id", "character"), label = column("store", "character"),

@@ -13,7 +13,7 @@ cad <- "OGS-00011:GCST003116"
 afr_analysis <- "OGS-00011:GCST90475090"
 unassigned <- "OGS-00017:finngen-r13-I9_CHD"
 rel <- "OGS-00011/OGS-00011-completed"
-snv <- "16:53767042:C:T"
+snv <- "16:53767042:T:C"   # as OGL-00001 and Pan-UKB hold it (REF T, ALT C)
 pair <- c("16:53772541:A:G", snv)
 panukb <- "panukb-EUR-X-k15-cpra"   # OGL-00006, EUR's default
 hgdp_eur <- "hgdp1kgp-v2-EUR-k10"   # OGL-00001
@@ -135,7 +135,7 @@ test_that("with no `ld`, each Analysis's Assigned Ancestry is sent as `ancestry`
 test_api("an `ld` that names nothing in the registry is refused when the Source is first used for LD", {
   bad <- og_api(inherit = src, ld = "OGL-09999")   # made without a call
   before <- if (backend == "fake") n_bodies()
-  e <- expect_error(og_ld_matrix(bad, c(snv, "18:60161902:C:T")), class = "opengwasr_ld_unmatched")
+  e <- expect_error(og_ld_matrix(bad, c(snv, "18:60161902:T:C")), class = "opengwasr_ld_unmatched")
   expect_s3_class(e, "opengwasr_refusal")
   expect_true(all(c("ld_id", "label", "ancestry") %in% names(e$ld_stores)))
   expect_match(conditionMessage(e), "The Source's `ld` = \"OGL-09999\" is neither", fixed = TRUE)

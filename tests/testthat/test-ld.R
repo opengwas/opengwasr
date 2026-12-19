@@ -13,7 +13,7 @@ cad <- "OGS-00011:GCST003116"
 afr_analysis <- "OGS-00011:GCST90475090"
 bmi_analysis <- "OGS-00011:GCST90029007"
 unassigned <- "OGS-00017:finngen-r13-I9_CHD"
-snv <- "16:53767042:C:T"
+snv <- "16:53767042:T:C"   # as OGL-00001 and Pan-UKB hold it (REF T, ALT C)
 pair <- c("16:53772541:A:G", snv)
 vignette_variants <- c("7:105919152:C:T", "7:105920689:A:G", "7:110998200:C:T", "7:117559403:A:G", snv)
 
@@ -77,7 +77,7 @@ test_that("Unassigned and mixed ancestries are refused before any LD request; th
 })
 
 test_api("og_ld_matrix() is named by CPRA, symmetric, with 1 on the diagonal and NA for pairs not held", {
-  v <- c("16:53772541:A:G", snv, "18:60161902:C:T")
+  v <- c("16:53772541:A:G", snv, "18:60161902:T:C")
   m <- og_ld_matrix(with_ld(src, eur_id), v)
   expect_true(is.matrix(m))
   expect_equal(dimnames(m), list(v, v))
@@ -115,6 +115,8 @@ test_api("variants the LD Store doesn't hold are left out with a classed warning
   expect_equal(og_provenance(none)$absent, absent)
 })
 
+# Fake only: these keys are the fake's rsID fixtures (rs1421085 names 16:53767042:A:G and :C:T,
+# rs6567160 names 18:60161902:C:T), not CPRAs an LD resource holds.
 test_that("rsIDs are resolved to every CPRA they name; one that resolves to none is left out with the absent", {
   src <- fake_source(fake)
   warned <- NULL
@@ -226,7 +228,7 @@ test_that("og_ld_proxies() rows, by the fake's stated proxies, for several varia
 })
 
 test_api("og_submit() works for og_ld_matrix(): the handle collects the same matrix", {
-  v <- c(pair, "18:60161902:C:T")
+  v <- c(pair, "18:60161902:T:C")
   jobs <- og_submit(with_ld(src, eur_id), og_ld_matrix, v)
   expect_s3_class(jobs, "og_jobs")
   expect_length(jobs$job_ids, 1)

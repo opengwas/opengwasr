@@ -124,12 +124,15 @@ api_subset_rows <- function(statistics, identities, analyses, call) {
   identity <- identity[keep, , drop = FALSE]
   rows <- identity[c("cpra", "chromosome", "position", "ref", "alt", "rsid")]
   rows[setdiff(columns, "imputed")] <- stats[setdiff(columns, "imputed")]
-  rows$store_id <- as.character(metadata$store_id)
-  rows$release_id <- as.character(metadata$release_id)
-  rows$analysis_id <- as.character(metadata$analysis_id)
+  # Metadata is repeated to the row count, so an Analysis with no Association at the subset (or
+  # none observed) is a zero-row frame of the same columns, as on the Local Source.
+  repeated <- function(x) rep(as.character(x), length.out = nrow(rows))
+  rows$store_id <- repeated(metadata$store_id)
+  rows$release_id <- repeated(metadata$release_id)
+  rows$analysis_id <- repeated(metadata$analysis_id)
   at <- match(canonical_ids(rows), analyses$id)
   rows$analysis_label <- analyses$analysis_label[at]
-  rows$association_status <- ifelse(stats$imputed, "imputed", "observed")
+  rows$association_status <- as.character(ifelse(stats$imputed, "imputed", "observed"))
   rows$beta <- rep(NA_real_, nrow(rows))
   rows$pval <- rep(NA_real_, nrow(rows))
   rownames(rows) <- NULL

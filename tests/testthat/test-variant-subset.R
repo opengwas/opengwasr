@@ -57,6 +57,21 @@ test_that("a Hybrid release's subset comes from its Dense Component", {
   expect_equal(names(x), names(og_associations(local_source_of(), "1:600001:T:A", "contract-hybrid:a")))
 })
 
+test_that("an Analysis with no Association at the subset gives zero rows of the standard columns", {
+  skip_if_no_local()
+  columns <- names(og_associations(local_source_of(), "1:600001:T:A", "contract-hybrid:a"))
+  # contract-hybrid:d holds no Association at the subset (a Local Source's answer, and the API's
+  # in test-parity.R's variant-subset-hybrid-empty*).
+  for (observed_only in c(FALSE, TRUE)) {
+    x <- og_variant_subset(local_source_of(), "contract-hybrid:d", subset = "contract", observed_only = observed_only)
+    expect_equal(nrow(x), 0L)
+    expect_equal(names(x), columns)
+  }
+  both <- og_variant_subset(local_source_of(), c("contract-hybrid:a", "contract-hybrid:d"), subset = "contract")
+  expect_equal(nrow(both), 77L)
+  expect_equal(unique(both$id), "contract-hybrid:a")
+})
+
 test_that("several Analyses, in two GWAS Stores, are each read and their rows kept in the API's order", {
   skip_if_no_local()
   x <- og_variant_subset(local_source_of(), c("contract-hybrid:a", "contract:b", "contract:a"), subset = "contract")

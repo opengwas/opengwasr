@@ -121,7 +121,7 @@ A Source says where Associations come from, and which **LD resource** answers LD
 src_ogl <- og_api(ld = "OGL-00006")
 src_label <- og_api(ld = "panukb-EUR-X-k15-cpra")
 src_eur <- og_api(ld = "EUR")
-m <- og_ld_matrix(src_eur, c("16:53767042:T:C", "16:53772541:G:A"))
+m <- og_ld_matrix(src_eur, c("16:53767042:T:C", "16:53772541:A:G"))
 og_provenance(m)[c("ld", "ld_choice")]
 ```
 
@@ -183,7 +183,7 @@ To use other LD for one call, make a Source like the one you have, with other LD
 
 ```{r ld-resource-override, eval = FALSE, warning = FALSE}
 src_amr <- og_api(inherit = src_eur, ld = "AMR")
-m <- og_ld_matrix(src_amr, c("16:53767042:T:C", "16:53772541:G:A"))
+m <- og_ld_matrix(src_amr, c("16:53767042:T:C", "16:53772541:A:G"))
 og_provenance(m)$ld
 ```
 
@@ -247,18 +247,18 @@ With no LD resource on the API Source, the same refusal applies whenever one LD 
 ```{r ld-matrices, eval = FALSE}
 m <- og_ld_matrix(
   src_eur,
-  c("18:60161902:T:C", "16:53767042:T:C", "16:53772541:G:A", "5:75701728:A:AAAAT")
+  c("18:60161902:T:C", "16:53767042:T:C", "16:53772541:A:G", "5:75701701:C:T")
 )
 round(m, 3)
 ```
 
 ```text
 # illustrative
-                   18:60161902:T:C 16:53767042:T:C 16:53772541:G:A 5:75701728:A:AAAAT
-18:60161902:T:C              1.000              NA              NA                 NA
-16:53767042:T:C                 NA           1.000           0.871                 NA
-16:53772541:G:A                 NA           0.871           1.000                 NA
-5:75701728:A:AAAAT              NA              NA              NA              1.000
+                18:60161902:T:C 16:53767042:T:C 16:53772541:A:G 5:75701701:C:T
+18:60161902:T:C               1              NA              NA             NA
+16:53767042:T:C              NA           1.000           0.998             NA
+16:53772541:A:G              NA           0.998           1.000             NA
+5:75701701:C:T               NA              NA              NA              1
 ```
 
 - **The rows and columns are in the order you gave the variants**, named by CPRA, so you can line the matrix up with your data.
@@ -285,7 +285,7 @@ A pair the LD resource doesn't hold is `NA`, never 0 by default. `NA` means one 
 Many methods need a number for every pair. `fill` gives one: every pair the LD resource doesn't hold, of either kind, becomes that number, as the LD resource's own `fill` does. The two kinds aren't told apart:
 
 ```{r ld-matrix-fill, eval = FALSE}
-v <- c("7:105919152:C:T", "7:105920689:G:A", "7:110998200:C:T", "7:117559403:G:A", "16:53767042:T:C")
+v <- c("7:105919152:C:T", "7:105920689:A:G", "7:110998200:C:T", "7:117559403:A:G", "16:53767042:T:C")
 round(og_ld_matrix(src_eur, v), 3)
 round(og_ld_matrix(src_eur, v, fill = 0), 3)
 ```
@@ -304,9 +304,9 @@ head(px, 3)
 ```text
 # illustrative
             query           proxy         r        r2 distance
-1 16:53767042:T:C 16:53768582:G:A 0.9960146 0.9920451     1540
-2 16:53767042:T:C 16:53769662:T:C 0.9940191 0.9880740     2620
-3 16:53767042:T:C 16:53766842:G:A 0.9920236 0.9841108      200
+1 16:53767042:T:C 16:53768582:C:T 0.9995115 0.9990232     1540
+2 16:53767042:T:C 16:53769311:G:A 0.9995115 0.9990232     2269
+3 16:53767042:T:C 16:53769662:T:A 0.9995115 0.9990232     2620
 ```
 
 - `query` is the variant you gave, and `proxy` its LD proxy, both CPRAs: the column names are the API's and the Store Reader's own. `r` is signed for the ALT of `query` and the ALT of `proxy`; `distance` is in base pairs.

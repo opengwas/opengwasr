@@ -127,7 +127,7 @@ gateway_source <- function(fake, key = fake_token, ...) {
 }
 
 # A Source like `src` with another LD resource: other LD for one call is another Source (#43).
-with_ld <- function(src, ld_store) og_api(inherit = src, ld_store = ld_store)
+with_ld <- function(src, ld) og_api(inherit = src, ld = ld)
 
 # Switch a fake scenario on for the rest of the calling test: `paging` ("cursor", "offset" or
 # "truncating") or `malformed` ("true"). Undone when the test ends.

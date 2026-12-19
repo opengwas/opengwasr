@@ -171,15 +171,37 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   # Analyses has too few shared nulls to estimate, so its Rho is NaN (sent null, ogdb-api#193).
   world$rho <- list("OGS-00011/OGS-00011-completed" = list(
     ids = c("GCST003116", "GCST90029007", "GCST90000001"),
-    rho = rbind(c(1, 0.5, -0.25), c(0.5, 1, NaN), c(-0.25, NaN, 1)),
+    rho = rbind(c(1, 0.7036133, -0.25), c(0.7036133, 1, NaN), c(-0.25, NaN, 1)),
     n_null = rbind(c(0L, 120L, 40L), c(120L, 0L, 3L), c(40L, 3L, 0L)),
     settings = list(method = "pleiodb-cml", z_thresh = 2, min_nulls = 5L, n_analyses = 3L)),
     "OGS-00012/OGS-00012-completed" = list(
       ids = "GCST90000001", rho = matrix(1, 1, 1), n_null = matrix(0L, 1, 1),
       settings = list(method = "pleiodb-cml", z_thresh = 2, min_nulls = 5L, n_analyses = 1L)))
   world$variants <- fake_variants()
+  # Merged rsIDs (old = current), which the Store Reader answers by the current one's variants.
+  world$merged <- list(rs90001 = "rs6567160", rs90002 = "rs1421085")
   world$associations <- fake_associations()
   world$ranges <- list()
+  # POST /api/align answers only recorded tables, from ogquery's answers. It never computes an
+  # alignment. The long alleles exercise byte and allele-cell batching.
+  align_fixture <- function(stem) {
+    input <- utils::read.csv(file.path(fixture_dir, paste0(stem, "-table.csv")),
+                             stringsAsFactors = FALSE, na.strings = "")
+    expected <- utils::read.csv(file.path(fixture_dir, paste0(stem, "-expected.csv")),
+                                stringsAsFactors = FALSE, na.strings = "",
+                                colClasses = c(effect_is_alt = "logical"))
+    list(keys = paste(input$chr, input$pos, input$a1, input$a2,
+                      ifelse(is.na(input$ref_allele), "", input$ref_allele), sep = "\r"),
+         answers = lapply(seq_len(nrow(expected)), function(i) list(
+           cpra = if (is.na(expected$cpra[i])) NULL else expected$cpra[i],
+           ref = if (is.na(expected$ref[i])) NULL else expected$ref[i],
+           alt = if (is.na(expected$alt[i])) NULL else expected$alt[i],
+           effect_is_alt = if (is.na(expected$effect_is_alt[i])) NULL else expected$effect_is_alt[i],
+           status = expected$status[i])))
+  }
+  short <- align_fixture("align")
+  long <- align_fixture("align-long")
+  world$align <- list(keys = c(short$keys, long$keys), answers = c(short$answers, long$answers))
   # The Analyses the splitting tests spread queries over (first 120 synthetic, and the 11 of
   # `many_stores`) each hold the variant every one of them shares (3:1000:A:C) and one of their own.
   # The same rows are their top hits.
@@ -212,14 +234,24 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   world$ranges[["OGS-00011:GCST003116"]] <- world$tophits[["OGS-00011:GCST003116"]]  # five on chromosome 9
   # Limits: the Job routes enforce the contract's array limits (100 Analyses, 1,000 variants, 10 Store
   # Releases) as the API does; `lift_limits` lifts them, for the reference run of a split query.
-  world$mode <- list(paging = "cursor", lift_limits = FALSE, malformed = FALSE, two_releases = FALSE, leak = FALSE,
+  world$mode <- list(diagnostics_cap = 1000L, paging = "cursor", lift_limits = FALSE, malformed = FALSE, two_releases = FALSE, leak = FALSE,
                      plain401 = FALSE, no_analyses = FALSE, many_stores = FALSE, job = "normal",
                      page_rows = 1000L, poll_after_ms = 10, delay_ms = 0,
-                     busy = "none", busy_times = 0L, busy_after = 3L, busy_route = "submit")
+                     busy = "none", busy_times = 0L, busy_after = 3L, busy_route = "submit",
+                     align_max_rows = 100000L, align_max_bytes = "none", align_max_allele_cells = "none",
+                     align_fail = "none", align_fail_at = "none", align_change_digest = FALSE)
   world$key <- fake_key
   world$ld_stores <- fake_ld_stores()
   if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit)
   world
+}
+
+# A stored float32's own double, as ogdb-api's `float32_values` sends it (ogdb-api#255): 0.7036133 is sent
+# 0.70361328125. NaN stays NaN.
+fake_float32_double <- function(x) {
+  kept <- !is.nan(x)
+  x[kept] <- readBin(writeBin(as.numeric(x[kept]), raw(), size = 4), "numeric", n = sum(kept), size = 4)
+  x
 }
 
 # The parity world (test-parity.R): the Data API as it would serve the example Store Releases of
@@ -267,27 +299,68 @@ parity_key <- function(endpoint, body) {
   paste(endpoint, jsonlite::toJSON(canonical(body), auto_unbox = TRUE, null = "null", digits = NA))
 }
 
-# The LD Stores, as `GET /api/ld/stores` gives them (the real five, with their real limits). Under the
-# `ld_declared_default` scenario the API declares a default; under `ld_two_eur` a second EUR store is served.
-fake_ld_stores <- function() {
-  store <- function(ancestry, n, t_far, n_variants) {
-    list(store = paste0("hgdp1kgp-v2-", ancestry, "-k10"), ancestry = ancestry, ready = TRUE,
-         panel = paste0("hgdp1kgp-v2-", ancestry), n = n, k = 10L, t_far = t_far, near_bp = 3000000L,
-         far_bp = 10000000L, n_variants = n_variants, format_version = "0.1.0", ogld_version = "0.1.0")
-  }
-  list(store("EUR", 665L, 0.03186544, 8586889L), store("AFR", 608L, 0.03490787, 14374341L),
-       store("EAS", 724L, 0.02922861, 7837854L), store("SAS", 672L, 0.03152799, 8879035L),
-       store("AMR", 341L, 0.06315152, 7561067L))
+# What ogdb-api says to a client that still sends `alids` (errors.py ALIDS_RENAMED, at b1cd167).
+fake_alids_renamed <- paste0("alids is now variants: send `variants`, the CPRAs (chromosome:position:REF:ALT on GRCh38) ",
+                             "that `alids` held as ALIDs")
+
+# A clumped top-hits Job refused in the worker, as ogdb-api b1cd167 reports it (ld_jobs.py `_run`,
+# `limits` and `refusal_detail`): AFR's Genotype Store clumps Y, read from its own sample mask, at its
+# own t_far, and ogquery's `judge_chromosomes()` refuses r2 = 0.05 within 5,000 kb there. `error` is the
+# worker's message; `error_detail` the body a submission's 422 carries, with the one resource's facts
+# and each in `resources`.
+fake_worker_refusal <- function() {
+  afr <- fake_ld_stores()[[2]]
+  facts <- afr[c("store", "ld_id", "kind", "ancestry", "t_far", "t_partner", "near_bp", "far_bp")]
+  detail <- paste0("chromosome Y, read from its own sample mask: r2=0.05 is below t_far=0.07923954372623575: beyond ",
+                   "3,000,000 bp the store holds only the Bound r\u00b2 < t_far for unstored pairs, which does not decide ",
+                   "r\u0302\u00b2 \u2265 r2")
+  list(error = paste0("ld_refusal (threshold_below_t_far): ", detail,
+                      "; AFR (t_far 0.0349079, near_bp 3000000, far_bp 10000000, t_partner 0.01)"),
+       error_detail = c(list(error = "ld_refusal", reason = "threshold_below_t_far", message = detail), facts,
+                        list(resources = list(facts))))
 }
 
-# The fake LD Stores hold every variant on a chromosome 1 to 22 except those whose position ends in
-# 999 (so a test can ask for absent ones). r between two held variants is deterministic and
-# symmetric: 1 on the diagonal, else a signed value that decays with distance. The LD Store holds
-# it within `near_bp`, beyond that only where r^2 reaches `t_far`, and nothing beyond `far_bp` or
-# across chromosomes (`NA`, which the API sends as null).
-fake_ld_holds <- function(cpra) {
+# The LD Resource Registry as ogdb-api b1cd167 lists it (`GET /api/ld/stores`, ld_registry.py
+# `LDStoreInfo.as_dict`): the served rows of opengwasdb-stores' ld-resources.tsv, OGL-00001 to
+# OGL-00006, in that order, with each chromosome's t_far as ogquery 0.16's `t_far_of()` reads it from
+# the stores themselves. EUR has two, and declares Pan-UKB its default; an ancestry with one served
+# resource defaults to it (ld_registry.py `_registry`). Under the `ld_no_default` scenario EUR declares
+# none; under `ld_not_ready` AMR's resource failed to open.
+fake_ld_stores <- function() {
+  autosomes <- as.character(1:22)
+  resource <- function(ld_id, label, kind, ancestry, default, panel, n, k, t_far, by, restricted, t_partner,
+                       far_bp, n_variants, licence) {
+    list(store = label, ld_id = ld_id, kind = kind, status = "served", default = default, licence = licence,
+         ancestry = ancestry, ready = TRUE, panel = panel, n = n, k = k, t_far = t_far,
+         t_far_by_chromosome = as.list(by), chromosomes = as.list(names(by)), restricted_chromosomes = as.list(restricted),
+         x_pars_grch38 = list(list(10001L, 2781479L), list(155701383L, 156030895L)), t_partner = t_partner,
+         near_bp = 3000000L, far_bp = far_bp, n_variants = n_variants, format_version = "0.3.0",
+         encoding = structure(list(), names = character()), reader_version = "0.16.0", ogld_version = "0.16.0")
+  }
+  # A Genotype Store holds 1-22, X, Y and MT, reading Y and MT from masks of fewer samples, whose t_far is their own.
+  genotype <- function(i, ancestry, n, t_far, y, mt, n_variants) {
+    by <- c(stats::setNames(rep(t_far, 23), c(autosomes, "X")), Y = y, MT = mt)
+    resource(sprintf("OGL-%05d", i), paste0("hgdp1kgp-v2-", ancestry, "-k10"), "genotype_store", ancestry, ancestry != "EUR",
+             paste0("hgdp1kgp-v2-", ancestry), n, 10L, t_far, by, c("Y", "MT"), 0.01, 10000000L, n_variants, "to confirm")
+  }
+  list(genotype(1, "EUR", 665L, 0.03186544342507645, 0.08237154150197629, 0.04143141153081511, 8897322L),
+       genotype(2, "AFR", 608L, 0.03490787269681742, 0.07923954372623575, 0.04168, 15003992L),
+       genotype(3, "AMR", 341L, 0.06315151515151515, 0.1344516129032258, 0.06315151515151515, 7826850L),
+       genotype(4, "EAS", 724L, 0.029228611500701263, 0.08172549019607843, 0.04288065843621399, 8119585L),
+       genotype(5, "SAS", 672L, 0.03152798789712557, 0.07633699633699634, 0.042969072164948455, 9200944L),
+       # Pan-UKB EUR + X: an LD Store of the autosomes and X.
+       resource("OGL-00006", "panukb-EUR-X-k15-cpra", "ld_store", "EUR", TRUE, "Pan-UKB-EUR", 420542L, 15L, 0.001,
+                stats::setNames(rep(0.001, 23), c(autosomes, "X")), character(), 0.001, 8032456L, 23910306L, "CC BY 4.0"))
+}
+
+# The fake LD resources hold every variant on a chromosome they hold except those whose position ends
+# in 999 (so a test can ask for absent ones). r between two held variants is deterministic and
+# symmetric: 1 on the diagonal, else a signed value that decays with distance. The resource holds it
+# within `near_bp`, beyond that only where r^2 reaches the chromosome's `t_far`, and nothing beyond
+# `far_bp` or across chromosomes (`NA`, which the API sends as null).
+fake_ld_holds <- function(cpra, store) {
   parts <- strsplit(cpra, ":", fixed = TRUE)[[1]]
-  suppressWarnings(as.integer(parts[[1]])) %in% 1:22 && as.numeric(parts[[2]]) %% 1000 != 999
+  parts[[1]] %in% unlist(store$chromosomes) && as.numeric(parts[[2]]) %% 1000 != 999
 }
 fake_ld_r <- function(a, b, store) {
   pa <- strsplit(a, ":", fixed = TRUE)[[1]]
@@ -299,8 +372,53 @@ fake_ld_r <- function(a, b, store) {
   d <- abs(x - y)
   if (d > store$far_bp) return(NA_real_)
   r <- ((x * y) %% 1000 / 500 - 1) * exp(-d / 2e6)
-  if (d > store$near_bp && r^2 < store$t_far) return(NA_real_)
+  if (d > store$near_bp && r^2 < fake_t_far_of(store, pa[[1]])) return(NA_real_)
   round(r, 6)
+}
+# A chromosome's own t_far (ogquery `t_far_of`), the resource's for one it has no record of.
+fake_t_far_of <- function(store, chromosome) store$t_far_by_chromosome[[chromosome]] %||% store$t_far
+
+# The window (kb) a request that gives none gets: `wanted` or the resource's reach (`far_bp`),
+# whichever is less (ld_registry.py `default_window_kb`).
+fake_default_window_kb <- function(far_bp, wanted) if (wanted * 1000 <= far_bp) wanted else far_bp / 1000
+
+# Python's repr() of a float, as ogquery's refusal messages print one: the shortest that reads back.
+fake_py_float <- function(x) {
+  for (digits in 15:17) {
+    text <- trimws(formatC(x, digits = digits, format = "g"))
+    if (as.numeric(text) == x) break
+  }
+  text <- sub("e([+-])0?([0-9]+)$", "e\\1\\2", text)
+  if (grepl("e-", text)) sub("e-([0-9])$", "e-0\\1", text) else if (!grepl("[.e]", text)) paste0(text, ".0") else text
+}
+# Python's `{:,}` of a whole number.
+fake_py_int <- function(x) formatC(x, format = "d", big.mark = ",")
+
+# ogquery 0.16's judgement of a clump or proxies request (ld/format/semantics.py
+# `judge_partner_request`): NULL when it is answered, else `list(reason, detail)`.
+fake_judge_partner <- function(r2, kb, t_far, near_bp, far_bp, t_partner, store) {
+  window <- kb * 1000
+  if (!(is.finite(r2) && r2 >= 0 && r2 <= 1 && is.finite(window) && window >= 0)) {
+    return(list(reason = "invalid", detail = paste0("r2 must be in [0, 1] and the window finite and \u2265 0: r2=",
+                                                    fake_py_float(r2), ", W=", fake_py_float(window), " bp")))
+  }
+  if (window > far_bp) {
+    return(list(reason = "window_over_far", detail = paste0("a ", fake_py_int(round(window)), " bp window reaches past ",
+                                                             fake_py_int(far_bp), " bp, where pairs are Not Measured")))
+  }
+  if (window > near_bp && r2 < t_far) {
+    return(list(reason = "threshold_below_t_far", detail = paste0(
+      "r2=", fake_py_float(r2), " is below t_far=", fake_py_float(t_far), ": beyond ", fake_py_int(near_bp),
+      " bp the store holds only the Bound r\u00b2 < t_far for unstored pairs, which does not decide r\u0302\u00b2 \u2265 r2")))
+  }
+  if (!is.null(t_partner) && window <= near_bp && r2 < t_partner) {
+    return(list(reason = "threshold_below_t_partner", detail = paste0(
+      "r2=", fake_py_float(r2), " is below the t_partner=", fake_py_float(t_partner), " ", store, " records, over a window within ",
+      fake_py_int(near_bp), " bp: its Partner Rows hold only the pairs at or above the Partner Floor, and a row's absence ",
+      "there decides nothing below it. Ask at r2 \u2265 ", fake_py_float(t_partner), ", or read a store derived at a lower ",
+      "Partner Threshold (ld-store \u00a79; partner-rows \u00a78.1)")))
+  }
+  NULL
 }
 
 # One Association as the API's result row (ogdb-api#221's branch: the rows ogquery's
@@ -389,6 +507,8 @@ fake_clump <- function(cpras, scores, store, r2, kb) {
   r <- rep(NA_real_, length(cpras))
   order <- order(-scores)
   position <- function(a) as.numeric(strsplit(a, ":", fixed = TRUE)[[1]][[2]])
+  # One r2, or each chromosome's own (named by chromosome): no pair crosses a chromosome.
+  threshold <- function(a) if (is.null(names(r2))) r2 else r2[[strsplit(a, ":", fixed = TRUE)[[1]][[1]]]]
   for (i in order) {
     if (!is.na(lead[i])) next
     lead[i] <- cpras[i]
@@ -396,7 +516,7 @@ fake_clump <- function(cpras, scores, store, r2, kb) {
     for (j in order) {
       if (!is.na(lead[j])) next
       rr <- fake_ld_r(cpras[i], cpras[j], store)
-      if (!is.na(rr) && abs(position(cpras[i]) - position(cpras[j])) < kb * 1000 && rr^2 > r2) {
+      if (!is.na(rr) && abs(position(cpras[i]) - position(cpras[j])) < kb * 1000 && rr^2 > threshold(cpras[i])) {
         lead[j] <- cpras[i]
         r[j] <- rr
       }
@@ -526,6 +646,62 @@ fake_associations <- function() {
   )
 }
 
+# The Data API's `misses` and `aliases` of a Job (ogdb-api main b1cd167, query_operations.py
+# `diagnostics_of` and `lookup_diagnostics`), for the identifiers a Job was asked, in each Store Release it
+# reads. The fake's variant table is `world$variants` and the CPRAs of `world$associations`; an rsID in
+# `world$merged` (old = current) is an alias where its current rsID is held. A CPRA the release doesn't hold
+# is `swapped_alleles` (its swap is held), `indel_absent`, `cpra_absent` (the position is held) or
+# `position_absent`. Sorted by Store Release and identifier, at most `cap` of each kept, with the totals.
+fake_diagnostics <- function(world, identifiers, releases, cap = 1000L) {
+  same <- function(x, r) identical(x$store_id, r$store_id) && identical(x$release_id, r$release_id)
+  found <- list()
+  for (r in releases) {
+    variants <- Filter(function(v) same(v, r), world$variants)
+    held_rsids <- vapply(variants, `[[`, "", "rsid")
+    held_cpras <- unique(c(vapply(variants, `[[`, "", "cpra"),
+                           unlist(lapply(world$associations, function(hits) {
+                             vapply(Filter(function(h) same(h, r), hits), `[[`, "", "cpra")
+                           }))))
+    where <- list(store_id = r$store_id, release_id = r$release_id)
+    # A CPRA is named as the API canonicalises it (schemas.py `check_variant`: `chr` dropped, alleles upper case).
+    canonical <- function(id) {
+      if (grepl("^rs[0-9]+$", id)) return(id)
+      p <- strsplit(id, ":", fixed = TRUE)[[1]]
+      if (length(p) != 4) return(id)
+      paste(c(toupper(sub("^chr", "", p[[1]], ignore.case = TRUE)), p[[2]], toupper(p[3:4])), collapse = ":")
+    }
+    for (id in unique(vapply(as.character(identifiers), canonical, ""))) {
+      if (grepl("^rs[0-9]+$", id)) {
+        current <- world$merged[[id]]
+        if (id %in% held_rsids) next
+        found[[length(found) + 1]] <- if (!is.null(current) && current %in% held_rsids) {
+          c(list(kind = "alias", identifier = id, rsid = current), where)
+        } else {
+          c(list(kind = "miss", identifier = id, reason = "rsid_absent", cpra = NULL), where)
+        }
+      } else {
+        if (id %in% held_cpras) next
+        p <- strsplit(id, ":", fixed = TRUE)[[1]]
+        swapped <- paste(p[[1]], p[[2]], p[[4]], p[[3]], sep = ":")
+        position <- paste0(p[[1]], ":", p[[2]], ":")
+        reason <- if (swapped %in% held_cpras) "swapped_alleles"
+                  else if (nchar(p[[3]]) > 1 || nchar(p[[4]]) > 1) "indel_absent"
+                  else if (any(startsWith(held_cpras, position))) "cpra_absent"
+                  else "position_absent"
+        found[[length(found) + 1]] <- c(list(kind = "miss", identifier = id, reason = reason,
+                                             cpra = if (reason == "swapped_alleles") swapped), where)
+      }
+    }
+  }
+  order_of <- function(rows) rows[order(vapply(rows, function(x) paste(x$store_id, x$release_id, x$identifier), ""))]
+  strip <- function(x) x[names(x) != "kind"]
+  kind <- function(k) lapply(order_of(Filter(function(x) x$kind == k, found)), strip)
+  misses <- kind("miss")
+  aliases <- kind("alias")
+  list(misses = as.list(utils::head(misses, cap)), misses_total = length(misses),
+       aliases = as.list(utils::head(aliases, cap)), aliases_total = length(aliases))
+}
+
 served_releases <- function(world) {
   c(world$releases, if (isTRUE(world$mode$two_releases)) world$extra_releases,
     if (isTRUE(world$mode$many_stores)) world$many_releases)
@@ -594,7 +770,159 @@ fake_api <- function(world = fake_world()) {
   app$post("/_fake/:setting/:value", function(req, res) {
     value <- req$params$value
     req$app$locals$world$mode[[req$params$setting]] <- if (value %in% c("true", "false")) value == "true" else value
+    if (req$params$setting %in% c("align_fail_at", "align_change_digest")) req$app$locals$align_calls$post <- 0L
     res$send_json(list(ok = TRUE), auto_unbox = TRUE)
+  })
+
+  # Synchronous CPRA alignment (ogdb-api align.py). The answers are the shared fixture's, in the
+  # request's row order; no alignment is computed here. Info needs authentication, POST a user too.
+  app$locals$align_calls <- new.env()
+  app$locals$align_calls$info <- 0L
+  app$locals$align_calls$post <- 0L
+  align_headers <- function(res, world, post = NULL) {
+    digest <- if (isTRUE(world$mode$align_change_digest) && !is.null(post) && post > 1) {
+      strrep("f", 64)
+    } else {
+      "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
+    }
+    res$set_header("X-OGDB-Genome-Digest", digest)
+    res$set_header("X-OGDB-Genome-Assembly", "GRCh38")
+    res$set_header("X-OGDB-Reader-Version", "0.16.0")
+    res$set_header("X-OGDB-Align-Max-Rows", as.character(world$mode$align_max_rows))
+  }
+  align_error <- function(res, code) {
+    detail <- list(error = code, message = switch(code,
+      invalid_request = "rows[0].a1 must be text, not null",
+      unsupported_assembly = "Only GRCh38 is supported; 'GRCh37' was named. Nothing is guessed or lifted",
+      genome_incomplete = "The server's GRCh38 byte genome lacks a primary contig a row names: 3",
+      align_unavailable = "Alignment is unavailable: OGDB_GENOME names no readable GRCh38 byte genome on this server"))
+    status <- switch(code, invalid_request = 400L, unsupported_assembly = 422L,
+                     genome_incomplete = 500L, align_unavailable = 503L)
+    body <- if (identical(code, "genome_incomplete")) detail else c(detail, list(detail = detail))
+    res$set_status(status)$send_json(body, auto_unbox = TRUE, null = "null")
+  }
+  app$get("/api/align/info", function(req, res) {
+    if (!authorised(req, res)) return()
+    world <- req$app$locals$world
+    req$app$locals$align_calls$info <- req$app$locals$align_calls$info + 1L
+    if (identical(world$mode$align_fail, "align_unavailable")) return(align_error(res, "align_unavailable"))
+    align_headers(res, world)
+    info <- list(assembly = "GRCh38",
+                 sequence_digest = "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032",
+                 reader = "ogquery", reader_version = "0.16.0",
+                 max_rows = as.integer(world$mode$align_max_rows),
+                 statuses = list("ok", "ref_mismatch", "allele_not_reference", "indel_unresolved",
+                                 "off_sequence", "contig_not_primary", "invalid_allele"))
+    if (!identical(world$mode$align_max_bytes, "none")) info$max_bytes <- as.numeric(world$mode$align_max_bytes)
+    if (!identical(world$mode$align_max_allele_cells, "none")) {
+      info$max_allele_cells <- as.numeric(world$mode$align_max_allele_cells)
+    }
+    res$send_json(info, auto_unbox = TRUE, null = "null")
+  })
+  app$post("/api/align", function(req, res) {
+    if (!authorised(req, res) || !needs_user(req, res)) return()
+    world <- req$app$locals$world
+    req$app$locals$align_calls$post <- req$app$locals$align_calls$post + 1L
+    body <- req$json %||% list()
+    limit <- as.integer(world$mode$align_max_rows)
+    if (length(body) > limit) {
+      detail <- list(error = "batch_too_large", limit = limit, rows = length(body),
+                     message = paste0("The batch holds ", length(body), " rows; at most ", limit,
+                                      " per request (OGDB_ALIGN_MAX_ROWS). Split it: nothing was aligned"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    byte_limit <- if (identical(world$mode$align_max_bytes, "none")) {
+      limit * 1024 + 1048576
+    } else {
+      as.numeric(world$mode$align_max_bytes)
+    }
+    if (length(req$.body) > byte_limit) {
+      detail <- list(error = "batch_too_large", limit = limit,
+                     message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    invalid <- function(message) {
+      detail <- list(error = "invalid_request", message = message)
+      res$set_status(400L)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null")
+    }
+    for (i in seq_along(body)) {
+      row <- body[[i]]
+      if (!is.list(row) || is.null(names(row))) return(invalid(paste0("rows[", i - 1, "] must be an object")))
+      for (name in c("chr", "pos", "a1", "a2")) {
+        if (!name %in% names(row)) return(invalid(paste0("rows[", i - 1, "].", name, " is missing")))
+      }
+      chrom <- row$chr
+      if (!((is.character(chrom) && length(chrom) == 1) ||
+            (is.numeric(chrom) && length(chrom) == 1 && !is.na(chrom) && chrom == round(chrom)))) {
+        return(invalid(paste0("rows[", i - 1, "].chr must be text or an integer, not ",
+                              if (is.null(chrom)) "null" else class(chrom)[[1]])))
+      }
+      position <- row$pos
+      if (!(is.numeric(position) && length(position) == 1 && !is.na(position) && position == round(position))) {
+        return(invalid(paste0("rows[", i - 1, "].pos must be an integer, not ",
+                              if (is.null(position)) "null" else class(position)[[1]])))
+      }
+      for (name in c("a1", "a2")) {
+        value <- row[[name]]
+        if (!(is.character(value) && length(value) == 1)) {
+          return(invalid(paste0("rows[", i - 1, "].", name, " must be text, not ",
+                                if (is.null(value)) "null" else class(value)[[1]])))
+        }
+      }
+      if (!is.null(row$ref) && !(is.character(row$ref) && length(row$ref) == 1)) {
+        return(invalid(paste0("rows[", i - 1, "].ref must be text or null")))
+      }
+      for (name in c("chr", "a1", "a2", "ref")) {
+        value <- row[[name]]
+        if (is.character(value) && nchar(value, type = "chars") > 10000) {
+          return(invalid(paste0("rows[", i - 1, "].", name, " is ", nchar(value, type = "chars"),
+                                " characters; at most 10000")))
+        }
+      }
+    }
+    cell_limit <- if (identical(world$mode$align_max_allele_cells, "none")) {
+      20000000
+    } else {
+      as.numeric(world$mode$align_max_allele_cells)
+    }
+    text_lengths <- function(name) vapply(body, function(row) {
+      value <- row[[name]]
+      if (is.null(value)) 0L else nchar(value, type = "chars")
+    }, 0L)
+    widest <- max(c(text_lengths("a1"), text_lengths("a2"), text_lengths("ref"), 0L))
+    if (widest * length(body) > cell_limit) {
+      formatted <- format(cell_limit, big.mark = ",", scientific = FALSE, trim = TRUE)
+      detail <- list(error = "batch_too_large", limit = limit, rows = length(body),
+                     message = paste0("The longest allele (", widest, " characters) times the rows (", length(body),
+                                      ") is over ", formatted,
+                                      ": send rows with long alleles in smaller batches. Nothing was aligned"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    fail_at <- if (identical(world$mode$align_fail_at, "none")) 0L else as.integer(world$mode$align_fail_at)
+    if (identical(fail_at, req$app$locals$align_calls$post)) {
+      detail <- list(error = "batch_too_large", limit = limit,
+                     message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    if (identical(world$mode$align_fail, "batch_too_large")) {
+      detail <- list(error = "batch_too_large", limit = limit,
+                     message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    if (world$mode$align_fail %in% c("invalid_request", "unsupported_assembly", "genome_incomplete", "align_unavailable")) {
+      return(align_error(res, world$mode$align_fail))
+    }
+    key <- function(row, name) as.character(row[[name]] %||% "")
+    keys <- vapply(body, function(row) paste(key(row, "chr"), key(row, "pos"), key(row, "a1"),
+                                             key(row, "a2"), key(row, "ref"), sep = "\r"), "")
+    found <- match(keys, world$align$keys)
+    if (anyNA(found)) stop("The align fake was asked for a row outside its recorded align fixtures")
+    align_headers(res, world, req$app$locals$align_calls$post)
+    res$send_json(world$align$answers[found], auto_unbox = TRUE, null = "null", digits = NA)
+  })
+  app$get("/_fake/align", function(req, res) {
+    calls <- req$app$locals$align_calls
+    res$send_json(list(info = calls$info, post = calls$post), auto_unbox = TRUE)
   })
 
   # The job protocol. A Job's status follows the number of times it has been asked about: the
@@ -642,7 +970,7 @@ fake_api <- function(world = fake_world()) {
     scenario <- job$scenario
     waiting <- identical(scenario, "queued_running")
     status <- if (isTRUE(job$cancelled)) "cancelled" else if (waiting && n <= 2) "queued" else if (waiting && n == 3) "running" else switch(scenario,
-      never = "running", failed_request = , failed_temporary = , failed_leak = "failed",
+      never = "running", failed_request = , failed_temporary = , failed_leak = , failed_ld_refusal = "failed",
       cancelled = "cancelled", expired = "expired", bad_status = paste("weird", job$token), "succeeded")
     body <- list(job_id = job$id, status = status, endpoint = job$endpoint,
                  release_id = job$release_id, attempts = 1L,
@@ -653,6 +981,7 @@ fake_api <- function(world = fake_world()) {
                            "worker rejected the query")
       body$error_kind <- switch(scenario, failed_temporary = "temporary",
                                 failed_leak = paste("request", job$token), "request")
+      if (identical(scenario, "failed_ld_refusal")) body[c("error", "error_detail")] <- fake_worker_refusal()
     }
     if (status == "succeeded" && !identical(scenario, "no_result")) {
       rows <- length(job$rows) + if (identical(scenario, "short_rows")) 1L else 0L
@@ -695,12 +1024,15 @@ fake_api <- function(world = fake_world()) {
     ignored <- if (identical(job$scenario, "ignored")) list("observed_onyl", token) else list()
     res$set_status(202)$set_header("Retry-After", "1")$set_header("Location", paste0("/api/jobs/", job$id))
     res$set_header("X-OGDB-Cost-Estimate", "1")
-    res$send_json(list(job_id = job$id, status_url = paste0("/api/jobs/", job$id),
-                       status = if (existing) job_status_body(job)$status else "queued",
-                       query_hash = "sha256:fake", request_fingerprint = "sha256:fake", existing = existing,
-                       queue_position = NULL, poll_after_seconds = job$poll_after,
-                       ignored_fields = ignored),
-                  auto_unbox = TRUE, null = "null")
+    now <- if (existing) job_status_body(job)$body
+    accepted <- list(job_id = job$id, status_url = paste0("/api/jobs/", job$id),
+                     status = if (existing) now$status else "queued",
+                     query_hash = "sha256:fake", request_fingerprint = "sha256:fake", existing = existing,
+                     queue_position = NULL, poll_after_seconds = job$poll_after,
+                     ignored_fields = ignored)
+    # A kept failure is returned as is, with its error (main.py `accepted`, b1cd167).
+    if (identical(now$status, "failed")) accepted <- c(accepted, now[intersect(c("error", "error_kind", "error_detail"), names(now))])
+    res$send_json(accepted, auto_unbox = TRUE, null = "null", digits = I(17))
   }
   # In the parity world (fake_parity_world()), a golden Job's generated answer: its rows and
   # metadata as a Job, or the API's error, with the body the API builds (`detail` repeating it, as
@@ -756,7 +1088,7 @@ fake_api <- function(world = fake_world()) {
     }
     # The whole matrix: og_rho() never names Analyses. Each row's `rho` and `n_null` are arrays, even for one Analysis.
     rows <- lapply(seq_along(held$ids), function(i) {
-      list(analysis_id = held$ids[[i]], n_null = as.list(held$n_null[i, ]), rho = as.list(held$rho[i, ]),
+      list(analysis_id = held$ids[[i]], n_null = as.list(held$n_null[i, ]), rho = as.list(fake_float32_double(held$rho[i, ])),
            release_id = release$release_id, store_id = release$store_id)
     })
     submit_job(req, res, "/api/rho", body, rows,
@@ -786,17 +1118,47 @@ fake_api <- function(world = fake_world()) {
     }
     limit <- body$limit %||% 1000L
     ids <- unlist(body$analyses)
-    # Clumped (`clump`): every hit at the threshold is clumped in the LD Store (by default EUR, r^2
-    # 0.001 within 3,000 kb, as the API's own defaults are), and `limit` counts the leads.
+    # Clumped (`clump`, main.py `clump_plan` and ld_clump.py `clump_releases`): each Analysis's hits at
+    # the threshold clumped on the fly in the LD resource `clump` names, or else its Assigned
+    # Ancestry's default (an Unassigned one is refused, never clumped in EUR: 422
+    # ld_ancestry_unserved). An unset r2 is each chromosome's own t_far and an unset kb ogquery's
+    # 8,000, capped at the resource's reach; the fake's releases have no stored Clumps. `limit`
+    # counts the leads. Each resource used is judged first: one that can't answer is a 422 ld_refusal.
     clump <- body$clump
     if (!is.null(clump)) {
       if (length(ids) == 0) return(fail(req, res, "invalid_request", problems = "clump needs analyses"))
-      store <- ld_store_of(req, res, clump)
-      if (is.null(store)) return()
-      clump$r2 <- clump$r2 %||% 0.001
-      clump$kb <- clump$kb %||% 3000
-      if (ld_refusal(req, res, store, clump)) return()
-      counts <- list(hits = 0L, leads = 0L, absent = 0L)
+      named <- NULL
+      if (!is.null(clump$store) || !is.null(clump$ancestry)) {
+        named <- ld_find(req, res, clump)
+        if (is.null(named)) return()
+      }
+      catalogue <- c(world$analyses, if (isTRUE(world$mode$afr_analysis)) world$afr_analysis)
+      ancestry_of <- function(id) {
+        found <- Filter(function(a) identical(a$id, id), catalogue)
+        if (length(found) == 0) "" else found[[1]]$assigned_ancestry %||% ""
+      }
+      resource_of <- list()
+      unserved <- character()
+      for (id in unique(ids)) {
+        if (!is.null(named)) { resource_of[[id]] <- named; next }
+        ancestry <- ancestry_of(id)
+        default <- Filter(function(s) isTRUE(s$ready) && isTRUE(s$default) && identical(s$ancestry, ancestry), ld_served(req))
+        if (length(default) == 0) unserved <- c(unserved, id) else resource_of[[id]] <- default[[1]]
+      }
+      if (length(unserved) > 0) {
+        return(api_detail(res, 422L, list(error = "ld_ancestry_unserved",
+                                          analyses = lapply(unserved, function(id) list(analysis = id, ancestry = "Unassigned")),
+                                          message = paste0(length(unserved), " analysis(es) need clumping on the fly but are ",
+                                                           "Unassigned or of an ancestry with no served LD resource"))))
+      }
+      window <- function(store) clump$kb %||% fake_default_window_kb(store$far_bp, 8000)
+      for (store in resource_of) {
+        decision <- fake_judge_partner(clump$r2 %||% store$t_far, window(store), store$t_far, store$near_bp, store$far_bp,
+                                       store$t_partner, store$store)
+        if (!is.null(decision)) return(refuse_ld(res, decision$reason, decision$detail, store))
+      }
+      counts <- list(hits = 0L, leads = 0L, absent = 0L, imputed = 0L, ambiguous = 0L, not_clumped = 0L)
+      reports <- list()
     }
     rows <- list()
     truncated <- FALSE
@@ -807,13 +1169,22 @@ fake_api <- function(world = fake_world()) {
       # Each Analysis's strongest first, ties in genome order, before `limit` (top_hits.py:18-37).
       hits <- fake_api_order(hits, strongest = TRUE)
       if (!is.null(clump)) {
-        held <- Filter(function(h) fake_ld_holds(h$cpra), hits)
+        store <- resource_of[[id]]
+        held <- Filter(function(h) fake_ld_holds(h$cpra, store), hits)
         cpras <- vapply(held, function(h) h$cpra, "")
-        clumped <- fake_clump(cpras, vapply(held, function(h) abs(h$z), 0), store, clump$r2, clump$kb)
+        by_chromosome <- unlist(store$t_far_by_chromosome)
+        clumped <- fake_clump(cpras, vapply(held, function(h) abs(h$z), 0), store, clump$r2 %||% by_chromosome, window(store))
         leads <- held[clumped$lead == cpras]
         leads <- lapply(leads, function(h) c(h, list(clump_size = sum(clumped$lead == h$cpra))))
-        counts <- list(hits = counts$hits + length(hits), leads = counts$leads + length(leads),
-                       absent = counts$absent + length(hits) - length(held))
+        tally <- list(hits = length(hits), leads = length(leads), absent = length(hits) - length(held), imputed = 0L,
+                      ambiguous = 0L, not_clumped = 0L)
+        counts <- Map(`+`, counts, tally)
+        # ld_clump.py `_resource` and stored_clumps.py `analysis_report`: the r2 (the resource's own
+        # t_far when unset, with the chromosomes whose own differs), window and resource of each.
+        differ <- if (is.null(clump$r2)) as.list(by_chromosome[by_chromosome != store$t_far]) else list()
+        reports[[id]] <- c(tally, list(source = "computed", r2 = clump$r2 %||% store$t_far,
+                                       r2_by_chromosome = structure(differ, names = names(differ) %||% character()),
+                                       kb = window(store), ld_id = store$ld_id, label = store$store))
         hits <- leads
       }
       if (length(hits) > limit) truncated <- TRUE
@@ -823,8 +1194,12 @@ fake_api <- function(world = fake_world()) {
     metadata <- list(threshold = threshold, observed_only = isTRUE(body$observed_only),
                      total = length(rows), truncated = truncated)
     if (!is.null(clump)) {
-      metadata$clump <- c(list(r2 = clump$r2, kb = clump$kb), counts,
-                          list(ld_stores = stats::setNames(list(store$store), store$ancestry)))
+      used <- unique(lapply(resource_of, function(s) s[c("ancestry", "store")]))
+      metadata$clump <- c(list(source = "computed", r2 = clump$r2, kb = clump$kb,
+                               kb_source = if (is.null(clump$kb)) "default" else "user"), counts,
+                          list(kb_capped = structure(list(), names = character()),
+                               ld_stores = stats::setNames(lapply(used, `[[`, "store"), vapply(used, `[[`, "", "ancestry")),
+                               configurations = list(), analyses = reports, stored = structure(list(), names = character())))
     }
     submit_job(req, res, "/api/tophits", body, rows, metadata)
   })
@@ -848,7 +1223,8 @@ fake_api <- function(world = fake_world()) {
       hits <- Filter(function(h) h$association_status == "observed" || !isTRUE(body$observed_only %||% TRUE), hits)
       rows <- c(rows, hits)
     }
-    submit_job(req, res, "/api/associations", body, fake_distinct(fake_api_order(rows)), NULL)
+    metadata <- fake_diagnostics(world, cpras, body$releases, as.integer(world$mode$diagnostics_cap))
+    submit_job(req, res, "/api/associations", body, fake_distinct(fake_api_order(rows)), metadata)
   })
   # rsIDs to the variants they name, in each Store Release asked for; one row per CPRA, so a
   # multiallelic rsID gives several. An rsID no variant table holds gives no row.
@@ -861,125 +1237,228 @@ fake_api <- function(world = fake_world()) {
     problems <- body_problems(req, body, "/api/variants/rsid")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")
-    rows <- Filter(function(v) v$rsid %in% unlist(body$rsids) &&
+    # `RsidBody` (schemas.py `check_rsids`, `_dbsnp_rsid`): rs and a number with no leading zero.
+    if (any(!grepl("^rs[1-9][0-9]*$", unlist(body$rsids)))) {
+      return(fail(req, res, "invalid_query", problems = "not an rsID"))
+    }
+    # A merged rsID is answered by its current rsID's variants, whose rows name the current rsID.
+    asked <- unlist(body$rsids)
+    asked <- c(asked, unlist(world$merged[intersect(asked, names(world$merged))]))
+    rows <- Filter(function(v) v$rsid %in% asked &&
                      paste0(v$store_id, "/", v$release_id) %in% wanted, world$variants)
-    submit_job(req, res, "/api/variants/rsid", body, rows, NULL)
+    metadata <- fake_diagnostics(world, unlist(body$rsids), body$releases, as.integer(world$mode$diagnostics_cap))
+    submit_job(req, res, "/api/variants/rsid", body, rows, metadata)
   })
 
-  # LD. `GET /api/ld/stores`, and Jobs for the matrix and proxies, which name an LD Store by `store`
-  # or `ancestry` (never a fallback: a request naming neither is answered from EUR, as the API does).
+  # LD, as ogdb-api b1cd167 serves it (main.py `submit_ld`, ld_models.py, ld_operations.py):
+  # `GET /api/ld/stores`, and Jobs that name one LD resource by `store` (its label or `OGL-` id) or by
+  # `ancestry` (that ancestry's default), never both and never neither.
   ld_served <- function(req) {
     stores <- req$app$locals$world$ld_stores
     mode <- req$app$locals$world$mode
-    if (isTRUE(mode$ld_two_eur)) {
-      second <- stores[[1]]
-      second$store <- "hgdp1kgp-v2-EUR-k10-b"
-      stores <- c(stores, list(second))
+    if (isTRUE(mode$ld_no_default)) {
+      stores <- lapply(stores, function(s) { if (s$ancestry == "EUR") s$default <- FALSE; s })
     }
     if (isTRUE(mode$ld_not_ready)) {
-      stores <- lapply(stores, function(s) { if (s$ancestry == "AMR") { s$ready <- FALSE; s$error <- "still building" }; s })
-    }
-    if (isTRUE(mode$ld_declared_default)) {
-      stores <- lapply(stores, function(s) { s$default <- !endsWith(s$store, "-b"); s })
+      # A resource that fails to open is listed by its label, not ready, with why (ld_registry.py `listing`).
+      stores <- lapply(stores, function(s) {
+        if (s$ancestry == "AMR") list(store = s$store, ready = FALSE, error = "still building") else s
+      })
     }
     stores
   }
-  ld_store_of <- function(req, res, body) {
-    named <- body$store %||% NULL
-    found <- Filter(function(s) identical(s$store, named) || (is.null(named) && identical(s$ancestry, body$ancestry %||% "EUR")),
-                    ld_served(req))
-    if (length(found) == 0) {
-      fail(req, res, "invalid_request")
+  # An error answered as ogdb-api's HTTPException with a dict detail is: the detail at the top level
+  # and again under `detail` (errors.py `error_body`).
+  api_detail <- function(res, status, body) {
+    res$set_status(status)$send_json(c(body, list(detail = body)), auto_unbox = TRUE, null = "null", digits = NA)
+  }
+  # The one resource `choice` names (ld_registry.py `LDRegistry.find`), or NULL once refused.
+  ld_find <- function(req, res, choice) {
+    store <- choice$store
+    ancestry <- choice$ancestry
+    if (is.null(store) == is.null(ancestry)) {
+      fail(req, res, "invalid_query", edit = function(b) {
+        b$message <- b$detail$message <- "name exactly one LD Store, by store or by ancestry"
+        b
+      })
       return(NULL)
     }
+    served <- Filter(function(s) isTRUE(s$ready), ld_served(req))
+    not_found <- function(message) {
+      api_detail(res, 404L, list(error = "ld_store_not_found", message = message))
+      NULL
+    }
+    if (!is.null(ancestry)) {
+      mine <- Filter(function(s) identical(s$ancestry, ancestry), served)
+      default <- Filter(function(s) isTRUE(s$default), mine)
+      if (length(mine) > 1 && length(default) == 0) {
+        names <- paste(vapply(mine, `[[`, "", "store"), collapse = ", ")
+        fail(req, res, "invalid_query", edit = function(b) {
+          b$message <- b$detail$message <- paste0("ancestry ", ancestry, " has several LD Stores and no default: name one by store (", names, ")")
+          b
+        })
+        return(NULL)
+      }
+      if (length(default) == 0) return(not_found(paste0("no LD Store is served for ancestry ", ancestry)))
+      return(default[[1]])
+    }
+    found <- Filter(function(s) identical(s$store, store) || (startsWith(store, "OGL-") && identical(s$ld_id, store)), served)
+    if (length(found) == 0) return(not_found(paste0("no LD Store named ", store, " is served")))
     found[[1]]
+  }
+  # What every LD result and refusal carries of its resource (ld_registry.py `LDStoreInfo.facts`).
+  ld_facts <- function(store) store[c("store", "ld_id", "kind", "ancestry", "t_far", "t_partner", "near_bp", "far_bp")]
+  # A 422 `ld_refusal` (ld_models.py `_refused`), with the resource's facts.
+  refuse_ld <- function(res, reason, message, store, ...) {
+    api_detail(res, 422L, c(list(error = "ld_refusal", reason = reason, message = message), ld_facts(store), list(...)))
+    TRUE
+  }
+  chromosome_of <- function(cpra) strsplit(cpra, ":", fixed = TRUE)[[1]][[1]]
+  # The judgement before any read (ld_models.py `refusal`), with the window resolved: TRUE once refused.
+  ld_refused <- function(res, endpoint, body, store) {
+    held <- unlist(store$chromosomes)
+    cpras <- unlist(body$variants)
+    # coverage_refusal: none of the chromosomes named is held.
+    if (length(cpras) > 0) {
+      named <- unique(vapply(cpras, chromosome_of, ""))
+      if (!any(named %in% held)) {
+        return(refuse_ld(res, "chromosome_not_held", paste0(
+          "LD resource ", store$store, " holds none of the chromosomes the request names (",
+          paste(sort(named, method = "radix"), collapse = ", "), "); it holds ", paste(held, collapse = ", ")), store))
+      }
+    }
+    if (!endpoint %in% c("/api/ld/proxies", "/api/ld/clump")) return(FALSE)
+    # _partner_decision: an unset r2 is a clump's resource's t_far, and proxies' 0.8 (LDProxiesBody).
+    if (endpoint == "/api/ld/proxies") body$r2 <- body$r2 %||% 0.8
+    decision <- fake_judge_partner(body$r2 %||% store$t_far, body$kb, store$t_far, store$near_bp, store$far_bp,
+                                   store$t_partner, store$store)
+    if (!is.null(decision)) return(refuse_ld(res, decision$reason, decision$detail, store))
+    # chromosome_refusal: Y and MT of a Genotype Store, at their own t_far.
+    restricted <- intersect(sort(unique(vapply(cpras, chromosome_of, "")), method = "radix"), unlist(store$restricted_chromosomes))
+    for (chromosome in restricted) {
+      t_far <- fake_t_far_of(store, chromosome)
+      decision <- fake_judge_partner(body$r2 %||% t_far, body$kb, t_far, store$near_bp, store$far_bp, store$t_partner,
+                                     paste0(store$store, ", chromosome ", chromosome))
+      if (!is.null(decision)) {
+        return(refuse_ld(res, decision$reason, paste0("chromosome ", chromosome, ", read from its own sample mask: ", decision$detail),
+                         utils::modifyList(store, list(t_far = t_far)), chromosome = chromosome))
+      }
+    }
+    FALSE
+  }
+  # `chromosomes_not_held` beside `absent`, when some chromosomes named are held and some aren't.
+  not_held <- function(cpras, store) {
+    missing <- sort(setdiff(unique(vapply(cpras, chromosome_of, "")), unlist(store$chromosomes)), method = "radix")
+    if (length(missing) > 0) list(chromosomes_not_held = as.list(missing))
   }
   app$get("/api/ld/stores", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()
     res$send_json(list(stores = ld_served(req)), auto_unbox = TRUE, null = "null", digits = NA)
   })
-  # The 422 a store gives for a request it can't answer exactly (`r2` below `t_far` over more than `near_bp`).
-  ld_refusal <- function(req, res, store, body) {
-    if (is.numeric(body$r2) && is.numeric(body$kb) && body$r2 < store$t_far && body$kb * 1000 > store$near_bp) {
-      error <- req$app$locals$errors[["ld_refusal"]]
-      error$body[c("store", "ancestry", "t_far", "near_bp", "far_bp")] <-
-        store[c("store", "ancestry", "t_far", "near_bp", "far_bp")]
-      res$set_status(error$status)$send_json(error$body, auto_unbox = TRUE, null = "null", digits = NA)
-      return(TRUE)
-    }
-    FALSE
-  }
   ld_job <- function(req, res, endpoint, make_rows) {
     if (!authorised(req, res) || !needs_user(req, res)) return()
     if (busy_refusal(req, res, "submit")) return()
     body <- req$json %||% list()
     received(req, endpoint, body)
+    # Renamed in ogdb-api#244: a body that still sends `alids` is told so (ld_models.py:146-149,
+    # errors.py ALIDS_RENAMED), before anything else is checked.
+    if (!is.null(body$alids) && is.null(body$variants)) {
+      return(fail(req, res, "invalid_query", edit = function(b) { b$message <- b$detail$message <- fake_alids_renamed; b }))
+    }
     problems <- body_problems(req, body, endpoint)
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
-    store <- ld_store_of(req, res, body)
-    if (is.null(store)) return()
-    if (identical(endpoint, "/api/ld/matrix") && length(body$alids) > 500 && !isTRUE(req$app$locals$world$mode$lift_limits)) {
-      return(fail(req, res, "invalid_request", problems = "at most 500 alids"))
+    cpras <- unlist(body$variants)
+    limit <- c(`/api/ld/matrix` = 500L, `/api/ld/proxies` = 1000L, `/api/ld/reflookup` = 10000L)[endpoint]
+    if (!is.na(limit) && length(cpras) > limit && !isTRUE(req$app$locals$world$mode$lift_limits)) {
+      return(fail(req, res, "request_too_large", edit = function(b) {
+        b$message <- b$detail$message <- paste0(sub("^/api/ld/", "", endpoint), " takes at most ", fake_py_int(limit),
+                                                " variants; ", fake_py_int(length(cpras)),
+                                                " were given; download the Store Release and query it locally instead")
+        b
+      }))
     }
-    if (endpoint %in% c("/api/ld/proxies", "/api/ld/clump") && ld_refusal(req, res, store, body)) return()
-    # The CPRAs come in the API's field `alids` (ogdb-api#221's ld_models.py keeps its name).
-    cpras <- unlist(body$alids)
-    held <- cpras[vapply(cpras, fake_ld_holds, NA)]
+    if (anyDuplicated(cpras)) {
+      return(fail(req, res, "invalid_query", edit = function(b) {
+        b$message <- b$detail$message <- paste0("variants: variants must be distinct CPRAs: ", cpras[anyDuplicated(cpras)],
+                                                " is given more than once")
+        b
+      }))
+    }
+    store <- ld_find(req, res, body)
+    if (is.null(store)) return()
+    # with_window: a proxies or clump window left out is min(10,000 or 8,000 kb, far_bp), and says so.
+    kb_source <- NULL
+    if (endpoint %in% c("/api/ld/proxies", "/api/ld/clump")) {
+      kb_source <- if (is.null(body$kb)) "default" else "user"
+      body$kb <- body$kb %||% fake_default_window_kb(store$far_bp, if (endpoint == "/api/ld/clump") 8000 else 10000)
+    }
+    if (ld_refused(res, endpoint, body, store)) return()
+    held <- cpras[vapply(cpras, fake_ld_holds, NA, store = store)]
     made <- make_rows(held, store, body)
-    metadata <- c(list(store = store$store, ancestry = store$ancestry, t_far = store$t_far, near_bp = store$near_bp,
-                       far_bp = store$far_bp, absent = as.list(setdiff(cpras, held))), made$metadata)
-    # The real API reports the LD Store as the Store Release a Job read.
+    metadata <- c(ld_facts(store), list(chosen = if (is.null(body$store)) "ancestry_default" else "user",
+                                        absent = as.list(setdiff(cpras, held))),
+                  if (!is.null(kb_source)) list(kb = body$kb, kb_source = kb_source), made$metadata, not_held(cpras, store))
+    # The real API reports the LD resource as the Store Release a Job read.
     read <- list(list(store_id = store$store, release_id = store$store))
-    submit_job(req, res, endpoint, c(body, list(releases = read)), made$rows, metadata)
+    submit_job(req, res, endpoint, c(req$json, list(releases = read)), made$rows, metadata)
   }
   app$post("/api/ld/matrix", function(req, res) {
     ld_job(req, res, "/api/ld/matrix", function(held, store, body) {
+      # `fill`, given, stands for every pair the resource doesn't hold (ogquery `matrix(fill = )`).
+      fill <- body$fill
       rows <- lapply(held, function(a) {
         parts <- strsplit(a, ":", fixed = TRUE)[[1]]
-        # ogdb-api#221 ld_operations.py `_matrix_rows`: the CPRA, REF and ALT, then position and r.
-        list(cpra = a, ref = parts[[3]], alt = parts[[4]], chromosome = parts[[1]], position = as.integer(parts[[2]]),
-             r = lapply(held, function(b) { r <- fake_ld_r(a, b, store); if (is.na(r)) NULL else r }))
+        # ld_operations.py `matrix_rows`: the CPRA, its chromosome and position, REF and ALT, and r.
+        list(cpra = a, chromosome = parts[[1]], position = as.integer(parts[[2]]), ref = parts[[3]], alt = parts[[4]],
+             r = lapply(held, function(b) { r <- fake_ld_r(a, b, store); if (is.na(r)) fill else r }))
       })
-      list(rows = rows, metadata = list(variants = length(held)))
+      list(rows = rows, metadata = list(fill = fill, variants = length(held)))
     })
   })
   # Clumping a set of variants by their scores: every held variant's row, with its lead and r with it.
+  # An unset r2 is each chromosome's own t_far (ld_operations.py `ld_clump`, `_clump_groups`).
   app$post("/api/ld/clump", function(req, res) {
     ld_job(req, res, "/api/ld/clump", function(held, store, body) {
-      cpras <- unlist(body$alids)
+      cpras <- unlist(body$variants)
       scores <- unlist(body$scores)[match(held, cpras)]
-      clumped <- fake_clump(held, scores, store, body$r2, body$kb)
+      named <- sort(intersect(unique(vapply(cpras, chromosome_of, "")), unlist(store$chromosomes)), method = "radix")
+      by_chromosome <- stats::setNames(vapply(named, function(ch) fake_t_far_of(store, ch), 0), named)
+      r2 <- body$r2 %||% by_chromosome
+      clumped <- fake_clump(held, scores, store, r2, body$kb)
       rows <- lapply(seq_along(held), function(i) {
         parts <- strsplit(held[[i]], ":", fixed = TRUE)[[1]]
-        list(cpra = held[[i]], chromosome = parts[[1]], lead = clumped$lead[[i]],
-             position = as.integer(parts[[2]]), r = clumped$r[[i]], score = scores[[i]])
+        list(cpra = held[[i]], chromosome = parts[[1]], position = as.integer(parts[[2]]), score = scores[[i]],
+             lead = clumped$lead[[i]], r = clumped$r[[i]])
       })
-      list(rows = rows, metadata = list(r2 = body$r2, kb = body$kb, window_bp = body$kb * 1000,
-                                        leads = length(unique(clumped$lead)), variants = length(held)))
+      used <- unique(if (is.null(body$r2)) unname(by_chromosome[unique(vapply(held, chromosome_of, ""))]) else body$r2)
+      list(rows = rows, metadata = c(list(r2 = if (length(used) == 1) used, r2_source = if (is.null(body$r2)) "default" else "user",
+                                          window_bp = body$kb * 1000, leads = length(unique(clumped$lead)), variants = length(held)),
+                                     if (is.null(body$r2)) list(r2_by_chromosome = as.list(by_chromosome))))
     })
   })
   # Proxies of a held variant: held variants 100 bp either side and 250 bp and 300 bp away, with r of
-  # sign(offset) * (1 - |offset| / 2000) (0.95, 0.875, 0.85), kept at r^2 >= `r2` within `kb`,
-  # strongest first. Not the matrix's r: the fake only needs proxies a test can state by hand.
+  # sign(offset) * (1 - |offset| / 2000) (0.95, 0.875, 0.85), kept at r^2 >= `r2` (default 0.8) within
+  # `kb`, strongest first. Not the matrix's r: the fake only needs proxies a test can state by hand.
   app$post("/api/ld/proxies", function(req, res) {
     ld_job(req, res, "/api/ld/proxies", function(held, store, body) {
+      r2 <- body$r2 %||% 0.8
       rows <- list()
       for (a in held) {
         parts <- strsplit(a, ":", fixed = TRUE)[[1]]
         for (offset in c(-100, 100, 250, -300)) {
           proxy <- paste(parts[[1]], format(as.numeric(parts[[2]]) + offset, scientific = FALSE), "A", "G", sep = ":")
           r <- sign(offset) * (1 - abs(offset) / 2000)
-          if (!fake_ld_holds(proxy) || identical(a, proxy) || r^2 < body$r2 || abs(offset) > body$kb * 1000) next
-          rows[[length(rows) + 1]] <- list(distance = abs(offset), proxy = proxy, query = a, r = r, r2 = r^2)
+          if (!fake_ld_holds(proxy, store) || identical(a, proxy) || r^2 < r2 || abs(offset) > body$kb * 1000) next
+          rows[[length(rows) + 1]] <- list(query = a, proxy = proxy, r = r, r2 = r^2, distance = abs(offset))
         }
       }
-      list(rows = rows, metadata = list(r2 = body$r2, window_bp = body$kb * 1000, variants = length(held)))
+      list(rows = rows, metadata = list(r2 = r2, window_bp = body$kb * 1000, variants = length(held)))
     })
   })
-  # Whether the LD Store holds each CPRA asked: one row each, in the order asked.
+  # Whether the LD resource holds each CPRA asked: one row each, in the order asked.
   app$post("/api/ld/reflookup", function(req, res) {
     ld_job(req, res, "/api/ld/reflookup", function(held, store, body) {
-      list(rows = lapply(unlist(body$alids), function(a) list(cpra = a, present = a %in% held)),
+      list(rows = lapply(unlist(body$variants), function(a) list(cpra = a, present = a %in% held)),
            metadata = list(variants = length(held)))
     })
   })
@@ -1016,8 +1495,9 @@ fake_api <- function(world = fake_world()) {
     }
     rows <- utils::head(fake_api_order(rows), limit)
     submit_job(req, res, "/api/phewas", body, rows,
-               list(variant = body$variant, threshold = threshold, observed_only = isTRUE(body$observed_only %||% TRUE),
-                    total = total, returned = length(rows), truncated = total > length(rows)))
+               c(list(variant = body$variant, threshold = threshold, observed_only = isTRUE(body$observed_only %||% TRUE),
+                      total = total, returned = length(rows), truncated = total > length(rows)),
+                 fake_diagnostics(world, body$variant, body$releases, as.integer(world$mode$diagnostics_cap))))
   })
   # Every Association in a window of one chromosome, in the Analyses asked for, in the API's order. A
   # chromosome other than 1-22, X, Y or MT, and a window over 10 Mb, are refused as the API refuses
@@ -1078,7 +1558,8 @@ fake_api <- function(world = fake_world()) {
     assign(job$id, job, envir = env)
     delay <- as.numeric(req$app$locals$world$mode$delay_ms) / 1000
     if (delay > 0) Sys.sleep(delay)
-    res$send_json(out$body, auto_unbox = TRUE, null = "null")
+    # Exact doubles, as json.dumps() sends them: the metadata carries an LD resource's thresholds.
+    res$send_json(out$body, auto_unbox = TRUE, null = "null", digits = I(17))
   })
   app$delete("/api/jobs/:id", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()

@@ -56,7 +56,7 @@ test_api("Analyses over a Job's 100 are split, 2 Jobs", {
 
 test_api("Analyses from more than 10 GWAS Stores are split by GWAS Store", {
   fake_set(fake, "many_stores", "true", "false")
-  got <- og_associations(src, c(shared, "4:101:A:G", "4:111:A:G"), many, releases = many_rel)
+  got <- suppressWarnings(og_associations(src, c(shared, "4:101:A:G", "4:111:A:G"), many, releases = many_rel), classes = "opengwasr_variant_misses")
   expect_equal(nrow(got), 13)
   expect_equal(unique(got$id), many)
   prov <- og_provenance(got)
@@ -80,11 +80,11 @@ test_api("rsIDs over a Job's limit are looked up in several Jobs, and every Job 
   cad <- "OGS-00011:GCST003116"
   rel <- "OGS-00011/OGS-00011-completed"
   rsids <- c("rs1421085", "rs34159589", "rs999999999")
-  reference <- suppressWarnings(og_associations(src, rsids, cad, releases = rel), classes = "opengwasr_unresolved_variants")
+  reference <- suppressWarnings(og_associations(src, rsids, cad, releases = rel), classes = "opengwasr_variant_misses")
   withr::local_options(opengwasr.job_limits = list(rsids = 1))
-  w <- expect_warning(got <- og_associations(src, rsids, cad, releases = rel), class = "opengwasr_unresolved_variants")
-  expect_true("rs999999999" %in% w$ids)
-  if (backend == "fake") expect_equal(w$ids, "rs999999999")
+  w <- expect_warning(got <- og_associations(src, rsids, cad, releases = rel), class = "opengwasr_variant_misses")
+  expect_equal(og_misses(got)$identifier, "rs999999999")
+  expect_equal(w$counts, c(rsid_absent = 1L))
   expect_equal(bare(got), bare(reference))
   # Three lookups of one rsID each, and the Associations Job.
   expect_length(og_provenance(got)$job_ids, 4)
@@ -119,12 +119,12 @@ test_that("every dimension splits, at most `max_in_flight` Jobs are in flight, a
   clock <- local_virtual_clock()
   variants <- c(shared, "4:101:A:G", "4:102:A:G", "4:103:A:G")
   ids <- many[1:6]
-  reference <- lifted(og_associations(fake_source(fake), variants, ids, releases = many_rel))
+  reference <- lifted(suppressWarnings(og_associations(fake_source(fake), variants, ids, releases = many_rel), classes = "opengwasr_variant_misses"))
   # 6 Analyses in Jobs of 2 (3 chunks) x 4 variants in Jobs of 2 (2 chunks) = 6 Jobs.
   withr::local_options(opengwasr.job_limits = list(analyses = 2, variants = 2))
   src <- fake_source(fake, max_in_flight = 2)
   from <- length(events())
-  got <- og_associations(src, variants, ids, releases = many_rel)
+  got <- suppressWarnings(og_associations(src, variants, ids, releases = many_rel), classes = "opengwasr_variant_misses")
   expect_equal(bare(got), bare(reference))
   expect_length(og_provenance(got)$job_ids, 6)
   expect_equal(og_provenance(got)$total, nrow(got))
@@ -141,8 +141,8 @@ test_that("og_submit() of a split plan returns one handle whose result equals th
   expect_s3_class(handle, "og_jobs")
   expect_length(handle$job_ids, 3)
   expect_length(clock$waits, 0)
-  got <- og_job_result(src, handle)
-  direct <- og_associations(src, c(shared, "4:101:A:G"), many, releases = many_rel)
+  got <- suppressWarnings(og_job_result(src, handle), classes = "opengwasr_variant_misses")
+  direct <- suppressWarnings(og_associations(src, c(shared, "4:101:A:G"), many, releases = many_rel), classes = "opengwasr_variant_misses")
   expect_equal(bare(got), bare(direct))
   expect_equal(og_provenance(got)$job_ids, handle$job_ids)
   expect_equal(og_provenance(got)$total, nrow(got))

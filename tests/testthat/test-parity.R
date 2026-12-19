@@ -30,10 +30,18 @@
 #    the generator's commit) refuses it, as for any release; ogquery 0.16, which the Local Source
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
 #    resolves it (the owner's comment of 12 December 2026 there asks the API to follow ogquery).
-#  * Variant Misses (#56). A Local Source reports an rsID no Store Release holds as a Variant Miss
-#    (`opengwasr_variant_misses`, `og_misses()`); the API Source reports none until ogdb-api#251, and
-#    still warns `opengwasr_unresolved_variants`. The golden query that asks such an rsID
-#    (associations-rsids, `rs424242`; variants-rsid) is compared without that reporting: `miss_queries` below.
+#  * Identity errors and a missing sample size (#56, ogdb-api#311). A Local Source refuses a spelling ogquery
+#    calls malformed or not normal with its own class (`opengwasr_identity_malformed`,
+#    `opengwasr_cpra_not_normal`) and a missing sample size with `opengwasr_sample_size_missing`; the API sends
+#    every identity refusal as a generic `400 invalid_query`, and a missing sample size as null, not refused.
+#    ogdb-api#311 asks for distinct codes. Left out: no golden query asks one; test-local-misses.R covers them on
+#    a Local Source.
+#  * Spelling of a miss's identifier. The Data API canonicalises a valid CPRA before it reads it
+#    (ogdb-api schemas.py `check_variant`: `chr1:799999:c:t` is `1:799999:C:T`) and names its miss so; a
+#    Local Source names it as ogquery was given it. opengwasr normalises nothing, so `og_misses()` has the
+#    API's spelling on one Source and the typed one on the other. Compared: everything else; the
+#    identifier is asserted for each Source separately (`spelling_queries` below).
+#    Reported upstream as a question for ogdb-api and ogquery, not worked around.
 #  * Missing Top-Hit Index. The API answers a release without one with an untyped 501
 #    (`opengwasr_api_error`); a Local Source refuses with `opengwasr_local_unsupported`. No issue
 #    resolves it, and none is planned: the API's 501 "Not yet implemented" is its one answer for a
@@ -54,13 +62,6 @@
 #    label_from_source) are NA on a Local Source (#32's ruling): compared only on the shared
 #    columns, and those five asserted NA. A Local Source's further analyses.tsv columns follow
 #    the API's and aren't compared.
-#  * Rho values. ogdb-api writes a Rho Matrix's float32 values as the shortest decimals that read back
-#    as the same float32 (`float32_values`: 0.70361328125 is sent as 0.7036133), and ogquery, which a
-#    Local Source reads, gives the float32's own double. The two Sources' Rho agree as float32 values
-#    (rho_agrees(): equal once both are rounded to float32), not as doubles. opengwas/ogdb-api#255 asks
-#    the API to send the float32's exact double, as it does for Association statistics; until then the
-#    comparison of Rho, and only of Rho, is made at float32 precision. A missing pair is `NA` on both
-#    (not `NaN`): rho_agrees() tells them apart.
 #  * HTTP. A refusal from the API Source carries what came over HTTP: `status`, `api_message` and
 #    `api_body`. A Local Source has no HTTP, so carries none of them, and carries the reason for a
 #    malformed request in `reason`, which the API gives only as "Malformed request". Permanent: the
@@ -91,14 +92,21 @@ catalogue_only <- c("status", "listed", "trait_class", "ancestry_category", "lab
 # and message of each).
 parity_run <- function(query, src) {
   warnings <- list()
+  messages <- list()
   value <- withCallingHandlers(
     tryCatch(do.call(query$verb, c(list(src), query$args)), error = function(e) e),
     warning = function(w) {
-      warnings[[length(warnings) + 1]] <<- list(class = class(w), message = conditionMessage(w))
+      # A Variant Miss warning's counts ride with it.
+      warnings[[length(warnings) + 1]] <<- list(class = class(w), message = conditionMessage(w), counts = w$counts)
       invokeRestart("muffleWarning")
+    },
+    message = function(m) {
+      # The rsID alias message's `aliases` ride with it.
+      messages[[length(messages) + 1]] <<- list(class = class(m), message = conditionMessage(m), aliases = m$aliases)
+      invokeRestart("muffleMessage")
     }
   )
-  list(value = value, warnings = warnings)
+  list(value = value, warnings = warnings, messages = messages)
 }
 
 # Each golden query once on the API Source (its fake), kept for the comparison with the Local
@@ -158,23 +166,10 @@ column_agrees <- function(name, x, y) {
   all(abs(x[finite] - y[finite]) <= cross_machine_rtol * scale * larger)
 }
 
-# Whether two Rho matrices agree as ogdb-api and ogquery give them (the known difference "Rho values"):
-# the same dimensions, `NA` and `NaN` at the same places, and every value equal once rounded to float32.
-rho_agrees <- function(x, y) {
-  if (!identical(dim(x), dim(y)) || !identical(is.na(x), is.na(y)) || !identical(is.nan(x), is.nan(y))) return(FALSE)
-  as_float32 <- function(v) readBin(writeBin(as.numeric(v[!is.na(v)]), raw(), size = 4), "numeric", n = sum(!is.na(v)), size = 4)
-  identical(as_float32(x), as_float32(y))
-}
-
 # A Local Source's data frame as compared with the API Source's: a libm column that agrees to
 # within four ulps (column_agrees()) takes the API Source's values, so everything else, the
 # columns' types, the rows' order and every other value, is compared exactly.
 within_ulps <- function(here, api) {
-  # Only a Rho Matrix is compared at float32 precision (the known difference "Rho values").
-  if (is.matrix(here) && is.matrix(api) && !is.null(attr(here, "og_provenance")$n_null)) {
-    if (identical(dimnames(here), dimnames(api)) && rho_agrees(here, api)) here[] <- api
-    return(here)
-  }
   if (!is.data.frame(here) || !is.data.frame(api)) return(here)
   for (name in intersect(libm_columns, intersect(names(here), names(api)))) {
     if (column_agrees(name, here[[name]], api[[name]])) here[[name]] <- api[[name]]
@@ -294,8 +289,8 @@ generated_differences <- function(result, query, answers = parity_answers) {
   found
 }
 
-# How a Rho Matrix differs from the generated one: the Analyses (named `<store_id>:<analysis_id>`), Rho to
-# float32's precision (rho_agrees()), `n_null` exactly, and the Store Release in provenance.
+# How a Rho Matrix differs from the generated one: the Analyses (named `<store_id>:<analysis_id>`), Rho and
+# `n_null` exactly, and the Store Release in provenance.
 rho_differences <- function(value, answer) {
   ids <- paste0(answer$rows[[1]]$store_id, ":", vapply(answer$rows, `[[`, "", "analysis_id"))
   numbers <- function(field) {
@@ -303,7 +298,7 @@ rho_differences <- function(value, answer) {
   }
   found <- character()
   if (!identical(dimnames(value), list(ids, ids))) found <- c(found, "Analyses")
-  if (!rho_agrees(unname(unclass(value)[, ]), numbers("rho"))) found <- c(found, "rho")
+  if (!identical(unname(unclass(value)[, ]), numbers("rho"))) found <- c(found, "rho")
   prov <- og_provenance(value)
   expected_n_null <- numbers("n_null")
   storage.mode(expected_n_null) <- "integer"
@@ -342,7 +337,7 @@ test_that("the golden set covers every verb, with refusals, truncation and pins"
   for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)
   # The header names what the answers were made from.
   expect_identical(parity_answers$header$ogquery, "0.16.0")
-  expect_identical(parity_answers$header$ogdb_api_commit, "a3553ac")
+  expect_identical(parity_answers$header$ogdb_api_commit, "b1cd167")
   expect_identical(parity_answers$header$bundle$commit, "b47550fed4dad959d46bb25907ca918df12e6078")
   expect_identical(parity_answers$header$bundle$format_version, "0.4.0")
 })
@@ -371,8 +366,9 @@ for (query in parity_queries) local({
   })
 })
 
-# The golden queries whose Local and API Sources differ in reporting Variant Misses (ogdb-api#251).
-miss_queries <- c("associations-rsids", "variants-rsid")
+# The golden queries that name a CPRA in a spelling the Data API canonicalises (the known difference "Spelling
+# of a miss's identifier"): the Local Source names the miss as typed.
+spelling_queries <- c("associations-chr-spelling", "phewas-chr-spelling")
 
 for (query in parity_queries) local({
   query <- query
@@ -380,16 +376,15 @@ for (query in parity_queries) local({
     skip_if_no_local()
     api <- api_run(query)
     here <- local_run(query)
-    # Known difference (below): the API reports no Variant Misses until ogdb-api#251, so for the golden
-    # queries that ask an rsID no Store Release holds, only the Variant Miss reporting is left out of
-    # the comparison; the rows and every other warning are compared.
-    if (query$name %in% miss_queries) {
-      reporting <- function(w) !any(c("opengwasr_variant_misses", "opengwasr_unresolved_variants") %in% w$class)
-      here$warnings <- Filter(reporting, here$warnings)
-      api$warnings <- Filter(reporting, api$warnings)
-      attr(here$value, "og_misses") <- NULL
+    if (query$name %in% spelling_queries) {
+      typed <- attr(here$value, "og_misses")$misses
+      canonical <- attr(api$value, "og_misses")$misses
+      expect_identical(typed$identifier, "chr1:799999:c:t")
+      expect_identical(canonical$identifier, "1:799999:C:T")
+      attr(here$value, "og_misses")$misses$identifier <- canonical$identifier
     }
     expect_identical(here$warnings, api$warnings)
+    expect_identical(here$messages, api$messages)
     if (query$verb == "og_analyses") {
       shared <- setdiff(names(api$value), catalogue_only)
       expect_identical(names(here$value)[seq_along(names(api$value))], names(api$value))
@@ -434,18 +429,6 @@ test_that("the comparison takes pval to within four ulps, and every other value 
   expect_false(column_agrees("pval", NA_real_, NaN))
   expect_false(column_agrees("pval", Inf, .Machine$double.xmax))
   expect_true(column_agrees("pval", c(NaN, 1), c(NaN, 1 + 2^-52)))
-})
-
-test_that("Rho is compared as float32 values, with NA told from NaN", {
-  # The same float32 as ogdb-api's decimal and as ogquery's double.
-  expect_true(rho_agrees(matrix(0.7036133, 1, 1), matrix(0.70361328125, 1, 1)))
-  # Two different float32 values, 0.943489 and the float32 nearest 0.94348896.
-  expect_false(rho_agrees(matrix(0.943489, 1, 1), matrix(0.9434889554977417, 1, 1)))
-  expect_false(rho_agrees(matrix(c(1, NA), 1, 2), matrix(c(1, NaN), 1, 2)))
-  expect_true(rho_agrees(matrix(c(1, NA), 1, 2), matrix(c(1, NA), 1, 2)))
-  # Only Rho gets the float32 comparison: a matrix without n_null in provenance is compared exactly.
-  plain <- matrix(0.7036133, 1, 1)
-  expect_false(identical(within_ulps(matrix(0.70361328125, 1, 1), plain), plain))
 })
 
 # The parity tests fail when one generated value changes --------------------------------------------

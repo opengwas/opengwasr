@@ -5,7 +5,16 @@
 
 align_table <- function() utils::read.csv("fixtures/align-table.csv", stringsAsFactors = FALSE, na.strings = "")
 align_genome <- function() system.file("genome", "grch38.bytes", package = "opengwasr")
+align_long_table <- function() utils::read.csv("fixtures/align-long-table.csv", stringsAsFactors = FALSE, na.strings = "")
 digest_of_genome <- "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
+
+fake <- local_fake_api()
+api_cpra <- function(data, ...) {
+  withr::with_options(list(opengwasr.url = NULL),
+    withr::with_envvar(c(OPENGWAS_URL = fake$url(), OPENGWAS_DEV_KEY = fake_key,
+                         OPENGWAS_DEV_USER = NA, OPENGWAS_JWT = NA),
+      og_cpra(data, ...)))
+}
 
 test_that("og_cpra() aligns the shared table to ogquery's answers, row for row", {
   skip_if_no_local()
@@ -17,6 +26,140 @@ test_that("og_cpra() aligns the shared table to ogquery's answers, row for row",
   expect_equal(got[names(want)], want, ignore_attr = TRUE)
   # Statistics and the user's own spelling are untouched.
   expect_equal(got[names(x)], x)
+  expect_identical(og_provenance(got)$sequence_digest, digest_of_genome)
+})
+
+test_that("og_cpra() gives the same answers through the API and offline", {
+  skip_if_no_local()
+  x <- align_table()
+  want <- suppressWarnings(og_cpra(x, ref = "ref_allele", genome = align_genome()))
+  got <- suppressWarnings(api_cpra(x, ref = "ref_allele"))
+  expect_equal(got, want, ignore_attr = TRUE)
+  expect_identical(og_provenance(got)$sequence_digest, digest_of_genome)
+})
+
+test_that("og_cpra() batches under the API's row limit and keeps row order", {
+  skip_if_no_local()
+  fake_set(fake, "align_max_rows", 3, "100000")
+  before <- raw_api(fake$url(), fake_key, "_fake/align")
+  x <- align_table()
+  got <- suppressWarnings(api_cpra(x, ref = "ref_allele"))
+  after <- raw_api(fake$url(), fake_key, "_fake/align")
+  want <- suppressWarnings(og_cpra(x, ref = "ref_allele", genome = align_genome()))
+  expect_equal(got, want, ignore_attr = TRUE)
+  expect_equal(after$info - before$info, 1L)
+  expect_equal(after$post - before$post, 4L)
+})
+
+test_that("og_cpra() batches under the API's allele-cell limit", {
+  fake_set(fake, "align_max_allele_cells", 402, "none")
+  before <- raw_api(fake$url(), fake_key, "_fake/align")
+  got <- api_cpra(align_long_table(), ref = "ref_allele")
+  after <- raw_api(fake$url(), fake_key, "_fake/align")
+  want <- utils::read.csv("fixtures/align-long-expected.csv", stringsAsFactors = FALSE, na.strings = "",
+                          colClasses = c(effect_is_alt = "logical"))
+  expect_equal(got[names(want)], want, ignore_attr = TRUE)
+  expect_equal(got$beta, align_long_table()$beta)
+  expect_equal(after$post - before$post, 2L)
+})
+
+test_that("og_cpra() batches when the byte limit alone requires it", {
+  fake_set(fake, "align_max_bytes", 500, "none")
+  before <- raw_api(fake$url(), fake_key, "_fake/align")
+  got <- api_cpra(align_long_table(), ref = "ref_allele")
+  after <- raw_api(fake$url(), fake_key, "_fake/align")
+  want <- utils::read.csv("fixtures/align-long-expected.csv", stringsAsFactors = FALSE, na.strings = "",
+                          colClasses = c(effect_is_alt = "logical"))
+  expect_equal(got[names(want)], want, ignore_attr = TRUE)
+  expect_equal(after$post - before$post, 3L)
+})
+
+test_that("a refusal after a successful batch fails without a partial result", {
+  fake_set(fake, "align_max_rows", 3, "100000")
+  fake_set(fake, "align_fail_at", 2, "none")
+  e <- expect_error(suppressWarnings(api_cpra(align_table(), ref = "ref_allele")),
+                    class = "opengwasr_batch_too_large")
+  expect_equal(e$status, 413L)
+})
+
+test_that("every alignment batch must carry the same genome digest", {
+  fake_set(fake, "align_max_rows", 3, "100000")
+  fake_set(fake, "align_change_digest", "true", "false")
+  e <- expect_error(suppressWarnings(api_cpra(align_table(), ref = "ref_allele")),
+                    class = "opengwasr_cpra_digest_mismatch")
+  expect_equal(e$digests, c(digest_of_genome, strrep("f", 64)))
+  expect_match(conditionMessage(e), digest_of_genome, fixed = TRUE)
+  expect_match(conditionMessage(e), strrep("f", 64), fixed = TRUE)
+})
+
+test_that("info and every alignment batch share one call deadline", {
+  fake_set(fake, "align_max_rows", 5, "100000")
+  withr::local_options(list(opengwasr.timeout = 2))
+  clock <- local_virtual_clock(latency = list("api/align" = 0.75))
+  e <- expect_error(suppressWarnings(api_cpra(align_table(), ref = "ref_allele")),
+                    class = "opengwasr_timeout")
+  expect_length(clock$requests, 3)
+})
+
+test_that("a refused alignment batch fails the whole API call", {
+  fake_set(fake, "align_max_rows", 3, "100000")
+  fake_set(fake, "align_fail", "batch_too_large", "none")
+  e <- expect_error(suppressWarnings(api_cpra(align_table(), ref = "ref_allele")),
+                    class = "opengwasr_batch_too_large")
+  expect_equal(e$status, 413L)
+  expect_equal(e$limit, 3L)
+})
+
+test_that("alignment API errors keep their class, status and message", {
+  cases <- list(
+    invalid_request = list(status = 400L, message = "rows[0].a1 must be text, not null"),
+    unsupported_assembly = list(status = 422L, message = "Only GRCh38 is supported; 'GRCh37' was named. Nothing is guessed or lifted"),
+    genome_incomplete = list(status = 500L, message = "The server's GRCh38 byte genome lacks a primary contig a row names: 3"),
+    align_unavailable = list(status = 503L, message = "Alignment is unavailable: OGDB_GENOME names no readable GRCh38 byte genome on this server")
+  )
+  for (code in names(cases)) {
+    fake_set(fake, "align_fail", code, "none")
+    e <- expect_error(api_cpra(align_table()[1, ]), class = paste0("opengwasr_", code))
+    expect_equal(e$status, cases[[code]]$status)
+    expect_identical(e$api_message, cases[[code]]$message)
+    expect_identical(conditionMessage(e), cases[[code]]$message)
+  }
+})
+
+test_that("the API's missing-value refusal is passed on (ogdb-api accepts no null chr or allele)", {
+  messages <- c(chr = "rows[0].chr must be text or an integer, not null",
+                a1 = "rows[0].a1 must be text, not null",
+                a2 = "rows[0].a2 must be text, not null")
+  for (column in names(messages)) {
+    x <- align_table()[1, ]
+    x[[column]] <- NA
+    e <- expect_error(api_cpra(x), class = "opengwasr_invalid_request")
+    expect_identical(e$api_message, unname(messages[[column]]))
+  }
+  x <- align_table()[1, ]
+  x$pos <- NA
+  expect_error(api_cpra(x), class = "opengwasr_argument")
+})
+
+test_that("the API refuses an allele over its per-field character cap", {
+  x <- align_table()[1, ]
+  x$a1 <- strrep("A", 10001)
+  e <- expect_error(api_cpra(x), class = "opengwasr_invalid_request")
+  expect_identical(e$api_message, "rows[0].a1 is 10001 characters; at most 10000")
+})
+
+test_that("the API warning counts the statuses it returned", {
+  w <- expect_warning(api_cpra(align_table(), ref = "ref_allele"), class = "opengwasr_cpra_unaligned")
+  expect_equal(w$counts, c(ref_mismatch = 1L, allele_not_reference = 1L, indel_unresolved = 1L,
+                           off_sequence = 1L, contig_not_primary = 1L, invalid_allele = 1L))
+  ok <- align_table()[c(1:4, 11), ]
+  expect_no_warning(api_cpra(ok, ref = "ref_allele"))
+})
+
+test_that("an empty table keeps its columns and gains API provenance", {
+  got <- api_cpra(align_table()[0, ], ref = "ref_allele")
+  expect_equal(nrow(got), 0L)
+  expect_equal(names(got), c(names(align_table()), "cpra", "ref", "alt", "effect_is_alt", "status"))
   expect_identical(og_provenance(got)$sequence_digest, digest_of_genome)
 })
 
@@ -99,11 +242,6 @@ test_that("og_cpra() takes positions as numbers or integers, and refuses others"
   x$pos <- c(1.5, 2)
   expect_error(og_cpra(x, genome = align_genome()), class = "opengwasr_argument")
   expect_error(og_cpra(x, chr = "nope", genome = align_genome()), class = "opengwasr_argument")
-})
-
-test_that("og_cpra() with no genome stops until the API path exists (#65), with no public class", {
-  e <- expect_error(og_cpra(align_table()), "API")
-  expect_false(inherits(e, "opengwasr_error"))
 })
 
 test_that("og_flip() re-signs the rows flip is TRUE, and only those", {

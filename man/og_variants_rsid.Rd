@@ -35,7 +35,7 @@ the same rows.
 }
 \details{
 You get every match: one row per CPRA per Store Release that holds it, so a multiallelic rsID, or a
-position with several alleles, gives several rows. A value nothing matches has no row; on a Local Source an rsID it doesn't hold is a Variant Miss, with the
+position with several alleles, gives several rows. A value nothing matches has no row; an rsID the Store Release doesn't hold is a Variant Miss, with the
 counted warning and \code{\link[=og_misses]{og_misses()}} on the result, and an rsID merged into another is answered by it, with a
 message of class \code{opengwasr_rsid_alias} (\code{m$aliases}). Rows are in
 the order the Jobs returned them. rsIDs are matched in lower case.

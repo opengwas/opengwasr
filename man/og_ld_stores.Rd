@@ -2,7 +2,7 @@
 % Please edit documentation in R/ld-stores.R
 \name{og_ld_stores}
 \alias{og_ld_stores}
-\title{List the LD Stores}
+\title{List the LD Resource Registry}
 \usage{
 og_ld_stores(src)
 }
@@ -10,13 +10,15 @@ og_ld_stores(src)
 \item{src}{A Source, from \code{\link[=og_api]{og_api()}}.}
 }
 \value{
-A data frame: \code{ld_store} (the LD Store's name), \code{ancestry}, \code{n} (people in the reference
-panel), \code{t_far} (the Far Threshold), \code{near_bp}, \code{far_bp}, \code{n_variants}, \code{default}, which will
-mark each ancestry's default LD Store once the API declares one (\code{NA} until then), and \code{ready}.
-An LD Store that isn't ready can't answer: choosing it is refused.
+A data frame: \code{ld_id} (the LD resource's \verb{OGL-} id), \code{label} (its name in the registry,
+the API's \code{store}), \code{kind} (\code{"ld_store"} or \code{"genotype_store"}), \code{ancestry}, \code{t_far} (the Far
+Threshold of the autosomes), \code{t_far_by_chromosome} (a list column: each chromosome's Far
+Threshold, a numeric vector named by chromosome), \code{t_partner} (the smallest r² it holds at all),
+\code{near_bp}, \code{far_bp}, \code{format_version} and \code{default} (\code{TRUE} for each ancestry's default LD
+resource).
 }
 \description{
-\code{og_ld_stores()} lists the LD Stores the API serves, one row each, with what each holds: see
+\code{og_ld_stores()} lists the API's LD resources, the LD Resource Registry, one row each: see
 \code{vignette("ld")}.
 }
 \examples{

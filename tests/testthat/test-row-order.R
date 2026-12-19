@@ -51,8 +51,9 @@ test_that("og_associations() on the API Source: the API's order, in one Job or s
   fake_set(fake, "many_stores", "true", "false")
   src <- fake_source(fake)
   expect_row_order(
-    function() og_associations(src, c("4:101:A:G", "3:2002:A:G", "3:1000:A:C", "3:2001:A:G"),
-                               c(many[[2]], syn[[2]], many[[1]], syn[[1]]), releases = api_releases),
+    function() suppressWarnings(og_associations(src, c("4:101:A:G", "3:2002:A:G", "3:1000:A:C", "3:2001:A:G"),
+                                                c(many[[2]], syn[[2]], many[[1]], syn[[1]]), releases = api_releases),
+                                classes = "opengwasr_variant_misses"),
     list(analyses = 1, variants = 1),
     c("OGS-00006:SYN00001 3:1000:A:C", "OGS-00006:SYN00001 3:2001:A:G",
       "OGS-00006:SYN00002 3:1000:A:C", "OGS-00006:SYN00002 3:2002:A:G",
@@ -98,7 +99,8 @@ test_that("og_phewas() on the API Source: the API's order, in one Job or several
     api_jobs
   )
   # Several variants are several Jobs (one each), merged in the API's order, not the order asked.
-  several <- og_phewas(src, c("4:102:A:G", "3:2002:A:G", "3:1000:A:C"), threshold = 1, releases = api_releases)
+  several <- suppressWarnings(og_phewas(src, c("4:102:A:G", "3:2002:A:G", "3:1000:A:C"), threshold = 1, releases = api_releases),
+                              classes = "opengwasr_variant_misses")
   expect_identical(paste(several$id, several$cpra),
                    c("OGS-00006:SYN00001 3:1000:A:C", "OGS-00006:SYN00002 3:1000:A:C",
                      "OGS-00006:SYN00002 3:2002:A:G", sprintf("OGS-00006:SYN%05d 3:1000:A:C", 3:11),

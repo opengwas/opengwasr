@@ -2,7 +2,7 @@
  "header": {
  "generated_by": "tests/testthat/fixtures/parity/generate.py",
  "ogquery": "0.16.0",
- "ogdb_api_commit": "a3553ac",
+ "ogdb_api_commit": "b1cd167",
  "catalog_commit": "6dcf0841",
  "bundle": {
   "repository": "https://github.com/opengwas/opengwasdb.git",
@@ -47,7 +47,7 @@
  "answers": [
   {"endpoint": "/api/variants/rsid",
    "body": {"rsids": ["rs5000", "rs10020", "rs10172", "rs424242"], "releases": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}]},
-   "metadata": {},
+   "metadata": {"misses": [{"identifier": "rs10172", "reason": "rsid_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}, {"identifier": "rs424242", "reason": "rsid_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}, {"identifier": "rs424242", "reason": "rsid_absent", "cpra": null, "store_id": "contract-hybrid", "release_id": "hybrid_observed"}, {"identifier": "rs10172", "reason": "rsid_absent", "cpra": null, "store_id": "contract-ragged", "release_id": "ragged_completed"}, {"identifier": "rs424242", "reason": "rsid_absent", "cpra": null, "store_id": "contract-ragged", "release_id": "ragged_completed"}], "misses_total": 5, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "G", "chromosome": "1", "cpra": "1:619020:A:G", "position": 619020, "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "store_id": "contract"},
     {"alt": "A", "chromosome": "1", "cpra": "1:660561:T:A", "position": 660561, "ref": "T", "release_id": "dense_completed", "rsid": "rs5000", "store_id": "contract"},
@@ -105,14 +105,14 @@
    ]},
   {"endpoint": "/api/variants/rsid",
    "body": {"rsids": ["rs10070", "rs424242"], "releases": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}]},
-   "metadata": {},
+   "metadata": {"misses": [{"identifier": "rs424242", "reason": "rsid_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}, {"identifier": "rs424242", "reason": "rsid_absent", "cpra": null, "store_id": "contract-ragged", "release_id": "ragged_completed"}], "misses_total": 2, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "C", "chromosome": "1", "cpra": "1:664065:T:C", "position": 664065, "ref": "T", "release_id": "dense_completed", "rsid": "rs10070", "store_id": "contract"},
     {"alt": "C", "chromosome": "1", "cpra": "1:664065:T:C", "position": 664065, "ref": "T", "release_id": "ragged_completed", "rsid": "rs10070", "store_id": "contract-ragged"}
    ]},
   {"endpoint": "/api/associations",
    "body": {"variants": ["1:619020:A:G", "1:664065:T:C"], "analyses": ["contract:a", "contract-ragged:b"], "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}]},
-   "metadata": {},
+   "metadata": {"misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "G", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.44935423135757446, "chromosome": "1", "cpra": "1:619020:A:G", "eaf": 0.33639997243881226, "effective_n": ".", "log10_p": -18.64643441990841, "position": 619020, "pval": 2.2571768119076845e-19, "r2_pred": ".", "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "se": 0.049928247928619385, "source_cpra": "1:619020:A:G", "store_id": "contract", "z": 9.0},
     {"alt": "C", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.12359823005499493, "chromosome": "1", "cpra": "1:664065:T:C", "eaf": 0.1420000046491623, "effective_n": ".", "log10_p": -9.248773773315948, "position": 664065, "pval": 5.639313346529039e-10, "r2_pred": ".", "ref": "T", "release_id": "dense_completed", "rsid": "rs10070", "se": 0.01993457041680813, "source_cpra": "1:664065:T:C", "store_id": "contract", "z": 6.2001953125},
@@ -121,14 +121,14 @@
    ]},
   {"endpoint": "/api/variants/rsid",
    "body": {"rsids": ["rs5000"], "releases": [{"store_id": "contract-hybrid", "release_id": "hybrid_observed"}]},
-   "metadata": {},
+   "metadata": {"misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "A", "chromosome": "1", "cpra": "1:660561:T:A", "position": 660561, "ref": "T", "release_id": "hybrid_observed", "rsid": "rs5000", "store_id": "contract-hybrid"},
     {"alt": "C", "chromosome": "1", "cpra": "1:660561:T:C", "position": 660561, "ref": "T", "release_id": "hybrid_observed", "rsid": "rs5000", "store_id": "contract-hybrid"}
    ]},
   {"endpoint": "/api/associations",
    "body": {"variants": ["X:96827:C:T", "1:660561:T:A", "1:660561:T:C"], "analyses": ["contract-hybrid:a"], "observed_only": false, "releases": [{"store_id": "contract-hybrid", "release_id": "hybrid_observed"}]},
-   "metadata": {},
+   "metadata": {"misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "A", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.16473200344626093, "chromosome": "1", "cpra": "1:660561:T:A", "eaf": 0.6022999882698059, "log10_p": -10.384847212264523, "position": 660561, "pval": 4.1224252329642996e-11, "ref": "T", "release_id": "hybrid_observed", "rsid": "rs5000", "se": 0.024960871785879135, "source_cpra": "1:660561:T:A", "store_id": "contract-hybrid", "z": 6.599609375},
     {"alt": "C", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.0007647034872206859, "chromosome": "1", "cpra": "1:660561:T:C", "eaf": 0.07050000131130219, "log10_p": -0.008887658382256502, "position": 660561, "pval": 0.9797433888650484, "ref": "T", "release_id": "hybrid_observed", "rsid": "rs5000", "se": 0.03011755272746086, "source_cpra": "1:660561:T:C", "store_id": "contract-hybrid", "z": 0.025390625},
@@ -136,7 +136,7 @@
    ]},
   {"endpoint": "/api/associations",
    "body": {"variants": ["1:637038:G:C", "1:603004:A:C", "1:600251:C:G"], "analyses": ["contract-ragged:a", "contract-ragged:b"], "observed_only": false, "releases": [{"store_id": "contract-ragged", "release_id": "ragged_completed"}]},
-   "metadata": {},
+   "metadata": {"misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "G", "analysis_id": "a", "analysis_label": "", "association_status": "missing", "beta": null, "chromosome": "1", "cpra": "1:600251:C:G", "eaf": ".", "effective_n": ".", "log10_p": null, "position": 600251, "pval": null, "r2_pred": ".", "ref": "C", "release_id": "ragged_completed", "rsid": ".", "se": null, "source_cpra": ".", "store_id": "contract-ragged", "z": null},
     {"alt": "C", "analysis_id": "a", "analysis_label": "", "association_status": "missing", "beta": null, "chromosome": "1", "cpra": "1:603004:A:C", "eaf": ".", "effective_n": ".", "log10_p": null, "position": 603004, "pval": null, "r2_pred": ".", "ref": "A", "release_id": "ragged_completed", "rsid": "rs10003", "se": null, "source_cpra": "1:538384:A:C", "store_id": "contract-ragged", "z": null},
@@ -147,7 +147,7 @@
    ]},
   {"endpoint": "/api/associations",
    "body": {"variants": ["1:637038:G:C", "1:603004:A:C", "1:600251:C:G"], "analyses": ["contract-ragged:a", "contract-ragged:b"], "observed_only": true, "releases": [{"store_id": "contract-ragged", "release_id": "ragged_completed"}]},
-   "metadata": {},
+   "metadata": {"misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "G", "analysis_id": "a", "analysis_label": "", "association_status": "missing", "beta": null, "chromosome": "1", "cpra": "1:600251:C:G", "eaf": ".", "effective_n": ".", "log10_p": null, "position": 600251, "pval": null, "r2_pred": ".", "ref": "C", "release_id": "ragged_completed", "rsid": ".", "se": null, "source_cpra": ".", "store_id": "contract-ragged", "z": null},
     {"alt": "C", "analysis_id": "a", "analysis_label": "", "association_status": "missing", "beta": null, "chromosome": "1", "cpra": "1:603004:A:C", "eaf": ".", "effective_n": ".", "log10_p": null, "position": 603004, "pval": null, "r2_pred": ".", "ref": "A", "release_id": "ragged_completed", "rsid": "rs10003", "se": null, "source_cpra": "1:538384:A:C", "store_id": "contract-ragged", "z": null},
@@ -156,7 +156,7 @@
    ]},
   {"endpoint": "/api/associations",
    "body": {"variants": ["1:619020:A:G", "1:637038:G:C"], "analyses": ["contract-hybrid:d", "contract-hybrid:b", "contract:a"], "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_completed"}]},
-   "metadata": {},
+   "metadata": {"misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "G", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.44935423135757446, "chromosome": "1", "cpra": "1:619020:A:G", "eaf": 0.33639997243881226, "effective_n": ".", "log10_p": -18.64643441990841, "position": 619020, "pval": 2.2571768119076845e-19, "r2_pred": ".", "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "se": 0.049928247928619385, "source_cpra": "1:619020:A:G", "store_id": "contract", "z": 9.0},
     {"alt": "C", "analysis_id": "a", "analysis_label": "a", "association_status": "imputed", "beta": 0.011671690190269146, "chromosome": "1", "cpra": "1:637038:G:C", "eaf": 0.38999998569488525, "effective_n": 7086.614173228347, "log10_p": -0.10831330880068946, "position": 637038, "pval": 0.7792677282306135, "r2_pred": 0.7086614173228346, "ref": "G", "release_id": "dense_completed", "rsid": "rs10039", "se": 0.04164393991231918, "source_cpra": "1:572418:G:C", "store_id": "contract", "z": 0.2802734375},
@@ -231,7 +231,7 @@
    ]},
   {"endpoint": "/api/phewas",
    "body": {"variant": "1:619020:A:G", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}]},
-   "metadata": {"variant": "1:619020:A:G", "threshold": 1, "observed_only": false, "total": 6, "returned": 6, "truncated": false},
+   "metadata": {"variant": "1:619020:A:G", "threshold": 1, "observed_only": false, "total": 6, "returned": 6, "truncated": false, "misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "G", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.44935423135757446, "chromosome": "1", "cpra": "1:619020:A:G", "eaf": 0.33639997243881226, "effective_n": ".", "log10_p": -18.64643441990841, "position": 619020, "pval": 2.2571768119076845e-19, "r2_pred": ".", "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "se": 0.049928247928619385, "source_cpra": "1:619020:A:G", "store_id": "contract", "z": 9.0},
     {"alt": "G", "analysis_id": "b", "analysis_label": "b", "association_status": "observed", "beta": 0.4008668065071106, "chromosome": "1", "cpra": "1:619020:A:G", "eaf": 0.33639997243881226, "effective_n": ".", "log10_p": -14.905112555353176, "position": 619020, "pval": 1.2441921148543639e-15, "r2_pred": ".", "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "se": 0.050108350813388824, "source_cpra": "1:619020:A:G", "store_id": "contract", "z": 8.0},
@@ -242,19 +242,19 @@
    ]},
   {"endpoint": "/api/phewas",
    "body": {"variant": "1:619020:A:G", "threshold": 0.0001, "limit": 1, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}]},
-   "metadata": {"variant": "1:619020:A:G", "threshold": 0.0001, "observed_only": false, "total": 6, "returned": 1, "truncated": true},
+   "metadata": {"variant": "1:619020:A:G", "threshold": 0.0001, "observed_only": false, "total": 6, "returned": 1, "truncated": true, "misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "G", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.44935423135757446, "chromosome": "1", "cpra": "1:619020:A:G", "eaf": 0.33639997243881226, "effective_n": ".", "log10_p": -18.64643441990841, "position": 619020, "pval": 2.2571768119076845e-19, "r2_pred": ".", "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "se": 0.049928247928619385, "source_cpra": "1:619020:A:G", "store_id": "contract", "z": 9.0}
    ]},
   {"endpoint": "/api/variants/rsid",
    "body": {"rsids": ["rs10038"], "releases": [{"store_id": "contract-ragged", "release_id": "ragged_completed"}]},
-   "metadata": {},
+   "metadata": {"misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "A", "chromosome": "1", "cpra": "1:636037:T:A", "position": 636037, "ref": "T", "release_id": "ragged_completed", "rsid": "rs10038", "store_id": "contract-ragged"}
    ]},
   {"endpoint": "/api/phewas",
    "body": {"variant": "1:636037:T:A", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "contract-ragged", "release_id": "ragged_completed"}]},
-   "metadata": {"variant": "1:636037:T:A", "threshold": 1, "observed_only": false, "total": 2, "returned": 2, "truncated": false},
+   "metadata": {"variant": "1:636037:T:A", "threshold": 1, "observed_only": false, "total": 2, "returned": 2, "truncated": false, "misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
    "rows": [
     {"alt": "A", "analysis_id": "a", "analysis_label": "", "association_status": "observed", "beta": 0.002158067589334678, "chromosome": "1", "cpra": "1:636037:T:A", "eaf": 0.7760999798774719, "effective_n": ".", "log10_p": -0.021845811270069477, "position": 636037, "pval": 0.9509423493333833, "r2_pred": ".", "ref": "T", "release_id": "ragged_completed", "rsid": "rs10038", "se": 0.035077162086963654, "source_cpra": "1:636037:T:A", "store_id": "contract-ragged", "z": 0.0615234375},
     {"alt": "A", "analysis_id": "b", "analysis_label": "", "association_status": "imputed", "beta": -0.022709770113578998, "chromosome": "1", "cpra": "1:636037:T:A", "eaf": 0.4399999976158142, "effective_n": 7165.354330708661, "log10_p": -0.25958257454371136, "position": 636037, "pval": 0.550069323184095, "r2_pred": 0.7165354330708661, "ref": "T", "release_id": "ragged_completed", "rsid": "rs10038", "se": 0.03799804672598839, "source_cpra": "1:636037:T:A", "store_id": "contract-ragged", "z": -0.59765625}
@@ -299,13 +299,76 @@
   {"endpoint": "/api/associations/range",
    "body": {"analyses": ["contract:a"], "chromosome": "27", "start": 1, "end": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
    "error": {"status": 400, "body": {"error": "invalid_request", "message": "Malformed request"}}},
+  {"endpoint": "/api/associations",
+   "body": {"variants": ["1:619020:G:A", "1:700000:A:AT", "1:799999:C:T", "1:619020:A:T", "1:619020:A:G"], "analyses": ["contract:a"], "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"misses": [{"identifier": "1:619020:A:T", "reason": "cpra_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}, {"identifier": "1:619020:G:A", "reason": "swapped_alleles", "cpra": "1:619020:A:G", "store_id": "contract", "release_id": "dense_completed"}, {"identifier": "1:700000:A:AT", "reason": "indel_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}, {"identifier": "1:799999:C:T", "reason": "position_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 4, "aliases": [], "aliases_total": 0},
+   "rows": [
+    {"alt": "G", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.44935423135757446, "chromosome": "1", "cpra": "1:619020:A:G", "eaf": 0.33639997243881226, "effective_n": ".", "log10_p": -18.64643441990841, "position": 619020, "pval": 2.2571768119076845e-19, "r2_pred": ".", "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "se": 0.049928247928619385, "source_cpra": "1:619020:A:G", "store_id": "contract", "z": 9.0}
+   ]},
+  {"endpoint": "/api/variants/rsid",
+   "body": {"rsids": ["rs90001", "rs30002"], "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"misses": [{"identifier": "rs30002", "reason": "rsid_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [{"identifier": "rs90001", "rsid": "rs10030", "store_id": "contract", "release_id": "dense_completed"}], "aliases_total": 1},
+   "rows": [
+    {"alt": "T", "chromosome": "1", "cpra": "1:629030:G:T", "position": 629030, "ref": "G", "release_id": "dense_completed", "rsid": "rs10030", "store_id": "contract"}
+   ]},
+  {"endpoint": "/api/associations",
+   "body": {"variants": ["1:629030:G:T"], "analyses": ["contract:a"], "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
+   "rows": [
+    {"alt": "T", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.04083443485069438, "chromosome": "1", "cpra": "1:629030:G:T", "eaf": 0.4794999957084656, "effective_n": ".", "log10_p": -0.7640188162661811, "position": 629030, "pval": 0.17217939748311986, "r2_pred": ".", "ref": "G", "release_id": "dense_completed", "rsid": "rs10030", "se": 0.029910201206803322, "source_cpra": "1:629030:G:T", "store_id": "contract", "z": 1.365234375}
+   ]},
+  {"endpoint": "/api/variants/rsid",
+   "body": {"rsids": ["rs30002", "rs90001"], "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"misses": [{"identifier": "rs30002", "reason": "rsid_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [{"identifier": "rs90001", "rsid": "rs10030", "store_id": "contract", "release_id": "dense_completed"}], "aliases_total": 1},
+   "rows": [
+    {"alt": "T", "chromosome": "1", "cpra": "1:629030:G:T", "position": 629030, "ref": "G", "release_id": "dense_completed", "rsid": "rs10030", "store_id": "contract"}
+   ]},
+  {"endpoint": "/api/phewas",
+   "body": {"variant": "1:619020:G:A", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"variant": "1:619020:G:A", "threshold": 1, "observed_only": false, "total": 0, "returned": 0, "truncated": false, "misses": [{"identifier": "1:619020:G:A", "reason": "swapped_alleles", "cpra": "1:619020:A:G", "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [], "aliases_total": 0},
+   "rows": []},
+  {"endpoint": "/api/phewas",
+   "body": {"variant": "1:700000:A:AT", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"variant": "1:700000:A:AT", "threshold": 1, "observed_only": false, "total": 0, "returned": 0, "truncated": false, "misses": [{"identifier": "1:700000:A:AT", "reason": "indel_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [], "aliases_total": 0},
+   "rows": []},
+  {"endpoint": "/api/phewas",
+   "body": {"variant": "1:799999:C:T", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"variant": "1:799999:C:T", "threshold": 1, "observed_only": false, "total": 0, "returned": 0, "truncated": false, "misses": [{"identifier": "1:799999:C:T", "reason": "position_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [], "aliases_total": 0},
+   "rows": []},
+  {"endpoint": "/api/phewas",
+   "body": {"variant": "1:619020:A:T", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"variant": "1:619020:A:T", "threshold": 1, "observed_only": false, "total": 0, "returned": 0, "truncated": false, "misses": [{"identifier": "1:619020:A:T", "reason": "cpra_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [], "aliases_total": 0},
+   "rows": []},
+  {"endpoint": "/api/phewas",
+   "body": {"variant": "1:629030:G:T", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"variant": "1:629030:G:T", "threshold": 1, "observed_only": false, "total": 2, "returned": 2, "truncated": false, "misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
+   "rows": [
+    {"alt": "T", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.04083443485069438, "chromosome": "1", "cpra": "1:629030:G:T", "eaf": 0.4794999957084656, "effective_n": ".", "log10_p": -0.7640188162661811, "position": 629030, "pval": 0.17217939748311986, "r2_pred": ".", "ref": "G", "release_id": "dense_completed", "rsid": "rs10030", "se": 0.029910201206803322, "source_cpra": "1:629030:G:T", "store_id": "contract", "z": 1.365234375},
+    {"alt": "T", "analysis_id": "b", "analysis_label": "b", "association_status": "observed", "beta": 0.011191170444362797, "chromosome": "1", "cpra": "1:629030:G:T", "eaf": 0.4794999957084656, "effective_n": ".", "log10_p": -0.1492842117465381, "position": 629030, "pval": 0.7091135567638336, "r2_pred": ".", "ref": "G", "release_id": "dense_completed", "rsid": "rs10030", "se": 0.029999367892742157, "source_cpra": "1:629030:G:T", "store_id": "contract", "z": 0.373046875}
+   ]},
+  {"endpoint": "/api/variants/rsid",
+   "body": {"rsids": ["rs90001", "rs10030", "rs30002"], "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"misses": [{"identifier": "rs30002", "reason": "rsid_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [{"identifier": "rs90001", "rsid": "rs10030", "store_id": "contract", "release_id": "dense_completed"}], "aliases_total": 1},
+   "rows": [
+    {"alt": "T", "chromosome": "1", "cpra": "1:629030:G:T", "position": 629030, "ref": "G", "release_id": "dense_completed", "rsid": "rs10030", "store_id": "contract"}
+   ]},
+  {"endpoint": "/api/associations",
+   "body": {"variants": ["chr1:799999:c:t", "1:619020:A:G"], "analyses": ["contract:a"], "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"misses": [{"identifier": "1:799999:C:T", "reason": "position_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [], "aliases_total": 0},
+   "rows": [
+    {"alt": "G", "analysis_id": "a", "analysis_label": "a", "association_status": "observed", "beta": 0.44935423135757446, "chromosome": "1", "cpra": "1:619020:A:G", "eaf": 0.33639997243881226, "effective_n": ".", "log10_p": -18.64643441990841, "position": 619020, "pval": 2.2571768119076845e-19, "r2_pred": ".", "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "se": 0.049928247928619385, "source_cpra": "1:619020:A:G", "store_id": "contract", "z": 9.0}
+   ]},
+  {"endpoint": "/api/phewas",
+   "body": {"variant": "chr1:799999:c:t", "threshold": 1, "limit": 1000, "observed_only": false, "releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
+   "metadata": {"variant": "chr1:799999:c:t", "threshold": 1, "observed_only": false, "total": 0, "returned": 0, "truncated": false, "misses": [{"identifier": "1:799999:C:T", "reason": "position_absent", "cpra": null, "store_id": "contract", "release_id": "dense_completed"}], "misses_total": 1, "aliases": [], "aliases_total": 0},
+   "rows": []},
   {"endpoint": "/api/rho",
    "body": {"releases": [{"store_id": "contract", "release_id": "dense_completed"}]},
    "metadata": {"analyses": ["a", "b", "c"], "n_analyses": 3, "settings": {"method": "pleiodb-cml", "z_thresh": 2.0, "min_nulls": 2, "grid_n": 2000, "window_bp": 1, "n_variants_used": 332, "observed_only": true, "n_analyses": 3}},
    "rows": [
-    {"analysis_id": "a", "n_null": [0, 148, 20], "release_id": "dense_completed", "rho": [1.0, 0.7036133, 0.6020508], "store_id": "contract"},
-    {"analysis_id": "b", "n_null": [148, 0, 17], "release_id": "dense_completed", "rho": [0.7036133, 1.0, 0.23059082], "store_id": "contract"},
-    {"analysis_id": "c", "n_null": [20, 17, 0], "release_id": "dense_completed", "rho": [0.6020508, 0.23059082, 1.0], "store_id": "contract"}
+    {"analysis_id": "a", "n_null": [0, 148, 20], "release_id": "dense_completed", "rho": [1.0, 0.70361328125, 0.60205078125], "store_id": "contract"},
+    {"analysis_id": "b", "n_null": [148, 0, 17], "release_id": "dense_completed", "rho": [0.70361328125, 1.0, 0.2305908203125], "store_id": "contract"},
+    {"analysis_id": "c", "n_null": [20, 17, 0], "release_id": "dense_completed", "rho": [0.60205078125, 0.2305908203125, 1.0], "store_id": "contract"}
    ]}
  ]
 }

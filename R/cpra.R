@@ -1,6 +1,6 @@
 # Utilities for bringing your own table to CPRA: og_cpra() finds each row's CPRA and whether the
 # effect allele is ALT, og_flip() re-signs rows. Neither is a Source verb (ADR 0007). The alignment
-# is ogquery's `align` (the Store Reader's); R only moves the columns in and out.
+# is the Data API's or ogquery's `align` (the Store Reader's); R only moves the columns in and out.
 
 cpra_columns <- c("cpra", "ref", "alt", "effect_is_alt", "status")
 
@@ -10,8 +10,9 @@ cpra_columns <- c("cpra", "ref", "alt", "effect_is_alt", "status")
 #' GRCh38, against a reference genome, and says whether your effect allele `a1` is ALT. It leaves
 #' your statistics alone: re-sign them with [og_flip()].
 #'
-#' With a **Byte Genome** (`genome`, a path) it aligns offline, with the Store Reader's alignment,
-#' and needs Python with ogquery as a Local Source does (see [og_local()]).
+#' By default it aligns through the OpenGWAS API, with the same credentials as [og_api()]. With a
+#' **Byte Genome** (`genome`, a path) it aligns offline, with the Store Reader's alignment, and
+#' needs Python with ogquery as a Local Source does (see [og_local()]).
 #'
 #' @param data A data frame, one row per variant.
 #' @param chr,pos,a1,a2 The names of the columns holding the chromosome, the 1-based GRCh38
@@ -19,7 +20,7 @@ cpra_columns <- c("cpra", "ref", "alt", "effect_is_alt", "status")
 #' @param ref The name of a column holding the allele your table declares to be REF (`NA` or `""`
 #'   for rows that declare none), or `NULL`. An indel's alleles alone don't say which is REF, so name
 #'   it for indels.
-#' @param genome The path of a Byte Genome file.
+#' @param genome The path of a Byte Genome file, or `NULL` (the default) to align through the API.
 #' @return `data`, every row in its order, with five columns added: `cpra`, `ref`, `alt`,
 #'   `effect_is_alt` and `status`. Where `status` isn't `"ok"` the first four are `NA`, and one
 #'   warning (class `opengwasr_cpra_unaligned`, with `w$counts`, the rows by status) says so. The
@@ -44,20 +45,18 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
   columns <- list(chr = chr, pos = pos, a1 = a1, a2 = a2)
   if (!is.null(ref)) columns$ref <- ref
   cpra_check_columns(data, columns, call)
-  if (is.null(genome)) {
-    # Plain stop(): no class is public before the API path (#65) exists.
-    stop("`og_cpra()` without a `genome` aligns through the OpenGWAS API, which isn't built yet (#65). ",
-         "Give `genome`, the path of a Byte Genome, to align offline.", call. = FALSE)
-  }
-  if (!is.character(genome) || length(genome) != 1 || is.na(genome) || !file.exists(genome)) {
-    og_abort("`genome` must be the path of a Byte Genome file.", class = "opengwasr_argument")
-  }
   positions <- data[[pos]]
   # Until ogquery accepts a missing position (ogquery#68): `align` needs an integer array.
   if (!is.numeric(positions) || anyNA(positions) || any(positions != round(positions))) {
     og_abort(c(paste0("`", pos, "` must hold whole numbers, with none missing."),
                i = "ogquery's alignment needs every position; it can't take a missing one."),
-             class = "opengwasr_argument")
+             class = "opengwasr_argument", call = call)
+  }
+  if (is.null(genome)) {
+    return(cpra_api(data, columns, positions, call))
+  }
+  if (!is.character(genome) || length(genome) != 1 || is.na(genome) || !file.exists(genome)) {
+    og_abort("`genome` must be the path of a Byte Genome file.", class = "opengwasr_argument", call = call)
   }
   ogquery <- local_ogquery(call)
   handle <- byte_genome_open(ogquery, genome)
@@ -72,24 +71,9 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
   text <- function(x) as.character(as.vector(x))
   status <- text(found$status)
   alt <- vapply(found$effect_is_alt, function(v) if (is.null(v)) NA else as.logical(v), NA)
-  out <- data
-  out$cpra <- text(found$cpra)
-  out$ref <- text(found$ref)
-  out$alt <- text(found$alt)
-  out$effect_is_alt <- alt
-  out$status <- status
   digest <- as.character(handle$digest())
-  # The counts are ogquery's (`Alignment.counts()`), the unaligned ones only.
-  counts <- unlist(found$counts())
-  counts <- counts[names(counts) != "ok" & counts > 0]
-  if (length(counts)) {
-    counts <- stats::setNames(as.integer(counts), names(counts))
-    og_warn(c(paste0(sum(counts), " of ", length(status), " rows weren't aligned: ",
-                     paste0(counts, " `", names(counts), "`", collapse = ", "), "."),
-              i = "Their `cpra`, `ref`, `alt` and `effect_is_alt` are `NA`; `status` says why."),
-            class = "opengwasr_cpra_unaligned", counts = counts, call = call)
-  }
-  attach_provenance(out, "og_cpra()", list(genome = genome), list(), sequence_digest = digest)
+  cpra_output(data, text(found$cpra), text(found$ref), text(found$alt), alt, status,
+              names(found$counts()), digest, genome, call)
 }
 
 #' Re-sign rows for the other allele
@@ -137,6 +121,108 @@ og_flip <- function(data, flip, beta = "beta", z = NULL, eaf = "eaf", a1 = "a1",
     }
   }
   data
+}
+
+# The API path is synchronous, not a Job. Its info answer states the batch limit and status order;
+# the alignment itself and every error are the API's.
+cpra_api <- function(data, columns, positions, call) {
+  src <- og_api()
+  local_query(src, query = FALSE)
+  info <- api_perform(src, "api/align/info", call = call)
+  values <- list(chr = as.character(data[[columns$chr]]), a1 = as.character(data[[columns$a1]]),
+                 a2 = as.character(data[[columns$a2]]))
+  if (!is.null(columns$ref)) values$ref <- as.character(data[[columns$ref]])
+  body <- lapply(seq_len(nrow(data)), function(i) {
+    row <- list(chr = values$chr[i], pos = positions[i], a1 = values$a1[i], a2 = values$a2[i])
+    if (!is.null(values$ref)) row$ref <- values$ref[i]
+    row
+  })
+  max_rows <- as.integer(info$max_rows)
+  # Until ogdb-api#313 states these in info: align.py at b1cd167 caps bytes at
+  # max_rows * 1024 + 1 MiB, and longest allele * rows at 20,000,000.
+  max_bytes <- as.numeric(info$max_bytes %||% (max_rows * 1024 + 1048576))
+  max_allele_cells <- as.numeric(info$max_allele_cells %||% 20000000)
+  batches <- cpra_batches(body, max_rows, max_bytes, max_allele_cells, values)
+  responses <- lapply(seq_len(nrow(batches)), function(i) {
+    rows <- if (batches$end[[i]] == 0L) body[FALSE] else body[batches$start[[i]]:batches$end[[i]]]
+    api_response(src, "api/align", body = rows, call = call)
+  })
+  digests <- vapply(responses, function(resp) httr2::resp_header(resp, "X-OGDB-Genome-Digest", NA_character_), "")
+  if (anyNA(digests) || length(unique(digests)) != 1L) {
+    found <- unique(ifelse(is.na(digests), "<missing>", digests))
+    og_abort(c("Every alignment batch must name the same Byte Genome sequence digest.",
+               x = paste0("The API answered with ", paste0("`", found, "`", collapse = " and "), ".")),
+             class = "opengwasr_cpra_digest_mismatch", digests = found, call = call)
+  }
+  found <- do.call(c, lapply(responses, api_parse, call = call))
+  text <- function(name) vapply(found, function(row) as.character(row[[name]] %||% NA_character_), "")
+  alt <- vapply(found, function(row) as.logical(row$effect_is_alt %||% NA), NA)
+  cpra_output(data, text("cpra"), text("ref"), text("alt"), alt, text("status"),
+              unlist(info$statuses), digests[[1]], NULL, call)
+}
+
+# The one owner of the public answer: both engines supply the same five vectors and their
+# reference's digest; this adds them, reports unaligned rows, and attaches provenance.
+cpra_output <- function(data, cpra, ref, alt, effect_is_alt, status, statuses, digest, genome, call) {
+  out <- data
+  out$cpra <- cpra
+  out$ref <- ref
+  out$alt <- alt
+  out$effect_is_alt <- effect_is_alt
+  out$status <- status
+  counts <- table(factor(status, levels = statuses))
+  counts <- counts[names(counts) != "ok" & counts > 0]
+  if (length(counts)) {
+    counts <- stats::setNames(as.integer(counts), names(counts))
+    og_warn(c(paste0(sum(counts), " of ", nrow(out), " rows weren't aligned: ",
+                     paste0(counts, " `", names(counts), "`", collapse = ", "), "."),
+              i = "Their `cpra`, `ref`, `alt` and `effect_is_alt` are `NA`; `status` says why."),
+            class = "opengwasr_cpra_unaligned", counts = counts, call = call)
+  }
+  attach_provenance(out, "og_cpra()", list(genome = genome), list(), sequence_digest = digest)
+}
+
+# Batch ranges under all three limits, sized in bulk. A JSON string takes at most six bytes per
+# input byte (a control character's \\uXXXX escape); positions take at most 24 bytes, and object
+# punctuation is fixed. These conservative row sizes keep every serialized body under max_bytes
+# without 100,000 individual serialisations. An individually oversized row is still sent: the API's
+# 413 is the refusal the whole call returns.
+cpra_batches <- function(body, max_rows, max_bytes, max_allele_cells, values) {
+  if (!length(body)) return(data.frame(start = 1L, end = 0L))
+  text_size <- function(x) ifelse(is.na(x), 4, 6 * nchar(x, type = "bytes"))
+  sizes <- 27 + 24 + text_size(values$chr) + text_size(values$a1) + text_size(values$a2)
+  if (!is.null(values$ref)) sizes <- sizes + 6 + text_size(values$ref)
+  widths <- rep(0, length(body))
+  for (name in c("a1", "a2", "ref")) {
+    x <- values[[name]]
+    if (!is.null(x)) widths <- pmax(widths, ifelse(is.na(x), 0, nchar(x, type = "chars")))
+  }
+  starts <- ends <- integer(length(body))
+  n_batches <- 0L
+  start <- 1L
+  widest <- 0
+  bytes <- 2
+  for (i in seq_along(body)) {
+    new_widest <- max(widest, widths[[i]])
+    new_rows <- i - start + 1L
+    new_bytes <- bytes + sizes[[i]] + if (i > start) 1 else 0
+    if (i > start && (new_rows > max_rows || new_widest * new_rows > max_allele_cells || new_bytes > max_bytes)) {
+      n_batches <- n_batches + 1L
+      starts[[n_batches]] <- start
+      ends[[n_batches]] <- i - 1L
+      start <- i
+      widest <- 0
+      bytes <- 2
+      new_widest <- widths[[i]]
+      new_bytes <- bytes + sizes[[i]]
+    }
+    widest <- new_widest
+    bytes <- new_bytes
+  }
+  n_batches <- n_batches + 1L
+  starts[[n_batches]] <- start
+  ends[[n_batches]] <- length(body)
+  data.frame(start = starts[seq_len(n_batches)], end = ends[seq_len(n_batches)])
 }
 
 # Opens a Byte Genome; ogquery's ByteGenomeError family (unreadable, mismatched, a refused contig)

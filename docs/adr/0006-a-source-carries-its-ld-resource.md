@@ -4,8 +4,8 @@ A Source says where Associations come from, and also which LD resource answers L
 
 | LD resource | On the API | Local |
 |---|---|---|
-| LD Store (precomputed r) | `og_api(ld_store = "OGL-...")` | `og_local(gwas = ..., ld_store = path)` |
-| Genotype Store (LD computed from genotypes) | `og_api(geno_store = "OGL-...")` | `og_local(gwas = ..., geno_store = path)` |
+| LD Store (precomputed r) | `og_api(ld = "OGL-...")` | `og_local(gwas = ..., ld_store = path)` |
+| Genotype Store (LD computed from genotypes) | `og_api(ld = "OGL-...")` | `og_local(gwas = ..., geno_store = path)` |
 | PLINK Reference (a PLINK binary fileset) | — | `og_local(gwas = ..., plink = path, bfile = prefix)` |
 | None given | `og_api()`: each Analysis's Assigned Ancestry chooses its default LD resource | `og_local(gwas = ...)`: none; anything needing LD refuses and names the forms above |
 
@@ -37,7 +37,7 @@ The API's LD resources come from a registry. Each has an `OGL-` id and is specif
 
 | Associations | LD | How |
 |---|---|---|
-| API | API | `og_tophits(og_api(), ids)` (ancestry-matched), or `og_api(ld_store = "EUR")` |
+| API | API | `og_tophits(og_api(), ids)` (ancestry-matched), or `og_api(ld = "EUR")` |
 | Local | PLINK | `og_tophits(og_local(gwas = , bfile = ), ids, r2 = , kb = )` |
 | Local | API | `og_clump(og_api(), og_tophits(local, ids, clump = FALSE))` |
 | API | PLINK | `og_clump(og_local(bfile = ), og_tophits(og_api(), ids, clump = FALSE), r2 = , kb = )` |

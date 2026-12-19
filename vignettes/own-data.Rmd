@@ -106,6 +106,8 @@ Row 3 is an insertion of `AAAT` written at the right end of a run of `AAAT` repe
 
 The API aligns up to the limits it states for one request, a number of rows and a size in bytes; a larger table is sent in several, in order, and put back together. If any request fails, the call fails, with the API's error, and returns nothing: never part of a table. The reference genome the rows were aligned against is recorded by its sequence digest, in `og_provenance(aligned)$sequence_digest`.
 
+Every batch must carry the same Byte Genome sequence digest. If a digest is missing or differs, the call is refused with class `opengwasr_cpra_digest_mismatch`, and `e$digests` holds the digests the API returned.
+
 ## Working offline, with a Byte Genome {#cpra-offline}
 
 To align with no network calls, as on an air-gapped machine, give `og_cpra()` a **Byte Genome**: GRCh38's 25 primary contigs as one file of one byte per base, with a sequence digest. Every CPRA is formed against one. You can [build one from your own GRCh38 FASTA](#byte-genome) once.

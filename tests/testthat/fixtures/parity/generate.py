@@ -11,7 +11,7 @@ beside this file. test-parity.R serves those answers from the fake Data API
 for the same calls.
 
 This is a second implementation of the Data API's semantics. Its shape is ogdb-api's at
-OGDB_API_COMMIT (branch ticket/221-cpra-variant-ld: ogdb_api/query_operations.py, planner.py,
+OGDB_API_COMMIT (ogdb-api main: ogdb_api/query_operations.py, planner.py,
 ordering.py, top_hits.py, releases.py, resolve.py, schemas.py, jobs.py, main.py), with each step
 citing the code it follows; its meaning is ogquery's: each Store Release is read through ogquery's
 public API, whose `top_hits()` and `phewas()` make the threshold cuts and the ranking. It never
@@ -49,14 +49,18 @@ from pathlib import Path
 
 import numpy as np
 
+from ogquery.cpra import format_cpra
+from ogquery.cpra_query import is_rsid, parse_cpra
 from ogquery.identity import VariantNormalisationError, chromosome_sort_key, normalise_chromosome
 from ogquery.release import open_release
 from ogquery.stats import z_critical
 from ogquery.top_hits import UnstoredThresholdError
 from ogquery.version import __version__ as OGQUERY_VERSION
 
-# ogdb-api, branch ticket/221-cpra-variant-ld.
-OGDB_API_COMMIT = "a3553ac"
+# ogdb-api main. The diagnostics (`misses`, `aliases`), the rsID lookup's rows and `float32_values` follow
+# query_operations.py at b1cd167 line by line; the golden answers made under the earlier stamp (a3553ac) did not change
+# when regenerated under this one, so the other cited code agrees with b1cd167 on every golden query.
+OGDB_API_COMMIT = "b1cd167"
 # opengwasdb-stores, whose analysis_catalog builds the rows /api/gwasinfo serves.
 CATALOG_COMMIT = "6dcf0841"
 
@@ -240,6 +244,35 @@ def provenance(release: Release, rows) -> list[dict]:
     return [{**row, "store_id": release.store_id, "release_id": release.release_id} for row in rows]
 
 
+MAX_DIAGNOSTICS = 1000  # query_operations.py: misses, and aliases, kept in a Job's metadata
+
+
+def diagnostics_of(release: Release, read) -> list[dict]:
+    """query_operations.py `diagnostics_of` (ogdb-api main b1cd167, #251): a read's ogquery `misses` and
+    `aliases` as plain rows naming the release."""
+    where = {"store_id": release.store_id, "release_id": release.release_id}
+    rows = [{"kind": "miss", "identifier": m.identifier, "reason": m.reason, "cpra": m.cpra, **where}
+            for m in getattr(read, "misses", ())]
+    rows += [{"kind": "alias", "identifier": a.identifier, "rsid": a.rsid, **where}
+             for a in getattr(read, "aliases", ())]
+    return rows
+
+
+def lookup_diagnostics(found: list[dict]) -> dict:
+    """query_operations.py `lookup_diagnostics`: `misses` and `aliases` for a Job's metadata, each sorted by
+    release and identifier, at most MAX_DIAGNOSTICS kept, with `misses_total` and `aliases_total`."""
+    def strip(row):
+        return {key: value for key, value in row.items() if key != "kind"}
+
+    def order(row):
+        return (str(row["store_id"]), str(row["release_id"]), str(row["identifier"]))
+
+    misses = sorted((strip(r) for r in found if r["kind"] == "miss"), key=order)
+    aliases = sorted((strip(r) for r in found if r["kind"] == "alias"), key=order)
+    return {"misses": misses[:MAX_DIAGNOSTICS], "misses_total": len(misses),
+            "aliases": aliases[:MAX_DIAGNOSTICS], "aliases_total": len(aliases)}
+
+
 def federated(selection, operation) -> list[dict]:
     """planner.py `run`: each release's rows, sorted by row_key, then each Association once; two
     rows with the same key that differ are refused (409 conflicting_rows)."""
@@ -259,6 +292,15 @@ def federated(selection, operation) -> list[dict]:
 
 # Endpoints (query_operations.py) ---------------------------------------------------------------
 
+def canonical_variant(value: str) -> str:
+    """schemas.py `check_variant`: a CPRA in its canonical spelling (`chr1:799999:c:t` is `1:799999:C:T`); an
+    rsID as given. The API reads, and names its misses by, the canonical spelling."""
+    if is_rsid(value):
+        return value
+    parsed = parse_cpra(value)
+    return format_cpra(parsed.chromosome, parsed.position, parsed.ref, parsed.alt)
+
+
 def associations(body):
     """validate_operation (query_operations.py), then execute_operation through the
     planner."""
@@ -269,15 +311,18 @@ def associations(body):
         raise invalid_query("variants must be non-empty")
     selection = select(body)
     validate_analysis_membership(selection, analyses)
+    found: list[dict] = []
 
     def read(release):
         local = local_analysis_ids(release, analyses)
         if not local:
             return []
-        return resolve(release, release.query.lookup(list(body["variants"]), local,
-                                                     observed_only=body["observed_only"]))
+        raw = release.query.lookup(list(dict.fromkeys(canonical_variant(v) for v in body["variants"])), local,
+                                   observed_only=body["observed_only"])
+        found.extend(diagnostics_of(release, raw))
+        return resolve(release, raw)
 
-    return federated(selection, read), {}
+    return federated(selection, read), lookup_diagnostics(found)
 
 
 def associations_range(body):
@@ -369,8 +414,11 @@ def phewas(body):
     selection = select(body)
     total = 0
     rows = []
+    found: list[dict] = []
     for release in selection:
-        raw = release.query.phewas(body["variant"], threshold=threshold, observed_only=body["observed_only"])
+        raw = release.query.phewas(canonical_variant(body["variant"]), threshold=threshold,
+                                   observed_only=body["observed_only"])
+        found.extend(diagnostics_of(release, raw))
         local = resolve(release, raw)
         if body.get("analyses"):
             wanted = set(local_analysis_ids(release, body["analyses"]))
@@ -380,7 +428,8 @@ def phewas(body):
     rows.sort(key=row_key)
     rows = rows[:limit]
     return rows, {"variant": body["variant"], "threshold": threshold, "observed_only": body["observed_only"],
-                  "total": total, "returned": len(rows), "truncated": total > len(rows)}
+                  "total": total, "returned": len(rows), "truncated": total > len(rows),
+                  **lookup_diagnostics(found)}
 
 
 CPRA_VARIANT_FIELDS = ("cpra", "chromosome", "position", "ref", "alt", "rsid")
@@ -393,16 +442,20 @@ def variant_rows(release: Release, found) -> list[dict]:
 
 
 def variants_rsid(body):
-    """`run_operation` and `variants_by_rsid`: the variants ogquery's `variants()` gives for the
-    rsIDs, kept where the variant's own rsID is one asked for. (At 0.4.0 the API keeps every
-    variant `variants()` gives, a merged rsID's under its current one, opengwasr #56; the golden
-    set asks for no merged rsID, so the two agree here.)"""
-    wanted = {str(value) for value in body["rsids"]}
+    """`run_operation` and `variants_by_rsid`: every variant ogquery's `variants()` gives for the rsIDs
+    (a merged rsID finds its current rsID's variants, whose rows name the current rsID), with the misses
+    and aliases of the release's own resolution (`resolve_identifiers`, ogdb-api main b1cd167, #251)."""
+    wanted = sorted({str(value) for value in body["rsids"]})
     rows = []
+    found: list[dict] = []
     for release in select(body):
-        found = release.query.variants(sorted(wanted))
-        rows.extend(provenance(release, [r for r in variant_rows(release, found) if r["rsid"] in wanted]))
-    return rows, {}
+        rows.extend(provenance(release, variant_rows(release, release.query.variants(wanted))))
+        axis = release.handle.variant_axis(aliases=True)
+        try:
+            found.extend(diagnostics_of(release, axis.resolve_identifiers(wanted)))
+        finally:
+            axis.close()
+    return rows, lookup_diagnostics(found)
 
 
 def variants_chrpos(body):
@@ -439,9 +492,9 @@ def rho_group(release: Release):
 
 
 def float32_values(values) -> list[float]:
-    """query_operations.py `float32_values`: float32 values as the shortest decimals that read back as the same
-    float32. Not the float32's own double: 0.70361328125 is written 0.7036133."""
-    return [float(text) for text in np.asarray(values, dtype=np.float32).astype(str)]
+    """query_operations.py `float32_values` (ogdb-api main b1cd167, #255): float32 values as their exact
+    doubles, as ogquery's `rho_matrix()` returns them: 0.70361328125, not 0.7036133."""
+    return np.asarray(values, dtype=np.float32).astype(np.float64).tolist()
 
 
 def rho(body):

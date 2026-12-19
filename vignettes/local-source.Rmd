@@ -26,7 +26,7 @@ This vignette follows one journey: set up Python, open your Store Releases, run 
 > | #63, `og_variant_subset()` | `local-variant-subset`, `local-subset-parity` |
 > | Setup, always evaluated | `setup`, `library` |
 >
-> #56's `local-misses` needs ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 set the pin, `>=0.16,<0.17`. It is on, with real output. #56's API chunks (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and `swapped-miss`) stay off until #66 records them against a Data API that reports Variant Misses (ogdb-api#251).
+> #56's `local-misses` needs ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 set the pin, `>=0.16,<0.17`. It is on, with real output. #56's API chunks (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and `swapped-miss`) stay off until #66 records them against a Data API (the Variant Misses and aliases are built: the API Source reads them from the Job's metadata, ogdb-api#251, done); `identity-errors` also waits for ogdb-api#311.
 >
 > The PLINK chunks read the bundled PLINK Reference, `inst/plink/ref`, matched by rsID. #55 regenerated it (`inst/plink/make-reference.R`) with the top-hit rsIDs of the contract Store Releases, such as `rs10020`, `rs10070` and `rs10213`, each with ALT as its first allele.
 >
@@ -208,7 +208,7 @@ og_associations(local, c("rs5000", "1:690591:CATG:C"), c("contract:a", "contract
 
 ### Variant Misses {#local-misses}
 
-Variant Misses come from the Store Reader. A Local Source reports them now, and the API Source will give the same ones once ogdb-api#251 lands ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `1:799999:C:T` is at a position where it holds no variant, `1:619020:A:T` is at a position where it holds other alleles (`1:619020:A:G`), `rs30002` is an rsID it doesn't hold, and `rs90001` has been merged into `rs10030`:
+Variant Misses come from the Store Reader. A Local Source reports them, and so does the API Source, from the Data API's Job ([Variant Misses](opengwasr.html#variant-misses)). Here `1:619020:G:A` has REF and ALT swapped, `1:700000:A:AT` is an indel the Store Release doesn't hold, `1:799999:C:T` is at a position where it holds no variant, `1:619020:A:T` is at a position where it holds other alleles (`1:619020:A:G`), `rs30002` is an rsID it doesn't hold, and `rs90001` has been merged into `rs10030`:
 
 ```{r local-misses, eval = local_ready}
 asked <- c("1:619020:G:A", "1:700000:A:AT", "1:799999:C:T", "1:619020:A:T", "rs30002", "rs90001")

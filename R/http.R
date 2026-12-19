@@ -184,33 +184,40 @@ api_abort <- function(src, resp, call = rlang::caller_env(), retry_after = NULL)
   status <- httr2::resp_status(resp)
   body <- tryCatch(httr2::resp_body_json(resp), error = function(e) NULL)
   if (!is.list(body)) body <- list(message = trimws(httr2::resp_body_string(resp)))
-  body <- api_redact(src, body)
-  code <- if (is.character(body$error) && length(body$error) == 1) body$error else NA_character_
-  # A 401 is the API's `unauthorized` whatever the body (a proxy may answer in plain text).
-  if (status == 401) code <- "unauthorized"
-  message <- if (is.character(body$message) && length(body$message) == 1 && nzchar(body$message)) body$message
-             else httr2::resp_status_desc(resp) %||% paste("HTTP", status)
-  class <- api_error_class(code, status)
-  fields <- body[setdiff(names(body), api_reserved_fields)]
-  fields <- fields[nzchar(names(fields))]
-  fields <- c(fields, list(status = status, api_error = code, api_message = message, api_body = body))
-  # The API names the candidates only in its message.
-  if (identical(code, "ambiguous_analysis")) fields$candidates <- analysis_candidates(message)
   # The Gateway's rate limit (#18): its allowance, on the condition and, when it is used up, in the message.
   allowance <- resp_allowance(resp)
-  fields <- c(fields, allowance)
-  if ("opengwasr_busy" %in% class) {
-    fields$retry_after <- retry_after %||% busy_wait(resp)
-    if (is.na(fields$retry_after) && !is.null(allowance)) {
-      fields$retry_after <- max(as.numeric(allowance$allowance_reset) - as.numeric(Sys.time()), 1)
-    }
-  }
   bullets <- c(
     # The Gateway refused the token: where a new one comes from (a developer key's 401 is the API's alone).
     if (status == 401 && identical(src$signed_in_with, "OPENGWAS_JWT")) c(i = auth_advice("OPENGWAS_JWT")),
     if (status == 429 && !is.null(allowance)) c(i = allowance_text(allowance))
   )
-  rlang::exec(og_abort, c(message, bullets), class = class, !!!fields, call = call)
+  busy <- function() {
+    wait <- retry_after %||% busy_wait(resp)
+    if (is.na(wait) && !is.null(allowance)) wait <- max(as.numeric(allowance$allowance_reset) - as.numeric(Sys.time()), 1)
+    wait
+  }
+  api_body_abort(src, body, status, call, fields = allowance, bullets = bullets, busy = busy,
+                 fallback = httr2::resp_status_desc(resp) %||% paste("HTTP", status))
+}
+
+# Raise the condition for an API error body (an error response's, or the structured `error_detail` of a
+# failed Job, whose `status` is NA): see api_abort(). `fields` and `class` are added to the body's;
+# `busy()` gives `retry_after` when the condition is busy; `fallback` is the message of a body with none.
+api_body_abort <- function(src, body, status, call, fields = NULL, class = NULL, bullets = NULL,
+                           busy = function() NA_real_, fallback = "The OpenGWAS API refused the request.") {
+  body <- api_redact(src, body)
+  code <- if (is.character(body$error) && length(body$error) == 1) body$error else NA_character_
+  # A 401 is the API's `unauthorized` whatever the body (a proxy may answer in plain text).
+  if (identical(status, 401L)) code <- "unauthorized"
+  message <- if (is.character(body$message) && length(body$message) == 1 && nzchar(body$message)) body$message else fallback
+  classes <- c(api_error_class(code, status), class)
+  own <- body[setdiff(names(body), api_reserved_fields)]
+  own <- own[nzchar(names(own))]
+  own <- c(own, list(status = status, api_error = code, api_message = message, api_body = body), fields)
+  # The API names the candidates only in its message.
+  if (identical(code, "ambiguous_analysis")) own$candidates <- analysis_candidates(message)
+  if ("opengwasr_busy" %in% classes) own$retry_after <- busy()
+  rlang::exec(og_abort, c(message, bullets), class = classes, !!!own, call = call)
 }
 
 # The Gateway's rate limit, from a response's X-Allowance-* headers: `allowance_limit` and

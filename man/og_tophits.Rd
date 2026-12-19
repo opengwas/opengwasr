@@ -32,8 +32,9 @@ og_tophits(
 \item{clump}{Clump the top hits to one per independent signal.}
 
 \item{r2, kb}{The r² above which a top hit joins an index variant's clump, and the window in
-kilobases; \code{NULL} for the LD Store's \code{t_far} and far window, but required with a PLINK
-Reference. Only with \code{clump = TRUE}.}
+kilobases; \code{NULL} for the API's own (each chromosome's \code{t_far}; 8,000 kb or the LD resource's
+far reach), and only those given are sent. Required with a PLINK Reference. Only with
+\code{clump = TRUE}.}
 
 \item{original_units}{Give \code{beta} and \code{se} in the trait's original units: Analyses stored per SD are
 multiplied by their recorded phenotype SD (\code{original_sd}), and log-odds Analyses are unchanged. It
@@ -54,20 +55,22 @@ Returns each Analysis's Associations at or below a p-value \code{threshold}, str
 \details{
 By default (\code{clump = TRUE}) the top hits are clumped on the API, one index variant per
 independent signal (see \code{vignette("ld")}): every top hit at \code{threshold} is clumped, and \code{limit}
-then caps the index variants. Each Analysis is clumped in the Source's LD Store
-(\code{og_api(ld_store = )}), or, if it has none, in the LD Store matching its Assigned Ancestry; an
+then caps the index variants. Each Analysis is clumped in the Source's LD resource
+(\code{og_api(ld = )}), or, if it has none, in the default LD resource of its Assigned Ancestry; an
 Unassigned Analysis is then refused (\code{opengwasr_ld_unmatched}), before any Job runs. The Jobs, one per Analysis, are submitted grouped by
-LD Store; with progress on (option \code{opengwasr.progress}), a message of class
-\code{opengwasr_clumping} says which LD Store each Analysis is clumped in. \code{r2} and \code{kb} default to the LD Store's Far Threshold
-(\code{t_far}) and its far window (\code{far_bp}, 10,000 kb), and are always sent. A pair the LD Store can't
-answer exactly is refused by the API (\code{opengwasr_ld_refusal}). Top hits the LD Store doesn't hold
+LD resource; with progress on (option \code{opengwasr.progress}), a message of class
+\code{opengwasr_clumping} says which LD resource each Analysis is clumped in. Left out, \code{r2} and \code{kb}
+are the API's: each chromosome's Far Threshold (\code{t_far}), and 8,000 kb or the resource's far
+reach (\code{far_bp}), whichever is less; \code{clump_r2} and \code{clump_kb} say what was used. Given, they are
+sent as given, and a request the LD resource can't answer exactly is refused by the API
+(\code{opengwasr_ld_refusal}). Top hits the LD resource doesn't hold
 can't be clumped: they are left out, with a warning of class \code{opengwasr_clump_absent} (\code{count}).
 Clumped rows add \code{clump_ld}, \code{clump_ld_choice}, \code{clump_r2}, \code{clump_kb} and \code{clump_size}, and
 \code{og_provenance(x)$clump} has each Analysis's \code{hits}, \code{absent} and \code{leads}. Pass \code{clump = FALSE}
 for every top hit.
 
-The LD is the Source's LD resource (\code{og_api(ld_store = )}, \code{og_local(bfile = )}), and nothing
-else: for other LD, pass another Source, such as \code{og_api(inherit = src, ld_store = "EUR")}. A
+The LD is the Source's LD resource (\code{og_api(ld = )}, \code{og_local(bfile = )}), and nothing
+else: for other LD, pass another Source, such as \code{og_api(inherit = src, ld = "EUR")}. A
 Local Source with none is refused (\code{opengwasr_ld_resource_required}), naming the LD resources and
 \code{clump = FALSE}: Store Releases have no stored Clumps yet, so clumping is computed on the fly, and
 \code{og_provenance(x)$clump$clumps} is \code{"computed"}. An LD-only Local Source (\code{og_local(bfile = )}

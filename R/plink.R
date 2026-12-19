@@ -411,7 +411,7 @@ ld_query_plink <- function(prep, spec, method) {
   list(requests = list(), releases = NULL, finish = function(results) {
     done <- spec$local(ctx)
     list(value = done$value, jobs = jobs,
-         provenance = c(list(ld = set$store$ld_store, ld_choice = set$choice, ld_from = prep$from, absent = left_out,
+         provenance = c(list(ld = set$store$label, ld_choice = set$choice, ld_from = prep$from, absent = left_out,
                              plink_bin = plink$ref$plink_bin, plink_version = plink$ref$plink_version), done$provenance))
   })
 }
@@ -444,7 +444,7 @@ plink_clump_contribution <- function(chosen, clump, info, call) {
       in_ref <- matched$present
       keep <- rep(FALSE, nrow(rows))
       size <- rep(1L, nrow(rows))
-      summary <- clump_summary(info$id, chosen$store$ld_store, chosen$choice, clump$r2, clump$kb, 0, 0, 0)
+      summary <- clump_summary(info$id, chosen$store$label, chosen$choice, clump$r2, clump$kb, 0, 0, 0)
       too_many <- character()
       for (i in seq_along(info$id)) {
         mine <- rows$id == info$id[[i]]
@@ -470,7 +470,7 @@ plink_clump_contribution <- function(chosen, clump, info, call) {
       }
       out <- rows[keep, , drop = FALSE]
       rownames(out) <- NULL
-      list(value = clump_columns(out, chosen$store$ld_store, chosen$choice, clump$r2, clump$kb, size[keep]),
+      list(value = clump_columns(out, chosen$store$label, chosen$choice, clump$r2, clump$kb, size[keep]),
            provenance = list(clump = summary, plink_bin = ref$plink_bin, plink_version = ref$plink_version,
                              ld_from = chosen$from),
            # `limit` cut index variants off: provenance says so, on the Jobs of those Analyses.

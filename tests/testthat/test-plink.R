@@ -50,7 +50,7 @@ test_that("choose_ld_store() takes a Local Source's PLINK Reference as the user'
   chosen <- choose_ld_store(ld_src)
   expect_equal(chosen$choice, "user")
   expect_equal(chosen$from, "source")
-  expect_equal(chosen$store$ld_store, ref$path)
+  expect_equal(chosen$store$label, ref$path)
   expect_identical(chosen$plink, ref)
   expect_length(raw_api(fake$url(), fake_key, "_fake/bodies"), before)
 })
@@ -276,7 +276,7 @@ test_that("og_clump(og_local(bfile = ), og_tophits(og_api(), ids, clump = FALSE)
 
 test_that("the warning for top hits the API cut off says clumping saw only the strongest", {
   ref <- structure(list(path = "ref", plink_bin = "plink", plink_version = "1.90b6.21"), class = "og_plink_reference")
-  contribution <- plink_clump_contribution(list(plink = ref, store = list(ld_store = "ref"), choice = "user"),
+  contribution <- plink_clump_contribution(list(plink = ref, store = list(label = "ref"), choice = "user"),
                                            list(r2 = 0.2, kb = 100, limit = 10, threshold = 5e-8),
                                            data.frame(id = c("A", "B")), NULL)
   msg <- contribution$truncated(c("A", "B"))

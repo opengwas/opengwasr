@@ -271,6 +271,23 @@ parity_key <- function(endpoint, body) {
 fake_alids_renamed <- paste0("alids is now variants: send `variants`, the CPRAs (chromosome:position:REF:ALT on GRCh38) ",
                              "that `alids` held as ALIDs")
 
+# A clumped top-hits Job refused in the worker, as ogdb-api b1cd167 reports it (ld_jobs.py `_run`,
+# `limits` and `refusal_detail`): AFR's Genotype Store clumps Y, read from its own sample mask, at its
+# own t_far, and ogquery's `judge_chromosomes()` refuses r2 = 0.05 within 5,000 kb there. `error` is the
+# worker's message; `error_detail` the body a submission's 422 carries, with the one resource's facts
+# and each in `resources`.
+fake_worker_refusal <- function() {
+  afr <- fake_ld_stores()[[2]]
+  facts <- afr[c("store", "ld_id", "kind", "ancestry", "t_far", "t_partner", "near_bp", "far_bp")]
+  detail <- paste0("chromosome Y, read from its own sample mask: r2=0.05 is below t_far=0.07923954372623575: beyond ",
+                   "3,000,000 bp the store holds only the Bound r\u00b2 < t_far for unstored pairs, which does not decide ",
+                   "r\u0302\u00b2 \u2265 r2")
+  list(error = paste0("ld_refusal (threshold_below_t_far): ", detail,
+                      "; AFR (t_far 0.0349079, near_bp 3000000, far_bp 10000000, t_partner 0.01)"),
+       error_detail = c(list(error = "ld_refusal", reason = "threshold_below_t_far", message = detail), facts,
+                        list(resources = list(facts))))
+}
+
 # The LD Resource Registry as ogdb-api b1cd167 lists it (`GET /api/ld/stores`, ld_registry.py
 # `LDStoreInfo.as_dict`): the served rows of opengwasdb-stores' ld-resources.tsv, OGL-00001 to
 # OGL-00006, in that order, with each chromosome's t_far as ogquery 0.16's `t_far_of()` reads it from
@@ -713,7 +730,7 @@ fake_api <- function(world = fake_world()) {
     scenario <- job$scenario
     waiting <- identical(scenario, "queued_running")
     status <- if (isTRUE(job$cancelled)) "cancelled" else if (waiting && n <= 2) "queued" else if (waiting && n == 3) "running" else switch(scenario,
-      never = "running", failed_request = , failed_temporary = , failed_leak = "failed",
+      never = "running", failed_request = , failed_temporary = , failed_leak = , failed_ld_refusal = "failed",
       cancelled = "cancelled", expired = "expired", bad_status = paste("weird", job$token), "succeeded")
     body <- list(job_id = job$id, status = status, endpoint = job$endpoint,
                  release_id = job$release_id, attempts = 1L,
@@ -724,6 +741,7 @@ fake_api <- function(world = fake_world()) {
                            "worker rejected the query")
       body$error_kind <- switch(scenario, failed_temporary = "temporary",
                                 failed_leak = paste("request", job$token), "request")
+      if (identical(scenario, "failed_ld_refusal")) body[c("error", "error_detail")] <- fake_worker_refusal()
     }
     if (status == "succeeded" && !identical(scenario, "no_result")) {
       rows <- length(job$rows) + if (identical(scenario, "short_rows")) 1L else 0L
@@ -766,12 +784,15 @@ fake_api <- function(world = fake_world()) {
     ignored <- if (identical(job$scenario, "ignored")) list("observed_onyl", token) else list()
     res$set_status(202)$set_header("Retry-After", "1")$set_header("Location", paste0("/api/jobs/", job$id))
     res$set_header("X-OGDB-Cost-Estimate", "1")
-    res$send_json(list(job_id = job$id, status_url = paste0("/api/jobs/", job$id),
-                       status = if (existing) job_status_body(job)$status else "queued",
-                       query_hash = "sha256:fake", request_fingerprint = "sha256:fake", existing = existing,
-                       queue_position = NULL, poll_after_seconds = job$poll_after,
-                       ignored_fields = ignored),
-                  auto_unbox = TRUE, null = "null")
+    now <- if (existing) job_status_body(job)$body
+    accepted <- list(job_id = job$id, status_url = paste0("/api/jobs/", job$id),
+                     status = if (existing) now$status else "queued",
+                     query_hash = "sha256:fake", request_fingerprint = "sha256:fake", existing = existing,
+                     queue_position = NULL, poll_after_seconds = job$poll_after,
+                     ignored_fields = ignored)
+    # A kept failure is returned as is, with its error (main.py `accepted`, b1cd167).
+    if (identical(now$status, "failed")) accepted <- c(accepted, now[intersect(c("error", "error_kind", "error_detail"), names(now))])
+    res$send_json(accepted, auto_unbox = TRUE, null = "null", digits = I(17))
   }
   # In the parity world (fake_parity_world()), a golden Job's generated answer: its rows and
   # metadata as a Job, or the API's error, with the body the API builds (`detail` repeating it, as

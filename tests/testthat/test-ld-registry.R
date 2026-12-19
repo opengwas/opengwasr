@@ -297,3 +297,41 @@ test_that("a chromosome the LD resource doesn't hold is refused, chromosome_not_
                fixed = TRUE)
   expect_s3_class(og_ld_proxies(geno, "1:3000000:A:G", r2 = 0.05, kb = 5000), "data.frame")  # the autosomes answer
 })
+
+# --- A refusal from inside a Job -----------------------------------------------------------------
+# Clumped top hits are judged at submission on the autosomes' t_far; a Genotype Store's Y, read from
+# its own sample mask at its own t_far, is judged when the worker clumps it. ogdb-api b1cd167 then
+# fails the Job with `error_detail`, the body a submission's 422 carries (ld_jobs.py
+# `refusal_detail`): the fake's `failed_ld_refusal` Job replays it for AFR's Genotype Store.
+
+afr_limits <- list(store = hgdp_afr, ld_id = "OGL-00002", kind = "genotype_store", ancestry = "AFR",
+                   t_far = 0.03490787269681742, t_partner = 0.01, near_bp = 3000000, far_bp = 10000000)
+
+test_that("a refusal raised in a Job keeps its class, reason and limits: polled, collected, and reattached", {
+  fake_set(fake, "afr_analysis", "true", "false")
+  fake_set(fake, "job", "failed_ld_refusal", "normal")
+  src <- fake_source(fake)
+  check <- function(e) {
+    expect_s3_class(e, "opengwasr_refusal")
+    expect_s3_class(e, "opengwasr_job_failed")
+    expect_equal(e$reason, "threshold_below_t_far")
+    expect_equal(e[names(afr_limits)], afr_limits)
+    expect_equal(e$resources[[1]]$ld_id, "OGL-00002")
+    expect_equal(e$error_kind, "request")
+    expect_false(e$retryable)
+    expect_match(conditionMessage(e), "chromosome Y, read from its own sample mask: r2=0.05 is below t_far=0.07923954372623575",
+                 fixed = TRUE)
+  }
+  ask <- function() og_tophits(src, afr_analysis, r2 = 0.05, kb = 5000, releases = rel)
+  check(expect_error(suppressMessages(ask()), class = "opengwasr_ld_refusal"))
+  handle <- suppressMessages(og_submit(src, og_tophits, afr_analysis, r2 = 0.05, kb = 5000, releases = rel))
+  check(expect_error(og_job_result(src, handle), class = "opengwasr_ld_refusal"))
+  check(expect_error(suppressMessages(ask()), class = "opengwasr_ld_refusal"))   # the same call reattaches
+})
+
+test_that("a failed Job without a structured error stays opengwasr_job_failed", {
+  fake_set(fake, "job", "failed_request", "normal")
+  e <- expect_error(og_ld_matrix(og_api(inherit = fake_source(fake), ld = "EUR"), pair), class = "opengwasr_job_failed")
+  expect_false(inherits(e, "opengwasr_ld_refusal"))
+  expect_equal(conditionMessage(e), "worker rejected the query")
+})

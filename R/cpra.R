@@ -1,6 +1,6 @@
 # Utilities for bringing your own table to CPRA: og_cpra() finds each row's CPRA and whether the
 # effect allele is ALT, og_flip() re-signs rows. Neither is a Source verb (ADR 0007). The alignment
-# is ogquery's `align` (the Store Reader's); R only moves the columns in and out.
+# is the Data API's or ogquery's `align` (the Store Reader's); R only moves the columns in and out.
 
 cpra_columns <- c("cpra", "ref", "alt", "effect_is_alt", "status")
 

@@ -7,6 +7,8 @@
 # read by eye from ogquery 0.16's `StoreQuery.analysis(analysis_id, indexed_subset = "contract")`,
 # resolved with `resolve(include_variant_info = True)`, never through opengwasr.
 
+fake_subset <- local_fake_api(n_synthetic = 0)
+
 test_that("a Dense release's subset is its Associations in the columns of og_associations()", {
   skip_if_no_local()
   x <- og_variant_subset(local_source_of(), "contract:a", subset = "contract")
@@ -71,6 +73,17 @@ test_that("the subset's name is in provenance", {
 })
 
 # Refusals --------------------------------------------------------------------------------------
+
+test_that("the API refusal keeps its message and carries the indexed subset names", {
+  e <- expect_error(
+    og_variant_subset(fake_source(fake_subset), "OGS-00011:GCST003116", subset = "hm3",
+                      releases = "OGS-00011/OGS-00011-completed"),
+    class = "opengwasr_indexed_subset_unavailable")
+  expect_s3_class(e, "opengwasr_refusal")
+  expect_equal(e$indexed_subsets, "contract")
+  expect_identical(conditionMessage(e),
+                   "OGS-00011 holds no Indexed Variant Subset 'hm3'; it holds 'contract'")
+})
 
 test_that("a subset the Store Release doesn't index is refused, naming the ones it does", {
   skip_if_no_local()

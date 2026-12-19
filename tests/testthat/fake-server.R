@@ -178,6 +178,9 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
       ids = "GCST90000001", rho = matrix(1, 1, 1), n_null = matrix(0L, 1, 1),
       settings = list(method = "pleiodb-cml", z_thresh = 2, min_nulls = 5L, n_analyses = 1L)))
   world$variants <- fake_variants()
+  # The plain release's subset capability, used by the API refusal. Its column data come from the
+  # bundled releases in parity mode; no statistic is computed here.
+  world$indexed_subsets <- list("OGS-00011/OGS-00011-completed" = "contract")
   # Merged rsIDs (old = current), which the Store Reader answers by the current one's variants.
   world$merged <- list(rs90001 = "rs6567160", rs90002 = "rs1421085")
   world$associations <- fake_associations()

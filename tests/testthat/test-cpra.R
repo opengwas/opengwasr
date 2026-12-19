@@ -90,6 +90,21 @@ test_that("the API's missing-value refusal is passed on (ogdb-api accepts no nul
   expect_error(api_cpra(x), class = "opengwasr_argument")
 })
 
+test_that("the API warning counts the statuses it returned", {
+  w <- expect_warning(api_cpra(align_table(), ref = "ref_allele"), class = "opengwasr_cpra_unaligned")
+  expect_equal(w$counts, c(ref_mismatch = 1L, allele_not_reference = 1L, indel_unresolved = 1L,
+                           off_sequence = 1L, contig_not_primary = 1L, invalid_allele = 1L))
+  ok <- align_table()[c(1:4, 11), ]
+  expect_no_warning(api_cpra(ok, ref = "ref_allele"))
+})
+
+test_that("an empty table keeps its columns and gains API provenance", {
+  got <- api_cpra(align_table()[0, ], ref = "ref_allele")
+  expect_equal(nrow(got), 0L)
+  expect_equal(names(got), c(names(align_table()), "cpra", "ref", "alt", "effect_is_alt", "status"))
+  expect_identical(og_provenance(got)$sequence_digest, digest_of_genome)
+})
+
 test_that("the unaligned rows warn once, with counts by status", {
   skip_if_no_local()
   w <- expect_warning(og_cpra(align_table(), ref = "ref_allele", genome = align_genome()),

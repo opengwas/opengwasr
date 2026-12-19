@@ -200,7 +200,7 @@ choose_from <- function(src, ld, ancestries, call) {
     return(list(store = list(label = ld$path), choice = "user", plink = ld))
   }
   stores <- ld_stores(src, call)
-  choices <- function() paste0("\"", unique(stats::na.omit(stores$ancestry)), "\"", collapse = ", ")
+  choices <- function() paste0("\"", sort(unique(stats::na.omit(stores$ancestry))), "\"", collapse = ", ")
   refuse <- function(what, ...) {
     og_abort(c(what, ..., i = paste0("Give the Source an LD resource, such as `og_api(inherit = src, ld = \"EUR\")`, from: ",
                                      choices(), " (see `og_ld_stores()`).")),

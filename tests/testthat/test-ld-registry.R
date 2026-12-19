@@ -140,6 +140,9 @@ test_api("an `ld` that names nothing in the registry is refused when the Source 
   expect_true(all(c("ld_id", "label", "ancestry") %in% names(e$ld_stores)))
   expect_match(conditionMessage(e), "The Source's `ld` = \"OGL-09999\" is neither", fixed = TRUE)
   expect_match(conditionMessage(e), "og_api(inherit = src, ld = \"EUR\")", fixed = TRUE)
+  if (backend == "fake") {   # as the vignette lists them
+    expect_match(conditionMessage(e), 'from: "AFR", "AMR", "EAS", "EUR", "SAS" (see `og_ld_stores()`)', fixed = TRUE)
+  }
   expect_error(og_ld_resource(bad), class = "opengwasr_ld_unmatched")
   expect_error(og_ld_proxies(og_api(inherit = src, ld = "MARS"), snv), class = "opengwasr_ld_unmatched")
   expect_error(og_clump(bad, data.frame(id = cad, cpra = pair, z = c(5, 4))), class = "opengwasr_ld_unmatched")

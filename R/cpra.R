@@ -127,6 +127,7 @@ og_flip <- function(data, flip, beta = "beta", z = NULL, eaf = "eaf", a1 = "a1",
 # the alignment itself and every error are the API's.
 cpra_api <- function(data, columns, positions, call) {
   src <- og_api()
+  local_query(src, query = FALSE)
   info <- api_perform(src, "api/align/info", call = call)
   values <- list(chr = as.character(data[[columns$chr]]), a1 = as.character(data[[columns$a1]]),
                  a2 = as.character(data[[columns$a2]]))

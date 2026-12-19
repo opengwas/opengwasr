@@ -92,6 +92,15 @@ test_that("every alignment batch must carry the same genome digest", {
   expect_match(conditionMessage(e), strrep("f", 64), fixed = TRUE)
 })
 
+test_that("info and every alignment batch share one call deadline", {
+  fake_set(fake, "align_max_rows", 5, "100000")
+  withr::local_options(list(opengwasr.timeout = 2))
+  clock <- local_virtual_clock(latency = list("api/align" = 0.75))
+  e <- expect_error(suppressWarnings(api_cpra(align_table(), ref = "ref_allele")),
+                    class = "opengwasr_timeout")
+  expect_length(clock$requests, 3)
+})
+
 test_that("a refused alignment batch fails the whole API call", {
   fake_set(fake, "align_max_rows", 3, "100000")
   fake_set(fake, "align_fail", "batch_too_large", "none")
@@ -130,6 +139,13 @@ test_that("the API's missing-value refusal is passed on (ogdb-api accepts no nul
   x <- align_table()[1, ]
   x$pos <- NA
   expect_error(api_cpra(x), class = "opengwasr_argument")
+})
+
+test_that("the API refuses an allele over its per-field character cap", {
+  x <- align_table()[1, ]
+  x$a1 <- strrep("A", 10001)
+  e <- expect_error(api_cpra(x), class = "opengwasr_invalid_request")
+  expect_identical(e$api_message, "rows[0].a1 is 10001 characters; at most 10000")
 })
 
 test_that("the API warning counts the statuses it returned", {

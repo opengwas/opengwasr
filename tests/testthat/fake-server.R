@@ -718,6 +718,13 @@ fake_api <- function(world = fake_world()) {
       if (!is.null(row$ref) && !(is.character(row$ref) && length(row$ref) == 1)) {
         return(invalid(paste0("rows[", i - 1, "].ref must be text or null")))
       }
+      for (name in c("chr", "a1", "a2", "ref")) {
+        value <- row[[name]]
+        if (is.character(value) && nchar(value, type = "chars") > 10000) {
+          return(invalid(paste0("rows[", i - 1, "].", name, " is ", nchar(value, type = "chars"),
+                                " characters; at most 10000")))
+        }
+      }
     }
     cell_limit <- if (identical(world$mode$align_max_allele_cells, "none")) {
       20000000

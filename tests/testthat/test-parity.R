@@ -331,7 +331,7 @@ test_that("the golden set covers every verb, with refusals, truncation and pins"
   for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)
   # The header names what the answers were made from.
   expect_identical(parity_answers$header$ogquery, "0.16.0")
-  expect_identical(parity_answers$header$ogdb_api_commit, "a3553ac")
+  expect_identical(parity_answers$header$ogdb_api_commit, "b1cd167")
   expect_identical(parity_answers$header$bundle$commit, "b47550fed4dad959d46bb25907ca918df12e6078")
   expect_identical(parity_answers$header$bundle$format_version, "0.4.0")
 })

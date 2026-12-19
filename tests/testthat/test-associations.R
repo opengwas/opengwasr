@@ -78,18 +78,17 @@ test_api("CPRAs in Analyses: columns, Imputed included by default, observed_only
   expect_warning(og_provenance(assoc[-1, ]), class = "opengwasr_provenance_stale")
 })
 
-test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable rsIDs are reported", {
+test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable rsIDs are Variant Misses", {
   w <- expect_warning(
     assoc <- og_associations(src, c("rs1421085", snv, "rs34159589", "rs999999999"), cad, releases = rel),
-    class = "opengwasr_unresolved_variants"
+    class = "opengwasr_variant_misses"
   )
-  expect_true("rs999999999" %in% w$ids)
-  expect_equal(w$count, length(w$ids))
-  expect_match(conditionMessage(w), "rs999999999", fixed = TRUE)
+  expect_equal(w$counts, c(rsid_absent = 1L))
+  expect_equal(og_misses(assoc)$identifier, "rs999999999")
+  expect_match(conditionMessage(w), "1 Variant Miss", fixed = TRUE)
   # The CPRA given twice (once by its rsID) is one row per Analysis.
   expect_false(any(duplicated(assoc$cpra)))
   if (backend == "fake") {
-    expect_equal(w$ids, "rs999999999")
     expect_equal(assoc$cpra, c(insertion, snv))
     expect_equal(assoc$rsid, c("rs34159589", "rs1421085"))
   }
@@ -127,7 +126,7 @@ test_api("an rsID resolves to every CPRA it names, with the lookup's rows", {
   rsids <- c("rs1421085", "rs34159589", "rs999999999")
   got <- resolve_variants(src, c(rsids, snv), src_releases)
   # Every CPRA the variant table gives for the rsIDs, and those it doesn't name are unresolved.
-  table <- og_variants_rsid(src, rsids, releases = rel)
+  expect_warning(table <- og_variants_rsid(src, rsids, releases = rel), class = "opengwasr_variant_misses")
   expect_setequal(got$cpras, unique(c(snv, table$cpra)))
   expect_setequal(got$unresolved, setdiff(rsids, table$rsid))
   expect_setequal(got$map$cpra[got$map$rsid == "rs1421085"], c(other_snv, snv))
@@ -222,9 +221,9 @@ test_that("every rsID unresolvable gives no rows, the warning, and the columns",
   src <- fake_source(fake)
   w <- expect_warning(
     none <- og_associations(src, c("rs999999999", "rs999999998"), cad, releases = rel),
-    class = "opengwasr_unresolved_variants"
+    class = "opengwasr_variant_misses"
   )
-  expect_equal(w$count, 2L)
+  expect_equal(w$counts, c(rsid_absent = 2L))
   expect_equal(nrow(none), 0)
   expect_equal(names(none)[seq_along(expected_columns)], expected_columns)
   prov <- og_provenance(none)

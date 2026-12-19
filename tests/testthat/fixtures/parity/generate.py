@@ -11,7 +11,7 @@ beside this file. test-parity.R serves those answers from the fake Data API
 for the same calls.
 
 This is a second implementation of the Data API's semantics. Its shape is ogdb-api's at
-OGDB_API_COMMIT (branch ticket/221-cpra-variant-ld: ogdb_api/query_operations.py, planner.py,
+OGDB_API_COMMIT (ogdb-api main: ogdb_api/query_operations.py, planner.py,
 ordering.py, top_hits.py, releases.py, resolve.py, schemas.py, jobs.py, main.py), with each step
 citing the code it follows; its meaning is ogquery's: each Store Release is read through ogquery's
 public API, whose `top_hits()` and `phewas()` make the threshold cuts and the ranking. It never
@@ -55,8 +55,10 @@ from ogquery.stats import z_critical
 from ogquery.top_hits import UnstoredThresholdError
 from ogquery.version import __version__ as OGQUERY_VERSION
 
-# ogdb-api, branch ticket/221-cpra-variant-ld.
-OGDB_API_COMMIT = "a3553ac"
+# ogdb-api main. The diagnostics (`misses`, `aliases`), the rsID lookup's rows and `float32_values` follow
+# query_operations.py at b1cd167 line by line; the golden answers made under the earlier stamp (a3553ac) did not change
+# when regenerated under this one, so the other cited code agrees with b1cd167 on every golden query.
+OGDB_API_COMMIT = "b1cd167"
 # opengwasdb-stores, whose analysis_catalog builds the rows /api/gwasinfo serves.
 CATALOG_COMMIT = "6dcf0841"
 

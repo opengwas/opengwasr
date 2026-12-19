@@ -100,22 +100,29 @@ local_diagnostics <- function(record, store_id) {
 # given (a query split into several requests asks the same variants of each Analysis part), then the
 # order of the Store Releases the requests named (`releases`; the Data API sorts its own by Store, a Local
 # Source reads them as named). Only those of identifiers the user gave (`kinds$given`) count: a CPRA that
-# opengwasr looks up because an rsID named it is its own lookup, not the user's miss.
-collect_diagnostics <- function(results, kinds, releases = NULL) {
+# opengwasr looks up because an rsID named it is its own lookup, not the user's miss. `requests` are the
+# requests `results` answer, in the same order: only a Job that asked an identifier the user gave can have
+# user misses left out of what the Data API sent (a Job on CPRAs opengwasr expanded says nothing of the user's).
+collect_diagnostics <- function(results, kinds, releases = NULL, requests = NULL) {
   read <- if (length(releases) > 0) release_names(releases) else character()
   gather <- function(field, empty) {
     all <- unique(bind_frames(lapply(results, function(r) r$diagnostics[[field]])))
     if (is.null(all)) return(empty)
     all <- all[all$identifier %in% kinds$given, , drop = FALSE]
     if (nrow(all) == 0) return(empty)
-    where <- if (!is.null(all$store_id)) match(paste0(all$store_id, "/", all$release_id), read) else 0L
+    where <- if (!is.null(all$store_id)) match(paste0(all$store_id, "/", all$release_id), read) else rep(0L, nrow(all))
     all <- all[order(match(all$identifier, kinds$given), where), , drop = FALSE]
     rownames(all) <- NULL
     all
   }
   # How many the Data API didn't send: at least the most any one Job left out (the Jobs of a call may ask
   # the same identifiers, so their counts aren't added).
-  left_out <- function(field) max(0L, unlist(lapply(results, function(r) r$diagnostics[[field]])))
+  users <- vapply(seq_along(results), function(i) {
+    if (is.null(requests)) return(TRUE)
+    asked <- unlist(requests[[i]]$body[c("variants", "variant", "rsids", "positions")])
+    any(asked %in% kinds$given)
+  }, NA)
+  left_out <- function(field) max(0L, unlist(lapply(results[users], function(r) r$diagnostics[[field]])))
   list(misses = gather("misses", empty_misses()), aliases = gather("aliases", empty_aliases()),
        omitted = left_out("omitted"), aliases_omitted = left_out("aliases_omitted"))
 }

@@ -2,7 +2,7 @@
  "header": {
  "generated_by": "tests/testthat/fixtures/parity/generate.py",
  "ogquery": "0.16.0",
- "ogdb_api_commit": "a3553ac",
+ "ogdb_api_commit": "b1cd167",
  "catalog_commit": "6dcf0841",
  "bundle": {
   "repository": "https://github.com/opengwas/opengwasdb.git",

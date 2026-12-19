@@ -133,3 +133,69 @@ test_that("an alias the Data API had but didn't send is said so in the message",
   )
   expect_match(paste(conditionMessage(m), collapse = " "), "at least 1 more merged rsIDs than it sent")
 })
+
+# The default fake, as ogdb-api main reports (#56 fix round 1) --------------------------------------------
+# It holds rs6567160 (18:60161902:C:T) and the two CPRAs of rs1421085, and two merged rsIDs: rs90001 into
+# rs6567160, rs90002 into rs1421085. Each has an Association in OGS-00011:GCST003116.
+
+plain_fake <- local_fake_api(n_synthetic = 0)
+plain <- fake_source(plain_fake)
+cad <- "OGS-00011:GCST003116"
+
+test_that("two merged rsIDs are two aliases, and every verb answers, on the API Source", {
+  m <- expect_message(x <- og_variants_rsid(plain, c("rs90001", "rs90002"), releases = "OGS-00011"), class = "opengwasr_rsid_alias")
+  expect_equal(m$aliases$identifier, c("rs90001", "rs90002"))
+  expect_equal(m$aliases$rsid, c("rs6567160", "rs1421085"))
+  expect_equal(sort(x$cpra), c("16:53767042:A:G", "16:53767042:C:T", "18:60161902:C:T"))
+  m <- expect_message(a <- og_associations(plain, c("rs90001", "rs90002"), cad), class = "opengwasr_rsid_alias")
+  expect_equal(m$aliases$identifier, c("rs90001", "rs90002"))
+  expect_equal(sort(a$cpra), c("16:53767042:C:T", "18:60161902:C:T"))
+  suppressMessages(p <- og_phewas(plain, c("rs90001", "rs90002"), threshold = 1, analyses = cad))
+  expect_equal(sort(p$cpra), c("16:53767042:C:T", "18:60161902:C:T"))
+})
+
+test_that("two merged rsIDs are two aliases, and every verb answers, on a Local Source", {
+  skip_if_no_local()
+  src <- local_source_of("dense")
+  m <- expect_message(x <- og_variants_rsid(src, c("rs90001", "rs90002")), class = "opengwasr_rsid_alias")
+  expect_equal(m$aliases$identifier, c("rs90001", "rs90002"))
+  expect_gt(nrow(x), 1)
+  suppressMessages(a <- og_associations(src, c("rs90001", "rs90002"), "contract:a"))
+  expect_gt(nrow(a), 1)
+  suppressMessages(p <- og_phewas(src, c("rs90001", "rs90002"), threshold = 1, analyses = "contract:a"))
+  expect_gt(nrow(p), 1)
+})
+
+test_that("a PheWAS plans from every CPRA the rsID lookup returned, whatever the alias cap dropped", {
+  fake_set(plain_fake, "diagnostics_cap", "1", "1000")
+  # (Asked in this order: a Job is found by its body, and an earlier test asked the other.) rs90002's alias isn't sent (the cap is 1), but its variants are.
+  m <- expect_message(x <- og_variants_rsid(plain, c("rs90002", "rs90001"), releases = "OGS-00011"), class = "opengwasr_rsid_alias")
+  expect_equal(m$aliases$identifier, "rs90001")
+  expect_equal(sort(x$cpra), c("16:53767042:A:G", "16:53767042:C:T", "18:60161902:C:T"))
+  suppressMessages(p <- og_phewas(plain, c("rs90002", "rs90001"), threshold = 1, analyses = cad))
+  expect_equal(sort(p$cpra), c("16:53767042:C:T", "18:60161902:C:T"))
+})
+
+test_that("the default fake reports an rsID it doesn't hold as a Variant Miss", {
+  w <- expect_warning(a <- og_associations(plain, c("rs1421085", "rs999999999"), cad),
+                      class = "opengwasr_variant_misses")
+  expect_equal(w$counts, c(rsid_absent = 1L))
+  expect_equal(og_misses(a)$identifier, "rs999999999")
+})
+
+test_that("`omitted` counts the misses of identifiers the user gave, not of opengwasr's expansion", {
+  # The fake holds rs1421085 in OGS-00011 only. With a cap of 1: the lookup misses it once, in OGS-00009
+  # (nothing left out). The Association Job asks the two CPRAs opengwasr expanded it to, and misses both in
+  # OGS-00009: its metadata sends one of two. That excess isn't the user's.
+  fake_set(plain_fake, "diagnostics_cap", "1", "1000")
+  w <- expect_warning(a <- og_associations(plain, "rs1421085", c(cad, "OGS-00009:ukb-b-19953")),
+                      class = "opengwasr_variant_misses")
+  expect_equal(w$counts, c(rsid_absent = 1L))
+  expect_identical(w$omitted, 0L)
+  expect_null(attr(og_misses(a), "omitted"))
+  expect_equal(og_misses(a)$identifier, "rs1421085")
+  # The user's own excess is still said: 2 unknown rsIDs asked, 1 sent.
+  w <- expect_warning(a <- og_associations(plain, c("rs999999991", "rs999999992"), c(cad, "OGS-00009:ukb-b-19953")),
+                      class = "opengwasr_variant_misses")
+  expect_gt(w$omitted, 0L)
+})

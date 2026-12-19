@@ -70,12 +70,13 @@ lookup_query <- function(src, path, field, values, releases, limit) {
   fn <- sys.function(sys.parent())
   engine_query(src, method, fn, function(deadline) {
     releases <- resolve_releases(src, releases, method)
-    list(requests = lookup_requests(path, field, values, releases, limit), releases = releases,
+    requests <- lookup_requests(path, field, values, releases, limit)
+    list(requests = requests, releases = releases,
          # The lookup endpoints return every match: a Job's count is its rows.
          finish = function(results) {
            # A value nothing matches has no row, and on a Local Source is a Variant Miss; a merged rsID
            # is answered by its current one's rows, and says so (a Local Source's, or the Data API's Job metadata).
-           found <- collect_diagnostics(results, list(given = values), releases)
+           found <- collect_diagnostics(results, list(given = values), releases, requests)
            misses <- report_diagnostics(found, method)
            list(value = attach_misses(result_rows(results, empty_lookup()), misses),
                 jobs = job_counts(results, FALSE, method))

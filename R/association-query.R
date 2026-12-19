@@ -54,6 +54,8 @@ association_query <- function(src, path, analyses, observed_only, original_units
     # the same plan later, however long after, and gets the same answer.
     list(requests = requests, releases = releases, finish = function(results) {
       results[submitted] <- results
+      asked <- requests  # the requests, in piece order like the results
+      asked[submitted] <- requests
       jobs <- job_counts(results, !is.null(truncated), method)
       rows <- result_rows(results)
       # With no Analyses named, the rows say which there are: one lookup, of those only.
@@ -67,7 +69,7 @@ association_query <- function(src, path, analyses, observed_only, original_units
       none <- list(given = character())
       found <- join_diagnostics(kinds %||% none,
                                 resolved$diagnostics %||% list(misses = empty_misses(), aliases = empty_aliases()),
-                                collect_diagnostics(results, kinds %||% none, releases))
+                                collect_diagnostics(results, kinds %||% none, releases, asked))
       unresolved <- setdiff(resolved$unresolved, tolower(found$misses$identifier))
       if (!is.null(kinds) && length(unresolved) > 0 && !isTRUE(resolved$reported)) warn_unresolved(unresolved, method)
       shaped <- shape_associations(rows, info, original_units, method)

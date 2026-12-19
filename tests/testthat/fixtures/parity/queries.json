@@ -131,6 +131,32 @@
    "requests": [
     {"endpoint":"/api/associations/range","body":{"analyses":["contract:a"],"chromosome":"27","start":1,"end":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
+  {"name": "associations-misses", "source": "three", "verb": "og_associations",
+   "args": {"variants":["1:619020:G:A","1:700000:A:AT","1:799999:C:T","1:619020:A:T","1:619020:A:G"],"analyses":["contract:a"]},
+   "requests": [
+    {"endpoint":"/api/associations","body":{"variants":["1:619020:G:A","1:700000:A:AT","1:799999:C:T","1:619020:A:T","1:619020:A:G"],"analyses":["contract:a"],"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "associations-rsids-merged", "source": "three", "verb": "og_associations",
+   "args": {"variants":["rs90001","rs30002"],"analyses":["contract:a"]},
+   "requests": [
+    {"endpoint":"/api/variants/rsid","body":{"rsids":["rs90001","rs30002"],"releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
+    {"endpoint":"/api/associations","body":{"variants":["1:629030:G:T"],"analyses":["contract:a"],"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "phewas-misses", "source": "three", "verb": "og_phewas",
+   "args": {"variants":["1:619020:G:A","1:700000:A:AT","1:799999:C:T","1:619020:A:T","rs30002","rs90001"],"threshold":1,"releases":["contract"]},
+   "requests": [
+    {"endpoint":"/api/variants/rsid","body":{"rsids":["rs30002","rs90001"],"releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
+    {"endpoint":"/api/phewas","body":{"variant":"1:619020:G:A","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
+    {"endpoint":"/api/phewas","body":{"variant":"1:700000:A:AT","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
+    {"endpoint":"/api/phewas","body":{"variant":"1:799999:C:T","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
+    {"endpoint":"/api/phewas","body":{"variant":"1:619020:A:T","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
+    {"endpoint":"/api/phewas","body":{"variant":"1:629030:G:T","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "variants-rsid-merged", "source": "three", "verb": "og_variants_rsid",
+   "args": {"rsids":["rs90001","rs10030","rs30002"],"releases":["contract"]},
+   "requests": [
+    {"endpoint":"/api/variants/rsid","body":{"rsids":["rs90001","rs10030","rs30002"],"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
   {"name": "rho-dense", "source": "three", "verb": "og_rho",
    "args": {"store":"contract"},
    "requests": [

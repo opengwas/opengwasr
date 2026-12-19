@@ -68,9 +68,9 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
     jobs <- lapply(out, `[[`, "job")
   }
   map <- unique(lookup[c("rsid", "cpra")])
-  # What the Store Reader said of the rsIDs (a Local Source's; the API reports none until
-  # ogdb-api#251): a merged rsID is answered by its current one's variants.
-  found <- collect_diagnostics(out, kinds)
+  # What the Store Reader said of the rsIDs (a Local Source's, or the Data API's Job metadata): a merged
+  # rsID is answered by its current one's variants.
+  found <- collect_diagnostics(out, kinds, releases)
   for (i in seq_len(nrow(found$aliases))) {
     answered <- lookup$cpra[lookup$rsid == found$aliases$rsid[[i]]]
     map <- unique(rbind(map, data.frame(rsid = rep(found$aliases$identifier[[i]], length(answered)), cpra = answered,
@@ -79,7 +79,10 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
   # In the order the variants were given: a CPRA, or the CPRAs its rsID names (in the API's order).
   ordered <- unlist(lapply(kinds$given, function(v) if (v %in% kinds$cpras) v else map$cpra[map$rsid == v]))
   list(cpras = unique(c(kinds$cpras, map$cpra)), ordered = unique(ordered), map = map, lookup = lookup,
-       unresolved = setdiff(kinds$rsids, map$rsid), jobs = jobs, diagnostics = found)
+       unresolved = setdiff(kinds$rsids, map$rsid), jobs = jobs, diagnostics = found,
+       # Whether every lookup Job said what it knew of the rsIDs: then a missing one is a Variant Miss, and
+       # the old "unresolved" warning (an API that reports none) is not needed.
+       reported = all(vapply(out, function(r) !is.null(r$diagnostics), NA)))
 }
 
 # The variant lookups (rsIDs here, positions in og_variants_chrpos()) share one shape: values to look

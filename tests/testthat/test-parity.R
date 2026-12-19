@@ -30,10 +30,12 @@
 #    the generator's commit) refuses it, as for any release; ogquery 0.16, which the Local Source
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
 #    resolves it (the owner's comment of 12 December 2026 there asks the API to follow ogquery).
-#  * Variant Misses (#56). A Local Source reports an rsID no Store Release holds as a Variant Miss
-#    (`opengwasr_variant_misses`, `og_misses()`); the API Source reports none until ogdb-api#251, and
-#    still warns `opengwasr_unresolved_variants`. The golden query that asks such an rsID
-#    (associations-rsids, `rs424242`; variants-rsid) is compared without that reporting: `miss_queries` below.
+#  * Identity errors and a missing sample size (#56, ogdb-api#311). A Local Source refuses a spelling ogquery
+#    calls malformed or not normal with its own class (`opengwasr_identity_malformed`,
+#    `opengwasr_cpra_not_normal`) and a missing sample size with `opengwasr_sample_size_missing`; the API sends
+#    every identity refusal as a generic `400 invalid_query`, and a missing sample size as null, not refused.
+#    ogdb-api#311 asks for distinct codes. Left out: no golden query asks one; test-local-misses.R covers them on
+#    a Local Source.
 #  * Missing Top-Hit Index. The API answers a release without one with an untyped 501
 #    (`opengwasr_api_error`); a Local Source refuses with `opengwasr_local_unsupported`. No issue
 #    resolves it, and none is planned: the API's 501 "Not yet implemented" is its one answer for a
@@ -84,14 +86,21 @@ catalogue_only <- c("status", "listed", "trait_class", "ancestry_category", "lab
 # and message of each).
 parity_run <- function(query, src) {
   warnings <- list()
+  messages <- list()
   value <- withCallingHandlers(
     tryCatch(do.call(query$verb, c(list(src), query$args)), error = function(e) e),
     warning = function(w) {
-      warnings[[length(warnings) + 1]] <<- list(class = class(w), message = conditionMessage(w))
+      # A Variant Miss warning's counts ride with it.
+      warnings[[length(warnings) + 1]] <<- list(class = class(w), message = conditionMessage(w), counts = w$counts)
       invokeRestart("muffleWarning")
+    },
+    message = function(m) {
+      # The rsID alias message's `aliases` ride with it.
+      messages[[length(messages) + 1]] <<- list(class = class(m), message = conditionMessage(m), aliases = m$aliases)
+      invokeRestart("muffleMessage")
     }
   )
-  list(value = value, warnings = warnings)
+  list(value = value, warnings = warnings, messages = messages)
 }
 
 # Each golden query once on the API Source (its fake), kept for the comparison with the Local
@@ -351,25 +360,14 @@ for (query in parity_queries) local({
   })
 })
 
-# The golden queries whose Local and API Sources differ in reporting Variant Misses (ogdb-api#251).
-miss_queries <- c("associations-rsids", "variants-rsid")
-
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("the API Source and a Local Source return the same: ", query$name), {
     skip_if_no_local()
     api <- api_run(query)
     here <- local_run(query)
-    # Known difference (below): the API reports no Variant Misses until ogdb-api#251, so for the golden
-    # queries that ask an rsID no Store Release holds, only the Variant Miss reporting is left out of
-    # the comparison; the rows and every other warning are compared.
-    if (query$name %in% miss_queries) {
-      reporting <- function(w) !any(c("opengwasr_variant_misses", "opengwasr_unresolved_variants") %in% w$class)
-      here$warnings <- Filter(reporting, here$warnings)
-      api$warnings <- Filter(reporting, api$warnings)
-      attr(here$value, "og_misses") <- NULL
-    }
     expect_identical(here$warnings, api$warnings)
+    expect_identical(here$messages, api$messages)
     if (query$verb == "og_analyses") {
       shared <- setdiff(names(api$value), catalogue_only)
       expect_identical(names(here$value)[seq_along(names(api$value))], names(api$value))

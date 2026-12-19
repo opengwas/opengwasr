@@ -25,7 +25,7 @@ You never handle the API's Jobs, polling, paging or variant encodings yourself. 
 >
 > #62's `rho-matrix` calls the API, so it stays off until #66 records it; the same `og_rho()` runs on a Local Source in `local-source.Rmd` (`local-rho`, on).
 >
-> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks need ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 sets the pin, `>=0.16,<0.17`. On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) also need ogdb-api#251, and they evaluate only once it reports them; its identity error codes (`identity-errors`) are part of that work. #56 built the Local half, shown in `local-misses` of [Querying downloaded Store Releases](local-source.html#local-misses), and left these four chunks off: until ogdb-api#251 the API Source's `og_misses()` is an empty data frame, and its identity errors are the API's own.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks need ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 sets the pin, `>=0.16,<0.17`. On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) are built: ogdb-api#251 is done and the API Source reads them from the Job's metadata, as a Local Source reads them from the Store Reader (`local-misses` of [Querying downloaded Store Releases](local-source.html#local-misses)). These chunks stay off only until #66 records them against a Data API. `identity-errors` waits on more: the API sends every identity refusal as a generic `400 invalid_query`, and a missing sample size as null, until ogdb-api#311 gives them codes; its API handling is unchanged.
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
@@ -323,7 +323,7 @@ An identifier that names no variant in a Store Release is a **Variant Miss**. op
 - `indel_absent`: an indel the Store Release doesn't hold, often because it isn't left-aligned.
 - `rsid_absent`: an rsID the Store Release doesn't hold.
 
-Every identifier that names no row is one of these, so an empty answer always says why.
+Every identifier that names no row is one of these, so an empty answer always says why. The Data API sends at most 1,000 Variant Misses a Job. When it had more, the warning says so (`w$omitted`), the counts are of the misses it sent, and `og_misses()` carries the attribute `omitted`.
 
 One warning counts the Variant Misses of a call by reason:
 

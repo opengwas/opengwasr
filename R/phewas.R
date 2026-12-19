@@ -7,8 +7,7 @@
 #' `variants` are rsIDs and CPRAs, mixed, as for [og_associations()]. An rsID is resolved to every CPRA
 #' it names in the Store Releases (a multiallelic site names several), and opengwasr runs one PheWAS per
 #' CPRA and combines them: you get every match. An rsID no Store Release holds gives a warning, of class
-#' `opengwasr_variant_misses` on a Local Source and `opengwasr_unresolved_variants` on the API
-#' Source (until ogdb-api#251), as for [og_associations()]. Every Job is in [og_provenance()].
+#' `opengwasr_variant_misses` on either Source, as for [og_associations()]. Every Job is in [og_provenance()].
 #'
 #' With `analyses = NULL` (the default) every Analysis of the Store Releases is searched. The
 #' Analyses' metadata (`beta`'s effect scale, `n`, `ncase`) is then looked up once, after the rows, for

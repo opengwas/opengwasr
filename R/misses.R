@@ -2,10 +2,12 @@
 # no row (ADR 0007, GLOSSARY "Variant Miss"). opengwasr reports them; it never retries, and never
 # makes a miss a row. The reasons are ogquery's own (`MISS_REASONS`); R adds none.
 #
-# A Local Source reads them from ogquery's `Associations.misses` and `.aliases` (local_diagnostics(),
-# attached to each local request's answer). The API Source reports none until ogdb-api#251, so its
-# og_misses() is an empty frame. The misses of a call ride beside its provenance, in the attribute
-# `og_misses`, with the fingerprint of the rows they describe (attach_misses()).
+# One owner, two inputs. A Local Source reads them from ogquery's `Associations.misses` and `.aliases`
+# (local_diagnostics(), attached to each local request's answer); the API Source from the Job's
+# `metadata` (api_diagnostics(), ogdb-api#251: `misses` and `aliases`, each at most 1,000, with
+# `misses_total` and `aliases_total`). Both give collect_diagnostics() and report_diagnostics() the same
+# frames. The misses of a call ride beside its provenance, in the attribute `og_misses`, with the
+# fingerprint of the rows they describe (attach_misses()).
 
 #' Variant Misses of a query's result
 #'
@@ -24,13 +26,16 @@
 #' reason in `w$counts`. Like [og_provenance()], `og_misses()` describes the rows a query function
 #' returned, so read it before you combine or subset the data frame.
 #'
-#' A Local Source ([og_local()]) reports Variant Misses. The API Source reports none yet, so its
-#' `og_misses()` is an empty data frame.
+#' Both Sources report them: a Local Source from the Store Reader, the API Source from the Data API's Job.
+#' The Data API sends at most 1,000 misses a Job. When it had more, the warning says so (`w$omitted`: at
+#' least how many it didn't send), as does the attribute `omitted` of `og_misses()`; the counts by reason are
+#' of the misses sent only.
 #'
 #' @param x A data frame returned by a query function such as [og_associations()].
 #' @return A data frame with `identifier` (as the Store Reader spells it: an rsID in lower case), `reason`, and the `store_id` and
 #'   `release_id` of the Store Release that missed it, in the order you asked; no rows when there
-#'   were none. As [og_provenance()] does, it stops (class `opengwasr_no_provenance`) for a data
+#'   were none; its attribute `omitted`, when the Data API had misses it didn't send, is at least how many.
+#'   As [og_provenance()] does, it stops (class `opengwasr_no_provenance`) for a data
 #'   frame that carries none, and warns (class `opengwasr_provenance_stale`) and returns `NULL` for
 #'   one whose rows have changed.
 #' @examples
@@ -57,6 +62,25 @@ empty_misses <- function() {
 
 empty_aliases <- function() data.frame(identifier = character(), rsid = character(), stringsAsFactors = FALSE)
 
+# What the Data API says of the identifiers a Job was asked for (its `metadata`, ogdb-api#251): `misses`
+# and `aliases` as the frames a Local Source gives, and how many of `misses_total` and `aliases_total` it
+# didn't send (it keeps 1,000 of each): `omitted`, `aliases_omitted`. NULL for a Job whose endpoint reports
+# none (range, top hits, ...). A miss's `cpra` (the spelling it names, for a swap) isn't kept: the reasons
+# and identifiers are the API's own.
+api_diagnostics <- function(metadata) {
+  if (is.null(metadata$misses) && is.null(metadata$aliases)) return(NULL)
+  text <- function(rows, field) vapply(rows, function(r) as.character(r[[field]] %||% NA_character_), "")
+  misses <- metadata$misses
+  aliases <- metadata$aliases
+  list(misses = data.frame(identifier = text(misses, "identifier"), reason = text(misses, "reason"),
+                           store_id = text(misses, "store_id"), release_id = text(misses, "release_id"),
+                           stringsAsFactors = FALSE),
+       aliases = data.frame(identifier = text(aliases, "identifier"), rsid = text(aliases, "rsid"),
+                            stringsAsFactors = FALSE),
+       omitted = max(0L, as.integer(metadata$misses_total %||% 0L) - length(misses)),
+       aliases_omitted = max(0L, as.integer(metadata$aliases_total %||% 0L) - length(aliases)))
+}
+
 # What ogquery's read of one Store Release says about the identifiers: `misses` and `aliases` as
 # data frames, stamped with the Store Release's `store_id` (ogquery's own are per `release_id`).
 local_diagnostics <- function(record, store_id) {
@@ -74,19 +98,26 @@ local_diagnostics <- function(record, store_id) {
 
 # Every miss and alias the requests of a call reported, each once, in the order the variants were
 # given (a query split into several requests asks the same variants of each Analysis part), then the
-# order the Store Releases were read. Only those of identifiers the user gave (`kinds$given`) count:
-# a CPRA that opengwasr looks up because an rsID named it is its own lookup, not the user's miss.
-collect_diagnostics <- function(results, kinds) {
+# order of the Store Releases the requests named (`releases`; the Data API sorts its own by Store, a Local
+# Source reads them as named). Only those of identifiers the user gave (`kinds$given`) count: a CPRA that
+# opengwasr looks up because an rsID named it is its own lookup, not the user's miss.
+collect_diagnostics <- function(results, kinds, releases = NULL) {
+  read <- if (length(releases) > 0) release_names(releases) else character()
   gather <- function(field, empty) {
     all <- unique(bind_frames(lapply(results, function(r) r$diagnostics[[field]])))
     if (is.null(all)) return(empty)
     all <- all[all$identifier %in% kinds$given, , drop = FALSE]
     if (nrow(all) == 0) return(empty)
-    all <- all[order(match(all$identifier, kinds$given)), , drop = FALSE]
+    where <- if (!is.null(all$store_id)) match(paste0(all$store_id, "/", all$release_id), read) else 0L
+    all <- all[order(match(all$identifier, kinds$given), where), , drop = FALSE]
     rownames(all) <- NULL
     all
   }
-  list(misses = gather("misses", empty_misses()), aliases = gather("aliases", empty_aliases()))
+  # How many the Data API didn't send: at least the most any one Job left out (the Jobs of a call may ask
+  # the same identifiers, so their counts aren't added).
+  left_out <- function(field) max(0L, unlist(lapply(results, function(r) r$diagnostics[[field]])))
+  list(misses = gather("misses", empty_misses()), aliases = gather("aliases", empty_aliases()),
+       omitted = left_out("omitted"), aliases_omitted = left_out("aliases_omitted"))
 }
 
 # A call's diagnostics, together: those of its rsID lookup (`resolved`) and of its requests.
@@ -99,19 +130,24 @@ join_diagnostics <- function(kinds, ...) {
     rownames(found) <- NULL
     found
   }
-  list(misses = pick("misses"), aliases = pick("aliases"))
+  most <- function(field) max(0L, unlist(lapply(parts, `[[`, field)))
+  list(misses = pick("misses"), aliases = pick("aliases"), omitted = most("omitted"),
+       aliases_omitted = most("aliases_omitted"))
 }
 
 # Report a call's diagnostics, as the user's call (`call`): one counted warning of the misses, and one
 # message of the aliases. Returns the misses, to attach.
 report_diagnostics <- function(found, call) {
   misses <- found$misses
-  if (nrow(misses) > 0) warn_variant_misses(misses, call)
-  if (nrow(found$aliases) > 0) inform_rsid_aliases(found$aliases, call)
+  omitted <- found$omitted %||% 0L
+  if (nrow(misses) > 0 || omitted > 0) warn_variant_misses(misses, call, omitted)
+  aliases_omitted <- found$aliases_omitted %||% 0L
+  if (nrow(found$aliases) > 0 || aliases_omitted > 0) inform_rsid_aliases(found$aliases, call, aliases_omitted)
+  if (omitted > 0) attr(misses, "omitted") <- omitted
   misses
 }
 
-warn_variant_misses <- function(misses, call) {
+warn_variant_misses <- function(misses, call, omitted = 0L) {
   reasons <- c("swapped_alleles", "indel_absent", "position_absent", "cpra_absent", "rsid_absent")
   # Counted once an identifier and reason, whatever the Store Releases: one that missed in two the same way counts once.
   once <- misses[!duplicated(misses[c("identifier", "reason")]), , drop = FALSE]
@@ -119,21 +155,34 @@ warn_variant_misses <- function(misses, call) {
   counts <- counts[counts > 0]
   counts <- stats::setNames(as.integer(counts), names(counts))
   n <- sum(counts)
-  og_warn(c(paste0(big_number(n), if (n == 1) " Variant Miss: " else " Variant Misses: ",
-                   paste0(counts, " `", names(counts), "`", collapse = ", "), "."),
-            i = "`og_misses()` lists them."),
-          class = "opengwasr_variant_misses", counts = counts, call = call)
+  head <- if (n > 0) {
+    paste0(big_number(n), if (n == 1) " Variant Miss: " else " Variant Misses: ",
+           paste0(counts, " `", names(counts), "`", collapse = ", "), ".")
+  } else {
+    "Variant Misses: the Data API sent none of them."
+  }
+  # The Data API keeps at most 1,000 misses a Job; it says how many there were (`misses_total`). The
+  # counts are of those it sent: nothing is extrapolated.
+  cut <- if (omitted > 0) {
+    c(x = paste0("The Data API had at least ", big_number(omitted), " more Variant Misses than the ",
+                 big_number(nrow(misses)), " it sent: the counts, and `og_misses()`, are of those it sent only."))
+  }
+  og_warn(c(head, cut, i = "`og_misses()` lists them."),
+          class = "opengwasr_variant_misses", counts = counts, omitted = as.integer(omitted), call = call)
 }
 
-inform_rsid_aliases <- function(aliases, call) {
+inform_rsid_aliases <- function(aliases, call, omitted = 0L) {
   text <- paste0(aliases$identifier, " was merged into ", aliases$rsid, ", and is answered by it.")
+  if (omitted > 0) {
+    text <- c(text, paste0("The Data API had at least ", big_number(omitted), " more merged rsIDs than it sent."))
+  }
   rlang::inform(text, class = "opengwasr_rsid_alias", aliases = aliases[c("identifier", "rsid")])
 }
 
 # Attach a call's misses beside its provenance: with the fingerprint of the rows, so og_misses() can
 # tell they are still the query's own.
 attach_misses <- function(x, misses) {
-  if (nrow(misses) > 0) attr(x, "og_misses") <- list(misses = misses, fingerprint = provenance_fingerprint(x))
+  if (nrow(misses) > 0 || !is.null(attr(misses, "omitted"))) attr(x, "og_misses") <- list(misses = misses, fingerprint = provenance_fingerprint(x))
   x
 }
 

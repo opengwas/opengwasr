@@ -47,8 +47,7 @@ for them (see \code{vignette("large-queries-and-jobs")}).
 \code{variants} are rsIDs and CPRAs, mixed, as for \code{\link[=og_associations]{og_associations()}}. An rsID is resolved to every CPRA
 it names in the Store Releases (a multiallelic site names several), and opengwasr runs one PheWAS per
 CPRA and combines them: you get every match. An rsID no Store Release holds gives a warning, of class
-\code{opengwasr_variant_misses} on a Local Source and \code{opengwasr_unresolved_variants} on the API
-Source (until ogdb-api#251), as for \code{\link[=og_associations]{og_associations()}}. Every Job is in \code{\link[=og_provenance]{og_provenance()}}.
+\code{opengwasr_variant_misses} on either Source, as for \code{\link[=og_associations]{og_associations()}}. Every Job is in \code{\link[=og_provenance]{og_provenance()}}.
 
 With \code{analyses = NULL} (the default) every Analysis of the Store Releases is searched. The
 Analyses' metadata (\code{beta}'s effect scale, \code{n}, \code{ncase}) is then looked up once, after the rows, for

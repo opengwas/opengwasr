@@ -1054,6 +1054,53 @@ fake_api <- function(world = fake_world()) {
     }
     TRUE
   }
+  # Indexed Variant Subsets as compact column chunks (ogdb-api subsets.py, `_subset`). The parity
+  # routes serve the generated reads of the bundled Store Releases. A release without the name is
+  # refused at submission, with the API's own message and no invented field in its error body.
+  subset_unavailable <- function(res, release, name, held) {
+    message <- paste0(release$store_id, " holds no Indexed Variant Subset '", name, "'; it holds ",
+                      if (length(held)) paste0("'", held, "'", collapse = ", ")
+                      else "none (a Ragged Store Release holds none)")
+    body <- list(error = "indexed_subset_unavailable", message = message)
+    res$set_status(422L)$send_json(c(body, list(detail = body)), auto_unbox = TRUE, null = "null", digits = NA)
+  }
+  app$post("/api/variants/subset", function(req, res) {
+    if (!authorised(req, res) || !needs_user(req, res)) return()
+    world <- req$app$locals$world
+    body <- req$json %||% list()
+    received(req, "/api/variants/subset", body)
+    if (parity_job(req, res, "/api/variants/subset", body)) return()
+    problems <- body_problems(req, body, "/api/variants/subset")
+    if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
+    release <- body$releases[[1]]
+    key <- paste0(release$store_id, "/", release$release_id)
+    held <- world$indexed_subsets[[key]] %||% character()
+    if (!body$indexed_subset %in% held) return(subset_unavailable(res, release, body$indexed_subset, held))
+    submit_job(req, res, "/api/variants/subset", body,
+               world$subset_identities[[key]][[body$indexed_subset]] %||% list(), list())
+  })
+  app$post("/api/associations/analysis", function(req, res) {
+    if (!authorised(req, res) || !needs_user(req, res)) return()
+    world <- req$app$locals$world
+    body <- req$json %||% list()
+    received(req, "/api/associations/analysis", body)
+    if (parity_job(req, res, "/api/associations/analysis", body)) return()
+    problems <- body_problems(req, body, "/api/associations/analysis")
+    if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
+    if (length(body$analyses) != 1L) {
+      return(fail(req, res, "invalid_query", edit = function(b) {
+        b$message <- b$detail$message <- "indexed_subset reads one Analysis: name exactly one"
+        b
+      }))
+    }
+    release <- body$releases[[1]]
+    key <- paste0(release$store_id, "/", release$release_id)
+    held <- world$indexed_subsets[[key]] %||% character()
+    if (!body$indexed_subset %in% held) return(subset_unavailable(res, release, body$indexed_subset, held))
+    id <- body$analyses[[1]]
+    submit_job(req, res, "/api/associations/analysis", body,
+               world$subset_statistics[[key]][[id]][[body$indexed_subset]] %||% list(), list())
+  })
   # A GWAS Store's Rho Matrix (ogdb-api `_check_rho`, `_rho`): one row per Analysis (`analysis_id`, `rho` and
   # `n_null` over every column, the columns being `metadata$analyses`), or the sub-matrix of `analyses`. A Store
   # Release with none is refused, 422 `rho_unavailable`.

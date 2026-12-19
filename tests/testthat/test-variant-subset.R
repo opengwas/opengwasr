@@ -1,6 +1,6 @@
-# og_variant_subset() on a Local Source (#63): an Analysis's Associations at an Indexed Variant
-# Subset, in the standard row shape. The API half waits on ogdb-api#254, so only the Local Source
-# is tested here.
+# og_variant_subset() (#63): an Analysis's Associations at an Indexed Variant Subset, in the
+# standard row shape. API/Local parity, including the API's lean beta and pval columns, is in
+# test-parity.R; the Local Source's contract values and both Sources' refusals are pinned here.
 #
 # Reads use opengwasdb's 0.4.0 contract bundle (helper-local.R); each of its Dense and Hybrid
 # releases carries one subset, `contract`; the Ragged ones carry none. Every number is a literal
@@ -100,12 +100,6 @@ test_that("`subset` and `analyses` are checked as arguments", {
   expect_error(og_variant_subset(local_source_of(), "contract:a", subset = c("a", "b")), class = "opengwasr_argument")
   expect_error(og_variant_subset(local_source_of(), character(), subset = "contract"), class = "opengwasr_argument")
   expect_error(og_variant_subset(NULL, "contract:a", subset = "contract"), class = "opengwasr_source_required")
-})
-
-test_that("the API Source stops, naming ogdb-api#254, rather than building rows in R", {
-  withr::local_envvar(OPENGWAS_URL = "http://localhost:1", OPENGWAS_DEV_KEY = "k")
-  # An internal stop(), with no public class: the message names the upstream issue.
-  expect_error(og_variant_subset(og_api(), "OGS-00013:GCST90475090", subset = "hm3"), "ogdb-api#254", fixed = TRUE)
 })
 
 test_that("a corrupt subset is an unreadable Store Release, not an absent subset", {

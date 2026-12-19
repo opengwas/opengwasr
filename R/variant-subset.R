@@ -14,9 +14,10 @@
 #' carries none, is refused, with class `opengwasr_indexed_subset_unavailable`, a kind of
 #' `opengwasr_refusal`. The subsets the Store Release does index are in `e$indexed_subsets`.
 #'
-#' On the API Source (`og_api()`) this isn't available yet: the Data API's answer for a subset
-#' (ogdb-api#254) doesn't yet carry every statistic of an Association, and opengwasr doesn't
-#' compute them. It stops with an error naming ogdb-api#254.
+#' On the API Source (`og_api()`) the Data API sends the subset's statistics as columns and its
+#' variant identities once per Store Release. The answer has the same rows and columns as a Local
+#' Source's, except that the lean payload carries no `beta` or `pval`, so those are `NA`. Call
+#' [og_statistics()] to fill them from `z` and `se` with ogquery's own derivation.
 #'
 #' @param src A Source from [og_api()] or [og_local()].
 #' @param analyses Analysis identifiers, such as `"OGS-00013:GCST90475090"`.
@@ -42,17 +43,127 @@ og_variant_subset.og_local_source <- function(src, analyses, subset, observed_on
                     body = list(indexed_subset = subset), analyses_per_job = 1L)
 }
 
-# The Data API's subset statistics carry `z`, `se`, `eaf`, `imputed` and `n`, with no `beta`,
-# `pval`, `r2_pred` or `effective_n` (ogdb-api#254), so the standard row can't be built from them
-# without computing statistics here, which opengwasr never does (CONTRIBUTING.md, "opengwasr is
-# thin"). Refused until the API serves them.
 #' @export
 og_variant_subset.og_api_source <- function(src, analyses, subset, observed_only = FALSE,
                                             original_units = FALSE, releases = NULL) {
   check_subset_name(subset)
-  stop("`og_variant_subset()` isn't available on the API Source yet: the Data API's answer for an Indexed ",
-       "Variant Subset carries no `beta`, `pval`, `r2_pred` or `effective_n` (ogdb-api#254), and opengwasr ",
-       "doesn't compute them. Use a Local Source, `og_local()`.", call. = FALSE)
+  api_subset_query(src, analyses, subset, observed_only, original_units, releases)
+}
+
+# The API's compact column result (ogdb-api subsets.py and query_operations.py `_subset`, b1cd167):
+# one Analysis's statistics Job and one identities Job per Store Release, all in the same query plan
+# so og_submit() collects the very same answer. The scope, request body, Jobs, shaping, ordering and
+# provenance are the Association engine's owners; only the column-chunk join is specific to this query.
+api_subset_query <- function(src, analyses, subset, observed_only, original_units, releases) {
+  method <- parent.frame()
+  fn <- sys.function(sys.parent())
+  engine_query(src, method, fn, function(deadline) {
+    check_query_arguments(analyses, observed_only, original_units, method)
+    limits <- job_limits()
+    scope <- query_scope(src, analyses, resolve_releases(src, releases, method),
+                         original_units, limits, method)
+    releases <- scope$releases
+    info <- scope$info
+    contributions <- list(scope = scope)
+    contributions$scope$dim <- scope$split(1L)
+    pieces <- split_pieces(list(scope = contributions$scope$dim))
+    statistics <- lapply(pieces, function(piece) {
+      list(path = "api/associations/analysis",
+           body = request_body(contributions, piece, list(indexed_subset = subset), observed_only))
+    })
+    # Identities come once per Store Release, not once per Analysis. Put them first: the generated
+    # answer's last request is then the statistics whose independent ogquery resolution is its oracle.
+    keys <- vapply(statistics, function(r) release_names(r$body$releases), "")
+    first <- which(!duplicated(keys))
+    identities <- lapply(statistics[first], function(r) {
+      list(path = "api/variants/subset",
+           body = list(indexed_subset = subset, releases = r$body$releases))
+    })
+    requests <- c(identities, statistics)
+    list(requests = requests, releases = releases, finish = function(results) {
+      found_identities <- results[seq_along(identities)]
+      found_statistics <- results[length(identities) + seq_along(statistics)]
+      identity_at <- match(keys, keys[first])
+      for (i in seq_along(found_statistics)) {
+        found_statistics[[i]]$rows <- api_subset_rows(
+          found_statistics[[i]], found_identities[[identity_at[[i]]]], info, method)
+      }
+      # The identities Jobs produced no Association rows of their own, but stay in provenance.
+      for (i in seq_along(found_identities)) found_identities[[i]]$rows <- data.frame()
+      results <- c(found_identities, found_statistics)
+      jobs <- job_counts(results, FALSE, method)
+      rows <- result_rows(found_statistics)
+      shaped <- shape_associations(rows, info, original_units, method)
+      # Even one Analysis has an identities Job beside it: this also puts one subset in genome order.
+      shaped <- merge_jobs(src, shaped, "genome", method)
+      list(value = shaped, jobs = jobs)
+    })
+  })
+}
+
+# One Analysis's statistics joined to its subset's identities by subset position. A null `imputed`
+# is a position the Analysis holds no Association for, which the Local Source doesn't return; TRUE
+# and FALSE are the Association Status vocabulary's imputed and observed. beta and pval are the two
+# fields the lean payload doesn't send: NA here, optionally filled by the user's og_statistics().
+api_subset_rows <- function(statistics, identities, analyses, call) {
+  metadata <- statistics$job$metadata
+  n <- as.integer(metadata$n_variants)
+  columns <- as.character(unlist(metadata$columns))
+  stats <- api_column_chunks(statistics$rows, columns, n, statistics$job$job_id, call)
+  identity_metadata <- identities$job$metadata
+  identity_columns <- as.character(unlist(identity_metadata$columns))
+  identity <- api_column_chunks(identities$rows, identity_columns, n,
+                                identities$job$job_id, call)
+  if (!identical(metadata$subset_digest, identity_metadata$subset_digest) ||
+      !identical(stats$.subset_position, identity$.subset_position)) {
+    job_invalid("Its statistics and variant identities don't describe the same Indexed Variant Subset.",
+                statistics$job$job_id, call)
+  }
+  keep <- !is.na(stats$imputed)
+  stats <- stats[keep, , drop = FALSE]
+  identity <- identity[keep, , drop = FALSE]
+  rows <- identity[c("cpra", "chromosome", "position", "ref", "alt", "rsid")]
+  rows[setdiff(columns, "imputed")] <- stats[setdiff(columns, "imputed")]
+  rows$store_id <- as.character(metadata$store_id)
+  rows$release_id <- as.character(metadata$release_id)
+  rows$analysis_id <- as.character(metadata$analysis_id)
+  at <- match(canonical_ids(rows), analyses$id)
+  rows$analysis_label <- analyses$analysis_label[at]
+  rows$association_status <- ifelse(stats$imputed, "imputed", "observed")
+  rows$beta <- rep(NA_real_, nrow(rows))
+  rows$pval <- rep(NA_real_, nrow(rows))
+  rownames(rows) <- NULL
+  rows
+}
+
+# Compact column chunks as one row per subset position, checking the Job protocol before joining.
+# jsonlite reads each array member as a list column; null cells are NA of the column's type.
+api_column_chunks <- function(chunks, columns, n, job_id, call) {
+  if (is.null(chunks$offset) || is.null(columns) || is.na(n) || any(!columns %in% names(chunks))) {
+    job_invalid("A compact column result is missing its offsets or declared columns.", job_id, call)
+  }
+  lengths <- vapply(chunks[[columns[[1]]]], length, 0L)
+  if (length(lengths) == 0 || any(lengths < 1)) {
+    job_invalid("A compact column result has an empty column chunk.", job_id, call)
+  }
+  for (name in columns) {
+    if (!identical(vapply(chunks[[name]], length, 0L), lengths)) {
+      job_invalid("A compact column result's columns have different lengths.", job_id, call)
+    }
+  }
+  out <- lapply(seq_len(nrow(chunks)), function(i) {
+    values <- lapply(columns, function(name) chunks[[name]][[i]])
+    names(values) <- columns
+    values$.subset_position <- chunks$offset[[i]] + seq_len(lengths[[i]]) - 1L
+    as.data.frame(values, stringsAsFactors = FALSE, optional = TRUE)
+  })
+  out <- bind_frames(out)
+  expected <- seq_len(n) - 1L
+  if (nrow(out) != n || any(out$.subset_position != expected)) {
+    job_invalid("A compact column result's offsets don't cover every subset position exactly once.",
+                job_id, call)
+  }
+  out
 }
 
 #' @exportS3Method og_variant_subset default

@@ -167,6 +167,12 @@
    "requests": [
     {"endpoint":"/api/phewas","body":{"variant":"chr1:799999:c:t","threshold":1,"limit":1000,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
+  {"name": "variant-subset-dense", "source": "three", "verb": "og_variant_subset",
+   "args": {"analyses":["contract:a"], "subset":"contract"},
+   "requests": [
+    {"endpoint":"/api/variants/subset","body":{"indexed_subset":"contract","releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
+    {"endpoint":"/api/associations/analysis","body":{"analyses":["contract:a"],"indexed_subset":"contract","observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
   {"name": "rho-dense", "source": "three", "verb": "og_rho",
    "args": {"store":"contract"},
    "requests": [

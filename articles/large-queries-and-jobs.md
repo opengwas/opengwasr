@@ -23,20 +23,18 @@ too large for the API.
 > | Ticket | Chunks |
 > |----|----|
 > | \#55, CPRA rows | `splitting`, `waiting`, `job-functions-submit`, `job-functions-collect`, `interrupting`, `cancelling`, `too-large` |
-> | \#63, [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md) | `variant-subsets` |
+> | \#63, [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md) and [`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md) | `variant-subsets`, `variant-subset-statistics` |
 > | Setup, always evaluated | `recordings`, `setup`, `end-recordings` |
 >
 > `too-large` stays `eval = FALSE`: the API’s cost refusal can’t be
 > provoked on the development Data API.
 >
-> `variant-subsets` stays `eval = FALSE` too:
-> [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)
-> works on a Local Source, whose chunk is in [Querying downloaded Store
-> Releases](https://opengwas.github.io/opengwasr/articles/local-source.html#local-rho),
-> but on the API Source it waits for ogdb-api#254, because the Data
-> API’s answer for a subset carries no `beta`, `pval`, `r2_pred` or
-> `effective_n`, and opengwasr doesn’t compute statistics. Until then
-> the API Source stops with an error naming ogdb-api#254.
+> `variant-subsets` and `variant-subset-statistics` stay `eval = FALSE`
+> until \#66 records them against the Data API. The API Source answers
+> with the same columns as a Local Source; its lean subset payload
+> doesn’t send `beta` or `pval`, so those columns are `NA`. The separate
+> [`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md)
+> helper fills them with ogquery’s own derivation when the user asks.
 >
 > *Developer note:* The API responses in this vignette were recorded
 > against the development Data API, directly, with a developer key (see
@@ -305,6 +303,26 @@ head(hm3[, c("cpra", "rsid", "beta", "se", "association_status")], 3)
 ``` text
 # illustrative
           cpra      rsid         beta          se association_status
+1 1:752566:G:A rs3094315           NA 0.009920193           observed
+2 1:779322:A:G rs4040617           NA 0.010311402            imputed
+3 1:785989:T:C rs2980300           NA 0.009877031           observed
+```
+
+The API’s subset payload is lean: it sends `z` and `se`, but not `beta`
+or `pval`. Call
+[`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md)
+to fill those two missing columns with ogquery’s own derivation. It
+leaves values already present untouched and computes nothing else:
+
+``` r
+
+hm3 <- og_statistics(hm3)
+head(hm3[, c("cpra", "rsid", "beta", "se", "association_status")], 3)
+```
+
+``` text
+# illustrative
+          cpra      rsid         beta          se association_status
 1 1:752566:G:A rs3094315  0.004503129 0.009920193           observed
 2 1:779322:A:G rs4040617 -0.002140881 0.010311402            imputed
 3 1:785989:T:C rs2980300  0.003866011 0.009877031           observed
@@ -317,8 +335,10 @@ head(hm3[, c("cpra", "rsid", "beta", "se", "association_status")], 3)
   one row per variant of the subset the Analysis holds, Imputed
   Associations with their `r2_pred` and `effective_n` included, and
   takes `observed_only`, `original_units` and `releases` as the other
-  query functions do. It works the same on a Local Source, with the same
-  rows (the API Source answers once ogdb-api#254 lands).
+  query functions do. On the API Source the Data API sends `z`, `se`,
+  `eaf`, the Association Status, `r2_pred`, `effective_n` and `n`;
+  `beta` and `pval` are `NA` in its lean answer. A Local Source returns
+  all of the statistics its Store Release holds.
 - Each Analysis is fetched as one Job, so several Analyses run as
   several Jobs, a few at a time.
 - The subset’s name is recorded in

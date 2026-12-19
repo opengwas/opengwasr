@@ -31,6 +31,20 @@ behaviour has one owner, and opengwasr owns very little of it.
 | Provenance | Checking what the API or ogquery already checks |
 | Calling PLINK for a user’s PLINK Reference, the one LD path computed outside ogquery |  |
 
+**One deliberate exception:
+[`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md).**
+The API’s Indexed Variant Subset answer is lean: it sends `z` and `se`,
+so
+[`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)
+on an API Source leaves `beta` and `pval` `NA`. `og_statistics(data)` is
+a helper the user calls to fill them, with ogquery’s own derivation
+(`association_statistics`, ogquery ADR 0104: `beta = z * se`,
+`pval = erfc(|z| / sqrt(2))`). No verb calls it, it fills only `NA`
+values, and parity holds it to ogquery’s formula, to a relative 1e-12
+(`beta` exactly). It is the one place opengwasr computes a statistic,
+because the subset payload is large. It is not a precedent: see ADR
+0007’s clarification of 19 December 2026.
+
 **An upstream gap is reported, not filled.** When a change needs
 behaviour that neither the API nor ogquery provides, stop and say so on
 the issue, naming the upstream function or endpoint that is missing. The

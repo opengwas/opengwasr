@@ -110,9 +110,13 @@ result, and a query that is too large.</p>
 </td>
 </tr>
 <tr class="even">
-<td>#63, <code><a href="../reference/og_variant_subset.html">og_variant_subset()</a></code>
+<td>#63, <code><a href="../reference/og_variant_subset.html">og_variant_subset()</a></code> and
+<code><a href="../reference/og_statistics.html">og_statistics()</a></code>
 </td>
-<td><code>variant-subsets</code></td>
+<td>
+<code>variant-subsets</code>,
+<code>variant-subset-statistics</code>
+</td>
 </tr>
 <tr class="odd">
 <td>Setup, always evaluated</td>
@@ -125,14 +129,13 @@ result, and a query that is too large.</p>
 </table>
 <p><code>too-large</code> stays <code>eval = FALSE</code>: the API’s
 cost refusal can’t be provoked on the development Data API.</p>
-<p><code>variant-subsets</code> stays <code>eval = FALSE</code> too:
-<code><a href="../reference/og_variant_subset.html">og_variant_subset()</a></code> works on a Local Source, whose chunk is
-in <a href="local-source.html#local-rho">Querying downloaded Store
-Releases</a>, but on the API Source it waits for ogdb-api#254, because
-the Data API’s answer for a subset carries no <code>beta</code>,
-<code>pval</code>, <code>r2_pred</code> or <code>effective_n</code>, and
-opengwasr doesn’t compute statistics. Until then the API Source stops
-with an error naming ogdb-api#254.</p>
+<p><code>variant-subsets</code> and
+<code>variant-subset-statistics</code> stay <code>eval = FALSE</code>
+until #66 records them against the Data API. The API Source answers with
+the same columns as a Local Source; its lean subset payload doesn’t send
+<code>beta</code> or <code>pval</code>, so those columns are
+<code>NA</code>. The separate <code><a href="../reference/og_statistics.html">og_statistics()</a></code> helper fills
+them with ogquery’s own derivation when the user asks.</p>
 <p><em>Developer note:</em> The API responses in this vignette were
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). The Gateway is now live
@@ -376,6 +379,19 @@ Analysis’s can be read quickly.
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
           cpra      rsid         beta          se association_status
+1 1:752566:G:A rs3094315           NA 0.009920193           observed
+2 1:779322:A:G rs4040617           NA 0.010311402            imputed
+3 1:785989:T:C rs2980300           NA 0.009877031           observed</code></pre>
+<p>The API’s subset payload is lean: it sends <code>z</code> and
+<code>se</code>, but not <code>beta</code> or <code>pval</code>. Call
+<code><a href="../reference/og_statistics.html">og_statistics()</a></code> to fill those two missing columns with
+ogquery’s own derivation. It leaves values already present untouched and
+computes nothing else:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">hm3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_statistics.html">og_statistics</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<pre class="text"><code># illustrative
+          cpra      rsid         beta          se association_status
 1 1:752566:G:A rs3094315  0.004503129 0.009920193           observed
 2 1:779322:A:G rs4040617 -0.002140881 0.010311402            imputed
 3 1:785989:T:C rs2980300  0.003866011 0.009877031           observed</code></pre>
@@ -384,9 +400,12 @@ Analysis’s can be read quickly.
 variant of the subset the Analysis holds, Imputed Associations with
 their <code>r2_pred</code> and <code>effective_n</code> included, and
 takes <code>observed_only</code>, <code>original_units</code> and
-<code>releases</code> as the other query functions do. It works the same
-on a Local Source, with the same rows (the API Source answers once
-ogdb-api#254 lands).</li>
+<code>releases</code> as the other query functions do. On the API Source
+the Data API sends <code>z</code>, <code>se</code>, <code>eaf</code>,
+the Association Status, <code>r2_pred</code>, <code>effective_n</code>
+and <code>n</code>; <code>beta</code> and <code>pval</code> are
+<code>NA</code> in its lean answer. A Local Source returns all of the
+statistics its Store Release holds.</li>
 <li>Each Analysis is fetched as one Job, so several Analyses run as
 several Jobs, a few at a time.</li>
 <li>The subset’s name is recorded in <code><a href="../reference/og_provenance.html">og_provenance()</a></code>.</li>
@@ -416,7 +435,7 @@ split query is refused, the pieces already submitted are cancelled
 (<code>e$cancelled</code> lists them) and the call stops. This is what
 the refusal looks like, for a hypothetical query over many large
 Analyses:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">region</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/og_range.html">og_range</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">many_bmi_ids</span>, chromosome <span class="op">=</span> <span class="st">"16"</span>, start <span class="op">=</span> <span class="fl">1</span>, end <span class="op">=</span> <span class="fl">90000000</span><span class="op">)</span>,</span>
 <span>  opengwasr_request_too_large <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="op">{</span></span>

@@ -112,9 +112,10 @@ several Analyses run as several Jobs. The subset's name is in <code><a href="og_
 <p>A subset the Store Release doesn't index, and any subset of a Ragged Store Release, which
 carries none, is refused, with class <code>opengwasr_indexed_subset_unavailable</code>, a kind of
 <code>opengwasr_refusal</code>. The subsets the Store Release does index are in <code>e$indexed_subsets</code>.</p>
-<p>On the API Source (<code><a href="og_api.html">og_api()</a></code>) this isn't available yet: the Data API's answer for a subset
-(ogdb-api#254) doesn't yet carry every statistic of an Association, and opengwasr doesn't
-compute them. It stops with an error naming ogdb-api#254.</p>
+<p>On the API Source (<code><a href="og_api.html">og_api()</a></code>) the Data API sends the subset's statistics as columns and its
+variant identities once per Store Release. The answer has the same rows and columns as a Local
+Source's, except that the lean payload carries no <code>beta</code> or <code>pval</code>, so those are <code>NA</code>. Call
+<code><a href="og_statistics.html">og_statistics()</a></code> to fill them from <code>z</code> and <code>se</code> with ogquery's own derivation.</p>
     </div>
 
     <div class="section level2">

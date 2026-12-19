@@ -220,10 +220,8 @@ say why: <code>local-python-hpc-shell</code>,
 and <code>local-genotype-extra-shell</code> set up Python on your
 machine; <code>local-translate</code>, <code>local-ld-api</code>,
 <code>local-rho-parity</code> and <code>local-subset-parity</code> call
-the OpenGWAS API (<code>local-subset-parity</code> also waits on
-ogdb-api#254, which the API Source needs to answer a subset), and this
-vignette never touches the network (the parity tests compare the two
-Sources on the example Store Releases);
+the OpenGWAS API, and this vignette never touches the network (the
+parity tests compare the two Sources on the example Store Releases);
 <code>local-format-refused</code> needs a Store Release of format 0.3.0,
 which the package doesn’t carry.</p>
 </blockquote>
@@ -474,7 +472,7 @@ warning the API Source gives (<code>opengwasr_truncated</code>):</p>
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 5 returned of 5 matching (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-19 16:11:10 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-19 16:13:14 UTC</span></span></code></pre>
 <p>A local result’s provenance names the Store Releases read, and no
 Jobs: a Local Source answers at once.</p>
 <p>The other verbs work the same way. The Associations of variants in
@@ -1063,10 +1061,13 @@ API unless you write <code><a href="../reference/og_api.html">og_api()</a></code
 <h2 id="local-rho">Rho and Indexed Variant Subsets<a class="anchor" aria-label="anchor" href="#local-rho"></a>
 </h2>
 <p><code><a href="../reference/og_rho.html">og_rho()</a></code> and <code><a href="../reference/og_variant_subset.html">og_variant_subset()</a></code> work on a
-Local Source as on the API Source, from the same Store Release, with the
-same answers. (<code><a href="../reference/og_variant_subset.html">og_variant_subset()</a></code> answers on the API
-Source once ogdb-api#254 lands.) The example Dense Store Release carries
-a Rho Matrix and an Indexed Variant Subset named
+Local Source as on the API Source, from the same Store Release. They
+return the same columns and, apart from
+<code><a href="../reference/og_variant_subset.html">og_variant_subset()</a></code>’s <code>beta</code> and
+<code>pval</code>, the same answers: those two are <code>NA</code> in
+the API’s lean subset answer. Call <code><a href="../reference/og_statistics.html">og_statistics()</a></code> on that
+answer to fill them with ogquery’s own derivation. The example Dense
+Store Release carries a Rho Matrix and an Indexed Variant Subset named
 <code>contract</code>:</p>
 <div class="sourceCode" id="cb93"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_rho.html">og_rho</a></span><span class="op">(</span><span class="va">local</span>, store <span class="op">=</span> <span class="st">"contract"</span><span class="op">)</span></span></code></pre></div>
@@ -1080,7 +1081,7 @@ a Rho Matrix and an Indexed Variant Subset named
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 3 returned of 3 matching</span></span>
-<span><span class="co">## • Retrieved: 2026-12-19 16:11:11 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-19 16:13:16 UTC</span></span></code></pre>
 <p><code><a href="../reference/og_provenance.html">og_provenance()</a></code> of the matrix gives the Store Release it
 came from, <code>contract/dense_completed</code>, and
 <code>n_null</code>, how many null variants supported each pair.</p>
@@ -1128,16 +1129,26 @@ column names the Store Release on every row:</p>
 <span><span class="va">hm3_api</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"OGS-00009:ukb-b-19953"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span>
 <span><span class="va">hm3_local</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="va">mine</span>, <span class="st">"OGS-00009:ukb-b-19953"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">hm3_local</span><span class="op">$</span><span class="va">release_id</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">hm3_api</span>, <span class="va">identity</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">hm3_local</span>, <span class="va">identity</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">hm3_api</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_statistics.html">og_statistics</a></span><span class="op">(</span><span class="va">hm3_api</span><span class="op">)</span></span>
+<span><span class="va">same</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sets.html" class="external-link">setdiff</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">hm3_local</span><span class="op">)</span>, <span class="st">"pval"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">hm3_api</span><span class="op">[</span><span class="va">same</span><span class="op">]</span>, <span class="va">identity</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">hm3_local</span><span class="op">[</span><span class="va">same</span><span class="op">]</span>, <span class="va">identity</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/all.html" class="external-link">all</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">hm3_api</span><span class="op">$</span><span class="va">pval</span> <span class="op">-</span> <span class="va">hm3_local</span><span class="op">$</span><span class="va">pval</span><span class="op">)</span> <span class="op">&lt;=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmax</a></span><span class="op">(</span><span class="fl">1e-12</span> <span class="op">*</span> <span class="va">hm3_local</span><span class="op">$</span><span class="va">pval</span>, <span class="fl">1e-320</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
 [1] "OGS-00009-completed"
+[1] TRUE
 [1] TRUE</code></pre>
 <p><code>lapply(x, identity)</code> gives a data frame’s columns, by
 name, as a plain list, without its attributes, so
 <code><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical()</a></code> compares every column, <code>release_id</code>
 included, and not the provenance. A data frame’s own <code>[</code> and
 <code><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list()</a></code> keep the provenance, so they would compare it
-too, and give <code>FALSE</code>.</p>
+too, and give <code>FALSE</code>. Before the comparison,
+<code><a href="../reference/og_statistics.html">og_statistics()</a></code> fills the <code>beta</code> and
+<code>pval</code> the API’s lean subset answer leaves <code>NA</code>;
+values already present are always left untouched. Every column but
+<code>pval</code> is then identical, <code>beta</code> included;
+<code>pval</code> agrees to ogquery’s formula within a relative 1e-12,
+which the last line checks.</p>
 </div>
 </div>
 <div class="section level2">

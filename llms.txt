@@ -89,8 +89,14 @@ Bring your own summary statistics to CPRA.
 
 - [`og_cpra()`](https://opengwas.github.io/opengwasr/reference/og_cpra.md)
   : Find each row's CPRA
+
 - [`og_flip()`](https://opengwas.github.io/opengwasr/reference/og_flip.md)
   : Re-sign rows for the other allele
+
+- [`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md)
+  :
+
+  Fill `beta` and `pval` from `z` and `se`
 
 ## Sources and access
 

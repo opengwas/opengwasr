@@ -79,10 +79,12 @@ The subsets the Store Release does index are in `e$indexed_subsets`.
 
 On the API Source
 ([`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md))
-this isn't available yet: the Data API's answer for a subset
-(ogdb-api#254) doesn't yet carry every statistic of an Association, and
-opengwasr doesn't compute them. It stops with an error naming
-ogdb-api#254.
+the Data API sends the subset's statistics as columns and its variant
+identities once per Store Release. The answer has the same rows and
+columns as a Local Source's, except that the lean payload carries no
+`beta` or `pval`, so those are `NA`. Call
+[`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md)
+to fill them from `z` and `se` with ogquery's own derivation.
 
 ## Examples
 

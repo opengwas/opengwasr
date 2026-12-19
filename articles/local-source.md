@@ -69,12 +69,10 @@ the Source LD of its own.
 > `local-python-hpc-shell`, `local-python-conda-shell`,
 > `local-python-conda` and `local-genotype-extra-shell` set up Python on
 > your machine; `local-translate`, `local-ld-api`, `local-rho-parity`
-> and `local-subset-parity` call the OpenGWAS API (`local-subset-parity`
-> also waits on ogdb-api#254, which the API Source needs to answer a
-> subset), and this vignette never touches the network (the parity tests
-> compare the two Sources on the example Store Releases);
-> `local-format-refused` needs a Store Release of format 0.3.0, which
-> the package doesn’t carry.
+> and `local-subset-parity` call the OpenGWAS API, and this vignette
+> never touches the network (the parity tests compare the two Sources on
+> the example Store Releases); `local-format-refused` needs a Store
+> Release of format 0.3.0, which the package doesn’t carry.
 
 ``` r
 
@@ -384,7 +382,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-12-19 16:11:10 UTC
+    ## • Retrieved: 2026-12-19 16:13:14 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -1098,11 +1096,14 @@ top <- og_clump(og_api(ld = "EUR"), hits)     # or each in EUR's
 and
 [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)
 work on a Local Source as on the API Source, from the same Store
-Release, with the same answers.
-([`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)
-answers on the API Source once ogdb-api#254 lands.) The example Dense
-Store Release carries a Rho Matrix and an Indexed Variant Subset named
-`contract`:
+Release. They return the same columns and, apart from
+[`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)’s
+`beta` and `pval`, the same answers: those two are `NA` in the API’s
+lean subset answer. Call
+[`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md)
+on that answer to fill them with ogquery’s own derivation. The example
+Dense Store Release carries a Rho Matrix and an Indexed Variant Subset
+named `contract`:
 
 ``` r
 
@@ -1119,7 +1120,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned of 3 matching
-    ## • Retrieved: 2026-12-19 16:11:11 UTC
+    ## • Retrieved: 2026-12-19 16:13:16 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,
@@ -1186,12 +1187,16 @@ mine <- og_local("/data/opengwas/OGS-00009")
 hm3_api <- og_variant_subset(og_api(), "OGS-00009:ukb-b-19953", subset = "hm3")
 hm3_local <- og_variant_subset(mine, "OGS-00009:ukb-b-19953", subset = "hm3")
 unique(hm3_local$release_id)
-identical(lapply(hm3_api, identity), lapply(hm3_local, identity))
+hm3_api <- og_statistics(hm3_api)
+same <- setdiff(names(hm3_local), "pval")
+identical(lapply(hm3_api[same], identity), lapply(hm3_local[same], identity))
+all(abs(hm3_api$pval - hm3_local$pval) <= pmax(1e-12 * hm3_local$pval, 1e-320))
 ```
 
 ``` text
 # illustrative
 [1] "OGS-00009-completed"
+[1] TRUE
 [1] TRUE
 ```
 
@@ -1200,7 +1205,13 @@ list, without its attributes, so
 [`identical()`](https://rdrr.io/r/base/identical.html) compares every
 column, `release_id` included, and not the provenance. A data frame’s
 own `[` and [`as.list()`](https://rdrr.io/r/base/list.html) keep the
-provenance, so they would compare it too, and give `FALSE`.
+provenance, so they would compare it too, and give `FALSE`. Before the
+comparison,
+[`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md)
+fills the `beta` and `pval` the API’s lean subset answer leaves `NA`;
+values already present are always left untouched. Every column but
+`pval` is then identical, `beta` included; `pval` agrees to ogquery’s
+formula within a relative 1e-12, which the last line checks.
 
 ## TwoSampleMR on a Local Source
 

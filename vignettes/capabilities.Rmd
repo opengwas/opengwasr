@@ -97,6 +97,7 @@ cat(sprintf(
 for (a in unique(tab$area)) {
   cat("\n\n## ", a, "\n\n", sep = "")
   sub_tab <- tab[tab$area == a, c("Capability", "Source", "Planned", "Built", "Vignette")]
+  sub_tab[] <- lapply(sub_tab, function(x) gsub("$", "\\$", x, fixed = TRUE))
   rownames(sub_tab) <- NULL
   print(knitr::kable(sub_tab, format = "pipe"))
 }

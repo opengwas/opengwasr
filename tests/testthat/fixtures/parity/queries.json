@@ -173,6 +173,12 @@
     {"endpoint":"/api/variants/subset","body":{"indexed_subset":"contract","releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
     {"endpoint":"/api/associations/analysis","body":{"analyses":["contract:a"],"indexed_subset":"contract","observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
+  {"name": "variant-subset-hybrid", "source": "three", "verb": "og_variant_subset",
+   "args": {"analyses":["contract-hybrid:a"], "subset":"contract"},
+   "requests": [
+    {"endpoint":"/api/variants/subset","body":{"indexed_subset":"contract","releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}},
+    {"endpoint":"/api/associations/analysis","body":{"analyses":["contract-hybrid:a"],"indexed_subset":"contract","observed_only":false,"releases":[{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}}
+   ]},
   {"name": "rho-dense", "source": "three", "verb": "og_rho",
    "args": {"store":"contract"},
    "requests": [

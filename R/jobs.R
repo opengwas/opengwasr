@@ -218,6 +218,14 @@ job_ended <- function(src, status, call) {
   if (identical(status$status, "failed")) {
     kind <- api_redact(src, as.character(status$error_kind %||% NA_character_))
     message <- api_redact(src, as.character(status$error %||% "no reason given"))
+    # A failure with a structured form (an LD refusal raised in the worker) is the API's own error
+    # body, `error_detail`: raised as a submission's refusal is, by its code, with its fields (the
+    # reason and the LD resource's limits), and still a failed Job.
+    detail <- status$error_detail
+    if (is.list(detail) && is.character(detail$error) && length(detail$error) == 1) {
+      api_body_abort(src, detail, NA_integer_, call, class = "opengwasr_job_failed", fallback = message,
+                     fields = list(job_id = id, error_kind = kind, retryable = identical(kind, "temporary")))
+    }
     # The API's reason is the message; `error_kind` says whether running it again may help.
     og_abort(message, class = "opengwasr_job_failed", job_id = id, error_kind = kind, api_message = message,
              retryable = identical(kind, "temporary"), call = call)

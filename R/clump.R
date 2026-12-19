@@ -5,11 +5,11 @@
 # (`/api/tophits` with `clump`), one Job per Analysis, through one more contribution to the
 # Association-query engine (`clump_contribution()`). `og_clump()` clumps data the user already has
 # through `/api/ld/clump` on the LD query engine: each Analysis's rows on their own (one set per
-# Analysis, one Job each), or all as one set. Both choose an LD Store per Analysis with
-# `choose_ld_store_each()` (or one for the one set, `choose_ld_store()`), and both always send the LD
-# Store, `r2` and `kb` explicitly: by default the LD Store's own `t_far` and far window (`far_bp`),
-# never the API's defaults (EUR, r² 0.001, 3 Mb). Assigned Ancestry matching and its refusals stay
-# on the client, before any Job runs.
+# Analysis, one Job each), or all as one set. Both choose an LD resource per Analysis with
+# `choose_ld_store_each()` (or one for the one set, `choose_ld_store()`), and always name it. `r2`
+# and `kb` are sent only when given: left out, the API applies its own defaults (each chromosome's
+# `t_far`, and min(8,000 kb, `far_bp`)), and the clumping columns and provenance report what it says
+# it used. Assigned Ancestry matching and its refusals stay on the client, before any Job runs.
 
 #' Clump Associations you already have
 #'
@@ -26,16 +26,18 @@
 #' `r2` (the rule `plink --clump` uses). Variants the LD Store doesn't hold can't be clumped: they
 #' are left out, with a warning of class `opengwasr_ld_absent_variants` (one for each LD Store).
 #'
-#' `r2` and `kb` default to the LD Store's Far Threshold (`t_far`) and its far window (`far_bp`,
-#' 10,000 kb), which it can always answer exactly. A pair it can't answer exactly is refused by the
-#' API (`opengwasr_ld_refusal`, with `reason`, `t_far`, `near_bp` and `far_bp`).
+#' Left out, `r2` and `kb` are the LD resource's own: each chromosome's Far Threshold (`t_far`), and
+#' 8,000 kb or the resource's far reach (`far_bp`), whichever is less, which it can always answer
+#' exactly; `clump_r2` and `clump_kb` say what was used. Given, they are sent as given, and a request
+#' the LD resource can't answer exactly is refused by the API (`opengwasr_ld_refusal`, with `reason`
+#' and the resource's limits: see `vignette("ld")`, "Limits are refused").
 #'
-#' The LD is the Source's LD resource. On the API Source that is its `ld_store`
-#' (`og_api(ld_store = )`), else, for each Analysis, the LD Store matching its Assigned Ancestry, one
-#' Job per Analysis. An Unassigned Analysis is refused, with class `opengwasr_ld_unmatched`, before
-#' any Job runs; so is `data` with no `id` (one set, with no ancestry to match), and, with
-#' `by_analysis = FALSE`, Analyses whose Assigned Ancestries differ. For other LD, pass another
-#' Source, such as `og_api(inherit = src, ld_store = "EUR")`.
+#' The LD is the Source's LD resource. On the API Source that is its `ld` (`og_api(ld = )`), else,
+#' for each Analysis, the default LD resource of its Assigned Ancestry, one Job per Analysis. An
+#' Unassigned Analysis is refused, with class `opengwasr_ld_unmatched`, before any Job runs; so is
+#' `data` with no `id` (one set, with no ancestry to match), and, with `by_analysis = FALSE`,
+#' Analyses whose Assigned Ancestries differ. For other LD, pass another Source, such as
+#' `og_api(inherit = src, ld = "EUR")`.
 #'
 #' On a Local Source, PLINK clumps on your machine with its PLINK Reference (`og_local(bfile = )`),
 #' one run per Analysis. Its LD isn't adjusted for principal components, so the first call in a
@@ -54,17 +56,19 @@
 #' @param src A Source, from [og_api()] or [og_local()], which carries the LD resource.
 #' @param data A data frame of Associations, with `cpra` and `z`, and `id`: the Analysis of each row,
 #'   by which the rows are clumped and the LD Store is matched to the Analysis's Assigned Ancestry.
-#' @param r2 The r² above which a variant joins an index variant's clump; `NULL` for the LD Store's
-#'   `t_far`. Required with a PLINK Reference.
-#' @param kb The window, in kilobases; `NULL` for the LD Store's far window. Required with a PLINK
-#'   Reference.
+#' @param r2 The r² above which a variant joins an index variant's clump; `NULL` for the LD
+#'   resource's own, each chromosome's `t_far`. Required with a PLINK Reference.
+#' @param kb The window, in kilobases; `NULL` for the LD resource's own, 8,000 kb or its far reach,
+#'   whichever is less. Required with a PLINK Reference.
 #' @param by_analysis `TRUE` (the default) clumps the rows of each Analysis (`id`) on their own;
 #'   `FALSE` clumps all the rows as one set. Rows with no `id` column are one set either way.
 #' @return The rows of `data` whose variant is an index variant of their set, in their order in
-#'   `data`, with columns `clump_ld`, `clump_ld_choice`, `clump_r2`, `clump_kb` and `clump_size`
-#'   (the variants the index variant stands for, itself included), and [og_provenance()] attached:
-#'   `ld` and `ld_choice` (each LD Store used, and how they were chosen), `absent` and `clump`, one
-#'   row per Analysis clumped (one, with `id` `NA`, for one set), whose `clumps` is `"computed"`.
+#'   `data`, with columns `clump_ld` (the LD resource's label), `clump_ld_choice`, `clump_r2` (the r²
+#'   applied to the row's chromosome), `clump_kb` and `clump_size` (the variants the index variant
+#'   stands for, itself included), and [og_provenance()] attached: `ld` and `ld_choice` (each LD
+#'   resource used, and how they were chosen), `absent` and `clump`, one row per Analysis clumped
+#'   (one, with `id` `NA`, for one set), whose `r2` is `NA` where it varies by chromosome and whose
+#'   `clumps` is `"computed"`.
 #' @examples
 #' \dontrun{
 #' src <- og_api()
@@ -94,29 +98,37 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
     pieces = function(n) list(seq_len(n)),
     body = function(cpras, store, rows) {
       score <- tapply(abs(data$z[rows]), data$cpra[rows], max)
-      c(list(scores = as.list(unname(score[cpras]))), clump_settings(store, r2, kb))
+      c(list(scores = as.list(unname(score[cpras]))), given_settings(r2, kb))
     },
     local = function(ctx) local_clump(data, ctx, r2, kb),
     assemble = function(results, ctx) {
-      # Each set's index variants: its rows of them, kept in `data`'s order.
+      # Each set's index variants: its rows of them, kept in `data`'s order, with the r² and window
+      # its Job says it used (one Job per set).
       keep <- rep(FALSE, nrow(data))
       size <- rep(NA_integer_, nrow(data))
       set_of <- rep(NA_integer_, nrow(data))
+      row_r2 <- rep(NA_real_, nrow(data))
+      row_kb <- rep(NA_real_, nrow(data))
       for (k in seq_along(ctx$sets)) {
         set <- ctx$sets[[k]]
         leads <- table(result_rows(set$results)$lead)
         mine <- set$rows[data$cpra[set$rows] %in% names(leads)]
+        used <- clump_used(set_metadata(set))
         keep[mine] <- TRUE
         size[mine] <- as.integer(leads[data$cpra[mine]])
         set_of[mine] <- k
+        row_r2[mine] <- used_r2(used, cpra_parts(data$cpra[mine])$chromosome)
+        row_kb[mine] <- used$kb
       }
-      clump_rows(data, keep, size, set_of, ctx$sets, r2, kb)
+      sets <- ctx$sets[set_of[keep]]
+      clump_rows(data, keep, vapply(sets, function(s) s$store$label, ""), vapply(sets, `[[`, "", "choice"),
+                 row_r2[keep], row_kb[keep], size[keep])
     },
     provenance = function(results, ctx) {
       list(clump = bind_frames(lapply(ctx$sets, function(set) {
-        settings <- clump_settings(set$store, r2, kb)
+        used <- clump_used(set_metadata(set))
         leads <- length(unique(result_rows(set$results)$lead))
-        clump_summary(set$id, set$store$ld_store, set$choice, settings$r2, settings$kb,
+        clump_summary(set$id, set$store$label, set$choice, used$r2, used$kb,
                       length(set$cpras), length(set$absent), leads)
       })))
     }))
@@ -146,26 +158,21 @@ local_clump <- function(data, ctx, r2, kb) {
     size[at[lead]] <- clumped$size[lead]
     set_of[at[lead]] <- k
     cpras <- unique(data$cpra[set$rows])
-    summary[[k]] <- clump_summary(set$id, set$store$ld_store, set$choice, r2, kb, length(cpras),
+    summary[[k]] <- clump_summary(set$id, set$store$label, set$choice, r2, kb, length(cpras),
                                   sum(!cpras %in% data$cpra[at]), length(clumped$leads))
   }
-  list(value = clump_rows(data, keep, size, set_of, ctx$sets, r2, kb),
+  list(value = clump_rows(data, keep, vapply(ctx$sets[set_of[keep]], function(s) s$store$label, ""),
+                          vapply(ctx$sets[set_of[keep]], `[[`, "", "choice"), r2, kb, size[keep]),
        provenance = list(clump = bind_frames(summary)))
 }
 
-# The rows of `data` kept (`keep`), in its order, with the clumping columns of the set each is in
-# (`set_of`, an index into `sets`) and its clump's `size`.
-clump_rows <- function(data, keep, size, set_of, sets, r2, kb) {
+# The rows of `data` kept (`keep`), in its order, with the clumping columns of each kept row: its LD
+# resource, how it was chosen, the r² and window applied to it, and its clump's `size`.
+clump_rows <- function(data, keep, ld, choice, r2, kb, size) {
   out <- data[keep, , drop = FALSE]
   attr(out, "og_provenance") <- NULL
   rownames(out) <- NULL
-  per <- lapply(sets, function(set) {
-    settings <- clump_settings(set$store, r2, kb)
-    list(ld = set$store$ld_store, choice = set$choice, r2 = settings$r2, kb = settings$kb)
-  })
-  field <- function(name, type) vapply(per, function(p) as.vector(p[[name]], type), vector(type, 1))[set_of[keep]]
-  clump_columns(out, field("ld", "character"), field("choice", "character"), field("r2", "numeric"),
-                field("kb", "numeric"), size[keep])
+  clump_columns(out, ld, choice, r2, kb, size)
 }
 
 # Kept: R argument types. Which `r2` and `kb` an LD Store can answer is the API's to say.
@@ -175,9 +182,28 @@ check_clump_settings <- function(r2, kb, call = rlang::caller_env()) {
   if (!one_number(kb)) og_abort("`kb` must be one number, or `NULL`.", class = "opengwasr_argument", call = call)
 }
 
-# The r² and window sent: the user's, else the LD Store's own `t_far` and far window.
-clump_settings <- function(store, r2, kb) {
-  list(r2 = r2 %||% store$t_far, kb = kb %||% (store$far_bp / 1000))
+# The Job's metadata of a set of og_clump() (one Job a set), or NULL when it had no variants to ask.
+set_metadata <- function(set) if (length(set$results) > 0) set$results[[1]]$job$metadata
+
+# The r² and window a request sends: only those the user gave, so the API applies its own defaults
+# to the rest (ADR 0006, clarification of 9 December 2026).
+given_settings <- function(r2, kb) Filter(Negate(is.null), list(r2 = r2, kb = kb))
+
+# The r² and window an API clumping says it used (ld_operations.py `ld_clump`, stored_clumps.py
+# `analysis_report`): `r2`, one value or `NA` where it varies by chromosome; `r2_by_chromosome`, the
+# chromosomes' own where the API lists them; and `kb`. `metadata` is a Job's, or its report of one
+# Analysis; NULL (no Job ran) gives NA.
+clump_used <- function(metadata) {
+  number <- function(x) if (is.numeric(x) && length(x) == 1) as.numeric(x) else NA_real_
+  by <- metadata$r2_by_chromosome
+  list(r2 = number(metadata$r2), kb = number(metadata$kb),
+       r2_by_chromosome = if (length(by) > 0) vapply(by, number, 0) else stats::setNames(numeric(), character()))
+}
+
+# The r² applied to rows on `chromosome`s: the chromosome's own, where the API lists it, else its one.
+used_r2 <- function(used, chromosome) {
+  by <- used$r2_by_chromosome[as.character(chromosome)]
+  ifelse(is.na(by), used$r2, by)
 }
 
 # The clumping provenance columns, after the Association columns (vignette: Clumping provenance).
@@ -218,18 +244,15 @@ clump_contribution <- function(src, clump, info, call) {
                      e$message <- paste0(e$message, "\n", rlang::format_error_bullets(advice))
                      rlang::cnd_signal(e)
                    })
-  per <- data.frame(id = info$id, ld = NA_character_, ld_choice = NA_character_, r2 = NA_real_, kb = NA_real_,
-                    stringsAsFactors = FALSE)
+  per <- data.frame(id = info$id, ld = NA_character_, ld_choice = NA_character_, stringsAsFactors = FALSE)
+  request <- vector("list", nrow(per))  # how each Analysis's Job names its LD resource to the API
   for (k in seq_along(each$groups)) {
     members <- which(each$of == k)
     chosen <- each$chosen[[k]]
-    g <- each$groups[[k]]
-    settings <- clump_settings(chosen$store, clump$r2, clump$kb)
-    per$ld[members] <- chosen$store$ld_store
+    per$ld[members] <- chosen$store$label
     per$ld_choice[members] <- chosen$choice
-    per$r2[members] <- settings$r2
-    per$kb[members] <- settings$kb
-    inform_clumping(info$id[members], chosen, g, settings)
+    request[members] <- list(chosen$request)
+    inform_clumping(info$id[members], chosen, each$groups[[k]], clump$r2, clump$kb)
   }
   list(
     along = "scope",
@@ -240,19 +263,27 @@ clump_contribution <- function(src, clump, info, call) {
       if (length(chunk) != 1) {
         og_abort("Clumped top hits are one Analysis per Job. This is a bug in opengwasr.", class = "opengwasr_internal")
       }
-      list(clump = list(store = per$ld[[chunk]], r2 = per$r2[[chunk]], kb = per$kb[[chunk]]))
+      list(clump = c(request[[chunk]], given_settings(clump$r2, clump$kb)))
     },
     finish = function(rows, results, pieces, call) {
       at <- vapply(pieces, function(p) as.integer(p$scope[[1]]), 1L)
       count <- function(name) vapply(results, function(r) as.numeric(r$job$metadata$clump[[name]] %||% NA), 0)
-      summary <- clump_summary(per$id[at], per$ld[at], per$ld_choice[at], per$r2[at], per$kb[at],
-                               count("hits"), count("absent"), count("leads"))
+      # What each Job's one Analysis was clumped at, as the API reports it (`metadata.clump.analyses`).
+      used <- lapply(seq_along(results), function(j) {
+        reports <- results[[j]]$job$metadata$clump$analyses
+        clump_used(reports[[per$id[at[[j]]]]] %||% (if (length(reports) == 1) reports[[1]]) %||% results[[j]]$job$metadata$clump)
+      })
+      summary <- clump_summary(per$id[at], per$ld[at], per$ld_choice[at], vapply(used, `[[`, 0, "r2"),
+                               vapply(used, `[[`, 0, "kb"), count("hits"), count("absent"), count("leads"))
       summary <- summary[order(match(summary$id, per$id)), , drop = FALSE]
       rownames(summary) <- NULL
       warn_clump_absent(summary, call)
       by <- match(rows$id, per$id)
+      job_of <- used[match(by, at)]
+      r2 <- vapply(seq_len(nrow(rows)), function(i) used_r2(job_of[[i]], rows$chromosome[[i]]), 0)
+      kb <- vapply(job_of, `[[`, 0, "kb")
       size <- rows$clump_size %||% integer()
-      list(value = clump_columns(rows, per$ld[by], per$ld_choice[by], per$r2[by], per$kb[by], size),
+      list(value = clump_columns(rows, per$ld[by], per$ld_choice[by], r2, kb, size),
            provenance = list(clump = summary, ld_from = resource$from))
     }
   )
@@ -261,27 +292,25 @@ clump_contribution <- function(src, clump, info, call) {
 # What is about to be clumped, where and how: one message per LD Store chosen, with progress on
 # (`opengwasr.progress`), so scripts stay quiet. `group` is the Assigned Ancestry matched, or where
 # the LD came from ("source"); the message carries `ld_from`.
-inform_clumping <- function(ids, chosen, group, settings) {
+inform_clumping <- function(ids, chosen, group, r2, kb) {
   if (!progress_enabled()) return(invisible())
   who <- if (length(ids) == 1) ids else paste0(length(ids), " Analyses (", some_ids(ids, 3), ")")
   their <- if (length(ids) == 1) "its" else "their"
   how <- switch(chosen$choice,
-                matched = paste0("matched to ", their, " Assigned Ancestry (", group, ")"),
-                # The Source's LD resource named an ancestry, or the Assigned Ancestry has several
-                # LD Stores and one is declared its default.
-                ancestry_default = if (chosen$from != "ancestry") {
-                  paste0("the default LD Store of ancestry ", chosen$store$ancestry, ", as the Source's LD resource asks")
-                } else {
-                  paste0("the declared default LD Store of ", their, " Assigned Ancestry (", group, ")")
-                },
+                matched = paste0("the default of ", their, " Assigned Ancestry (", group, ")"),
+                ancestry_default = paste0("the default of ancestry ", chosen$store$ancestry, ", as the Source's LD resource asks"),
                 user = "as the Source's LD resource names it")
-  rlang::inform(c(i = paste0("Clumping ", who, " in LD Store ", chosen$store$ld_store, ", ", how, ": ",
-                             clump_setting_text(settings$r2, settings$kb), ".")),
+  rlang::inform(c(i = paste0("Clumping ", who, " in LD resource ", chosen$store$label, ", ", how, ": ",
+                             clump_setting_text(r2 %||% NA, kb %||% NA), ".")),
                 class = "opengwasr_clumping", ld_from = chosen$from)
 }
 
+# The r² and window, as given or used; NA: the LD resource's own (each chromosome's `t_far`, its
+# default window).
 clump_setting_text <- function(r2, kb) {
-  paste0("r\u00b2 ", signif(r2, 3), " within ", big_number(kb), " kb")
+  r2 <- ifelse(is.na(r2), "r\u00b2 each chromosome's t_far", paste0("r\u00b2 ", signif(r2, 3)))
+  kb <- ifelse(is.na(kb), "the LD resource's default window", paste0(vapply(kb, function(x) if (is.na(x)) "" else big_number(x), ""), " kb"))
+  paste0(r2, " within ", kb)
 }
 
 # Top hits the LD Store doesn't hold can't be clumped: the API leaves them out, and counts them.

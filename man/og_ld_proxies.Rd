@@ -4,16 +4,16 @@
 \alias{og_ld_proxies}
 \title{LD proxies}
 \usage{
-og_ld_proxies(src, variants, r2 = 0.8, kb = 10000)
+og_ld_proxies(src, variants, r2 = NULL, kb = NULL)
 }
 \arguments{
 \item{src}{A Source, from \code{\link[=og_api]{og_api()}}.}
 
 \item{variants}{CPRAs and rsIDs, or a data frame of Associations.}
 
-\item{r2}{The smallest r² of a proxy.}
+\item{r2}{The smallest r² of a proxy; \code{NULL} for the LD resource's own, 0.8.}
 
-\item{kb}{The window, in kilobases either side of the variant.}
+\item{kb}{The window, in kilobases either side of the variant; \code{NULL} for the LD resource's own.}
 }
 \value{
 A data frame with \code{\link[=og_provenance]{og_provenance()}} attached (\code{ld}, \code{ld_choice}, \code{absent}), one row per
@@ -28,16 +28,18 @@ about LD itself. It never substitutes one variant's Associations for another's (
 \code{vignette("ld")}).
 }
 \details{
-\code{variants} are as for \code{\link[=og_ld_matrix]{og_ld_matrix()}}, and the LD Store is chosen the same way: the Source's
-\code{ld_store} (\code{og_api(ld_store = )}), else matched to the Assigned Ancestry of the Associations'
-Analyses. A Local Source is refused: it reads no LD Stores. Variants the LD Store doesn't hold have no proxies, and give a warning of class
-\code{opengwasr_ld_absent_variants}. The API refuses an \code{r2} and \code{kb} the LD Store can't answer exactly
-(\code{opengwasr_ld_refusal}, with \code{reason}, \code{t_far}, \code{near_bp} and \code{far_bp}). One Job takes at most
-1,000 variants; more are split.
+\code{variants} are as for \code{\link[=og_ld_matrix]{og_ld_matrix()}}, and the LD resource is chosen the same way: the Source's
+\code{ld} (\code{og_api(ld = )}), else the default of the Assigned Ancestry of the Associations' Analyses.
+A Local Source is refused: it reads no LD resources yet. Variants the LD resource doesn't hold
+have no proxies, and give a warning of class \code{opengwasr_ld_absent_variants}. Left out, \code{r2} and
+\code{kb} are the LD resource's own: r² 0.8, within 10,000 kb or its far reach (\code{far_bp}), whichever is
+less. Given, they are sent as given, and the API refuses an \code{r2} and \code{kb} the LD resource can't
+answer exactly (\code{opengwasr_ld_refusal}, with \code{reason} and the resource's limits). One Job takes at
+most 1,000 variants; more are split.
 }
 \examples{
 \dontrun{
-src <- og_api(ld_store = "EUR")
+src <- og_api(ld = "EUR")
 px <- og_ld_proxies(src, "16:53767042:T:C")
 head(px)
 }

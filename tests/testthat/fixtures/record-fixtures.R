@@ -45,7 +45,7 @@ shapes <- list(
 )
 jsonlite::write_json(shapes, "tests/testthat/fixtures/shapes.json", auto_unbox = TRUE, pretty = TRUE)
 # The OpenAPI snapshot, verbatim. Until the dev API serves ogdb-api#221, the snapshot is that
-# branch's (a3553ac) instead: its `create_app()` served `/openapi.json` through FastAPI's TestClient,
+# ogdb-api main's (b1cd167) instead: its `create_app()` (ogdb_api.main) served `/openapi.json` through FastAPI's TestClient,
 # in a venv with the branch's web dependencies and ogquery 0.16, written verbatim plus a newline.
 # Skip this line until then.
 writeLines(get("openapi.json", parse = FALSE), "tests/testthat/fixtures/openapi.json")

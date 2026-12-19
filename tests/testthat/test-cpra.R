@@ -5,6 +5,7 @@
 
 align_table <- function() utils::read.csv("fixtures/align-table.csv", stringsAsFactors = FALSE, na.strings = "")
 align_genome <- function() system.file("genome", "grch38.bytes", package = "opengwasr")
+align_long_table <- function() utils::read.csv("fixtures/align-long-table.csv", stringsAsFactors = FALSE, na.strings = "")
 digest_of_genome <- "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
 
 fake <- local_fake_api()
@@ -48,6 +49,47 @@ test_that("og_cpra() batches under the API's row limit and keeps row order", {
   expect_equal(got, want, ignore_attr = TRUE)
   expect_equal(after$info - before$info, 1L)
   expect_equal(after$post - before$post, 4L)
+})
+
+test_that("og_cpra() batches under the API's allele-cell limit", {
+  fake_set(fake, "align_max_allele_cells", 402, "none")
+  before <- raw_api(fake$url(), fake_key, "_fake/align")
+  got <- api_cpra(align_long_table(), ref = "ref_allele")
+  after <- raw_api(fake$url(), fake_key, "_fake/align")
+  want <- utils::read.csv("fixtures/align-long-expected.csv", stringsAsFactors = FALSE, na.strings = "",
+                          colClasses = c(effect_is_alt = "logical"))
+  expect_equal(got[names(want)], want, ignore_attr = TRUE)
+  expect_equal(got$beta, align_long_table()$beta)
+  expect_equal(after$post - before$post, 2L)
+})
+
+test_that("og_cpra() batches when the byte limit alone requires it", {
+  fake_set(fake, "align_max_bytes", 500, "none")
+  before <- raw_api(fake$url(), fake_key, "_fake/align")
+  got <- api_cpra(align_long_table(), ref = "ref_allele")
+  after <- raw_api(fake$url(), fake_key, "_fake/align")
+  want <- utils::read.csv("fixtures/align-long-expected.csv", stringsAsFactors = FALSE, na.strings = "",
+                          colClasses = c(effect_is_alt = "logical"))
+  expect_equal(got[names(want)], want, ignore_attr = TRUE)
+  expect_equal(after$post - before$post, 3L)
+})
+
+test_that("a refusal after a successful batch fails without a partial result", {
+  fake_set(fake, "align_max_rows", 3, "100000")
+  fake_set(fake, "align_fail_at", 2, "none")
+  e <- expect_error(suppressWarnings(api_cpra(align_table(), ref = "ref_allele")),
+                    class = "opengwasr_batch_too_large")
+  expect_equal(e$status, 413L)
+})
+
+test_that("every alignment batch must carry the same genome digest", {
+  fake_set(fake, "align_max_rows", 3, "100000")
+  fake_set(fake, "align_change_digest", "true", "false")
+  e <- expect_error(suppressWarnings(api_cpra(align_table(), ref = "ref_allele")),
+                    class = "opengwasr_cpra_digest_mismatch")
+  expect_equal(e$digests, c(digest_of_genome, strrep("f", 64)))
+  expect_match(conditionMessage(e), digest_of_genome, fixed = TRUE)
+  expect_match(conditionMessage(e), strrep("f", 64), fixed = TRUE)
 })
 
 test_that("a refused alignment batch fails the whole API call", {

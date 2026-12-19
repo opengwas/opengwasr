@@ -180,20 +180,26 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   world$variants <- fake_variants()
   world$associations <- fake_associations()
   world$ranges <- list()
-  # POST /api/align answers only the shared table, from ogquery's recorded answers. It never
-  # computes an alignment. `align_max_rows` makes the client split a table into small batches.
-  input <- utils::read.csv(file.path(fixture_dir, "align-table.csv"), stringsAsFactors = FALSE, na.strings = "")
-  expected <- utils::read.csv(file.path(fixture_dir, "align-expected.csv"), stringsAsFactors = FALSE, na.strings = "",
-                              colClasses = c(effect_is_alt = "logical"))
-  world$align <- list(
-    keys = paste(input$chr, input$pos, input$a1, input$a2,
-                 ifelse(is.na(input$ref_allele), "", input$ref_allele), sep = "\r"),
-    answers = lapply(seq_len(nrow(expected)), function(i) list(
-      cpra = if (is.na(expected$cpra[i])) NULL else expected$cpra[i],
-      ref = if (is.na(expected$ref[i])) NULL else expected$ref[i],
-      alt = if (is.na(expected$alt[i])) NULL else expected$alt[i],
-      effect_is_alt = if (is.na(expected$effect_is_alt[i])) NULL else expected$effect_is_alt[i],
-      status = expected$status[i])))
+  # POST /api/align answers only recorded tables, from ogquery's answers. It never computes an
+  # alignment. The long alleles exercise byte and allele-cell batching.
+  align_fixture <- function(stem) {
+    input <- utils::read.csv(file.path(fixture_dir, paste0(stem, "-table.csv")),
+                             stringsAsFactors = FALSE, na.strings = "")
+    expected <- utils::read.csv(file.path(fixture_dir, paste0(stem, "-expected.csv")),
+                                stringsAsFactors = FALSE, na.strings = "",
+                                colClasses = c(effect_is_alt = "logical"))
+    list(keys = paste(input$chr, input$pos, input$a1, input$a2,
+                      ifelse(is.na(input$ref_allele), "", input$ref_allele), sep = "\r"),
+         answers = lapply(seq_len(nrow(expected)), function(i) list(
+           cpra = if (is.na(expected$cpra[i])) NULL else expected$cpra[i],
+           ref = if (is.na(expected$ref[i])) NULL else expected$ref[i],
+           alt = if (is.na(expected$alt[i])) NULL else expected$alt[i],
+           effect_is_alt = if (is.na(expected$effect_is_alt[i])) NULL else expected$effect_is_alt[i],
+           status = expected$status[i])))
+  }
+  short <- align_fixture("align")
+  long <- align_fixture("align-long")
+  world$align <- list(keys = c(short$keys, long$keys), answers = c(short$answers, long$answers))
   # The Analyses the splitting tests spread queries over (first 120 synthetic, and the 11 of
   # `many_stores`) each hold the variant every one of them shares (3:1000:A:C) and one of their own.
   # The same rows are their top hits.
@@ -230,7 +236,8 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
                      plain401 = FALSE, no_analyses = FALSE, many_stores = FALSE, job = "normal",
                      page_rows = 1000L, poll_after_ms = 10, delay_ms = 0,
                      busy = "none", busy_times = 0L, busy_after = 3L, busy_route = "submit",
-                     align_max_rows = 100000L, align_fail = "none")
+                     align_max_rows = 100000L, align_max_bytes = "none", align_max_allele_cells = "none",
+                     align_fail = "none", align_fail_at = "none", align_change_digest = FALSE)
   world$key <- fake_key
   world$ld_stores <- fake_ld_stores()
   if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit)
@@ -609,6 +616,7 @@ fake_api <- function(world = fake_world()) {
   app$post("/_fake/:setting/:value", function(req, res) {
     value <- req$params$value
     req$app$locals$world$mode[[req$params$setting]] <- if (value %in% c("true", "false")) value == "true" else value
+    if (req$params$setting %in% c("align_fail_at", "align_change_digest")) req$app$locals$align_calls$post <- 0L
     res$send_json(list(ok = TRUE), auto_unbox = TRUE)
   })
 
@@ -617,8 +625,13 @@ fake_api <- function(world = fake_world()) {
   app$locals$align_calls <- new.env()
   app$locals$align_calls$info <- 0L
   app$locals$align_calls$post <- 0L
-  align_headers <- function(res, world) {
-    res$set_header("X-OGDB-Genome-Digest", "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032")
+  align_headers <- function(res, world, post = NULL) {
+    digest <- if (isTRUE(world$mode$align_change_digest) && !is.null(post) && post > 1) {
+      strrep("f", 64)
+    } else {
+      "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
+    }
+    res$set_header("X-OGDB-Genome-Digest", digest)
     res$set_header("X-OGDB-Genome-Assembly", "GRCh38")
     res$set_header("X-OGDB-Reader-Version", "0.16.0")
     res$set_header("X-OGDB-Align-Max-Rows", as.character(world$mode$align_max_rows))
@@ -640,13 +653,17 @@ fake_api <- function(world = fake_world()) {
     req$app$locals$align_calls$info <- req$app$locals$align_calls$info + 1L
     if (identical(world$mode$align_fail, "align_unavailable")) return(align_error(res, "align_unavailable"))
     align_headers(res, world)
-    res$send_json(list(assembly = "GRCh38",
-                       sequence_digest = "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032",
-                       reader = "ogquery", reader_version = "0.16.0",
-                       max_rows = as.integer(world$mode$align_max_rows),
-                       statuses = list("ok", "ref_mismatch", "allele_not_reference", "indel_unresolved",
-                                       "off_sequence", "contig_not_primary", "invalid_allele")),
-                  auto_unbox = TRUE, null = "null")
+    info <- list(assembly = "GRCh38",
+                 sequence_digest = "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032",
+                 reader = "ogquery", reader_version = "0.16.0",
+                 max_rows = as.integer(world$mode$align_max_rows),
+                 statuses = list("ok", "ref_mismatch", "allele_not_reference", "indel_unresolved",
+                                 "off_sequence", "contig_not_primary", "invalid_allele"))
+    if (!identical(world$mode$align_max_bytes, "none")) info$max_bytes <- as.numeric(world$mode$align_max_bytes)
+    if (!identical(world$mode$align_max_allele_cells, "none")) {
+      info$max_allele_cells <- as.numeric(world$mode$align_max_allele_cells)
+    }
+    res$send_json(info, auto_unbox = TRUE, null = "null")
   })
   app$post("/api/align", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()
@@ -660,7 +677,11 @@ fake_api <- function(world = fake_world()) {
                                       " per request (OGDB_ALIGN_MAX_ROWS). Split it: nothing was aligned"))
       return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
     }
-    byte_limit <- limit * 1024 + 1048576
+    byte_limit <- if (identical(world$mode$align_max_bytes, "none")) {
+      limit * 1024 + 1048576
+    } else {
+      as.numeric(world$mode$align_max_bytes)
+    }
     if (length(req$.body) > byte_limit) {
       detail <- list(error = "batch_too_large", limit = limit,
                      message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
@@ -698,6 +719,30 @@ fake_api <- function(world = fake_world()) {
         return(invalid(paste0("rows[", i - 1, "].ref must be text or null")))
       }
     }
+    cell_limit <- if (identical(world$mode$align_max_allele_cells, "none")) {
+      20000000
+    } else {
+      as.numeric(world$mode$align_max_allele_cells)
+    }
+    text_lengths <- function(name) vapply(body, function(row) {
+      value <- row[[name]]
+      if (is.null(value)) 0L else nchar(value, type = "chars")
+    }, 0L)
+    widest <- max(c(text_lengths("a1"), text_lengths("a2"), text_lengths("ref"), 0L))
+    if (widest * length(body) > cell_limit) {
+      formatted <- format(cell_limit, big.mark = ",", scientific = FALSE, trim = TRUE)
+      detail <- list(error = "batch_too_large", limit = limit, rows = length(body),
+                     message = paste0("The longest allele (", widest, " characters) times the rows (", length(body),
+                                      ") is over ", formatted,
+                                      ": send rows with long alleles in smaller batches. Nothing was aligned"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    fail_at <- if (identical(world$mode$align_fail_at, "none")) 0L else as.integer(world$mode$align_fail_at)
+    if (identical(fail_at, req$app$locals$align_calls$post)) {
+      detail <- list(error = "batch_too_large", limit = limit,
+                     message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
     if (identical(world$mode$align_fail, "batch_too_large")) {
       detail <- list(error = "batch_too_large", limit = limit,
                      message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
@@ -710,8 +755,8 @@ fake_api <- function(world = fake_world()) {
     keys <- vapply(body, function(row) paste(key(row, "chr"), key(row, "pos"), key(row, "a1"),
                                              key(row, "a2"), key(row, "ref"), sep = "\r"), "")
     found <- match(keys, world$align$keys)
-    if (anyNA(found)) stop("The align fake was asked for a row outside fixtures/align-table.csv")
-    align_headers(res, world)
+    if (anyNA(found)) stop("The align fake was asked for a row outside its recorded align fixtures")
+    align_headers(res, world, req$app$locals$align_calls$post)
     res$send_json(world$align$answers[found], auto_unbox = TRUE, null = "null", digits = NA)
   })
   app$get("/_fake/align", function(req, res) {

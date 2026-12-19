@@ -48,6 +48,7 @@ Store Releases."></head><body>
     <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
+    <li><a class="dropdown-item" href="../articles/capabilities.html">What opengwasr can do</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -269,6 +270,28 @@ checked as for any other Local Source. Anything but a Local Source as <code>inhe
 <span class="r-in"><span>  <span class="va">src</span> <span class="op">&lt;-</span> <span class="fu">og_local</span><span class="op">(</span>inherit <span class="op">=</span> <span class="va">src</span>, bfile <span class="op">=</span> <span class="va">bfile</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"contract:a"</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>LD from a PLINK Reference is computed from its genotypes without adjusting for population structure (principal components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span style="color: #0000BB;">ℹ</span> PLINK Reference: /home/runner/work/_temp/Library/opengwasr/plink/ref.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">This warning is displayed once per session.</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #0000BB;">ℹ</span> 5 of 8 top hits matched the PLINK Reference by rsID; 3 not in it were left out.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           id store_id analysis_id analysis_label         cpra chromosome</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 contract:a contract           a              a 1:619020:A:G          1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 contract:a contract           a              a  X:96827:C:T          X</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   position ref alt    rsid    eaf      beta         se        z         pval</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   619020   A   G rs10020 0.3364 0.4493542 0.04992825 9.000000 2.257177e-19</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2    96827   C   T rs10213 0.5511 0.2380830 0.03501321 6.799805 1.047611e-11</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   effect_scale     n sample_size_kind ncase ncontrol r2_pred effective_n</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1           sd 10000             &lt;NA&gt;    NA       NA      NA          NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2           sd 10000             &lt;NA&gt;    NA       NA      NA          NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   association_status      release_id</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1           observed dense_completed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2           observed dense_completed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                                              clump_ld clump_ld_choice clump_r2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   clump_kb clump_size</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    10000          3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2    10000          2</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

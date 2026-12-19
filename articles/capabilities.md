@@ -1,0 +1,256 @@
+# What opengwasr can do
+
+This page lists what opengwasr can do, what is planned, and where the
+vignettes show it. It is generated from
+[`inst/capabilities.yml`](https://github.com/opengwas/opengwasr/blob/main/inst/capabilities.yml):
+a ticket that adds or changes a capability edits that file in the same
+pull request, and a test keeps it honest.
+
+**Built** says whether the capability exists on the main branch:
+
+- `yes`: built, with tests at the Source seam.
+- `partial`: some of it is built; the note says what is missing.
+- `untested`: the code is there, but no test exercises it.
+- `no`: not built yet; the note says what it waits on.
+
+**Vignette** is read from the chunks the capability names, not typed:
+
+- `runs`: the chunk is evaluated when the vignette is built, so its
+  output is real.
+- `shown, not run`: the chunk is `eval = FALSE`: the code is the
+  tutorial’s, the output (if any) is illustrative.
+- `prose only` and `not shown`: no chunk shows it.
+
+† needs Python with ogquery (`local_ready`) or a PLINK binary
+(`plink_ready`); on a machine without them the chunk is shown, not run.
+
+**157 capabilities.** Built: 123 yes, 7 partial, 1 untested, 26 no.
+Vignettes: 34 run, 2 partly run, 88 shown but not run, 21 in prose only,
+12 not shown.
+
+## Sources and credentials
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_api() signs in to the OpenGWAS Gateway with OPENGWAS_JWT (Bearer, no user header) | API | \#18 (existing; out of \#53’s scope) | yes | shown, not run |
+| Expired token refused before any request; expiry shown when printing (opengwasr_auth) | API | \#18 (existing) | yes | prose only |
+| Developer access: OPENGWAS_DEV_KEY / OPENGWAS_URL / OPENGWAS_DEV_USER direct to the Data API | API | \#18 (existing) | yes | prose only |
+| Gateway refusals: refused token, used-up allowance | API | \#18 (existing) | yes | prose only |
+| og_api(timeout =, max_in_flight =) and options opengwasr.timeout / opengwasr.max_in_flight | API | epic \#1 (existing) | yes | shown, not run |
+| og_api(caller =) names a calling package in the user agent | API | \#29 (existing, epic \#1) | yes | not shown |
+| og_api(ld = \<OGL- id\>) | API | \#58 | yes | shown, not run |
+| og_api(ld = \<registry label\>) | API | \#58 | yes | shown, not run |
+| og_api(ld = \<ancestry code\>): that ancestry’s default LD resource; several with no default refused | API | \#58 | yes | shown, not run |
+| og_api() with no `ld`: each Analysis’s Assigned Ancestry chooses its default LD resource | API | \#58 | yes | shown, not run |
+| An `ld` the registry doesn’t know is refused on first LD use (opengwasr_ld_unmatched) | API | \#58 | yes | shown, not run |
+| An LD resource the registry lists as not ready is refused (opengwasr_ld_not_ready) | API | \#12 (existing, epic \#1) | yes | not shown |
+| og_api(inherit = src, ld = ): same URL/key/timeout/caller, other LD resource | API | \#58 | yes | shown, not run |
+| og_local(gwas): open Store Releases, or a GWAS Store directory resolved to its one Store Release | Local | epic \#2 (existing); \#55 (0.4.0) | yes | runs † |
+| og_local() refuses two Store Releases of one GWAS Store, and a directory holding several | Local | epic \#2 (existing) | yes | runs † |
+| A pre-0.4.0 Store Release is refused, naming its format version | Local | \#55 | yes | shown, not run |
+| Python found on first use: automatic py_require(), or the user’s RETICULATE_PYTHON / conda / virtualenv | Local | epic \#2 (existing) | yes | shown, not run |
+| ogquery outside \>=0.16,\<0.17 refused before any read | Local | \#55 | yes | prose only |
+| og_local_check(): Python, versions and each Store Release found, raising nothing | Local | epic \#2 (existing) | yes | runs † |
+| og_local(gwas, bfile =, plink =): a PLINK Reference as the Local Source’s LD resource | Local | epic \#2 (existing); \#53 story 31 | yes | runs † |
+| og_local(bfile =) with no gwas: an LD-only Local Source, no Python, no credentials | Local | existing (epic \#2) | yes | shown, not run |
+| og_local(ld = \<LD Store path\>), kind read from the manifest | Local | \#59 | no: waits ogquery#61 (#59 blocked); og_local() has no `ld` argument on main | shown, not run |
+| og_local(ld = \<Genotype Store path\>); ogquery `genotype` extra requested on first use, or a classed error with the install command | Local | \#60 | no: waits ogquery#60 (#60 blocked by \#59) | shown, not run |
+| Interim: og_local(ld_store =) / (geno_store =) refused (opengwasr_ld_resource_unavailable); two LD kinds refused (opengwasr_ld_resource_mixed) | Local | \#53 replaces both with `ld =` (#59, \#60) | yes | not shown |
+| og_local(inherit = src, …): keep Store Releases and swap the PLINK Reference, or drop gwas for LD-only | Local | epic \#2 (existing); \#53 story 34 | yes | shown, not run |
+| og_local(inherit = src, ld = \<path\>) | Local | \#59 | no: waits ogquery#61 (#59) | shown, not run |
+| og_ld_resource(): the API Source’s registry entry (ld_id, label, kind, ancestry, t_far, t_far_by_chromosome, t_partner, near/far reach) | API | \#58 | yes | shown, not run |
+| og_ld_resource() on a Local Source: its PLINK Reference (path, plink_bin, plink_version) or NULL | Local | existing (epic \#2) | yes | shown, not run |
+| og_ld_resource() on a Local LD Store / Genotype Store (kind, path, t_far, t_far_by_chromosome) | Local | \#59, \#60 | no: waits ogquery#61 / ogquery#60 | shown, not run |
+
+## Catalogue and metadata
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_analyses(src, ids): Analyses by canonical id, in order, repeats kept | API | epic \#1 (existing) | yes | shown, not run |
+| og_analyses(src, ids) | Local | epic \#2 (existing) | yes | prose only |
+| og_analyses(src): the whole catalogue, page by page | API | epic \#1 (existing) | yes | shown, not run |
+| og_analyses(src): every Analysis of the Store Releases held | Local | epic \#2 (existing) | yes | runs † |
+| Legacy OpenGWAS ids translated (requested_id; successor warning; unknown, ambiguous, retired errors) | API | epic \#1 (existing) | yes | shown, not run |
+| Legacy ids refused, pointing to og_analyses(og_api(), ids) | Local | epic \#2 (existing) | yes | runs † |
+| Pinning Store Releases (`releases =`); several Releases of one GWAS Store never guessed | API | epic \#1 (existing) | yes | shown, not run |
+| Pinning (`releases =` a GWAS Store id or a pin it holds); a Release not held refused | Local | epic \#2 (existing) | yes | runs † |
+| New analyses.tsv columns typed (completion/observed MAF floors, completion_n_below_floor_total, n_hits_5e8, n_loci_5e8, n_unclumped_5e8) | API | \#57 | no: waits opengwasdb-stores#616 (API catalogue doesn’t serve them) | shown, not run |
+| New analyses.tsv columns typed | Local | \#57 | yes | runs † |
+| Catalogue’s own columns (status, listed, trait_class, …) NA on a Local Source | Local | \#32 ruling (existing) | yes | not shown |
+
+## Associations and identity
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| Association rows in CPRA (cpra, chromosome, position, ref, alt, rsid), beta/z/eaf for ALT | API | \#55 | yes | shown, not run |
+| Association rows in CPRA, effects for ALT | Local | \#55 | yes | runs † |
+| og_associations() by CPRA; a REF/ALT-swapped CPRA never answered by its swap | API | \#55 | yes | shown, not run |
+| og_associations() by CPRA | Local | \#55 | yes | runs † |
+| By rsID: every CPRA it names; unresolvable rsIDs are Variant Misses | API | \#55, \#56 | yes | shown, not run |
+| By rsID | Local | \#55, \#56 | yes | runs † |
+| CPRAs and rsIDs mixed in one call | API | \#55 | yes | shown, not run |
+| CPRAs and rsIDs mixed in one call | Local | \#55 | yes | runs † |
+| Merged rsID answered through its current one, with a classed message | API | \#56 | yes | shown, not run |
+| Merged rsID alias message | Local | \#56 | yes | runs † |
+| Variant Misses (5 reasons) kept out of rows; one counted warning (opengwasr_variant_misses); og_misses() -\> identifier, reason, store_id, release_id | API | \#56 | yes | shown, not run |
+| Variant Misses and og_misses() | Local | \#56 | yes | runs † |
+| og_misses() on a changed data frame warns stale and returns NULL | API + Local | \#56 | yes | shown, not run |
+| Identity errors as classed errors (opengwasr_identity_malformed, opengwasr_cpra_not_normal, opengwasr_sample_size_missing) | API | \#56 | partial: refused as the API’s generic invalid_query; distinct codes and missing sample size wait ogdb-api#311 | shown, not run |
+| Identity errors as classed errors | Local | \#56 | yes | shown, not run |
+| observed_only = TRUE drops Imputed Associations | API | epic \#1 (existing) | yes | shown, not run |
+| observed_only = TRUE | Local | epic \#2 (existing) | yes | not shown |
+| r2_pred and effective_n on every row, before association_status, NA unless Imputed | API | \#57 | yes | shown, not run |
+| r2_pred and effective_n | Local | \#57 | yes | runs † |
+| original_units = TRUE rescales per-SD continuous Analyses; refused otherwise (opengwasr_original_units_unavailable) | API | epic \#1 (existing) | yes | shown, not run |
+| original_units = TRUE | Local | epic \#2 (existing) | yes | not shown |
+| n, sample_size_kind, ncase, ncontrol on every row | API | epic \#1 (existing) | yes | shown, not run |
+| n, sample_size_kind, ncase, ncontrol | Local | epic \#2 (existing) | yes | runs † |
+| Row order: the API’s row_key (GWAS Store, Release, Analysis, genome order by ogquery genome_key), whatever the Job split | API | \#55 | yes | prose only |
+| Row order by ogquery genome_key | Local | \#55 | yes | prose only |
+| Same rows from both Sources: the parity golden set (33 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho) | API + Local | epic \#2 (existing); \#55 | partial: golden set has no LD, stored-Clump or Indexed Variant Subset queries (#59-#61, \#63 API) | shown, not run |
+| og_alid() and the canonical-ALID check removed | API + Local | \#55 | yes: asserted by an exports test: og_alid is not exported | prose only |
+
+## Top hits and clumping
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_tophits(clump = FALSE): unclumped top hits, strongest first | API | epic \#1 (existing); \#55 | yes | shown, not run |
+| og_tophits(clump = FALSE) | Local | epic \#2 (existing); \#55 | yes | runs † |
+| threshold tiers (5e-8/5e-6/5e-4, looser refused), limit per Analysis with opengwasr_truncated warning | API | epic \#1 (existing) | yes | shown, not run |
+| threshold and limit | Local | epic \#2 (existing); \#55 | yes | runs † |
+| Clumped on the fly on the server (one Job per Analysis, Source’s ld or each Assigned Ancestry’s default; r2/kb sent only when given) | API | \#58 | yes | shown, not run |
+| Unassigned Analysis refused before any Job (opengwasr_ld_unmatched, offering clump = FALSE) | API | \#58; \#72 (ld_ancestry_unserved) | partial: client-side refusal tested; the API’s own 422 ld_ancestry_unserved isn’t mapped (#72) | shown, not run |
+| Stored Clumps by default; provenance says stored (clump_source, metadata.clump) | API | \#61 | no: \#61 not built (after \#59); client always names store/ancestry, never sends `clump: {}`, and labels every Clump “computed” | shown, not run |
+| Stored Clumps with no LD resource | Local | \#61 | no: \#61 (after \#59); a Local Source with no LD resource refuses every clumped request | shown, not run |
+| Clumped via PLINK Reference (top hits fetched unclumped, matched by rsID, PLINK clumps; r2/kb required) | Local | epic \#2 (existing) | yes | runs † |
+| PLINK clumping without r2 and kb refused (opengwasr_plink_settings_required) | Local | existing (epic \#2) | yes | runs † |
+| Clumped on the fly via a local LD Store (non-default r2/kb) | Local | \#59, \#61 | no: waits ogquery#61 (#59), then \#61 | shown, not run |
+| Clumped on the fly via a local Genotype Store | Local | \#60, \#61 | no: waits ogquery#60 (#60), then \#61 | prose only |
+| Refusal when the Source has no LD resource (opengwasr_ld_resource_required, offers clump = FALSE) | Local | epic \#2 (existing); \#61 narrows it to unclumped Analyses | partial: refuses the whole request today; \#61’s per-Analysis refusal (with e\$ids) waits \#61 | shown, not run |
+| Top hits the LD resource doesn’t hold dropped, with a warning (opengwasr_clump_absent) | API | \#58; \#61 (per-Analysis counts) | partial: warns with `count` and `ids`; the vignette’s w\$counts (id, absent, ambiguous) waits \#61 | prose only |
+| Clumping provenance og_provenance(x)\$clump (ld, ld_choice, r2, kb, hits, absent, leads, clumps) | API | \#58; stored vs computed \#61 | partial: always clumps = “computed” (#61) | shown, not run |
+| PLINK clumping provenance (reference path, r2, kb, hits, absent, leads) | Local | existing (epic \#2) | yes | shown, not run |
+
+## PheWAS, range and variant lookups
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_phewas(): CPRA/rsID PheWAS, threshold, analyses = NULL for all, limit warning | API | epic \#1 (existing); \#55 | yes | shown, not run |
+| og_phewas() | Local | epic \#2 (existing); \#55 | yes | runs † |
+| og_range(): an Analysis’s Associations in a window; \>10 Mb x \>10 Analyses split | API | epic \#1 (existing); \#55 | yes | shown, not run |
+| og_range() | Local | epic \#2 (existing); \#55 | yes | runs † |
+| og_variants_rsid(): every CPRA an rsID names; misses and aliases reported | API | epic \#1 (existing); \#55, \#56 | yes | shown, not run |
+| og_variants_rsid() | Local | epic \#2 (existing); \#55, \#56 | yes | runs † |
+| og_variants_chrpos(): every CPRA at a position | API | epic \#1 (existing); \#55 | yes | shown, not run |
+| og_variants_chrpos(); chromosome spelt as ogquery normalises it | Local | epic \#2 (existing); \#55 | yes | runs † |
+
+## Rho and Indexed Variant Subsets
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_rho(src, store): the Rho Matrix named by Analysis id, n_null in provenance; no Rho refused (opengwasr_rho_unavailable) | API | \#62 | yes | shown, not run |
+| og_rho() through ogquery (Dense, Hybrid’s Dense Component; Ragged refused) | Local | \#62 | yes | runs † |
+| og_variant_subset(src, analyses, subset): Associations at an Indexed Variant Subset | Local | \#63 | yes | runs † |
+| Subset the release doesn’t index refused, naming the ones it does (opengwasr_indexed_subset_unavailable) | Local | \#63 | yes | runs † |
+| og_variant_subset() on the API Source: rows as the API sends them (beta, pval NA) | API | \#63 | no: API half in progress (lane 63api); main stops with an internal error naming ogdb-api#254 | shown, not run |
+| Standalone helper deriving beta and pval from z and se (ogquery association_statistics) | API rows | \#63 (owner decision 19 Dec) | no: in progress with \#63’s API half | not shown |
+
+## LD
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_ld_stores(): the LD Resource Registry (ld_id, label, kind, ancestry, t_far, t_far_by_chromosome, t_partner, near_bp, far_bp, format_version, default) | API | \#58 | yes | shown, not run |
+| og_ld_stores() refused (opengwasr_local_unsupported) | Local | not planned (refusal) | yes | not shown |
+| og_ld_matrix(): CPRA-named, r for ALT, input order kept, NA for pairs not held, absent variants warned, \>500 split | API | \#58 (supersedes \#40) | yes | shown, not run |
+| og_ld_matrix(fill =): the API’s fill for every pair not held | API | \#58 | yes | shown, not run |
+| og_ld_matrix() via PLINK Reference (named rsid_A1_A2, r for A1; fill has nothing to fill) | Local | existing (epic \#2) | yes | runs † |
+| og_ld_matrix() via a local LD Store | Local | \#59 | no: waits ogquery#61 (#59) | shown, not run |
+| og_ld_matrix() via a local Genotype Store | Local | \#60 | no: waits ogquery#60 (#60) | shown, not run |
+| og_ld_proxies(): query, proxy, r, r2, distance, strongest first | API | \#58 | yes | shown, not run |
+| og_ld_proxies() refused on a PLINK Reference / any Local Source today | Local | not planned for PLINK | yes | prose only |
+| og_ld_proxies() via a local LD Store | Local | \#59 | no: waits ogquery#61 (#59) | shown, not run |
+| og_ld_proxies() via a local Genotype Store | Local | \#60 | no: waits ogquery#60 (#60) | shown, not run |
+| og_ld_reflookup(): one row per variant asked, present or not | API | \#58 | yes | shown, not run |
+| og_ld_reflookup() refused on a PLINK Reference / any Local Source today | Local | not planned for PLINK | yes | prose only |
+| og_ld_reflookup() via a local LD Store | Local | \#59 | no: waits ogquery#61 (#59) | shown, not run |
+| og_ld_reflookup() via a local Genotype Store | Local | \#60 | no: waits ogquery#60 (#60) | shown, not run |
+| og_clump(): clump data you have, by_analysis, per-ancestry LD, defaults left to the resource | API | \#58 | yes | shown, not run |
+| og_clump(og_api(), \<rows from a Local Source\>): local Associations clumped with the API’s LD | API | epic \#2 story 8 (existing) | untested: og_clump() takes any data frame, but no test feeds it Local Source rows | shown, not run |
+| og_clump() via PLINK Reference (r2/kb required, ranked by &#124;z&#124;, one PLINK run per Analysis) | Local | existing (epic \#2) | yes | runs † |
+| og_clump(og_local(bfile =), og_tophits(og_api(), …)): API top hits clumped with PLINK | API + Local | existing (epic \#2) | yes | shown, not run |
+| og_clump() via a local LD Store | Local | \#59 | no: waits ogquery#61 (#59) | shown, not run |
+| og_clump() via a local Genotype Store (per-chromosome t_far) | Local | \#60 | no: waits ogquery#60 (#60) | shown, not run |
+| PLINK LD-only Source: CPRAs without an rsid column refused (opengwasr_gwas_store_required, e\$forms) | Local | existing (epic \#2) | yes | shown, not run |
+| PLINK LD not PC-adjusted: one warning per reference per session (opengwasr_plink_unadjusted) | Local | existing (epic \#2) | yes | prose only |
+| PLINK binary discovery and version check (genetics.binaRies, plink, plink2; 1.9 / 2) | Local | existing (#41) | yes | prose only |
+| No LD resource on a Local Source: og_ld_matrix()/og_clump() refused (opengwasr_ld_resource_required) | Local | existing (epic \#2) | yes | prose only |
+
+## LD limits
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| Refusals as opengwasr_ld_refusal with reason and limits: threshold_below_t_far, threshold_below_t_partner, window_over_far, region_over_far, chromosome_not_held; also raised inside a Job | API | \#58 | yes | shown, not run |
+| Default r2 = each chromosome’s t_far; kb = min(8,000 kb, far_bp); reported in clump_r2/clump_kb | API | \#58 | yes | prose only |
+| Limit refusals on a local LD Store, same classes as the API | Local | \#59 | no: waits ogquery#61 (#59) | shown, not run |
+| Limit refusals and per-chromosome default r2 on a local Genotype Store | Local | \#60 | no: waits ogquery#60 (#60) | shown, not run |
+
+## Your own data
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_cpra(data, chr, pos, a1, a2, ref) through the Data API’s /api/align: batched under stated limits, order kept, a failed batch fails the call, digest attached, refused when response digests are missing or inconsistent | API | \#65 | yes | shown, not run |
+| og_cpra(…, genome = \<Byte Genome\>) offline through ogquery align | Offline (Python) | \#64 | yes | runs † |
+| og_cpra(): same answers through the API and offline on one shared table | API + Offline | \#64, \#65 | yes | not shown |
+| og_cpra(): unaligned rows kept with a status and one counted warning (opengwasr_cpra_unaligned); sequence digest in og_provenance() | API + Offline | \#64, \#65 | yes | partly run † |
+| og_cpra() refuses data that already has cpra/ref/alt/effect_is_alt/status (opengwasr_cpra_column_clash) | API + Offline | \#64 | yes | runs † |
+| og_cpra() with a missing position | API + Offline | \#64 | partial: refused (opengwasr_argument) until ogquery#68 accepts it; missing chr/a1/a2 keep their rows with a status offline (test-cpra.R:205) but fail the whole call on the API, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312) | not shown |
+| og_flip(data, flip, beta, z, eaf, a1, a2): re-sign where flip is TRUE; NA untouched; NULL column skipped | Any data frame | \#64 | yes | partly run † |
+| Aligned table joined to a Store Release’s Associations by cpra | Local | \#64 | yes | runs † |
+| og_byte_genome(fasta, path): a Byte Genome from a GRCh38 FASTA | Offline (Python) | \#70 | no: waits ogquery#62; not exported | shown, not run |
+
+## Jobs and large queries
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| Automatic splitting (100 Analyses / 10 GWAS Stores / 100,000 rows / variants per Job), at most max_in_flight at once, rows as unsplit | API | epic \#1 (existing) | yes | shown, not run |
+| Waiting: polling with back-off, progress display, one deadline per call (opengwasr_timeout) | API | epic \#1 (existing) | yes | shown, not run |
+| og_submit(), og_job_status(), og_job_result(): run Jobs yourself | API | epic \#1 (existing) | yes | shown, not run |
+| og_job_cancel() | API | epic \#1 (existing) | yes | shown, not run |
+| Interrupt leaves the Job running; rerunning reattaches (provenance `existing`) | API | epic \#1 (existing) | yes | shown, not run |
+| Busy API: 429/503 retried after Retry-After until the deadline (opengwasr_busy) | API | epic \#1 (existing) | yes | prose only |
+| Expired result (410, opengwasr_result_expired) | API | epic \#1 (existing) | yes | prose only |
+| Too-large request (413, opengwasr_request_too_large) never split; Jobs already submitted cancelled | API | epic \#1 (existing) | yes | shown, not run |
+| Failed or untrustworthy Job (opengwasr_job_failed, opengwasr_job_invalid) | API | epic \#1 (existing) | yes | shown, not run |
+| og_submit() and og_job\_\*() refused on a Local Source (opengwasr_local_unsupported) | Local | epic \#2 (existing) | yes | not shown |
+
+## Provenance
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_provenance(): call, Store Releases, Jobs, total/truncated, retrieved | API | epic \#1 (existing) | yes | shown, not run |
+| og_provenance() | Local | epic \#2 (existing) | yes | runs † |
+| og_provenance() of a changed data frame warns (opengwasr_provenance_stale); none attached stops (opengwasr_no_provenance) | API + Local | epic \#1 (existing) | yes | shown, not run |
+
+## Status and account
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_status(): API ready, limits | API | epic \#1 (existing) | yes | shown, not run |
+| og_user(): account, allowance, token expiry through the Gateway | API | epic \#1 (existing); \#18 | yes | shown, not run |
+| og_status() / og_user() refused on a Local Source | Local | epic \#2 (existing) | yes | runs † |
+
+## Errors and conditions
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| API errors classed from the API’s code, with the API’s message and fields; key redacted | API | epic \#1 (existing) | yes | shown, not run |
+| Every verb refuses a missing or foreign Source (opengwasr_source_required, opengwasr_argument) | API + Local | epic \#1 (existing) | yes | shown, not run |
+
+## Verification and downstream
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| Live verification: API vignette chunks recorded against a CPRA Data API; parity regenerated from deployed ogdb-api | API | \#66 | no: waits ogdb-api#221 (and \#217, \#252) | prose only |
+| TwoSampleMR 0.8.0: CPRA SNP, ALT effects, LD-resource clumping defaults, r2_pred/effective_n carried | TwoSampleMR | \#67 | no: blocked by \#57 (API half), \#61; other repo | prose only |
+| TwoSampleMR align_data() and harmonise_data() rsID-vs-CPRA refusal | TwoSampleMR | \#68 | no: blocked by \#67; other repo | prose only |
+| TwoSampleMR repinned to \#53’s merge commit | TwoSampleMR | \#69 | no: blocked by \#66, \#68 | not shown |

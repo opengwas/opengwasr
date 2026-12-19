@@ -13,3 +13,5 @@
   Jobs](https://opengwas.github.io/opengwasr/articles/large-queries-and-jobs.md):
 - [Migrating from
   ieugwasr](https://opengwas.github.io/opengwasr/articles/migrating-from-ieugwasr.md):
+- [What opengwasr can
+  do](https://opengwas.github.io/opengwasr/articles/capabilities.md):

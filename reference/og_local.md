@@ -268,4 +268,26 @@ if (!is.null(ld_only)) {
   src <- og_local(inherit = src, bfile = bfile)
   og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)
 }
+#> Warning: LD from a PLINK Reference is computed from its genotypes without adjusting for population structure (principal components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.
+#> ℹ PLINK Reference: /home/runner/work/_temp/Library/opengwasr/plink/ref.
+#> This warning is displayed once per session.
+#> ℹ 5 of 8 top hits matched the PLINK Reference by rsID; 3 not in it were left out.
+#>           id store_id analysis_id analysis_label         cpra chromosome
+#> 1 contract:a contract           a              a 1:619020:A:G          1
+#> 2 contract:a contract           a              a  X:96827:C:T          X
+#>   position ref alt    rsid    eaf      beta         se        z         pval
+#> 1   619020   A   G rs10020 0.3364 0.4493542 0.04992825 9.000000 2.257177e-19
+#> 2    96827   C   T rs10213 0.5511 0.2380830 0.03501321 6.799805 1.047611e-11
+#>   effect_scale     n sample_size_kind ncase ncontrol r2_pred effective_n
+#> 1           sd 10000             <NA>    NA       NA      NA          NA
+#> 2           sd 10000             <NA>    NA       NA      NA          NA
+#>   association_status      release_id
+#> 1           observed dense_completed
+#> 2           observed dense_completed
+#>                                              clump_ld clump_ld_choice clump_r2
+#> 1 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001
+#> 2 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001
+#>   clump_kb clump_size
+#> 1    10000          3
+#> 2    10000          2
 ```

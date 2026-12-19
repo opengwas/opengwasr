@@ -384,7 +384,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-12-19 15:04:47 UTC
+    ## • Retrieved: 2026-12-19 16:11:10 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -975,8 +975,23 @@ Store Release’s top hits:
 bfile <- file.path(system.file("plink", package = "opengwasr"), "ref")
 src <- og_local(gwas = file.path(stores, "dense_c"), bfile = bfile)
 top <- og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)
+```
+
+    ## Warning in og_tophits(src, "contract:a", r2 = 0.001, kb = 10000): LD from a PLINK Reference is computed from its genotypes without adjusting for population structure (principal components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.
+    ## ℹ PLINK Reference: /home/runner/work/_temp/Library/opengwasr/plink/ref.
+    ## This warning is displayed once per session.
+
+    ## ℹ 5 of 8 top hits matched the PLINK Reference by rsID; 3 not in it were
+    ## left out.
+
+``` r
+
 top[, c("cpra", "rsid", "z", "clump_r2", "clump_kb", "clump_size")]
 ```
+
+    ##           cpra    rsid        z clump_r2 clump_kb clump_size
+    ## 1 1:619020:A:G rs10020 9.000000    0.001    10000          3
+    ## 2  X:96827:C:T rs10213 6.799805    0.001    10000          2
 
 Variants are matched to the PLINK Reference by rsID, because PLINK
 References are usually on GRCh37: a top hit with no rsID, or one the
@@ -994,6 +1009,10 @@ read through it, and clumping with one needs both `r2` and `kb` (class
 og_tophits(src, "contract:a")
 ```
 
+    ## Error in `og_tophits()`:
+    ## ! A PLINK Reference has no recorded `r2` and `kb`, so clumping with one needs both.
+    ## ℹ For example `r2 = 0.001, kb = 10000`, as ieugwasr's defaults.
+
 To clump Associations you already have, use
 [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md).
 It uses the Source’s LD resource too, and clumps each Analysis’s rows on
@@ -1003,8 +1022,20 @@ their own:
 
 hits <- og_tophits(src, c("contract:a", "contract:b"), clump = FALSE)
 clumped <- og_clump(src, hits, r2 = 0.001, kb = 10000)
+```
+
+    ## ℹ 6 of 9 variants matched the PLINK Reference by rsID; 3 not in it were
+    ## left out.
+
+``` r
+
 clumped[, c("id", "cpra", "rsid", "z", "clump_size")]
 ```
+
+    ##           id         cpra    rsid        z clump_size
+    ## 1 contract:a 1:619020:A:G rs10020 9.000000          3
+    ## 2 contract:a  X:96827:C:T rs10213 6.799805          2
+    ## 3 contract:b 1:619020:A:G rs10020 8.000000          2
 
 [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
 reads the LD matrix from the PLINK Reference. CPRAs are matched by their
@@ -1016,6 +1047,11 @@ rsIDs, looked up in your Store Releases: here `contract:a`’s top hits
 m <- og_ld_matrix(src, c("1:619020:A:G", "1:664065:T:C", "X:96827:C:T"))
 round(m, 3)
 ```
+
+    ##             rs10020_G_A rs10070_C_T rs10213_T_C
+    ## rs10020_G_A       1.000       0.318       0.075
+    ## rs10070_C_T       0.318       1.000       0.040
+    ## rs10213_T_C       0.075       0.040       1.000
 
 The matrix is named `<rsid>_<allele>_<allele>`, with the PLINK
 Reference’s alleles; the sign of r refers to the first one.
@@ -1083,7 +1119,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned of 3 matching
-    ## • Retrieved: 2026-12-19 15:04:49 UTC
+    ## • Retrieved: 2026-12-19 16:11:11 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,

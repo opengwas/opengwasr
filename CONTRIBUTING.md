@@ -127,6 +127,12 @@ way round.
     code; opengwasr checks only what the API can’t ([ADR 0002,
     clarification of 22 November
     2026](https://opengwas.github.io/opengwasr/docs/adr/0002-one-set-of-verbs-dispatching-on-an-explicit-source.md)).
+7.  **The capability table stays current.** A ticket that adds or
+    changes a capability updates `inst/capabilities.yml` in the same
+    pull request (its status, its tests and its chunks);
+    `tests/testthat/test-capabilities.R` checks that the file names real
+    functions, chunks and test files, and `vignettes/capabilities.Rmd`
+    derives its vignette column from the chunks’ `eval` options.
 
 ## Testing against the fake Data API
 

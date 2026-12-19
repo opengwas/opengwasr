@@ -40,6 +40,7 @@
     <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
+    <li><a class="dropdown-item" href="../articles/capabilities.html">What opengwasr can do</a></li>
   </ul>
 </li>
       </ul>
@@ -473,7 +474,7 @@ warning the API Source gives (<code>opengwasr_truncated</code>):</p>
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 5 returned of 5 matching (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-19 15:04:47 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-19 16:11:10 UTC</span></span></code></pre>
 <p>A local result’s provenance names the Store Releases read, and no
 Jobs: a Local Source answers at once.</p>
 <p>The other verbs work the same way. The Associations of variants in
@@ -971,8 +972,17 @@ example Store Release’s top hits:</p>
 <div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bfile</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"plink"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span>, <span class="st">"ref"</span><span class="op">)</span></span>
 <span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>gwas <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">stores</span>, <span class="st">"dense_c"</span><span class="op">)</span>, bfile <span class="op">=</span> <span class="va">bfile</span><span class="op">)</span></span>
-<span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"contract:a"</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span>
-<span><span class="va">top</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"z"</span>, <span class="st">"clump_r2"</span>, <span class="st">"clump_kb"</span>, <span class="st">"clump_size"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"contract:a"</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Warning in og_tophits(src, "contract:a", r2 = 0.001, kb = 10000): LD from a PLINK Reference is computed from its genotypes without adjusting for population structure (principal components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.</span></span>
+<span><span class="co">## <span style="color: #0000BB;">ℹ</span> PLINK Reference: /home/runner/work/_temp/Library/opengwasr/plink/ref.</span></span>
+<span><span class="co">## <span style="color: #555555;">This warning is displayed once per session.</span></span></span></code></pre>
+<pre><code><span><span class="co">## <span style="color: #0000BB;">ℹ</span> 5 of 8 top hits matched the PLINK Reference by rsID; 3 not in it were</span></span>
+<span><span class="co">## left out.</span></span></code></pre>
+<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">top</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"z"</span>, <span class="st">"clump_r2"</span>, <span class="st">"clump_kb"</span>, <span class="st">"clump_size"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">##           cpra    rsid        z clump_r2 clump_kb clump_size</span></span>
+<span><span class="co">## 1 1:619020:A:G rs10020 9.000000    0.001    10000          3</span></span>
+<span><span class="co">## 2  X:96827:C:T rs10213 6.799805    0.001    10000          2</span></span></code></pre>
 <p>Variants are matched to the PLINK Reference by rsID, because PLINK
 References are usually on GRCh37: a top hit with no rsID, or one the
 reference doesn’t hold, is left out, and a message says how many. With
@@ -983,23 +993,37 @@ one:
 aren’t read through it, and clumping with one needs both <code>r2</code>
 and <code>kb</code> (class
 <code>opengwasr_plink_settings_required</code>):</p>
-<div class="sourceCode" id="cb79"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"contract:a"</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `og_tophits()`:</span></span></span>
+<span><span class="co">## <span style="color: #BBBB00;">!</span> A PLINK Reference has no recorded `r2` and `kb`, so clumping with one needs both.</span></span>
+<span><span class="co">## <span style="color: #0000BB;">ℹ</span> For example `r2 = 0.001, kb = 10000`, as ieugwasr's defaults.</span></span></code></pre>
 <p>To clump Associations you already have, use <code><a href="../reference/og_clump.html">og_clump()</a></code>.
 It uses the Source’s LD resource too, and clumps each Analysis’s rows on
 their own:</p>
-<div class="sourceCode" id="cb80"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb85"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"contract:a"</span>, <span class="st">"contract:b"</span><span class="op">)</span>, clump <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span><span class="va">clumped</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">hits</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span>
-<span><span class="va">clumped</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"z"</span>, <span class="st">"clump_size"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<span><span class="va">clumped</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">hits</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## <span style="color: #0000BB;">ℹ</span> 6 of 9 variants matched the PLINK Reference by rsID; 3 not in it were</span></span>
+<span><span class="co">## left out.</span></span></code></pre>
+<div class="sourceCode" id="cb87"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">clumped</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"z"</span>, <span class="st">"clump_size"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">##           id         cpra    rsid        z clump_size</span></span>
+<span><span class="co">## 1 contract:a 1:619020:A:G rs10020 9.000000          3</span></span>
+<span><span class="co">## 2 contract:a  X:96827:C:T rs10213 6.799805          2</span></span>
+<span><span class="co">## 3 contract:b 1:619020:A:G rs10020 8.000000          2</span></span></code></pre>
 <p><code><a href="../reference/og_ld_matrix.html">og_ld_matrix()</a></code> reads the LD matrix from the PLINK
 Reference. CPRAs are matched by their rsIDs, looked up in your Store
 Releases: here <code>contract:a</code>’s top hits <code>rs10020</code>,
 <code>rs10070</code> and <code>rs10213</code>, which the PLINK Reference
 holds:</p>
-<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb89"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1:619020:A:G"</span>, <span class="st">"1:664065:T:C"</span>, <span class="st">"X:96827:C:T"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">m</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##             rs10020_G_A rs10070_C_T rs10213_T_C</span></span>
+<span><span class="co">## rs10020_G_A       1.000       0.318       0.075</span></span>
+<span><span class="co">## rs10070_C_T       0.318       1.000       0.040</span></span>
+<span><span class="co">## rs10213_T_C       0.075       0.040       1.000</span></span></code></pre>
 <p>The matrix is named
 <code>&lt;rsid&gt;_&lt;allele&gt;_&lt;allele&gt;</code>, with the PLINK
 Reference’s alleles; the sign of r refers to the first one.</p>
@@ -1011,7 +1035,7 @@ Reference’s alleles; the sign of r refers to the first one.</p>
 one like the Source you have: it keeps its Store Releases, and the LD
 you give replaces its LD resource as a whole. Here <code>local</code>,
 which has no LD resource, gets the LD Store:</p>
-<div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb91"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">local_ld</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>inherit <span class="op">=</span> <span class="va">local</span>, ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">ld</span>, <span class="st">"ld_store"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">local_ld</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1:619020:A:G"</span>, <span class="st">"1:621022:G:A"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><code>local</code> itself is unchanged. <code>plink</code> alone is
@@ -1028,7 +1052,7 @@ Source yourself: read the top hits unclumped from your Store Releases,
 then clump them with <code><a href="../reference/og_clump.html">og_clump()</a></code> on the API Source. This
 needs your OpenGWAS token (see <a href="opengwasr.html#credentials">Credentials</a>). Nothing goes to the
 API unless you write <code><a href="../reference/og_api.html">og_api()</a></code>.</p>
-<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb92"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span><span class="st">"/data/opengwas/OGS-00011"</span><span class="op">)</span></span>
 <span><span class="va">hits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">mine</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OGS-00011:GCST003116"</span>, <span class="st">"OGS-00011:GCST90029007"</span><span class="op">)</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span>
 <span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span>, <span class="va">hits</span><span class="op">)</span>               <span class="co"># each Analysis in its Assigned Ancestry's default LD resource</span></span>
@@ -1044,7 +1068,7 @@ same answers. (<code><a href="../reference/og_variant_subset.html">og_variant_su
 Source once ogdb-api#254 lands.) The example Dense Store Release carries
 a Rho Matrix and an Indexed Variant Subset named
 <code>contract</code>:</p>
-<div class="sourceCode" id="cb84"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb93"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_rho.html">og_rho</a></span><span class="op">(</span><span class="va">local</span>, store <span class="op">=</span> <span class="st">"contract"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##            contract:a contract:b contract:c</span></span>
 <span><span class="co">## contract:a  1.0000000  0.7036133  0.6020508</span></span>
@@ -1056,15 +1080,15 @@ a Rho Matrix and an Indexed Variant Subset named
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 3 returned of 3 matching</span></span>
-<span><span class="co">## • Retrieved: 2026-12-19 15:04:49 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-19 16:11:11 UTC</span></span></code></pre>
 <p><code><a href="../reference/og_provenance.html">og_provenance()</a></code> of the matrix gives the Store Release it
 came from, <code>contract/dense_completed</code>, and
 <code>n_null</code>, how many null variants supported each pair.</p>
-<div class="sourceCode" id="cb86"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb95"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sub</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="va">local</span>, <span class="st">"contract:a"</span>, subset <span class="op">=</span> <span class="st">"contract"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">sub</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 98</span></span></code></pre>
-<div class="sourceCode" id="cb88"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb97"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="va">local</span>, <span class="st">"contract:a"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `og_variant_subset()`:</span></span></span>
 <span><span class="co">## <span style="color: #BBBB00;">!</span> contract/dense_completed has no Indexed Variant Subset "hm3".</span></span>
@@ -1082,7 +1106,7 @@ two Sources answer the same query with the same numbers. First check
 that they read the same Store Release: provenance names it, as
 <code>&lt;store_id&gt;/&lt;release_id&gt;</code>. Here, the Rho Matrix
 of a downloaded <code>OGS-00009</code> from each Source:</p>
-<div class="sourceCode" id="cb90"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb99"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span><span class="st">"/data/opengwas/OGS-00009"</span><span class="op">)</span></span>
 <span><span class="va">rho_api</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_rho.html">og_rho</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span>, store <span class="op">=</span> <span class="st">"OGS-00009"</span><span class="op">)</span></span>
 <span><span class="va">rho_local</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_rho.html">og_rho</a></span><span class="op">(</span><span class="va">mine</span>, store <span class="op">=</span> <span class="st">"OGS-00009"</span><span class="op">)</span></span>
@@ -1099,7 +1123,7 @@ the provenance, which differs: the API Source’s names its Jobs, and the
 Local Source’s the directory it read. The same for the HapMap3
 Associations of one of its Analyses, whose <code>release_id</code>
 column names the Store Release on every row:</p>
-<div class="sourceCode" id="cb92"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb101"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span><span class="st">"/data/opengwas/OGS-00009"</span><span class="op">)</span></span>
 <span><span class="va">hm3_api</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"OGS-00009:ukb-b-19953"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span>
 <span><span class="va">hm3_local</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="va">mine</span>, <span class="st">"OGS-00009:ukb-b-19953"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span>
@@ -1127,7 +1151,7 @@ it needs no LD resource:</p>
 <p>This is TwoSampleMR’s code, not opengwasr’s, so it is shown as plain
 code: opengwasr’s checks don’t install TwoSampleMR, and can’t run
 it.</p>
-<div class="sourceCode" id="cb94"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb103"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">TwoSampleMR</span><span class="op">)</span></span>
 <span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>gwas <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"/data/opengwas/OGS-00009"</span>, <span class="st">"/data/opengwas/OGS-00011"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>

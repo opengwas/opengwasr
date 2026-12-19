@@ -171,7 +171,7 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   # Analyses has too few shared nulls to estimate, so its Rho is NaN (sent null, ogdb-api#193).
   world$rho <- list("OGS-00011/OGS-00011-completed" = list(
     ids = c("GCST003116", "GCST90029007", "GCST90000001"),
-    rho = rbind(c(1, 0.5, -0.25), c(0.5, 1, NaN), c(-0.25, NaN, 1)),
+    rho = rbind(c(1, 0.7036133, -0.25), c(0.7036133, 1, NaN), c(-0.25, NaN, 1)),
     n_null = rbind(c(0L, 120L, 40L), c(120L, 0L, 3L), c(40L, 3L, 0L)),
     settings = list(method = "pleiodb-cml", z_thresh = 2, min_nulls = 5L, n_analyses = 3L)),
     "OGS-00012/OGS-00012-completed" = list(
@@ -220,6 +220,14 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   world$ld_stores <- fake_ld_stores()
   if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit)
   world
+}
+
+# A stored float32's own double, as ogdb-api's `float32_values` sends it (ogdb-api#255): 0.7036133 is sent
+# 0.70361328125. NaN stays NaN.
+fake_float32_double <- function(x) {
+  kept <- !is.nan(x)
+  x[kept] <- readBin(writeBin(as.numeric(x[kept]), raw(), size = 4), "numeric", n = sum(kept), size = 4)
+  x
 }
 
 # The parity world (test-parity.R): the Data API as it would serve the example Store Releases of
@@ -756,7 +764,7 @@ fake_api <- function(world = fake_world()) {
     }
     # The whole matrix: og_rho() never names Analyses. Each row's `rho` and `n_null` are arrays, even for one Analysis.
     rows <- lapply(seq_along(held$ids), function(i) {
-      list(analysis_id = held$ids[[i]], n_null = as.list(held$n_null[i, ]), rho = as.list(held$rho[i, ]),
+      list(analysis_id = held$ids[[i]], n_null = as.list(held$n_null[i, ]), rho = as.list(fake_float32_double(held$rho[i, ])),
            release_id = release$release_id, store_id = release$store_id)
     })
     submit_job(req, res, "/api/rho", body, rows,

@@ -439,9 +439,9 @@ def rho_group(release: Release):
 
 
 def float32_values(values) -> list[float]:
-    """query_operations.py `float32_values`: float32 values as the shortest decimals that read back as the same
-    float32. Not the float32's own double: 0.70361328125 is written 0.7036133."""
-    return [float(text) for text in np.asarray(values, dtype=np.float32).astype(str)]
+    """query_operations.py `float32_values` (ogdb-api main b1cd167, #255): float32 values as their exact
+    doubles, as ogquery's `rho_matrix()` returns them: 0.70361328125, not 0.7036133."""
+    return np.asarray(values, dtype=np.float32).astype(np.float64).tolist()
 
 
 def rho(body):

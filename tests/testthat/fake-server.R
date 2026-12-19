@@ -661,6 +661,38 @@ fake_api <- function(world = fake_world()) {
                      message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
       return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
     }
+    invalid <- function(message) {
+      detail <- list(error = "invalid_request", message = message)
+      res$set_status(400L)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null")
+    }
+    for (i in seq_along(body)) {
+      row <- body[[i]]
+      if (!is.list(row) || is.null(names(row))) return(invalid(paste0("rows[", i - 1, "] must be an object")))
+      for (name in c("chr", "pos", "a1", "a2")) {
+        if (!name %in% names(row)) return(invalid(paste0("rows[", i - 1, "].", name, " is missing")))
+      }
+      chrom <- row$chr
+      if (!((is.character(chrom) && length(chrom) == 1) ||
+            (is.numeric(chrom) && length(chrom) == 1 && !is.na(chrom) && chrom == round(chrom)))) {
+        return(invalid(paste0("rows[", i - 1, "].chr must be text or an integer, not ",
+                              if (is.null(chrom)) "null" else class(chrom)[[1]])))
+      }
+      position <- row$pos
+      if (!(is.numeric(position) && length(position) == 1 && !is.na(position) && position == round(position))) {
+        return(invalid(paste0("rows[", i - 1, "].pos must be an integer, not ",
+                              if (is.null(position)) "null" else class(position)[[1]])))
+      }
+      for (name in c("a1", "a2")) {
+        value <- row[[name]]
+        if (!(is.character(value) && length(value) == 1)) {
+          return(invalid(paste0("rows[", i - 1, "].", name, " must be text, not ",
+                                if (is.null(value)) "null" else class(value)[[1]])))
+        }
+      }
+      if (!is.null(row$ref) && !(is.character(row$ref) && length(row$ref) == 1)) {
+        return(invalid(paste0("rows[", i - 1, "].ref must be text or null")))
+      }
+    }
     if (identical(world$mode$align_fail, "batch_too_large")) {
       detail <- list(error = "batch_too_large", limit = limit,
                      message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))

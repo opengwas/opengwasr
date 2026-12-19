@@ -71,6 +71,21 @@ test_that("alignment API errors keep their class, status and message", {
   }
 })
 
+test_that("the API's missing-value refusal is passed on (ogdb-api accepts no null chr or allele)", {
+  messages <- c(chr = "rows[0].chr must be text or an integer, not null",
+                a1 = "rows[0].a1 must be text, not null",
+                a2 = "rows[0].a2 must be text, not null")
+  for (column in names(messages)) {
+    x <- align_table()[1, ]
+    x[[column]] <- NA
+    e <- expect_error(api_cpra(x), class = "opengwasr_invalid_request")
+    expect_identical(e$api_message, unname(messages[[column]]))
+  }
+  x <- align_table()[1, ]
+  x$pos <- NA
+  expect_error(api_cpra(x), class = "opengwasr_argument")
+})
+
 test_that("the unaligned rows warn once, with counts by status", {
   skip_if_no_local()
   w <- expect_warning(og_cpra(align_table(), ref = "ref_allele", genome = align_genome()),

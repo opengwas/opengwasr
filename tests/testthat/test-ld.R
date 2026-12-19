@@ -150,25 +150,6 @@ test_that("more variants than one Job takes are split, and the matrix equals the
   expect_equal(rownames(split), v)
 })
 
-test_api("fill_below_t_far sets to 0 only the pairs within far_bp that the LD Store knows are below its threshold", {
-  raw <- og_ld_matrix(with_ld(src, eur_id), vignette_variants)
-  filled <- og_ld_matrix(with_ld(src, eur_id), vignette_variants, fill_below_t_far = TRUE)
-  v <- vignette_variants
-  # Within near_bp nothing was missing, so the pair is unchanged.
-  expect_equal(filled[v[1], v[2]], raw[v[1], v[2]])
-  # 5 Mb and 6.6 Mb apart: below the Far Threshold.
-  expect_equal(c(filled[v[3], v[1]], filled[v[3], v[2]], filled[v[3], v[4]], filled[v[4], v[3]]), rep(0, 4))
-  # 11.6 Mb apart, and another chromosome: not measured, still NA.
-  expect_true(all(is.na(filled[v[4], v[1:2]])))
-  expect_true(all(is.na(filled[v[5], v[1:4]])) && all(is.na(filled[v[1:4], v[5]])))
-  # Nothing else changed, the matrix stays symmetric, and the default leaves NA alone.
-  expect_equal(filled[!is.na(raw)], raw[!is.na(raw)])
-  expect_equal(filled, t(filled))
-  expect_true(anyNA(raw))
-  expect_false(any(raw == 0, na.rm = TRUE))
-  expect_error(og_ld_matrix(with_ld(src, eur_id), vignette_variants, fill_below_t_far = NA), class = "opengwasr_argument")
-})
-
 test_api("a refusal from the LD Store surfaces with the API's message and its fields", {
   e <- expect_error(og_ld_proxies(with_ld(src, eur_id), snv, r2 = 0.001, kb = 10000), class = "opengwasr_ld_refusal")
   expect_s3_class(e, "opengwasr_refusal")
@@ -259,15 +240,6 @@ test_that("the LD queries stay thin: each is a spec over the LD engine", {
     called <- all.names(body(ns[[m]]))
     expect_false(any(c("run_query", "run_window", "query_plan", "attach_provenance", "resolve_variants") %in% called), info = m)
   }
-})
-
-test_that("fill_below_t_far leaves a pair on another chromosome NA even when the positions are close", {
-  src <- fake_source(fake)
-  v <- c("7:105919152:C:T", "7:110998200:C:T", "8:105920000:A:G", "8:110998000:A:G")
-  filled <- og_ld_matrix(with_ld(src, eur_id), v, fill_below_t_far = TRUE)
-  expect_equal(filled[v[1], v[2]], 0)            # one chromosome, 5 Mb: below the Far Threshold
-  expect_equal(filled[v[3], v[4]], 0)
-  expect_true(all(is.na(filled[v[1:2], v[3:4]])))  # another chromosome, a few kb apart: not measured
 })
 
 test_that("provenance of an LD call: no total from lookups, no whole data frame in args, no LD Store under Store Releases", {

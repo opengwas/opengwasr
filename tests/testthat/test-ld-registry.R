@@ -211,3 +211,26 @@ test_that("with no r2 or kb, none is sent: the API applies each chromosome's t_f
   expect_null(formals(og_ld_proxies)$kb)
   expect_null(formals(og_ld_proxies)$r2)
 })
+
+# --- fill is the API's -------------------------------------------------------------------------
+
+test_that("og_ld_matrix(fill = ) sends the API's `fill`, which stands for every pair the LD resource doesn't hold; NULL sends none", {
+  src <- og_api(inherit = fake_source(fake), ld = hgdp_eur)
+  # Held within near_bp; 5 Mb apart on one chromosome, below t_far (not held); across chromosomes.
+  v <- c("7:105919152:C:T", "7:105920689:A:G", "7:110998200:C:T", "8:105920000:A:G")
+  raw <- og_ld_matrix(src, v)
+  expect_false("fill" %in% names(last_body("/api/ld/matrix")))
+  expect_true(is.na(raw[v[1], v[3]]) && is.na(raw[v[1], v[4]]))
+  filled <- og_ld_matrix(src, v, fill = 0)
+  expect_identical(last_body("/api/ld/matrix")$fill, 0L)
+  # Every pair the first left NA is the number given, of either kind; nothing else changed.
+  expect_equal(filled[is.na(raw)], rep(0, sum(is.na(raw))))
+  expect_equal(filled[!is.na(raw)], raw[!is.na(raw)])
+  expect_equal(og_ld_matrix(src, v, fill = -9)[v[4], v[1]], -9)
+  expect_null(formals(og_ld_matrix)$fill)
+  expect_false("fill_below_t_far" %in% names(formals(og_ld_matrix)))
+  expect_error(og_ld_matrix(src, v, fill_below_t_far = TRUE), regexp = "unused argument")
+  for (bad in list(NA_real_, "0", c(0, 1), Inf)) {
+    expect_error(og_ld_matrix(src, v, fill = bad), class = "opengwasr_argument")
+  }
+})

@@ -595,16 +595,19 @@ hm3_api <- og_variant_subset(og_api(), "OGS-00009:ukb-b-19953", subset = "hm3")
 hm3_local <- og_variant_subset(mine, "OGS-00009:ukb-b-19953", subset = "hm3")
 unique(hm3_local$release_id)
 hm3_api <- og_statistics(hm3_api)
-identical(lapply(hm3_api, identity), lapply(hm3_local, identity))
+same <- setdiff(names(hm3_local), "pval")
+identical(lapply(hm3_api[same], identity), lapply(hm3_local[same], identity))
+all(abs(hm3_api$pval - hm3_local$pval) <= pmax(1e-12 * hm3_local$pval, 1e-320))
 ```
 
 ```text
 # illustrative
 [1] "OGS-00009-completed"
 [1] TRUE
+[1] TRUE
 ```
 
-`lapply(x, identity)` gives a data frame's columns, by name, as a plain list, without its attributes, so `identical()` compares every column, `release_id` included, and not the provenance. A data frame's own `[` and `as.list()` keep the provenance, so they would compare it too, and give `FALSE`. Before the comparison, `og_statistics()` fills the `beta` and `pval` the API's lean subset answer leaves `NA`; values already present are always left untouched.
+`lapply(x, identity)` gives a data frame's columns, by name, as a plain list, without its attributes, so `identical()` compares every column, `release_id` included, and not the provenance. A data frame's own `[` and `as.list()` keep the provenance, so they would compare it too, and give `FALSE`. Before the comparison, `og_statistics()` fills the `beta` and `pval` the API's lean subset answer leaves `NA`; values already present are always left untouched. Every column but `pval` is then identical, `beta` included; `pval` agrees to ogquery's formula within a relative 1e-12, which the last line checks.
 
 ## TwoSampleMR on a Local Source {#local-twosamplemr}
 

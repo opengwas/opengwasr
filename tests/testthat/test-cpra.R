@@ -46,6 +46,15 @@ test_that("og_cpra() batches under the API's row limit and keeps row order", {
   expect_equal(got, want, ignore_attr = TRUE)
 })
 
+test_that("a refused alignment batch fails the whole API call", {
+  fake_set(fake, "align_max_rows", 3, "100000")
+  fake_set(fake, "align_fail", "batch_too_large", "none")
+  e <- expect_error(suppressWarnings(api_cpra(align_table(), ref = "ref_allele")),
+                    class = "opengwasr_batch_too_large")
+  expect_equal(e$status, 413L)
+  expect_equal(e$limit, 3L)
+})
+
 test_that("the unaligned rows warn once, with counts by status", {
   skip_if_no_local()
   w <- expect_warning(og_cpra(align_table(), ref = "ref_allele", genome = align_genome()),

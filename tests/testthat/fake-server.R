@@ -230,7 +230,7 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
                      plain401 = FALSE, no_analyses = FALSE, many_stores = FALSE, job = "normal",
                      page_rows = 1000L, poll_after_ms = 10, delay_ms = 0,
                      busy = "none", busy_times = 0L, busy_after = 3L, busy_route = "submit",
-                     align_max_rows = 100000L)
+                     align_max_rows = 100000L, align_fail = "none")
   world$key <- fake_key
   world$ld_stores <- fake_ld_stores()
   if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit)
@@ -645,6 +645,11 @@ fake_api <- function(world = fake_world()) {
     }
     byte_limit <- limit * 1024 + 1048576
     if (length(req$.body) > byte_limit) {
+      detail <- list(error = "batch_too_large", limit = limit,
+                     message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
+      return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))
+    }
+    if (identical(world$mode$align_fail, "batch_too_large")) {
       detail <- list(error = "batch_too_large", limit = limit,
                      message = paste0("The body is over ", byte_limit, " bytes; at most ", limit, " rows per request"))
       return(res$set_status(413)$send_json(c(detail, list(detail = detail)), auto_unbox = TRUE, null = "null"))

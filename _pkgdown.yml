@@ -37,6 +37,7 @@ reference:
   contents:
   - og_cpra
   - og_flip
+  - og_statistics
 - title: Sources and access
   desc: Where queries are answered, and who you are signed in as.
   contents:

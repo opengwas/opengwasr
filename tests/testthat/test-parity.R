@@ -411,6 +411,24 @@ for (query in parity_queries) local({
   })
 })
 
+# The optional helper closes the subset's one known difference. ogquery's stats.py:21 holds its
+# libm derivation to five ulps; use that bound for beta and pval, including the extreme z in
+# test-statistics.R.
+test_that("og_statistics() gives the Local Source's beta and pval to within five ulps", {
+  skip_if_no_local()
+  query <- parity_queries[["variant-subset-dense"]]
+  api <- og_statistics(api_run(query)$value)
+  here <- local_run(query)$value
+  agree <- function(x, y) {
+    if (!identical(is.na(x), is.na(y))) return(FALSE)
+    finite <- is.finite(x) & is.finite(y)
+    identical(x[!finite], y[!finite]) &&
+      all(abs(x[finite] - y[finite]) <= 5 * .Machine$double.eps * pmax(abs(x[finite]), abs(y[finite])))
+  }
+  expect_true(agree(api$beta, here$beta))
+  expect_true(agree(api$pval, here$pval))
+})
+
 # pval agrees across machines to four ulps, every other value exactly ---------------------------
 
 test_that("the comparison takes pval to within four ulps, and every other value exactly", {

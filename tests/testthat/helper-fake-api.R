@@ -117,6 +117,15 @@ fake_source <- function(fake, key = fake_key, ...) {
   )
 }
 
+# A Source for the fake playing the OpenGWAS Gateway (`fake_set(fake, "gateway", "true", "false")`),
+# signed in as a user is, with OPENGWAS_JWT: no developer key, so no X-OGDB-User.
+gateway_source <- function(fake, key = fake_token, ...) {
+  withr::with_envvar(
+    c(OPENGWAS_URL = fake$url(), OPENGWAS_JWT = key, OPENGWAS_DEV_KEY = NA, OPENGWAS_DEV_USER = NA),
+    og_api(...)
+  )
+}
+
 # A Source like `src` with another LD resource: other LD for one call is another Source (#43).
 with_ld <- function(src, ld_store) og_api(inherit = src, ld_store = ld_store)
 

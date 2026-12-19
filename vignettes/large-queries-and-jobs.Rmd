@@ -21,7 +21,7 @@ The OpenGWAS API answers every data query as a **Job**: it queues the query fair
 >
 > `variant-subsets` stays `eval = FALSE` too: `og_variant_subset()` works on a Local Source, whose chunk is in [Querying downloaded Store Releases](local-source.html#local-rho), but on the API Source it waits for ogdb-api#254, because the Data API's answer for a subset carries no `beta`, `pval`, `r2_pred` or `effective_n`, and opengwasr doesn't compute statistics. Until then the API Source stops with an error naming ogdb-api#254.
 >
-> *Developer note:* The API responses in this vignette were recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18), re-record through it, so the vignettes show the access users will have.
+> *Developer note:* The API responses in this vignette were recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
 ```{r recordings, include = FALSE}
 source("recordings.R")

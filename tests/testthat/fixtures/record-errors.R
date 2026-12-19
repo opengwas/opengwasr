@@ -103,5 +103,20 @@ copied <- list(
   invalid_cursor = from_source(400, detailed(list(error = "invalid_cursor", message = "Invalid result cursor")),
     "ogdb_api/main.py")
 )
-jsonlite::write_json(c(recorded, copied), "tests/testthat/fixtures/errors.json",
+# The OpenGWAS Gateway's own errors (#18): what a user signed in with OPENGWAS_JWT meets before the
+# Data API. Neither can be provoked on demand without spending a real user's allowance or token, so
+# both are copied from the Gateway's source (opengwas/opengwas-gateway), at the commit named.
+gateway <- Sys.getenv("OPENGWAS_GATEWAY_SOURCE", "opengwas-gateway")
+gateway_commit <- system2("git", c("-C", gateway, "log", "-1", "--format=%h"), stdout = TRUE)
+from_gateway <- function(status, body, file) {
+  list(status = status, source = paste0("opengwas-gateway ", file, " @ ", gateway_commit), body = body)
+}
+gateway_errors <- list(
+  gateway_unauthorized = from_gateway(401, list(error = "unauthorized",
+    message = "Token has expired. Please generate a new token."), "app/auth/middleware.py, jwt.py"),
+  rate_limited = from_gateway(429, list(error = "rate_limited",
+    message = "Too many requests. Allowance: 100000 per 10 minutes. Please try again after 2026-12-18 22:46 UTC."),
+    "app/limiting/limiter.py")
+)
+jsonlite::write_json(c(recorded, copied, gateway_errors), "tests/testthat/fixtures/errors.json",
                      auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA)

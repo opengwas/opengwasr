@@ -723,7 +723,7 @@ test_that("og_api(inherit = src, ld_store = ) keeps src's URL, key, timeout, max
   e <- expect_error(og_api(inherit = src, geno_store = "OGL-00001"), class = "opengwasr_ld_resource_unavailable")
   expect_equal(e$resource, "geno_store")
   # Another URL reads the key again, as og_api() does.
-  e <- withr::with_envvar(c(OPENGWAS_DEV_KEY = NA), expect_error(og_api(inherit = src, url = "http://x.invalid"), class = "opengwasr_auth"))
+  e <- withr::with_envvar(c(OPENGWAS_DEV_KEY = NA, OPENGWAS_JWT = NA), expect_error(og_api(inherit = src, url = "http://x.invalid"), class = "opengwasr_auth"))
 })
 
 test_that("og_api(inherit = ) must be an API Source", {

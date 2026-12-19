@@ -24,7 +24,7 @@ Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.htm
 >
 > The PLINK chunks need a PLINK binary, and turn on as `eval = plink_ready`. #55's four read top hits or rsIDs from the API Source (`plink-ld-only` reads `plink-reference`'s `ld_src`), so they are API chunks, and wait for #66 like the rest. LD from a Local Source's LD Store or Genotype Store is in [Querying downloaded Store Releases](local-source.html#local-clumping).
 >
-> *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). Once the OpenGWAS Gateway is live (#18), re-record through it, so the vignettes show the access users will have.
+> *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
 ```{r credentials, include = FALSE}
 source("recordings.R")

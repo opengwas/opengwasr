@@ -158,7 +158,9 @@ api_error_parents <- list(
   job_store_unavailable = "opengwasr_busy",
   store_busy = "opengwasr_busy",
   store_timeout = "opengwasr_busy",
-  search_busy = "opengwasr_busy"
+  search_busy = "opengwasr_busy",
+  # The Gateway's own: the user's allowance is used up until X-Allowance-Reset (#18).
+  rate_limited = "opengwasr_busy"
 )
 
 # The classes of an error answer with `code` (or `NA`) and HTTP `status`.
@@ -194,6 +196,37 @@ api_abort <- function(src, resp, call = rlang::caller_env(), retry_after = NULL)
   fields <- c(fields, list(status = status, api_error = code, api_message = message, api_body = body))
   # The API names the candidates only in its message.
   if (identical(code, "ambiguous_analysis")) fields$candidates <- analysis_candidates(message)
-  if ("opengwasr_busy" %in% class) fields$retry_after <- retry_after %||% busy_wait(resp)
-  rlang::exec(og_abort, message, class = class, !!!fields, call = call)
+  # The Gateway's rate limit (#18): its allowance, on the condition and, when it is used up, in the message.
+  allowance <- resp_allowance(resp)
+  fields <- c(fields, allowance)
+  if ("opengwasr_busy" %in% class) {
+    fields$retry_after <- retry_after %||% busy_wait(resp)
+    if (is.na(fields$retry_after) && !is.null(allowance)) {
+      fields$retry_after <- max(as.numeric(allowance$allowance_reset) - as.numeric(Sys.time()), 1)
+    }
+  }
+  bullets <- c(
+    # The Gateway refused the token: where a new one comes from (a developer key's 401 is the API's alone).
+    if (status == 401 && identical(src$signed_in_with, "OPENGWAS_JWT")) c(i = auth_advice("OPENGWAS_JWT")),
+    if (status == 429 && !is.null(allowance)) c(i = allowance_text(allowance))
+  )
+  rlang::exec(og_abort, c(message, bullets), class = class, !!!fields, call = call)
+}
+
+# The Gateway's rate limit, from a response's X-Allowance-* headers: `allowance_limit` and
+# `allowance_remaining` (requests in the window) and `allowance_reset` (when the window resets, a
+# POSIXct in UTC); `NULL` when the response has none (the Data API reached directly).
+resp_allowance <- function(resp) {
+  value <- function(name) suppressWarnings(as.numeric(httr2::resp_header(resp, name, NA)))
+  limit <- value("X-Allowance-Limit")
+  remaining <- value("X-Allowance-Remaining")
+  reset <- value("X-Allowance-Reset")
+  if (anyNA(c(limit, remaining, reset))) return(NULL)
+  list(allowance_limit = limit, allowance_remaining = remaining,
+       allowance_reset = as.POSIXct(reset, origin = "1970-01-01", tz = "UTC"))
+}
+
+allowance_text <- function(allowance) {
+  paste0("Requests left: ", big_number(allowance$allowance_remaining), " of ", big_number(allowance$allowance_limit),
+         ", until ", format_utc(allowance$allowance_reset), ".")
 }

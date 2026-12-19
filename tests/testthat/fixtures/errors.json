@@ -333,5 +333,21 @@
         "message": "Invalid result cursor"
       }
     }
+  },
+  "gateway_unauthorized": {
+    "status": 401,
+    "source": "opengwas-gateway app/auth/middleware.py, jwt.py @ 9df8ce6",
+    "body": {
+      "error": "unauthorized",
+      "message": "Token has expired. Please generate a new token."
+    }
+  },
+  "rate_limited": {
+    "status": 429,
+    "source": "opengwas-gateway app/limiting/limiter.py @ 9df8ce6",
+    "body": {
+      "error": "rate_limited",
+      "message": "Too many requests. Allowance: 100000 per 10 minutes. Please try again after 2026-12-18 22:46 UTC."
+    }
   }
 }

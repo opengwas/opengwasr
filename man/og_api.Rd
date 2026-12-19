@@ -15,7 +15,8 @@ og_api(
 )
 }
 \arguments{
-\item{url}{The API's base URL. Defaults to the \code{opengwasr.url} option, then \code{OPENGWAS_URL}.}
+\item{url}{The API's base URL. Defaults to the \code{opengwasr.url} option, then \code{OPENGWAS_URL}, then
+the Gateway's.}
 
 \item{timeout}{Seconds to wait for any one call before giving up. Defaults to the
 \code{opengwasr.timeout} option, then 3600.}
@@ -55,9 +56,15 @@ The API Source answers queries through the OpenGWAS API. Every query function ta
 its first argument.
 }
 \details{
-Credentials come from the environment: \code{OPENGWAS_URL} and \code{OPENGWAS_DEV_KEY}, with
-\code{OPENGWAS_DEV_USER} naming the user (default \code{opengwasr-dev}). This developer access reaches the
-Data API directly and is for developing opengwasr, not for analyses. The key is never printed.
+Credentials come from the environment. \code{OPENGWAS_JWT}, your OpenGWAS token (from your
+\href{https://api.opengwas.io/profile/}{OpenGWAS profile}), signs you in to the OpenGWAS Gateway,
+\verb{https://api.opengwas.io/ogdb}. The token is never printed; when it expires is (read from the
+token), and a token that has expired is refused at once (class \code{opengwasr_auth}).
+
+Developer access, for developing opengwasr, its live tests and its recordings, and not for
+analyses: \code{OPENGWAS_DEV_KEY} reaches the Data API at \code{OPENGWAS_URL} directly, with
+\code{OPENGWAS_DEV_USER} naming the user (default \code{opengwasr-dev}). When it is set, it is used instead
+of \code{OPENGWAS_JWT}.
 }
 \examples{
 \dontrun{

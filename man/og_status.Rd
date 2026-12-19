@@ -15,7 +15,11 @@ og_user(src)
 \value{
 A list (class \code{og_status} or \code{og_user}, with a print method). Read its fields in scripts:
 \code{status$ready}, \code{status$execution$limits}; \code{user$user}, \code{user$tier}, \code{user$allowance},
-\code{user$concurrency_budget}.
+\code{user$concurrency_budget}. Through the OpenGWAS Gateway, \code{user$allowance_limit} and
+\code{user$allowance_remaining} are the requests your allowance holds and has left, and
+\code{user$allowance_reset} when it resets; an error for a used-up allowance (class
+\code{opengwasr_rate_limited}) carries the same three fields. Signed in with \code{OPENGWAS_JWT},
+\code{user$token_expires} is when your token expires, read from the token (\code{NA} if it doesn't say).
 }
 \description{
 \code{og_status()} reports whether the API is up and the limits it applies. \code{og_user()} reports who

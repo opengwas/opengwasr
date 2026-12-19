@@ -143,3 +143,18 @@ test_that("a corrupt subset is an unreadable Store Release, not an absent subset
   expect_false(inherits(e, "opengwasr_indexed_subset_unavailable"))
   expect_match(conditionMessage(e), "source_release_id", fixed = TRUE)
 })
+
+test_that("a Store Release's subset identities are decoded once, however many Analyses read it", {
+  fake <- local_fake_api(n_synthetic = 0, parity = "three")
+  real <- api_column_chunks
+  local_mocked_bindings(api_column_chunks = function(chunks, columns, n, job_id, call) {
+    seen <<- c(seen, columns[[1]])
+    real(chunks, columns, n, job_id, call)
+  })
+  seen <- character()
+  x <- og_variant_subset(fake_source(fake), c("contract-hybrid:d", "contract-hybrid:a"), subset = "contract")
+  expect_equal(nrow(x), 77L)
+  # Identity chunks lead with cpra; two statistics Jobs, one identities decode.
+  expect_equal(sum(seen == "cpra"), 1L)
+  expect_equal(length(seen), 3L)
+})

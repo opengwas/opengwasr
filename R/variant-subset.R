@@ -84,9 +84,11 @@ api_subset_query <- function(src, analyses, subset, observed_only, original_unit
       found_identities <- results[seq_along(identities)]
       found_statistics <- results[length(identities) + seq_along(statistics)]
       identity_at <- match(keys, keys[first])
+      # Each Store Release's identities are decoded once, then joined to every Analysis of it.
+      decoded <- lapply(found_identities, api_subset_identities, call = method)
       for (i in seq_along(found_statistics)) {
         found_statistics[[i]]$rows <- api_subset_rows(
-          found_statistics[[i]], found_identities[[identity_at[[i]]]], info, method)
+          found_statistics[[i]], decoded[[identity_at[[i]]]], info, method)
       }
       # The identities Jobs produced no Association rows of their own, but stay in provenance.
       for (i in seq_along(found_identities)) found_identities[[i]]$rows <- data.frame()
@@ -105,23 +107,19 @@ api_subset_query <- function(src, analyses, subset, observed_only, original_unit
 # is a position the Analysis holds no Association for, which the Local Source doesn't return; TRUE
 # and FALSE are the Association Status vocabulary's imputed and observed. beta and pval are the two
 # fields the lean payload doesn't send: NA here, optionally filled by the user's og_statistics().
-api_subset_rows <- function(statistics, identities, analyses, call) {
+api_subset_rows <- function(statistics, identity, analyses, call) {
   metadata <- statistics$job$metadata
   n <- as.integer(metadata$n_variants)
   columns <- as.character(unlist(metadata$columns))
   stats <- api_column_chunks(statistics$rows, columns, n, statistics$job$job_id, call)
-  identity_metadata <- identities$job$metadata
-  identity_columns <- as.character(unlist(identity_metadata$columns))
-  identity <- api_column_chunks(identities$rows, identity_columns, n,
-                                identities$job$job_id, call)
-  if (!identical(metadata$subset_digest, identity_metadata$subset_digest) ||
-      !identical(stats$.subset_position, identity$.subset_position)) {
+  if (!identical(metadata$subset_digest, identity$digest) ||
+      !identical(stats$.subset_position, identity$columns$.subset_position)) {
     job_invalid("Its statistics and variant identities don't describe the same Indexed Variant Subset.",
                 statistics$job$job_id, call)
   }
   keep <- !is.na(stats$imputed)
   stats <- stats[keep, , drop = FALSE]
-  identity <- identity[keep, , drop = FALSE]
+  identity <- identity$columns[keep, , drop = FALSE]
   rows <- identity[c("cpra", "chromosome", "position", "ref", "alt", "rsid")]
   rows[setdiff(columns, "imputed")] <- stats[setdiff(columns, "imputed")]
   # Metadata is repeated to the row count, so an Analysis with no Association at the subset (or
@@ -137,6 +135,15 @@ api_subset_rows <- function(statistics, identities, analyses, call) {
   rows$pval <- rep(NA_real_, nrow(rows))
   rownames(rows) <- NULL
   rows
+}
+
+# A Store Release's subset identities, decoded once: the columns and the digest they describe.
+api_subset_identities <- function(identities, call = rlang::caller_env()) {
+  metadata <- identities$job$metadata
+  columns <- as.character(unlist(metadata$columns))
+  list(columns = api_column_chunks(identities$rows, columns, as.integer(metadata$n_variants),
+                                   identities$job$job_id, call),
+       digest = metadata$subset_digest)
 }
 
 # Compact column chunks as one row per subset position, checking the Job protocol before joining.

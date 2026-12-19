@@ -27,14 +27,14 @@ ld_query <- function(src, path, variants, spec) {
     # Jobs are submitted grouped by LD Store through the association engine's own hook (a `group`
     # over each piece's set: submit_order()), and the results are put back in piece order before
     # anything else, so `assemble()` and provenance never see the submission order.
-    submitted <- submit_order(list(set = list(group = function(k) sets[[k]]$store$ld_store)), pieces)
+    submitted <- submit_order(list(set = list(group = function(k) sets[[k]]$store$label)), pieces)
     requests <- lapply(pieces[submitted], function(p) {
       set <- sets[[p$set]]
       cpras <- set$cpras[p$idx]
       own <- if (is.function(spec$body)) spec$body(cpras, set$store, set$rows) else spec$body
-      # The CPRAs go in the API's own field, which ogdb-api still names `alids` (ld_models.py, on
-      # ogdb-api#221's branch): its LD resources are keyed by CPRA.
-      list(path = path, body = c(list(store = set$store$ld_store, alids = as.list(cpras)), own))
+      # The LD resource as the API's `store` or `ancestry` (choose_from()), then the CPRAs in its
+      # `variants` (ogdb-api#244 renamed `alids`): its LD resources are keyed by CPRA.
+      list(path = path, body = c(set$request, list(variants = as.list(cpras)), own))
     })
     list(requests = requests, releases = NULL, finish = function(results) {
       results[submitted] <- results
@@ -47,7 +47,7 @@ ld_query <- function(src, path, variants, spec) {
         sets[[k]]$absent <- absent_of(sets[[k]]$results)
       }
       absent <- absent_of(results)
-      stores <- vapply(sets, function(s) s$store$ld_store, "")
+      stores <- vapply(sets, function(s) s$store$label, "")
       # A lookup of what the LD Store holds answers with its absences, so it has nothing to warn of.
       # Otherwise one warning for each LD Store (one for every query but og_clump()'s per Analysis).
       if (!isTRUE(spec$absence_is_answer)) {
@@ -103,11 +103,13 @@ ld_prepare <- function(src, variants, deadline, call, by = NULL) {
   }
   resolved <- resolve_variants(src, kinds, if (length(kinds$rsids) > 0) resolve_releases(src, NULL, call),
                                deadline, call)
+  # In the order asked, each rsID's CPRAs where the rsID was (`ordered`), not CPRAs first (`cpras`).
+  cpras <- resolved$ordered
   for (k in seq_along(sets)) {
     rows <- sets[[k]]$rows
-    sets[[k]]$cpras <- if (is.null(rows)) resolved$cpras else resolved$cpras[resolved$cpras %in% variants$cpra[rows]]
+    sets[[k]]$cpras <- if (is.null(rows)) cpras else cpras[cpras %in% variants$cpra[rows]]
   }
-  list(cpras = resolved$cpras, from = chosen$from, unresolved = resolved$unresolved, jobs = resolved$jobs,
+  list(cpras = cpras, from = chosen$from, unresolved = resolved$unresolved, jobs = resolved$jobs,
        rsid_map = resolved$map, sets = sets)
 }
 
@@ -116,7 +118,9 @@ ld_prepare <- function(src, variants, deadline, call, by = NULL) {
 # each value of `by` in order of first appearance, each with the LD Store of its own Assigned
 # Ancestry (choose_ld_store_each()). `ancestries` is ld_prepare()'s, named by Analysis id.
 ld_sets <- function(src, variants, by, ancestries, call) {
-  set <- function(id, rows, chosen) list(id = id, rows = rows, chosen = chosen, store = chosen$store, choice = chosen$choice)
+  set <- function(id, rows, chosen) {
+    list(id = id, rows = rows, chosen = chosen, store = chosen$store, choice = chosen$choice, request = chosen$request)
+  }
   if (length(by) == 0) {  # NULL, or a data frame with no rows
     rows <- if (is.data.frame(variants)) seq_len(nrow(variants))
     return(list(set(NA_character_, rows, choose_ld_store(src, ancestries, call))))
@@ -128,11 +132,11 @@ ld_sets <- function(src, variants, by, ancestries, call) {
   lapply(seq_along(ids), function(k) set(ids[[k]], which(key == k), each$chosen[[each$of[[k]]]]))
 }
 
-# Kept: the API lists only the CPRAs the LD Store doesn't hold; an rsID that names none is as absent.
+# Kept: the API lists only the CPRAs the LD resource doesn't hold; an rsID that names none is as absent.
 warn_ld_absent <- function(ids, ld_store, call) {
   n <- length(ids)
   og_warn(
-    paste0(n, if (n == 1) " variant is" else " variants are", " not in LD Store ", ld_store,
+    paste0(n, if (n == 1) " variant is" else " variants are", " not in LD resource ", ld_store,
            ", so ", if (n == 1) "it was" else "they were", " left out: ",
            some_ids(ids, 10), "."),
     class = "opengwasr_ld_absent_variants", count = n, ids = ids, ld_store = ld_store, call = call

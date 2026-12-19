@@ -24,36 +24,34 @@
 #'   `og_api(caller = "TwoSampleMR/0.8.0")` sends `opengwasr/<version> TwoSampleMR/0.8.0`. One
 #'   short string of printable characters (at most 100), `name/version` by convention; `NULL`
 #'   (the default) adds nothing.
-#' @param ld_store The Source's LD resource: an LD Store's name, such as `"hgdp1kgp-v2-EUR-k10"`, or
-#'   an ancestry code, such as `"EUR"`, for that ancestry's LD Store (an exact name wins). Every verb
-#'   that needs LD ([og_tophits()] when it clumps, [og_clump()], [og_ld_matrix()], [og_ld_proxies()],
+#' @param ld The Source's LD resource, from the LD Resource Registry ([og_ld_stores()]): an `OGL-`
+#'   id, such as `"OGL-00006"`; a registry label, such as `"panukb-EUR-X-k15-cpra"`; or an ancestry
+#'   code, such as `"EUR"`, for that ancestry's default LD resource. Every verb that needs LD
+#'   ([og_tophits()] when it clumps, [og_clump()], [og_ld_matrix()], [og_ld_proxies()],
 #'   [og_ld_reflookup()]) uses it: the LD is chosen on the Source, and nowhere else. `NULL` (the
-#'   default): each Analysis's Assigned Ancestry chooses its LD Store. It is checked against
-#'   [og_ld_stores()] when a call first needs it. See `vignette("ld")`.
-#' @param geno_store A Genotype Store, from which LD would be computed when asked. Not available
-#'   yet: anything but `NULL` is refused (class `opengwasr_ld_resource_unavailable`) until the API
-#'   serves Genotype Stores.
+#'   default): each Analysis's Assigned Ancestry chooses its default LD resource. It is resolved
+#'   against the registry when the Source is first used for LD, and an `ld` that names nothing in it
+#'   is refused then (class `opengwasr_ld_unmatched`). See `vignette("ld")`.
 #' @param inherit An API Source to build this one like: every argument given replaces the inherited
 #'   one, and the rest (`url` and the key it was made with, `timeout`, `max_in_flight`, `caller`, and
-#'   the LD resource) come from `inherit`. Giving `ld_store` or `geno_store` replaces the inherited LD
-#'   resource whole. So other LD for one call is `og_api(inherit = src, ld_store = "AFR")`. The
-#'   arguments are checked as for any other Source. Anything but an API Source is refused (class
-#'   `opengwasr_argument`).
+#'   `ld`) come from `inherit`. Giving `ld` replaces the inherited LD resource whole. So other LD for
+#'   one call is `og_api(inherit = src, ld = "AFR")`. The arguments are checked as for any other
+#'   Source. Anything but an API Source is refused (class `opengwasr_argument`).
 #' @return An `og_api_source`.
 #' @examples
 #' \dontrun{
 #' src <- og_api()
 #' src
-#' og_api(ld_store = "EUR")
-#' og_api(inherit = src, ld_store = "AFR")  # src's URL, key, timeout; AFR LD
+#' og_api(ld = "EUR")
+#' og_api(ld = "OGL-00006")
+#' og_api(inherit = src, ld = "AFR")  # src's URL, key, timeout; AFR's default LD resource
 #' }
 #' @export
 og_api <- function(url = getOption("opengwasr.url"),
                    timeout = default_timeout(),
                    max_in_flight = default_max_in_flight(),
                    caller = NULL,
-                   ld_store = NULL,
-                   geno_store = NULL,
+                   ld = NULL,
                    inherit = NULL) {
   # What isn't given comes from `inherit`; then everything is checked as for any other Source.
   if (!is.null(inherit)) {
@@ -61,18 +59,13 @@ og_api <- function(url = getOption("opengwasr.url"),
     if (missing(timeout)) timeout <- inherit$timeout
     if (missing(max_in_flight)) max_in_flight <- inherit$max_in_flight
     if (missing(caller)) caller <- inherit$caller
-    if (missing(ld_store) && missing(geno_store)) ld_store <- og_ld_resource(inherit)
+    if (missing(ld)) ld <- inherit$ld
   }
-  # The LD resource first: a refusal needs no credentials.
-  if (!is.null(geno_store)) {
-    ld_resource_unavailable("A Genotype Store on the API isn't available yet: the API doesn't serve Genotype Stores.",
-                            c(i = "Give an LD Store as `ld_store`, or leave both out to match each Analysis's Assigned Ancestry."),
-                            resource = "geno_store")
-  }
-  # Which names and ancestries exist is the API's list to say, when a call needs it.
-  if (!is.null(ld_store) && !is_ld_store_value(ld_store)) {
-    og_abort(c("`ld_store` must be one LD Store name or ancestry code, such as \"EUR\", or `NULL`.",
-               if (is_plink_reference(ld_store)) c(i = "A PLINK Reference is a Local Source's LD resource: `og_local(bfile = )`.")),
+  # The LD resource first: a refusal needs no credentials. Which ids, labels and ancestries exist is
+  # the registry's to say, when a call needs it.
+  if (!is.null(ld) && !is_ld_value(ld)) {
+    og_abort(c("`ld` must be one `OGL-` id, registry label or ancestry code, such as \"EUR\", or `NULL`.",
+               if (is_plink_reference(ld)) c(i = "A PLINK Reference is a Local Source's LD resource: `og_local(bfile = )`.")),
              class = "opengwasr_argument")
   }
   # The key the inherited Source was made with, unless another URL is given.
@@ -102,8 +95,8 @@ og_api <- function(url = getOption("opengwasr.url"),
       timeout = timeout,
       max_in_flight = as.integer(max_in_flight),
       caller = caller,
-      # The Source's LD resource (ADR 0006): read by og_ld_resource() (R/ld-stores.R), never elsewhere.
-      ld = ld_store,
+      # The Source's LD resource (ADR 0006), as given: resolved by choose_ld_store() (R/ld-stores.R).
+      ld = ld,
       signed_in_with = creds$scheme,
       user = creds$user,
       # When the token expires, from the token itself (OPENGWAS_JWT only): shown, never a secret.
@@ -128,7 +121,7 @@ format.og_api_source <- function(x, ...) {
     paste0("\u2022 Timeout: ", format(x$timeout), " s"),
     paste0("\u2022 Jobs in flight: at most ", x$max_in_flight),
     if (!is.null(x$caller)) paste0("\u2022 Caller: ", x$caller),
-    if (!is.null(og_ld_resource(x))) paste0("\u2022 LD resource: LD Store \"", og_ld_resource(x), "\"")
+    if (!is.null(x$ld)) paste0("\u2022 LD resource: \"", x$ld, "\"")
   )
 }
 

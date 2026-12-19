@@ -2,7 +2,7 @@
 % Please edit documentation in R/ld-reflookup.R
 \name{og_ld_reflookup}
 \alias{og_ld_reflookup}
-\title{Is a variant in the LD Store?}
+\title{Is a variant in the LD resource?}
 \usage{
 og_ld_reflookup(src, variants)
 }
@@ -17,17 +17,17 @@ variant asked, in the order asked: \code{cpra}, \code{rsid} (\code{NA} where not
 without an \code{rsid} column) and \code{present}.
 }
 \description{
-\code{og_ld_reflookup()} says whether each of \code{variants} is held by an LD Store, so you can check
+\code{og_ld_reflookup()} says whether each of \code{variants} is held by an LD resource, so you can check
 instruments before clumping or building an LD matrix. See \code{vignette("ld")}.
 }
 \details{
-\code{variants} and the LD Store are as for \code{\link[=og_ld_proxies]{og_ld_proxies()}}; a Local Source is refused. An rsID stands for every CPRA it names, one row each; an rsID no GWAS Store holds has
-one row with \code{cpra} \code{NA} and \code{present} \code{FALSE}. A variant the LD Store doesn't hold is a row, not
+\code{variants} and the LD resource are as for \code{\link[=og_ld_proxies]{og_ld_proxies()}}; a Local Source is refused. An rsID stands for every CPRA it names, one row each; an rsID no GWAS Store holds has
+one row with \code{cpra} \code{NA} and \code{present} \code{FALSE}. A variant the LD resource doesn't hold is a row, not
 a warning. One Job takes at most 10,000 variants; more are split.
 }
 \examples{
 \dontrun{
-src <- og_api(ld_store = "EUR")
+src <- og_api(ld = "EUR")
 og_ld_reflookup(src, c("16:53767042:T:C", "rs1421085"))
 }
 }

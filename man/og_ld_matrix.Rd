@@ -37,6 +37,9 @@ the resource's Far Threshold (\code{t_far}) or it isn't measured at all (further
 or on different chromosomes). \code{fill} gives a number for every such pair, of either kind, as the
 LD resource's own \code{fill} does: see \code{vignette("ld")}. One Job takes at most 500 variants; more are
 split into several Jobs and put back together, so the matrix covers every pair.
+The API judges each Job on its own, so a Job of only variants on a chromosome the LD resource
+doesn't hold, such as Y in Pan-UKB, is refused (\code{chromosome_not_held}) even where the whole
+request, in one Job, would have answered with them absent.
 
 The LD is the Source's LD resource: on the API Source its \code{ld} (\code{og_api(ld = )}), else the
 default LD resource of the Assigned Ancestry of the Associations' Analyses (refused for Unassigned

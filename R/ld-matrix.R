@@ -17,6 +17,9 @@
 #' or on different chromosomes). `fill` gives a number for every such pair, of either kind, as the
 #' LD resource's own `fill` does: see `vignette("ld")`. One Job takes at most 500 variants; more are
 #' split into several Jobs and put back together, so the matrix covers every pair.
+#' The API judges each Job on its own, so a Job of only variants on a chromosome the LD resource
+#' doesn't hold, such as Y in Pan-UKB, is refused (`chromosome_not_held`) even where the whole
+#' request, in one Job, would have answered with them absent.
 #'
 #' The LD is the Source's LD resource: on the API Source its `ld` (`og_api(ld = )`), else the
 #' default LD resource of the Assigned Ancestry of the Associations' Analyses (refused for Unassigned

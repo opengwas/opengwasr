@@ -1,0 +1,1268 @@
+# What opengwasr can do, one entry per capability. Read by vignettes/capabilities.Rmd;
+# checked by tests/testthat/test-capabilities.R. See CONTRIBUTING, "How work proceeds".
+#
+#   area, capability, source   what, where it is answered
+#   planned                    the ticket that builds it, or "existing (epic #N)"
+#   implemented                "yes" | "partial" | "untested" | "no" (quoted: bare yes/no are booleans in YAML)
+#   tests                      file:line list, for yes
+#   note                       for partial/no: what is missing, what it waits on
+#   chunks                     vignette#label list (the vignette column is derived from
+#                              each chunk's eval option); vignette: prose | absent when no chunk shows it
+
+- area: "Sources and credentials"
+  capability: "og_api() signs in to the OpenGWAS Gateway with OPENGWAS_JWT (Bearer, no user header)"
+  source: "API"
+  planned: "#18 (existing; out of #53's scope)"
+  implemented: "yes"
+  tests: [test-api.R:22, test-api.R:178]
+  chunks: [opengwasr#og-api]
+
+- area: "Sources and credentials"
+  capability: "Expired token refused before any request; expiry shown when printing (opengwasr_auth)"
+  source: "API"
+  planned: "#18 (existing)"
+  implemented: "yes"
+  tests: [test-api.R:39, test-api.R:46, test-api.R:68]
+  vignette: prose
+
+- area: "Sources and credentials"
+  capability: "Developer access: OPENGWAS_DEV_KEY / OPENGWAS_URL / OPENGWAS_DEV_USER direct to the Data API"
+  source: "API"
+  planned: "#18 (existing)"
+  implemented: "yes"
+  tests: [test-api.R:22, test-api.R:61, test-api.R:147]
+  vignette: prose
+
+- area: "Sources and credentials"
+  capability: "Gateway refusals: refused token, used-up allowance"
+  source: "API"
+  planned: "#18 (existing)"
+  implemented: "yes"
+  tests: [test-api.R:314]
+  vignette: prose
+
+- area: "Sources and credentials"
+  capability: "og_api(timeout =, max_in_flight =) and options opengwasr.timeout / opengwasr.max_in_flight"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-api.R:85, test-api.R:136]
+  chunks: [opengwasr#og-api-options, large-queries-and-jobs#waiting]
+
+- area: "Sources and credentials"
+  capability: "og_api(caller =) names a calling package in the user agent"
+  source: "API"
+  planned: "#29 (existing, epic #1)"
+  implemented: "yes"
+  tests: [test-api.R:416]
+  vignette: absent
+
+- area: "Sources and credentials"
+  capability: "og_api(ld = <OGL- id>)"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:89]
+  chunks: [opengwasr#sources-api, ld#ld-resource-api]
+
+- area: "Sources and credentials"
+  capability: "og_api(ld = <registry label>)"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:89]
+  chunks: [ld#ld-resource-api]
+
+- area: "Sources and credentials"
+  capability: "og_api(ld = <ancestry code>): that ancestry's default LD resource; several with no default refused"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:89, test-ld-registry.R:169]
+  chunks: [opengwasr#sources-api, ld#ld-resource-api]
+
+- area: "Sources and credentials"
+  capability: "og_api() with no `ld`: each Analysis's Assigned Ancestry chooses its default LD resource"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:117, test-ld.R:302]
+  chunks: [opengwasr#sources-api, ld#ld-store-matching]
+
+- area: "Sources and credentials"
+  capability: "An `ld` the registry doesn't know is refused on first LD use (opengwasr_ld_unmatched)"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:135]
+  chunks: [ld#ld-unknown]
+
+- area: "Sources and credentials"
+  capability: "An LD resource the registry lists as not ready is refused (opengwasr_ld_not_ready)"
+  source: "API"
+  planned: "#12 (existing, epic #1)"
+  implemented: "yes"
+  tests: [test-ld.R:275]
+  vignette: absent
+
+- area: "Sources and credentials"
+  capability: "og_api(inherit = src, ld = ): same URL/key/timeout/caller, other LD resource"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld.R:621, test-ld.R:657, test-ld-registry.R:153]
+  chunks: [ld#ld-resource-override, ld#unassigned-ld]
+
+- area: "Sources and credentials"
+  capability: "og_local(gwas): open Store Releases, or a GWAS Store directory resolved to its one Store Release"
+  source: "Local"
+  planned: "epic #2 (existing); #55 (0.4.0)"
+  implemented: "yes"
+  tests: [test-local-source.R:9, test-local-source.R:53, test-local-source.R:109]
+  chunks: [local-source#local-open, local-source#local-switch]
+
+- area: "Sources and credentials"
+  capability: "og_local() refuses two Store Releases of one GWAS Store, and a directory holding several"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-source.R:35, test-local-source.R:67]
+  chunks: [local-source#local-several, local-source#local-duplicate]
+
+- area: "Sources and credentials"
+  capability: "A pre-0.4.0 Store Release is refused, naming its format version"
+  source: "Local"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-local-source.R:161, test-local-source.R:237, test-local-source.R:262]
+  chunks: [local-source#local-format-refused]
+
+- area: "Sources and credentials"
+  capability: "Python found on first use: automatic py_require(), or the user's RETICULATE_PYTHON / conda / virtualenv"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-source.R:340-591]
+  chunks: [local-source#local-python-hpc-shell, local-source#local-python-conda]
+
+- area: "Sources and credentials"
+  capability: "ogquery outside >=0.16,<0.17 refused before any read"
+  source: "Local"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-local-source.R:380, test-local-source.R:432]
+  vignette: prose
+
+- area: "Sources and credentials"
+  capability: "og_local_check(): Python, versions and each Store Release found, raising nothing"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-source.R:189, test-local-source.R:623-703, test-local-ld.R:408, test-local-ld.R:427]
+  chunks: [local-source#local-check]
+
+- area: "Sources and credentials"
+  capability: "og_local(gwas, bfile =, plink =): a PLINK Reference as the Local Source's LD resource"
+  source: "Local"
+  planned: "epic #2 (existing); #53 story 31"
+  implemented: "yes"
+  tests: [test-plink.R:14, test-plink.R:37, test-plink-versions.R:9-216, test-local-ld.R:51]
+  chunks: [opengwasr#sources-local-plink, local-source#local-clumping-plink]
+
+- area: "Sources and credentials"
+  capability: "og_local(bfile =) with no gwas: an LD-only Local Source, no Python, no credentials"
+  source: "Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-plink.R:343, test-plink.R:365, test-local-ld.R:325, test-local-ld.R:363]
+  chunks: [ld#plink-reference, ld#plink-ld-only]
+
+- area: "Sources and credentials"
+  capability: "og_local(ld = <LD Store path>), kind read from the manifest"
+  source: "Local"
+  planned: "#59"
+  implemented: "no"
+  note: "waits ogquery#61 (#59 blocked); og_local() has no `ld` argument on main"
+  chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-ld-only]
+
+- area: "Sources and credentials"
+  capability: "og_local(ld = <Genotype Store path>); ogquery `genotype` extra requested on first use, or a classed error with the install command"
+  source: "Local"
+  planned: "#60"
+  implemented: "no"
+  note: "waits ogquery#60 (#60 blocked by #59)"
+  chunks: [local-source#local-genotype-store]
+
+- area: "Sources and credentials"
+  capability: "Interim: og_local(ld_store =) / (geno_store =) refused (opengwasr_ld_resource_unavailable); two LD kinds refused (opengwasr_ld_resource_mixed)"
+  source: "Local"
+  planned: "#53 replaces both with `ld =` (#59, #60)"
+  implemented: "yes"
+  tests: [test-local-ld.R:18, test-local-ld.R:66]
+  vignette: absent
+
+- area: "Sources and credentials"
+  capability: "og_local(inherit = src, ...): keep Store Releases and swap the PLINK Reference, or drop gwas for LD-only"
+  source: "Local"
+  planned: "epic #2 (existing); #53 story 34"
+  implemented: "yes"
+  tests: [test-local-ld.R:241-377]
+  chunks: [local-source#local-ld-inherit]
+
+- area: "Sources and credentials"
+  capability: "og_local(inherit = src, ld = <path>)"
+  source: "Local"
+  planned: "#59"
+  implemented: "no"
+  note: "waits ogquery#61 (#59)"
+  chunks: [local-source#local-ld-inherit]
+
+- area: "Sources and credentials"
+  capability: "og_ld_resource(): the API Source's registry entry (ld_id, label, kind, ancestry, t_far, t_far_by_chromosome, t_partner, near/far reach)"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:66]
+  chunks: [ld#og-ld-resource, ld#ld-stores-t-far]
+
+- area: "Sources and credentials"
+  capability: "og_ld_resource() on a Local Source: its PLINK Reference (path, plink_bin, plink_version) or NULL"
+  source: "Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-local-ld.R:314, test-plink-versions.R:167]
+  chunks: [ld#plink-reference]
+
+- area: "Sources and credentials"
+  capability: "og_ld_resource() on a Local LD Store / Genotype Store (kind, path, t_far, t_far_by_chromosome)"
+  source: "Local"
+  planned: "#59, #60"
+  implemented: "no"
+  note: "waits ogquery#61 / ogquery#60"
+  chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-genotype-store]
+
+- area: "Catalogue and metadata"
+  capability: "og_analyses(src, ids): Analyses by canonical id, in order, repeats kept"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-analyses.R:7-46, test-analyses.R:123]
+  chunks: [opengwasr#analyses-by-id]
+
+- area: "Catalogue and metadata"
+  capability: "og_analyses(src, ids)"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-lookups.R:13, test-local-lookups.R:116, test-local-lookups.R:149, test-parity.R:331]
+  vignette: prose
+
+- area: "Catalogue and metadata"
+  capability: "og_analyses(src): the whole catalogue, page by page"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-analyses.R:176-243]
+  chunks: [opengwasr#browsing-the-catalogue]
+
+- area: "Catalogue and metadata"
+  capability: "og_analyses(src): every Analysis of the Store Releases held"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-lookups.R:140, test-parity.R:331]
+  chunks: [local-source#local-names]
+
+- area: "Catalogue and metadata"
+  capability: "Legacy OpenGWAS ids translated (requested_id; successor warning; unknown, ambiguous, retired errors)"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-analyses.R:52-113, test-analyses.R:232]
+  chunks: [opengwasr#legacy-ids, opengwasr#legacy-unknown, opengwasr#legacy-successor, opengwasr#errors, migrating-from-ieugwasr#workflow]
+
+- area: "Catalogue and metadata"
+  capability: "Legacy ids refused, pointing to og_analyses(og_api(), ids)"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-lookups.R:265]
+  chunks: [local-source#local-legacy]
+
+- area: "Catalogue and metadata"
+  capability: "Pinning Store Releases (`releases =`); several Releases of one GWAS Store never guessed"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-analyses.R:136-222]
+  chunks: [opengwasr#pinning-releases]
+
+- area: "Catalogue and metadata"
+  capability: "Pinning (`releases =` a GWAS Store id or a pin it holds); a Release not held refused"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-lookups.R:277, test-local-lookups.R:291, test-parity.R:331]
+  chunks: [local-source#local-pin]
+
+- area: "Catalogue and metadata"
+  capability: "New analyses.tsv columns typed (completion/observed MAF floors, completion_n_below_floor_total, n_hits_5e8, n_loci_5e8, n_unclumped_5e8)"
+  source: "API"
+  planned: "#57"
+  implemented: "no"
+  note: "waits opengwasdb-stores#616 (API catalogue doesn't serve them)"
+  chunks: [opengwasr#browsing-the-catalogue]
+
+- area: "Catalogue and metadata"
+  capability: "New analyses.tsv columns typed"
+  source: "Local"
+  planned: "#57"
+  implemented: "yes"
+  tests: [test-local-lookups.R:44-116, test-local-lookups.R:451-473]
+  chunks: [local-source#local-release-columns]
+
+- area: "Catalogue and metadata"
+  capability: "Catalogue's own columns (status, listed, trait_class, ...) NA on a Local Source"
+  source: "Local"
+  planned: "#32 ruling (existing)"
+  implemented: "yes"
+  tests: [test-parity.R:331, test-local-lookups.R:116]
+  vignette: absent
+
+- area: "Associations and identity"
+  capability: "Association rows in CPRA (cpra, chromosome, position, ref, alt, rsid), beta/z/eaf for ALT"
+  source: "API"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-associations.R:28, test-parity.R:331]
+  chunks: [opengwasr#associations, migrating-from-ieugwasr#alt-effects, migrating-from-ieugwasr#cpra-vs-rsid]
+
+- area: "Associations and identity"
+  capability: "Association rows in CPRA, effects for ALT"
+  source: "Local"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-local-associations.R:24, test-local-associations.R:61, test-parity.R:331]
+  chunks: [local-source#local-associations, local-source#local-switch]
+
+- area: "Associations and identity"
+  capability: "og_associations() by CPRA; a REF/ALT-swapped CPRA never answered by its swap"
+  source: "API"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-associations.R:28, test-api-misses.R:21]
+  chunks: [opengwasr#associations]
+
+- area: "Associations and identity"
+  capability: "og_associations() by CPRA"
+  source: "Local"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-local-associations.R:24, test-local-associations.R:61]
+  chunks: [local-source#local-associations]
+
+- area: "Associations and identity"
+  capability: "By rsID: every CPRA it names; unresolvable rsIDs are Variant Misses"
+  source: "API"
+  planned: "#55, #56"
+  implemented: "yes"
+  tests: [test-associations.R:81, test-associations.R:124, test-associations.R:220]
+  chunks: [opengwasr#associations]
+
+- area: "Associations and identity"
+  capability: "By rsID"
+  source: "Local"
+  planned: "#55, #56"
+  implemented: "yes"
+  tests: [test-local-lookups.R:403, test-local-misses.R:57, test-local-misses.R:72]
+  chunks: [local-source#local-associations]
+
+- area: "Associations and identity"
+  capability: "CPRAs and rsIDs mixed in one call"
+  source: "API"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-associations.R:81, test-parity.R:331]
+  chunks: [opengwasr#associations]
+
+- area: "Associations and identity"
+  capability: "CPRAs and rsIDs mixed in one call"
+  source: "Local"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-parity.R:331]
+  chunks: [local-source#local-associations]
+
+- area: "Associations and identity"
+  capability: "Merged rsID answered through its current one, with a classed message"
+  source: "API"
+  planned: "#56"
+  implemented: "yes"
+  tests: [test-api-misses.R:34, test-api-misses.R:128, test-api-misses.R:145]
+  chunks: [opengwasr#rsid-alias]
+
+- area: "Associations and identity"
+  capability: "Merged rsID alias message"
+  source: "Local"
+  planned: "#56"
+  implemented: "yes"
+  tests: [test-local-misses.R:40, test-local-misses.R:72, test-api-misses.R:157]
+  chunks: [local-source#local-misses]
+
+- area: "Associations and identity"
+  capability: "Variant Misses (5 reasons) kept out of rows; one counted warning (opengwasr_variant_misses); og_misses() -> identifier, reason, store_id, release_id"
+  source: "API"
+  planned: "#56"
+  implemented: "yes"
+  tests: [test-api-misses.R:21-238]
+  chunks: [opengwasr#variant-misses, opengwasr#og-misses, migrating-from-ieugwasr#swapped-miss]
+
+- area: "Associations and identity"
+  capability: "Variant Misses and og_misses()"
+  source: "Local"
+  planned: "#56"
+  implemented: "yes"
+  tests: [test-local-misses.R:10-160, test-parity.R:331]
+  chunks: [local-source#local-misses, own-data#cpra-join]
+
+- area: "Associations and identity"
+  capability: "og_misses() on a changed data frame warns stale and returns NULL"
+  source: "API + Local"
+  planned: "#56"
+  implemented: "yes"
+  tests: [test-local-misses.R:124]
+  chunks: [opengwasr#og-misses]
+
+- area: "Associations and identity"
+  capability: "Identity errors as classed errors (opengwasr_identity_malformed, opengwasr_cpra_not_normal, opengwasr_sample_size_missing)"
+  source: "API"
+  planned: "#56"
+  implemented: "partial"
+  note: "refused as the API's generic invalid_query; distinct codes and missing sample size wait ogdb-api#311"
+  chunks: [opengwasr#identity-errors]
+
+- area: "Associations and identity"
+  capability: "Identity errors as classed errors"
+  source: "Local"
+  planned: "#56"
+  implemented: "yes"
+  tests: [test-local-misses.R:188, test-local-misses.R:201, test-local-misses.R:211]
+  chunks: [opengwasr#identity-errors]
+
+- area: "Associations and identity"
+  capability: "observed_only = TRUE drops Imputed Associations"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-associations.R:28, test-tophits.R:105, test-parity.R:331]
+  chunks: [opengwasr#imputed-associations, migrating-from-ieugwasr#no-proxies]
+
+- area: "Associations and identity"
+  capability: "observed_only = TRUE"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-associations.R:72, test-local-associations.R:175]
+  vignette: absent
+
+- area: "Associations and identity"
+  capability: "r2_pred and effective_n on every row, before association_status, NA unless Imputed"
+  source: "API"
+  planned: "#57"
+  implemented: "yes"
+  tests: [test-associations.R:49-52, test-tophits.R:316, test-parity.R:331]
+  chunks: [opengwasr#r2-pred]
+
+- area: "Associations and identity"
+  capability: "r2_pred and effective_n"
+  source: "Local"
+  planned: "#57"
+  implemented: "yes"
+  tests: [test-local-associations.R:360, test-local-associations.R:374]
+  chunks: [local-source#local-r2-pred, local-source#local-switch-columns]
+
+- area: "Associations and identity"
+  capability: "original_units = TRUE rescales per-SD continuous Analyses; refused otherwise (opengwasr_original_units_unavailable)"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-tophits.R:324-428, test-associations.R:198, test-associations.R:210]
+  chunks: [opengwasr#effect-scale-original, opengwasr#original-units-refused, migrating-from-ieugwasr#per-sd]
+
+- area: "Associations and identity"
+  capability: "original_units = TRUE"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-associations.R:95, test-local-associations.R:338]
+  vignette: absent
+
+- area: "Associations and identity"
+  capability: "n, sample_size_kind, ncase, ncontrol on every row"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-tophits.R:270-308]
+  chunks: [opengwasr#sample-size]
+
+- area: "Associations and identity"
+  capability: "n, sample_size_kind, ncase, ncontrol"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-parity.R:331]
+  chunks: [local-source#local-switch-columns]
+
+- area: "Associations and identity"
+  capability: "Row order: the API's row_key (GWAS Store, Release, Analysis, genome order by ogquery genome_key), whatever the Job split"
+  source: "API"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-row-order.R:50-92, test-associations.R:260]
+  vignette: prose
+
+- area: "Associations and identity"
+  capability: "Row order by ogquery genome_key"
+  source: "Local"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-row-order.R:113-150, test-local-associations.R:246]
+  vignette: prose
+
+- area: "Associations and identity"
+  capability: "Same rows from both Sources: the parity golden set (33 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho)"
+  source: "API + Local"
+  planned: "epic #2 (existing); #55"
+  implemented: "partial"
+  note: "golden set has no LD, stored-Clump or Indexed Variant Subset queries (#59-#61, #63 API)"
+  chunks: [local-source#local-rho-parity, local-source#local-subset-parity]
+
+- area: "Associations and identity"
+  capability: "og_alid() and the canonical-ALID check removed"
+  source: "API + Local"
+  planned: "#55"
+  implemented: "yes"
+  tests: [test-capabilities.R:65]
+  note: "asserted by an exports test: og_alid is not exported"
+  vignette: prose
+
+- area: "Top hits and clumping"
+  capability: "og_tophits(clump = FALSE): unclumped top hits, strongest first"
+  source: "API"
+  planned: "epic #1 (existing); #55"
+  implemented: "yes"
+  tests: [test-tophits.R:19, test-tophits.R:112]
+  chunks: [opengwasr#tophits-unclumped, opengwasr#effects-and-p-values]
+
+- area: "Top hits and clumping"
+  capability: "og_tophits(clump = FALSE)"
+  source: "Local"
+  planned: "epic #2 (existing); #55"
+  implemented: "yes"
+  tests: [test-local-associations.R:117, test-parity.R:331]
+  chunks: [local-source#local-switch, local-source#local-tophits]
+
+- area: "Top hits and clumping"
+  capability: "threshold tiers (5e-8/5e-6/5e-4, looser refused), limit per Analysis with opengwasr_truncated warning"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-tophits.R:19, test-api.R:380, test-split.R:71, test-split.R:99, test-parity.R:331]
+  chunks: [opengwasr#tophits-threshold]
+
+- area: "Top hits and clumping"
+  capability: "threshold and limit"
+  source: "Local"
+  planned: "epic #2 (existing); #55"
+  implemented: "yes"
+  tests: [test-local-associations.R:136, test-local-associations.R:151]
+  chunks: [local-source#local-tophits]
+
+- area: "Top hits and clumping"
+  capability: "Clumped on the fly on the server (one Job per Analysis, Source's ld or each Assigned Ancestry's default; r2/kb sent only when given)"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld.R:302, test-ld.R:354, test-ld.R:481, test-ld.R:664, test-ld-registry.R:184]
+  chunks: [ld#clump-on-the-fly]
+
+- area: "Top hits and clumping"
+  capability: "Unassigned Analysis refused before any Job (opengwasr_ld_unmatched, offering clump = FALSE)"
+  source: "API"
+  planned: "#58; #72 (ld_ancestry_unserved)"
+  implemented: "partial"
+  note: "client-side refusal tested; the API's own 422 ld_ancestry_unserved isn't mapped (#72)"
+  chunks: [ld#unassigned]
+
+- area: "Top hits and clumping"
+  capability: "Stored Clumps by default; provenance says stored (clump_source, metadata.clump)"
+  source: "API"
+  planned: "#61"
+  implemented: "no"
+  note: "#61 not built (after #59); client always names store/ancestry, never sends `clump: {}`, and labels every Clump \"computed\""
+  chunks: [ld#default-clumping, ld#stored-clumps, ld#clumping-provenance, migrating-from-ieugwasr#workflow, migrating-from-ieugwasr#clumping-defaults]
+
+- area: "Top hits and clumping"
+  capability: "Stored Clumps with no LD resource"
+  source: "Local"
+  planned: "#61"
+  implemented: "no"
+  note: "#61 (after #59); a Local Source with no LD resource refuses every clumped request"
+  chunks: [local-source#local-stored-clumps]
+
+- area: "Top hits and clumping"
+  capability: "Clumped via PLINK Reference (top hits fetched unclumped, matched by rsID, PLINK clumps; r2/kb required)"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-ld.R:93, test-local-ld.R:132, test-local-ld.R:157]
+  chunks: [local-source#local-clumping-plink]
+
+- area: "Top hits and clumping"
+  capability: "PLINK clumping without r2 and kb refused (opengwasr_plink_settings_required)"
+  source: "Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-local-ld.R:98-100]
+  chunks: [local-source#local-plink-settings]
+
+- area: "Top hits and clumping"
+  capability: "Clumped on the fly via a local LD Store (non-default r2/kb)"
+  source: "Local"
+  planned: "#59, #61"
+  implemented: "no"
+  note: "waits ogquery#61 (#59), then #61"
+  chunks: [local-source#local-clump-on-the-fly]
+
+- area: "Top hits and clumping"
+  capability: "Clumped on the fly via a local Genotype Store"
+  source: "Local"
+  planned: "#60, #61"
+  implemented: "no"
+  note: "waits ogquery#60 (#60), then #61"
+  vignette: prose
+
+- area: "Top hits and clumping"
+  capability: "Refusal when the Source has no LD resource (opengwasr_ld_resource_required, offers clump = FALSE)"
+  source: "Local"
+  planned: "epic #2 (existing); #61 narrows it to unclumped Analyses"
+  implemented: "partial"
+  note: "refuses the whole request today; #61's per-Analysis refusal (with e$ids) waits #61"
+  chunks: [local-source#local-clump-refused]
+
+- area: "Top hits and clumping"
+  capability: "Top hits the LD resource doesn't hold dropped, with a warning (opengwasr_clump_absent)"
+  source: "API"
+  planned: "#58; #61 (per-Analysis counts)"
+  implemented: "partial"
+  note: "warns with `count` and `ids`; the vignette's w$counts (id, absent, ambiguous) waits #61"
+  vignette: prose
+
+- area: "Top hits and clumping"
+  capability: "Clumping provenance og_provenance(x)$clump (ld, ld_choice, r2, kb, hits, absent, leads, clumps)"
+  source: "API"
+  planned: "#58; stored vs computed #61"
+  implemented: "partial"
+  note: "always clumps = \"computed\" (#61)"
+  chunks: [ld#clumping-provenance, ld#stored-clumps]
+
+- area: "Top hits and clumping"
+  capability: "PLINK clumping provenance (reference path, r2, kb, hits, absent, leads)"
+  source: "Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-local-ld.R:93, test-plink.R:111]
+  chunks: [ld#plink-api]
+
+- area: "PheWAS, range and variant lookups"
+  capability: "og_phewas(): CPRA/rsID PheWAS, threshold, analyses = NULL for all, limit warning"
+  source: "API"
+  planned: "epic #1 (existing); #55"
+  implemented: "yes"
+  tests: [test-phewas-range.R:33-130, test-phewas-range.R:165, test-phewas-range.R:316]
+  chunks: [opengwasr#phewas]
+
+- area: "PheWAS, range and variant lookups"
+  capability: "og_phewas()"
+  source: "Local"
+  planned: "epic #2 (existing); #55"
+  implemented: "yes"
+  tests: [test-local-associations.R:195, test-local-associations.R:208, test-local-associations.R:278, test-local-associations.R:314]
+  chunks: [local-source#local-phewas-range]
+
+- area: "PheWAS, range and variant lookups"
+  capability: "og_range(): an Analysis's Associations in a window; >10 Mb x >10 Analyses split"
+  source: "API"
+  planned: "epic #1 (existing); #55"
+  implemented: "yes"
+  tests: [test-phewas-range.R:141, test-phewas-range.R:208, test-phewas-range.R:215, test-phewas-range.R:238]
+  chunks: [opengwasr#range]
+
+- area: "PheWAS, range and variant lookups"
+  capability: "og_range()"
+  source: "Local"
+  planned: "epic #2 (existing); #55"
+  implemented: "yes"
+  tests: [test-local-associations.R:231, test-local-associations.R:262]
+  chunks: [local-source#local-phewas-range, local-source#local-r2-pred]
+
+- area: "PheWAS, range and variant lookups"
+  capability: "og_variants_rsid(): every CPRA an rsID names; misses and aliases reported"
+  source: "API"
+  planned: "epic #1 (existing); #55, #56"
+  implemented: "yes"
+  tests: [test-phewas-range.R:246, test-phewas-range.R:276, test-api-misses.R:51]
+  chunks: [opengwasr#variants-by-rsid, opengwasr#variants, migrating-from-ieugwasr#cpra-vs-rsid]
+
+- area: "PheWAS, range and variant lookups"
+  capability: "og_variants_rsid()"
+  source: "Local"
+  planned: "epic #2 (existing); #55, #56"
+  implemented: "yes"
+  tests: [test-local-lookups.R:326, test-local-misses.R:82]
+  chunks: [local-source#local-lookups]
+
+- area: "PheWAS, range and variant lookups"
+  capability: "og_variants_chrpos(): every CPRA at a position"
+  source: "API"
+  planned: "epic #1 (existing); #55"
+  implemented: "yes"
+  tests: [test-phewas-range.R:263]
+  chunks: [opengwasr#variants, ld#plink-cpra-rsids]
+
+- area: "PheWAS, range and variant lookups"
+  capability: "og_variants_chrpos(); chromosome spelt as ogquery normalises it"
+  source: "Local"
+  planned: "epic #2 (existing); #55"
+  implemented: "yes"
+  tests: [test-local-lookups.R:354, test-local-lookups.R:375, test-local-lookups.R:386]
+  chunks: [local-source#local-lookups]
+
+- area: "Rho and Indexed Variant Subsets"
+  capability: "og_rho(src, store): the Rho Matrix named by Analysis id, n_null in provenance; no Rho refused (opengwasr_rho_unavailable)"
+  source: "API"
+  planned: "#62"
+  implemented: "yes"
+  tests: [test-rho.R:30-85, test-parity.R:331]
+  chunks: [opengwasr#rho-matrix, local-source#local-rho-parity]
+
+- area: "Rho and Indexed Variant Subsets"
+  capability: "og_rho() through ogquery (Dense, Hybrid's Dense Component; Ragged refused)"
+  source: "Local"
+  planned: "#62"
+  implemented: "yes"
+  tests: [test-rho.R:93-151]
+  chunks: [local-source#local-rho]
+
+- area: "Rho and Indexed Variant Subsets"
+  capability: "og_variant_subset(src, analyses, subset): Associations at an Indexed Variant Subset"
+  source: "Local"
+  planned: "#63"
+  implemented: "yes"
+  tests: [test-variant-subset.R:10-66, test-variant-subset.R:111]
+  chunks: [local-source#local-variant-subset]
+
+- area: "Rho and Indexed Variant Subsets"
+  capability: "Subset the release doesn't index refused, naming the ones it does (opengwasr_indexed_subset_unavailable)"
+  source: "Local"
+  planned: "#63"
+  implemented: "yes"
+  tests: [test-variant-subset.R:75, test-variant-subset.R:83, test-variant-subset.R:91]
+  chunks: [local-source#local-variant-subset]
+
+- area: "Rho and Indexed Variant Subsets"
+  capability: "og_variant_subset() on the API Source: rows as the API sends them (beta, pval NA)"
+  source: "API"
+  planned: "#63"
+  implemented: "no"
+  note: "API half in progress (lane 63api); main stops with an internal error naming ogdb-api#254"
+  chunks: [large-queries-and-jobs#variant-subsets, local-source#local-subset-parity]
+
+- area: "Rho and Indexed Variant Subsets"
+  capability: "Standalone helper deriving beta and pval from z and se (ogquery association_statistics)"
+  source: "API rows"
+  planned: "#63 (owner decision 19 Dec)"
+  implemented: "no"
+  note: "in progress with #63's API half"
+  vignette: absent
+
+- area: "LD"
+  capability: "og_ld_stores(): the LD Resource Registry (ld_id, label, kind, ancestry, t_far, t_far_by_chromosome, t_partner, near_bp, far_bp, format_version, default)"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:33]
+  chunks: [ld#listing-ld-stores, ld#ld-stores-t-far, migrating-from-ieugwasr#ld-by-ancestry]
+
+- area: "LD"
+  capability: "og_ld_stores() refused (opengwasr_local_unsupported)"
+  source: "Local"
+  planned: "not planned (refusal)"
+  implemented: "yes"
+  tests: [test-local-lookups.R:438]
+  vignette: absent
+
+- area: "LD"
+  capability: "og_ld_matrix(): CPRA-named, r for ALT, input order kept, NA for pairs not held, absent variants warned, >500 split"
+  source: "API"
+  planned: "#58 (supersedes #40)"
+  implemented: "yes"
+  tests: [test-ld.R:79, test-ld.R:102, test-ld.R:120, test-ld.R:143, test-ld-registry.R:352]
+  chunks: [ld#ld-matrices, ld#ld-matrices-matched, ld#ld-resource-api]
+
+- area: "LD"
+  capability: "og_ld_matrix(fill =): the API's fill for every pair not held"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:220, test-ld-registry.R:352]
+  chunks: [ld#ld-matrix-fill]
+
+- area: "LD"
+  capability: "og_ld_matrix() via PLINK Reference (named rsid_A1_A2, r for A1; fill has nothing to fill)"
+  source: "Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-local-ld.R:179, test-local-ld.R:220, test-plink.R:58, test-plink.R:85, test-plink.R:230]
+  chunks: [local-source#local-ld-matrix-plink]
+
+- area: "LD"
+  capability: "og_ld_matrix() via a local LD Store"
+  source: "Local"
+  planned: "#59"
+  implemented: "no"
+  note: "waits ogquery#61 (#59)"
+  chunks: [local-source#local-ld-verbs, local-source#local-ld-only, local-source#local-ld-inherit]
+
+- area: "LD"
+  capability: "og_ld_matrix() via a local Genotype Store"
+  source: "Local"
+  planned: "#60"
+  implemented: "no"
+  note: "waits ogquery#60 (#60)"
+  chunks: [local-source#local-genotype-verbs]
+
+- area: "LD"
+  capability: "og_ld_proxies(): query, proxy, r, r2, distance, strongest first"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld.R:181, test-ld.R:207, test-ld-registry.R:184]
+  chunks: [ld#ld-proxies]
+
+- area: "LD"
+  capability: "og_ld_proxies() refused on a PLINK Reference / any Local Source today"
+  source: "Local"
+  planned: "not planned for PLINK"
+  implemented: "yes"
+  tests: [test-plink.R:287, test-local-ld.R:66]
+  vignette: prose
+
+- area: "LD"
+  capability: "og_ld_proxies() via a local LD Store"
+  source: "Local"
+  planned: "#59"
+  implemented: "no"
+  note: "waits ogquery#61 (#59)"
+  chunks: [local-source#local-ld-verbs]
+
+- area: "LD"
+  capability: "og_ld_proxies() via a local Genotype Store"
+  source: "Local"
+  planned: "#60"
+  implemented: "no"
+  note: "waits ogquery#60 (#60)"
+  chunks: [local-source#local-genotype-verbs]
+
+- area: "LD"
+  capability: "og_ld_reflookup(): one row per variant asked, present or not"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld.R:558, test-ld.R:577, test-ld.R:591]
+  chunks: [ld#ld-reflookup]
+
+- area: "LD"
+  capability: "og_ld_reflookup() refused on a PLINK Reference / any Local Source today"
+  source: "Local"
+  planned: "not planned for PLINK"
+  implemented: "yes"
+  tests: [test-plink.R:287, test-local-lookups.R:438]
+  vignette: prose
+
+- area: "LD"
+  capability: "og_ld_reflookup() via a local LD Store"
+  source: "Local"
+  planned: "#59"
+  implemented: "no"
+  note: "waits ogquery#61 (#59)"
+  chunks: [local-source#local-ld-verbs]
+
+- area: "LD"
+  capability: "og_ld_reflookup() via a local Genotype Store"
+  source: "Local"
+  planned: "#60"
+  implemented: "no"
+  note: "waits ogquery#60 (#60)"
+  chunks: [local-source#local-genotype-verbs]
+
+- area: "LD"
+  capability: "og_clump(): clump data you have, by_analysis, per-ancestry LD, defaults left to the resource"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld.R:378, test-ld.R:406, test-ld.R:443, test-ld.R:461, test-ld.R:499]
+  chunks: [ld#og-clump, ld#ld-store-matching, ld#unassigned, ld#refusals]
+
+- area: "LD"
+  capability: "og_clump(og_api(), <rows from a Local Source>): local Associations clumped with the API's LD"
+  source: "API"
+  planned: "epic #2 story 8 (existing)"
+  implemented: "untested"
+  note: "og_clump() takes any data frame, but no test feeds it Local Source rows"
+  chunks: [local-source#local-ld-api]
+
+- area: "LD"
+  capability: "og_clump() via PLINK Reference (r2/kb required, ranked by |z|, one PLINK run per Analysis)"
+  source: "Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-plink.R:111, test-plink.R:143, test-plink.R:153, test-plink.R:307, test-local-ld.R:179]
+  chunks: [local-source#local-og-clump]
+
+- area: "LD"
+  capability: "og_clump(og_local(bfile =), og_tophits(og_api(), ...)): API top hits clumped with PLINK"
+  source: "API + Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-plink.R:257, test-plink.R:277, test-plink.R:324, test-local-ld.R:132]
+  chunks: [ld#plink-reference, ld#plink-api]
+
+- area: "LD"
+  capability: "og_clump() via a local LD Store"
+  source: "Local"
+  planned: "#59"
+  implemented: "no"
+  note: "waits ogquery#61 (#59)"
+  chunks: [local-source#local-ld-verbs, local-source#local-ld-limits]
+
+- area: "LD"
+  capability: "og_clump() via a local Genotype Store (per-chromosome t_far)"
+  source: "Local"
+  planned: "#60"
+  implemented: "no"
+  note: "waits ogquery#60 (#60)"
+  chunks: [local-source#local-genotype-store]
+
+- area: "LD"
+  capability: "PLINK LD-only Source: CPRAs without an rsid column refused (opengwasr_gwas_store_required, e$forms)"
+  source: "Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-plink.R:365]
+  chunks: [ld#plink-ld-only, ld#plink-cpra-rsids]
+
+- area: "LD"
+  capability: "PLINK LD not PC-adjusted: one warning per reference per session (opengwasr_plink_unadjusted)"
+  source: "Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-plink.R:195]
+  vignette: prose
+
+- area: "LD"
+  capability: "PLINK binary discovery and version check (genetics.binaRies, plink, plink2; 1.9 / 2)"
+  source: "Local"
+  planned: "existing (#41)"
+  implemented: "yes"
+  tests: [test-plink-versions.R:9-216]
+  vignette: prose
+
+- area: "LD"
+  capability: "No LD resource on a Local Source: og_ld_matrix()/og_clump() refused (opengwasr_ld_resource_required)"
+  source: "Local"
+  planned: "existing (epic #2)"
+  implemented: "yes"
+  tests: [test-local-ld.R:66, test-local-lookups.R:438]
+  vignette: prose
+
+- area: "LD limits"
+  capability: "Refusals as opengwasr_ld_refusal with reason and limits: threshold_below_t_far, threshold_below_t_partner, window_over_far, region_over_far, chromosome_not_held; also raised inside a Job"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:257-339]
+  chunks: [ld#refusals, ld#refusals-catch]
+
+- area: "LD limits"
+  capability: "Default r2 = each chromosome's t_far; kb = min(8,000 kb, far_bp); reported in clump_r2/clump_kb"
+  source: "API"
+  planned: "#58"
+  implemented: "yes"
+  tests: [test-ld-registry.R:184]
+  vignette: prose
+
+- area: "LD limits"
+  capability: "Limit refusals on a local LD Store, same classes as the API"
+  source: "Local"
+  planned: "#59"
+  implemented: "no"
+  note: "waits ogquery#61 (#59)"
+  chunks: [local-source#local-ld-limits]
+
+- area: "LD limits"
+  capability: "Limit refusals and per-chromosome default r2 on a local Genotype Store"
+  source: "Local"
+  planned: "#60"
+  implemented: "no"
+  note: "waits ogquery#60 (#60)"
+  chunks: [local-source#local-genotype-limits]
+
+- area: "Your own data"
+  capability: "og_cpra(data, chr, pos, a1, a2, ref) through the Data API's /api/align: batched under stated limits, order kept, a failed batch fails the call, digest attached, refused when response digests are missing or inconsistent"
+  source: "API"
+  planned: "#65"
+  implemented: "yes"
+  tests: [test-cpra.R:32-166]
+  chunks: [own-data#cpra-api, own-data#cpra-api-ref, migrating-from-ieugwasr#saved-table-to-cpra]
+
+- area: "Your own data"
+  capability: "og_cpra(..., genome = <Byte Genome>) offline through ogquery align"
+  source: "Offline (Python)"
+  planned: "#64"
+  implemented: "yes"
+  tests: [test-cpra.R:19, test-cpra.R:195-234]
+  chunks: [own-data#cpra-offline]
+
+- area: "Your own data"
+  capability: "og_cpra(): same answers through the API and offline on one shared table"
+  source: "API + Offline"
+  planned: "#64, #65"
+  implemented: "yes"
+  tests: [test-cpra.R:32]
+  vignette: absent
+
+- area: "Your own data"
+  capability: "og_cpra(): unaligned rows kept with a status and one counted warning (opengwasr_cpra_unaligned); sequence digest in og_provenance()"
+  source: "API + Offline"
+  planned: "#64, #65"
+  implemented: "yes"
+  tests: [test-cpra.R:85, test-cpra.R:151, test-cpra.R:166]
+  chunks: [own-data#cpra-api, own-data#cpra-offline]
+
+- area: "Your own data"
+  capability: "og_cpra() refuses data that already has cpra/ref/alt/effect_is_alt/status (opengwasr_cpra_column_clash)"
+  source: "API + Offline"
+  planned: "#64"
+  implemented: "yes"
+  tests: [test-cpra.R:177, test-cpra.R:190]
+  chunks: [own-data#cpra-column-clash]
+
+- area: "Your own data"
+  capability: "og_cpra() with a missing position"
+  source: "API + Offline"
+  planned: "#64"
+  implemented: "partial"
+  note: "refused (opengwasr_argument) until ogquery#68 accepts it; missing chr/a1/a2 keep their rows with a status offline (test-cpra.R:205) but fail the whole call on the API, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312)"
+  vignette: absent
+
+- area: "Your own data"
+  capability: "og_flip(data, flip, beta, z, eaf, a1, a2): re-sign where flip is TRUE; NA untouched; NULL column skipped"
+  source: "Any data frame"
+  planned: "#64"
+  implemented: "yes"
+  tests: [test-cpra.R:247-293]
+  chunks: [own-data#cpra-flip, migrating-from-ieugwasr#saved-table-to-cpra]
+
+- area: "Your own data"
+  capability: "Aligned table joined to a Store Release's Associations by cpra"
+  source: "Local"
+  planned: "#64"
+  implemented: "yes"
+  tests: [test-cpra.R:303]
+  chunks: [own-data#cpra-join]
+
+- area: "Your own data"
+  capability: "og_byte_genome(fasta, path): a Byte Genome from a GRCh38 FASTA"
+  source: "Offline (Python)"
+  planned: "#70"
+  implemented: "no"
+  note: "waits ogquery#62; not exported"
+  chunks: [own-data#byte-genome]
+
+- area: "Jobs and large queries"
+  capability: "Automatic splitting (100 Analyses / 10 GWAS Stores / 100,000 rows / variants per Job), at most max_in_flight at once, rows as unsplit"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-split.R:41-164, test-splitter.R:4-84]
+  chunks: [large-queries-and-jobs#splitting]
+
+- area: "Jobs and large queries"
+  capability: "Waiting: polling with back-off, progress display, one deadline per call (opengwasr_timeout)"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-tophits.R:80, test-tophits.R:134-205, test-job-control.R:66, test-job-control.R:287, test-job-control.R:294]
+  chunks: [large-queries-and-jobs#waiting]
+
+- area: "Jobs and large queries"
+  capability: "og_submit(), og_job_status(), og_job_result(): run Jobs yourself"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-job-control.R:36, test-job-control.R:107, test-job-control.R:139, test-job-control.R:164, test-ld.R:230, test-phewas-range.R:287, test-split.R:135, test-split.R:151]
+  chunks: [large-queries-and-jobs#job-functions-submit, large-queries-and-jobs#job-functions-collect]
+
+- area: "Jobs and large queries"
+  capability: "og_job_cancel()"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-job-control.R:36, test-job-control.R:66]
+  chunks: [large-queries-and-jobs#cancelling]
+
+- area: "Jobs and large queries"
+  capability: "Interrupt leaves the Job running; rerunning reattaches (provenance `existing`)"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-job-control.R:178, test-tophits.R:121, test-splitter.R:171]
+  chunks: [large-queries-and-jobs#interrupting]
+
+- area: "Jobs and large queries"
+  capability: "Busy API: 429/503 retried after Retry-After until the deadline (opengwasr_busy)"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-job-control.R:217-287]
+  vignette: prose
+
+- area: "Jobs and large queries"
+  capability: "Expired result (410, opengwasr_result_expired)"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-job-control.R:313]
+  vignette: prose
+
+- area: "Jobs and large queries"
+  capability: "Too-large request (413, opengwasr_request_too_large) never split; Jobs already submitted cancelled"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-splitter.R:138, test-splitter.R:154, test-splitter.R:186]
+  chunks: [large-queries-and-jobs#too-large]
+
+- area: "Jobs and large queries"
+  capability: "Failed or untrustworthy Job (opengwasr_job_failed, opengwasr_job_invalid)"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-tophits.R:205-247]
+  chunks: [large-queries-and-jobs#waiting]
+
+- area: "Jobs and large queries"
+  capability: "og_submit() and og_job_*() refused on a Local Source (opengwasr_local_unsupported)"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-lookups.R:430]
+  vignette: absent
+
+- area: "Provenance"
+  capability: "og_provenance(): call, Store Releases, Jobs, total/truncated, retrieved"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-tophits.R:19, test-tophits.R:468, test-phewas-range.R:186, test-ld.R:259]
+  chunks: [opengwasr#provenance, large-queries-and-jobs#splitting]
+
+- area: "Provenance"
+  capability: "og_provenance()"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-associations.R:102, test-parity.R:331]
+  chunks: [local-source#local-tophits]
+
+- area: "Provenance"
+  capability: "og_provenance() of a changed data frame warns (opengwasr_provenance_stale); none attached stops (opengwasr_no_provenance)"
+  source: "API + Local"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-tophits.R:74, test-tophits.R:76, test-tophits.R:468, test-associations.R:78]
+  chunks: [opengwasr#provenance]
+
+- area: "Status and account"
+  capability: "og_status(): API ready, limits"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-api.R:185]
+  chunks: [opengwasr#og-status]
+
+- area: "Status and account"
+  capability: "og_user(): account, allowance, token expiry through the Gateway"
+  source: "API"
+  planned: "epic #1 (existing); #18"
+  implemented: "yes"
+  tests: [test-api.R:159, test-api.R:192]
+  chunks: [opengwasr#og-status]
+
+- area: "Status and account"
+  capability: "og_status() / og_user() refused on a Local Source"
+  source: "Local"
+  planned: "epic #2 (existing)"
+  implemented: "yes"
+  tests: [test-local-lookups.R:423]
+  chunks: [local-source#local-refusals]
+
+- area: "Errors and conditions"
+  capability: "API errors classed from the API's code, with the API's message and fields; key redacted"
+  source: "API"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-api.R:99-347, test-transport.R:9, test-transport.R:19]
+  chunks: [opengwasr#errors]
+
+- area: "Errors and conditions"
+  capability: "Every verb refuses a missing or foreign Source (opengwasr_source_required, opengwasr_argument)"
+  source: "API + Local"
+  planned: "epic #1 (existing)"
+  implemented: "yes"
+  tests: [test-plink.R:384, test-local-source.R:710, test-ld.R:736]
+  chunks: [opengwasr#errors]
+
+- area: "Verification and downstream"
+  capability: "Live verification: API vignette chunks recorded against a CPRA Data API; parity regenerated from deployed ogdb-api"
+  source: "API"
+  planned: "#66"
+  implemented: "no"
+  note: "waits ogdb-api#221 (and #217, #252)"
+  vignette: prose
+
+- area: "Verification and downstream"
+  capability: "TwoSampleMR 0.8.0: CPRA SNP, ALT effects, LD-resource clumping defaults, r2_pred/effective_n carried"
+  source: "TwoSampleMR"
+  planned: "#67"
+  implemented: "no"
+  note: "blocked by #57 (API half), #61; other repo"
+  vignette: prose
+
+- area: "Verification and downstream"
+  capability: "TwoSampleMR align_data() and harmonise_data() rsID-vs-CPRA refusal"
+  source: "TwoSampleMR"
+  planned: "#68"
+  implemented: "no"
+  note: "blocked by #67; other repo"
+  vignette: prose
+
+- area: "Verification and downstream"
+  capability: "TwoSampleMR repinned to #53's merge commit"
+  source: "TwoSampleMR"
+  planned: "#69"
+  implemented: "no"
+  note: "blocked by #66, #68"
+  vignette: absent
+

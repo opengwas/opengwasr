@@ -1,0 +1,117 @@
+---
+title: "What opengwasr can do"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{What opengwasr can do}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+```{r read, include = FALSE}
+caps_file <- system.file("capabilities.yml", package = "opengwasr")
+if (!nzchar(caps_file)) caps_file <- file.path("..", "inst", "capabilities.yml")
+caps <- yaml::read_yaml(caps_file)
+
+# The vignette column is derived: read each named chunk's header from its
+# vignette and look at `eval`.
+vignette_file <- function(v) paste0(v, ".Rmd")
+chunk_headers <- local({
+  cache <- list()
+  function(v) {
+    if (is.null(cache[[v]])) {
+      lines <- readLines(vignette_file(v), warn = FALSE)
+      cache[[v]] <<- lines[grepl("^```\\{(r|bash|sh) ", lines)]
+    }
+    cache[[v]]
+  }
+})
+chunk_eval <- function(ref) {
+  parts <- strsplit(ref, "#", fixed = TRUE)[[1]]
+  header <- grep(paste0("^```\\{(r|bash|sh) ", parts[2], "[,}]"),
+                 if (file.exists(vignette_file(parts[1]))) chunk_headers(parts[1]),
+                 value = TRUE)
+  if (length(header) != 1L) {
+    stop("capabilities.yml: chunk '", ref, "' not found in its vignette (",
+         length(header), " matches)", call. = FALSE)
+  }
+  m <- regmatches(header, regexpr("eval\\s*=\\s*[A-Za-z_.]+", header))
+  if (length(m) == 0) return("TRUE")
+  sub("eval\\s*=\\s*", "", m)
+}
+vignette_cell <- function(e) {
+  if (length(e$chunks) == 0) {
+    return(if (identical(e$vignette, "absent")) "not shown" else "prose only")
+  }
+  ev <- tryCatch(vapply(e$chunks, chunk_eval, ""), error = function(err) {
+    stop(conditionMessage(err), "; entry: ", e$capability, call. = FALSE)
+  })
+  runs <- ev != "FALSE"
+  needs <- any(ev %in% c("local_ready", "plink_ready"))
+  if (all(runs)) paste0("runs", if (needs) " \u2020" else "")
+  else if (any(runs)) paste0("partly run", if (needs) " \u2020" else "")
+  else "shown, not run"
+}
+for (i in seq_along(caps)) caps[[i]]$vignette_cell <- vignette_cell(caps[[i]])
+
+status_cell <- function(e) {
+  if (is.null(e$note)) e$implemented else paste0(e$implemented, ": ", e$note)
+}
+tab <- data.frame(
+  area = vapply(caps, `[[`, "", "area"),
+  Capability = vapply(caps, `[[`, "", "capability"),
+  Source = vapply(caps, `[[`, "", "source"),
+  Planned = vapply(caps, `[[`, "", "planned"),
+  Built = vapply(caps, status_cell, ""),
+  Vignette = vapply(caps, `[[`, "", "vignette_cell"),
+  implemented = vapply(caps, `[[`, "", "implemented"),
+  stringsAsFactors = FALSE
+)
+```
+
+This page lists what opengwasr can do, what is planned, and where the vignettes show it. It is generated from
+[`inst/capabilities.yml`](https://github.com/opengwas/opengwasr/blob/main/inst/capabilities.yml): a ticket that adds or changes a capability edits that file in the same pull request, and a test keeps it honest.
+
+**Built** says whether the capability exists on the main branch:
+
+- `yes`: built, with tests at the Source seam.
+- `partial`: some of it is built; the note says what is missing.
+- `untested`: the code is there, but no test exercises it.
+- `no`: not built yet; the note says what it waits on.
+
+**Vignette** is read from the chunks the capability names, not typed:
+
+- `runs`: the chunk is evaluated when the vignette is built, so its output is real.
+- `shown, not run`: the chunk is `eval = FALSE`: the code is the tutorial's, the output (if any) is illustrative.
+- `prose only` and `not shown`: no chunk shows it.
+
+† needs Python with ogquery (`local_ready`) or a PLINK binary (`plink_ready`); on a machine without them the chunk is shown, not run.
+
+```{r totals, echo = FALSE, results = "asis"}
+n <- nrow(tab)
+b <- table(factor(tab$implemented, c("yes", "partial", "untested", "no")))
+vc <- table(factor(sub(" \u2020$", "", tab$Vignette),
+                   c("runs", "partly run", "shown, not run", "prose only", "not shown")))
+cat(sprintf(
+  "**%d capabilities.** Built: %d yes, %d partial, %d untested, %d no. Vignettes: %d run, %d partly run, %d shown but not run, %d in prose only, %d not shown.\n",
+  n, b[["yes"]], b[["partial"]], b[["untested"]], b[["no"]],
+  vc[["runs"]], vc[["partly run"]], vc[["shown, not run"]], vc[["prose only"]], vc[["not shown"]]
+))
+```
+
+```{r tables, echo = FALSE, results = "asis"}
+for (a in unique(tab$area)) {
+  cat("\n\n## ", a, "\n\n", sep = "")
+  sub_tab <- tab[tab$area == a, c("Capability", "Source", "Planned", "Built", "Vignette")]
+  # Escape what Pandoc reads as markup: <...> would vanish as an HTML tag.
+  sub_tab[] <- lapply(sub_tab, function(x) {
+    x <- gsub("([\\\\$<>*|])", "\\\\\\1", x)
+    x
+  })
+  rownames(sub_tab) <- NULL
+  print(knitr::kable(sub_tab, format = "pipe"))
+}
+```

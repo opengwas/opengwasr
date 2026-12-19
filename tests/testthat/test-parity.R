@@ -65,8 +65,8 @@
 #  * Indexed Variant Subset `beta` and `pval`. The API's lean column payload sends `z` and `se`
 #    but not these two, so the API Source returns them NA; a Local Source has ogquery's derived
 #    values. Use `og_statistics()` to fill the API answer. The two are left out of this comparison;
-#    the helper's own test below compares its answer with the Local Source to ogquery's five-ulp
-#    bound (ogquery stats.py:21).
+#    the helper's own test below compares its answer with the Local Source: beta exactly, pval to
+#    a relative 1e-12.
 #  * HTTP. A refusal from the API Source carries what came over HTTP: `status`, `api_message` and
 #    `api_body`. A Local Source has no HTTP, so carries none of them, and carries the reason for a
 #    malformed request in `reason`, which the API gives only as "Malformed request". Permanent: the
@@ -74,7 +74,12 @@
 
 fake_three <- local_fake_api(n_synthetic = 0, parity = "three")
 fake_completed <- local_fake_api(n_synthetic = 0, parity = "completed")
-parity_fakes <- list(three = fake_three, completed = fake_completed)
+# The three hybrid-subset queries with an empty Analysis each get their own fake: the fake
+# reattaches a repeated request to its Job (`existing`), and they share the identities request.
+parity_fakes <- list(three = fake_three, completed = fake_completed,
+                     "three-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
+                     "three-with-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
+                     "three-empty-observed" = local_fake_api(n_synthetic = 0, parity = "three"))
 
 parity_dir <- fixture_file("parity")
 # Each query's arguments as R values (simplified), its requests as parsed JSON (not simplified),
@@ -411,22 +416,19 @@ for (query in parity_queries) local({
   })
 })
 
-# The optional helper closes the subset's one known difference. ogquery's stats.py:21 holds its
-# libm derivation to five ulps; use that bound for beta and pval, including the extreme z in
-# test-statistics.R.
-test_that("og_statistics() gives the Local Source's beta and pval to within five ulps", {
+# The optional helper closes the subset's one known difference: beta exactly, pval to a relative
+# 1e-12 (with an absolute floor of 1e-320 in the subnormal range), as in test-statistics.R.
+test_that("og_statistics() gives the Local Source's beta exactly and pval to a relative 1e-12", {
   skip_if_no_local()
   query <- parity_queries[["variant-subset-dense"]]
   api <- og_statistics(api_run(query)$value)
   here <- local_run(query)$value
-  agree <- function(x, y) {
-    if (!identical(is.na(x), is.na(y))) return(FALSE)
-    finite <- is.finite(x) & is.finite(y)
-    identical(x[!finite], y[!finite]) &&
-      all(abs(x[finite] - y[finite]) <= 5 * .Machine$double.eps * pmax(abs(x[finite]), abs(y[finite])))
-  }
-  expect_true(agree(api$beta, here$beta))
-  expect_true(agree(api$pval, here$pval))
+  expect_identical(api$beta, here$beta)
+  expect_identical(is.na(api$pval), is.na(here$pval))
+  at <- !is.na(here$pval)
+  expect_true(all(abs(api$pval[at] - here$pval[at]) <= pmax(1e-12 * abs(here$pval[at]), 1e-320)))
+  rest <- setdiff(names(here), c("beta", "pval"))
+  expect_identical(comparable(api[rest]), comparable(here[rest]))
 })
 
 # pval agrees across machines to four ulps, every other value exactly ---------------------------

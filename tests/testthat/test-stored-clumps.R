@@ -67,6 +67,10 @@ test_that("non-default settings and a Source LD resource are sent and reported a
   expect_equal(prov$clump$r2_source, "user")
   expect_equal(prov$clump$kb_source, "user")
   expect_equal(prov$clump_metadata[[1]]$source, "computed")
+  expect_length(prov$clump_metadata[[1]]$configurations, 1)
+  config <- prov$clump_metadata[[1]]$configurations[[1]]
+  expect_equal(config[c("name", "kind", "r2", "kb")],
+               list(name = "Pan-UKB-EUR", kind = "ld_store", r2 = 0.05, kb = 3000))
 })
 
 test_that("one default Job mixes a stored Analysis with one clumped on the fly", {
@@ -94,6 +98,38 @@ test_that("a default request matches a release whose recorded window is 10,000 k
   expect_equal(unique(top$clump_kb), 10000)
   expect_equal(og_provenance(top)$clump$kb, 10000)
   expect_equal(og_provenance(top)$clump$clumps, "stored")
+})
+
+test_that("a computed default window is capped and its configuration is reported", {
+  fake_set(fake, "long_window", "true", "false")
+  src <- og_api(inherit = fake_source(fake), ld = "EUR")
+  top <- suppressWarnings(og_tophits(src, "OGS-00013:GCST90475090",
+                                     releases = "OGS-00013/OGS-00013-completed"))
+  prov <- og_provenance(top)
+  expect_equal(prov$clump$kb_source, "default")
+  expect_equal(unique(top$clump_kb), 8032.456)
+  capped <- prov$clump_metadata[[1]]$kb_capped[["OGS-00013/OGS-00013-completed"]]
+  expect_equal(capped$EUR, 8032.456)
+  expect_equal(prov$clump_metadata[[1]]$configurations[[1]]$kb, 8032.456)
+})
+
+test_that("a named resource matches stored Clumps only with its recorded Y and MT resources", {
+  fake_set(fake, "long_window", "true", "false")
+  src <- og_api(inherit = fake_source(fake), ld = "OGL-00002")
+  id <- "OGS-00013:GCST90475090"
+  releases <- "OGS-00013/OGS-00013-completed"
+  matched <- suppressWarnings(og_tophits(src, id, releases = releases))
+  expect_equal(og_provenance(matched)$clump$clumps, "stored")
+  expect_equal(og_provenance(matched)$clump$r2_by_chromosome[[1]][c("Y", "MT")],
+               c(Y = 0.07923954372623575, MT = 0.04168))
+
+  fake_set(fake, "ld_y_changed", "true", "false")
+  changed <- suppressWarnings(og_tophits(src, id, releases = releases))
+  prov <- og_provenance(changed)
+  expect_equal(prov$clump$clumps, "computed")
+  expect_equal(prov$clump$ld_choice, "user")
+  expect_length(prov$clump_metadata[[1]]$configurations, 1)
+  expect_equal(prov$clump_metadata[[1]]$kb_capped, structure(list(), names = character()))
 })
 
 test_that("the dropped-rows warning counts absent and ambiguous per Analysis, not imputed", {

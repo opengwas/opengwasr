@@ -771,20 +771,20 @@
   chunks: [local-source#local-variant-subset]
 
 - area: "Rho and Indexed Variant Subsets"
-  capability: "og_variant_subset() on the API Source: rows as the API sends them (beta, pval NA)"
+  capability: "og_variant_subset() on the API Source: rows as the API sends them (beta, pval NA; refusal as opengwasr_indexed_subset_unavailable)"
   source: "API"
   planned: "#63"
-  implemented: "no"
-  note: "API half in progress (lane 63api); main stops with an internal error naming ogdb-api#254"
+  implemented: "yes"
+  tests: [test-variant-subset.R:60, test-variant-subset.R:75, test-variant-subset.R:92, test-variant-subset.R:147, test-parity.R:421]
   chunks: [large-queries-and-jobs#variant-subsets, local-source#local-subset-parity]
 
 - area: "Rho and Indexed Variant Subsets"
-  capability: "og_statistics(data): standalone helper deriving beta and pval from z and se (ogquery association_statistics)"
-  source: "API rows"
+  capability: "og_statistics(data): fills missing beta and pval from z and se (ogquery association_statistics; pval to a relative 1e-12)"
+  source: "Any data frame"
   planned: "#63 (owner decision 19 Dec)"
   implemented: "yes"
-  tests: [test-statistics.R:9, test-parity.R:438]
-  vignette: absent
+  tests: [test-statistics.R:12, test-statistics.R:30, test-statistics.R:40, test-statistics.R:48, test-parity.R:421]
+  chunks: [large-queries-and-jobs#variant-subset-statistics, local-source#local-subset-parity]
 
 - area: "LD"
   capability: "og_ld_stores(): the LD Resource Registry (ld_id, label, kind, ancestry, t_far, t_far_by_chromosome, t_partner, near_bp, far_bp, format_version, default)"

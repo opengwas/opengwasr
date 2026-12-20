@@ -478,7 +478,11 @@ og_provenance(two)$clump
 
 Both requests are the default, and both are answered from stored Clumps. `OGS-00013`'s Store Release was clumped before the window changed, at 10,000 kb: a request that leaves out `kb` takes the recorded window, so it matches, and `kb` says which window each Analysis's Clumps used.
 
-`hits` counts the top hits at the threshold, `absent` and `ambiguous` those the LD resource doesn't hold, and `leads` the index variants. `clumps` says whether the Clumps were `"stored"`, read with the Store Release, or `"computed"` on the fly. `r2` is `NA` where it varies by chromosome. Two clumpings that differ can be explained from these alone.
+`hits` counts the top hits at the threshold, `absent` and `ambiguous` those the LD resource doesn't hold, and `leads` the index variants. `imputed` and `not_clumped` are reported beside them, but aren't dropped rows and don't contribute to the warning. `clumps` says whether the Clumps were `"stored"`, read with the Store Release, or `"computed"` on the fly. `r2` is `NA` where it varies by chromosome; `r2_by_chromosome` is a list column giving those chromosome-specific values, and `ld_id` identifies the LD resource as well as its `label`. `r2_source` and `kb_source` say whether each setting was `"user"`, `"default"` or, for stored Clumps, `"recorded"`.
+
+The job-wide API metadata is kept beside this per-Analysis table as `og_provenance(two)$clump_metadata`, one entry per Job. Its `source` is `"stored"`, `"computed"` or `"mixed"`; `kb_capped` records any default window capped by an LD resource's reach, `configurations` the on-the-fly configurations, and `stored` each Store Release's stored-Clumps configuration and counts. These are job-wide because the API doesn't attribute them to individual Analyses.
+
+`og_clump()` has the same setting provenance for the Clumps it always computes: `r2_source` and `kb_source` are `"user"` when you gave the setting and `"default"` when the LD resource supplied it, and `r2_by_chromosome` records any chromosome-specific defaults.
 
 ## Using a PLINK Reference {#plink-reference}
 

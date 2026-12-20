@@ -299,12 +299,12 @@ t_far <- function(src, ancestry) { s <- og_ld_stores(src); s$t_far[s$ancestry ==
 # tests whose `data` interleaves LD Stores.
 in_order <- function(hits, ids) hits[order(match(hits$id, ids), seq_len(nrow(hits))), ]
 
-test_that("og_tophits() clumps each Analysis in the LD Store of its Assigned Ancestry, one Job each, grouped by LD Store, at the LD Store's own thresholds", {
+test_that("default og_tophits() lets the API mix stored and computed Clumps per Analysis", {
   fake_set(fake, "afr_analysis", "true", "false")
   src <- fake_source(fake)
   bmi <- "OGS-00011:GCST90029007"
   before <- length(ld_bodies("/api/tophits"))
-  # The "Clumping ..." messages come with progress on (one per LD Store); scripts are quiet.
+  # The client doesn't choose an LD resource or predict stored versus computed for this path.
   withr::local_options(opengwasr.progress = TRUE)
   messages <- character()
   w <- expect_warning(
@@ -315,14 +315,14 @@ test_that("og_tophits() clumps each Analysis in the LD Store of its Assigned Anc
                           invokeRestart("muffleMessage")
                         }),
     class = "opengwasr_clump_absent")
-  expect_length(messages, 2)
-  expect_match(messages[[2]], "hgdp1kgp-v2-AFR-k10, the default of its Assigned Ancestry (AFR)", fixed = TRUE)
-  # One Job per Analysis, submitted grouped by LD resource (EUR, EUR, AFR), each sent its Assigned
-  # Ancestry, so that the API's default for it answers, at the API's own r2 and window.
+  expect_length(messages, 0)
+  # One Job, with no resource or settings named. CAD and AFR have stored Clumps in the world; BMI
+  # is uncovered and clumped on the fly, so the Job's source is mixed.
   sent <- ld_bodies("/api/tophits")
   sent <- sent[seq_along(sent) > before]
-  expect_equal(lapply(sent, function(b) unlist(b$analyses)), list(cad, bmi, afr_analysis))
-  expect_equal(lapply(sent, `[[`, "clump"), list(list(ancestry = "EUR"), list(ancestry = "EUR"), list(ancestry = "AFR")))
+  expect_length(sent, 1)
+  expect_equal(unlist(sent[[1]]$analyses), c(cad, afr_analysis, bmi))
+  expect_equal(sent[[1]]$clump, structure(list(), names = character()))
   # The answer is in the API's order (Analyses by id as text, each its strongest first), not the
   # order asked or submitted. The leads (the fake's greedy clumping of fake_ld_r()) have
   # clump_size from the API and the clumping provenance columns after the Association columns.
@@ -331,17 +331,20 @@ test_that("og_tophits() clumps each Analysis in the LD Store of its Assigned Anc
   expect_equal(utils::tail(names(top), 5), clump_columns)
   expect_equal(top$clump_size[1:3], c(4L, 1L, 2L))
   expect_equal(top$clump_ld, ifelse(top$id == afr_analysis, "hgdp1kgp-v2-AFR-k10", panukb))
-  expect_equal(unique(top$clump_ld_choice), "matched")
+  expect_equal(top$clump_ld_choice, ifelse(top$id == bmi, "matched", "recorded"))
   # What the API says it used: Pan-UKB's t_far (0.001), AFR's autosomes' (the fake's), 8,000 kb.
   expect_equal(top$clump_r2, ifelse(top$id == afr_analysis, 0.03490787269681742, 0.001))
   expect_equal(unique(top$clump_kb), 8000)
   # The API's counts, per Analysis in the order asked for; the one top hit the AFR LD Store doesn't hold is warned about.
   prov <- og_provenance(top)
   expect_equal(prov$clump$id, c(cad, afr_analysis, bmi))
-  expect_equal(prov$clump[1:2, c("hits", "absent", "leads")], data.frame(hits = c(5, 3), absent = c(0, 1), leads = c(2, 1)))
+  expect_equal(prov$clump[1:2, c("hits", "absent", "ambiguous", "leads")],
+               data.frame(hits = c(5, 3), absent = c(0, 0), ambiguous = c(0, 1), leads = c(2, 1)))
+  expect_equal(prov$clump$clumps, c("stored", "stored", "computed"))
+  expect_equal(prov$clump_metadata[[1]]$source, "mixed")
   expect_equal(w$count, 1)
   expect_equal(w$ids, afr_analysis)
-  expect_match(format(prov), "Clumped: OGS-00011:GCST003116 in panukb-EUR-X-k15-cpra (matched)", fixed = TRUE, all = FALSE)
+  expect_match(format(prov), "Clumped: OGS-00011:GCST003116 in panukb-EUR-X-k15-cpra (recorded)", fixed = TRUE, all = FALSE)
   # `limit` counts the leads (the API's), and says so when it cuts them off; og_submit() collects the
   # very same answer, and says nothing with progress off.
   withr::local_options(opengwasr.progress = FALSE)
@@ -351,17 +354,18 @@ test_that("og_tophits() clumps each Analysis in the LD Store of its Assigned Anc
   expect_equal(suppressWarnings(og_job_result(src, handle)), top, ignore_attr = TRUE)
 })
 
-test_api("og_tophits(): the Source's `ld` names an LD resource or an ancestry; an Unassigned Analysis is refused before any Job; the API refuses r2 below t_far beyond 3 Mb", {
+test_api("og_tophits(): the Source's `ld` names an LD resource or an ancestry; an uncovered Unassigned Analysis is refused by the API; the API refuses r2 below t_far beyond 3 Mb", {
   cad_top <- function(s) suppressMessages(suppressWarnings(og_tophits(s, cad, limit = 2, releases = rel)))
   by_name <- cad_top(with_ld(src, panukb))
   by_ancestry <- cad_top(with_ld(src, "EUR"))
-  expect_equal(unique(by_name$clump_ld_choice), "user")
-  expect_equal(unique(by_ancestry$clump_ld_choice), "ancestry_default")
+  # This fake's recorded resource is Pan-UKB, so either way of naming it reads stored Clumps.
+  expect_equal(unique(by_name$clump_ld_choice), "recorded")
+  expect_equal(unique(by_ancestry$clump_ld_choice), "recorded")
   expect_equal(by_name$cpra, by_ancestry$cpra)
   before <- if (backend == "fake") length(ld_bodies("/api/tophits"))
   e <- expect_error(og_tophits(src, c(cad, unassigned)), class = "opengwasr_ld_unmatched")
   expect_match(conditionMessage(e), unassigned, fixed = TRUE)
-  if (backend == "fake") expect_length(ld_bodies("/api/tophits"), before)
+  if (backend == "fake") expect_length(ld_bodies("/api/tophits"), before + 1L)
   said <- suppressMessages(suppressWarnings(og_tophits(with_ld(src, "AMR"), unassigned, limit = 2)))
   expect_equal(og_provenance(said)$clump$ld, "hgdp1kgp-v2-AMR-k10")
   e <- expect_error(suppressMessages(og_tophits(with_ld(src, eur_id), cad, r2 = 0.001, kb = 10000, releases = rel)),
@@ -482,18 +486,23 @@ test_that("og_tophits(clump = TRUE) and og_clump() of the unclumped top hits giv
   fake_set(fake, "afr_analysis", "true", "false")
   src <- fake_source(fake)
   ids <- c(cad, afr_analysis, bmi_analysis)
-  for (settings in list(list(r2 = NULL, kb = NULL), list(r2 = 0.1, kb = 1000))) {
-    by_tophits <- suppressWarnings(og_tophits(src, ids, r2 = settings$r2, kb = settings$kb))
-    hits <- suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000))
-    by_clump <- suppressWarnings(og_clump(src, hits, r2 = settings$r2, kb = settings$kb))
+  # Non-default settings force both paths to clump on the fly. Defaults needn't agree: top hits
+  # may read a release's stored Clumps, while og_clump() always computes from the rows it is given.
+  settings <- list(r2 = 0.1, kb = 1000)
+  by_tophits <- suppressWarnings(og_tophits(src, ids, r2 = settings$r2, kb = settings$kb))
+  hits <- suppressWarnings(og_tophits(src, ids, clump = FALSE, limit = 10000))
+  by_clump <- suppressWarnings(og_clump(src, hits, r2 = settings$r2, kb = settings$kb))
     # Both in the API's order of top hits (Analyses by id), as og_clump() keeps data's.
     expect_equal(by_clump$id, c(cad, cad, bmi_analysis, afr_analysis))
     expect_equal(by_clump$cpra, c("9:22098620:A:G", "9:22098575:A:G", "16:53767042:A:C", "1:5000:A:G"))
     expect_equal(by_clump[c("id", "cpra", clump_columns)], by_tophits[c("id", "cpra", clump_columns)])
     # Provenance has one row per Analysis: og_clump()'s in data's order, og_tophits()'s as asked.
     by_id <- function(x) { x <- x[order(x$id), ]; rownames(x) <- NULL; x }
-    expect_equal(by_id(og_provenance(by_clump)$clump), by_id(og_provenance(by_tophits)$clump))
-  }
+  shared <- c("id", "ld", "ld_choice", "r2", "kb", "hits", "absent", "leads", "clumps",
+              "ld_id", "r2_source", "kb_source")
+  expect_equal(by_id(og_provenance(by_clump)$clump)[shared], by_id(og_provenance(by_tophits)$clump)[shared])
+  expect_equal(by_id(og_provenance(by_clump)$clump)$r2_by_chromosome,
+               by_id(og_provenance(by_tophits)$clump)$r2_by_chromosome)
 })
 
 test_that("og_clump(): Unassigned Analyses, and data with no id, are refused before any Job; by_analysis = FALSE refuses mixed ancestries, and ranks a variant by its largest |z|", {
@@ -673,9 +682,9 @@ test_that("og_tophits() clumps in the API Source's LD resource, sending the same
   expect_equal(sent_source$clump, list(ancestry = "EUR"))
   expect_equal(by_source, by_inherit, ignore_attr = TRUE)
   expect_equal(unique(by_source$clump_ld), panukb)
-  expect_equal(unique(by_source$clump_ld_choice), "ancestry_default")
+  expect_equal(unique(by_source$clump_ld_choice), "recorded")
   expect_equal(og_provenance(by_source)$clump, og_provenance(by_inherit)$clump)
-  expect_equal(og_provenance(by_source)$clump$clumps, "computed")
+  expect_equal(og_provenance(by_source)$clump$clumps, "stored")
   expect_equal(c(og_provenance(by_source)$ld_from, og_provenance(by_inherit)$ld_from), c("source", "source"))
   expect_equal(og_provenance(top(src))$ld_from, "ancestry")
   # An Unassigned Analysis, refused on `src`, is clumped in the Source's LD Store.
@@ -690,12 +699,10 @@ test_that("og_tophits() clumps in the API Source's LD resource, sending the same
   # A label is the user's choice.
   by_name <- top(fake_source(fake, ld = eur))
   expect_equal(unique(by_name$clump_ld_choice), "user")
-  # The progress message says where the LD came from.
+  # No client-side clumping message predicts the resource: the API may use the stored one.
   withr::local_options(opengwasr.progress = TRUE)
-  m <- expect_message(top(src_eur), class = "opengwasr_clumping")
-  expect_equal(m$ld_from, "source")
-  expect_match(conditionMessage(m), "as the Source's LD resource asks", fixed = TRUE)
-  expect_equal(suppressWarnings(expect_message(og_tophits(src, cad, limit = 2, releases = rel), class = "opengwasr_clumping"))$ld_from, "ancestry")
+  suppressMessages(expect_no_message(top(src_eur), class = "opengwasr_clumping"))
+  suppressMessages(expect_no_message(top(src), class = "opengwasr_clumping"))
 })
 
 test_that("og_ld_matrix(), og_ld_proxies(), og_ld_reflookup() and og_clump() read the API Source's LD resource", {

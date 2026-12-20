@@ -133,6 +133,12 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   afr$analysis_label <- "HbA1c in African ancestry"
   afr$assigned_ancestry <- "AFR"
   world$afr_analysis <- list(afr)
+  long <- afr
+  long$id <- "OGS-00013:GCST90475090"
+  long$store_id <- "OGS-00013"
+  long$release_id <- "OGS-00013-completed"
+  long$analysis_label <- "HbA1c in African ancestry, 10,000 kb stored Clumps"
+  world$long_window <- list(long)
   world$analyses <- c(world$analyses, ambiguous, synthetic)
   world$binary_sd <- list(binary_sd)  # served only under the `binary_sd` scenario
   world$retired <- list(list(id = "OGS-00013:OLD1", catalog_id = "OGS-00013:OLD1",
@@ -166,6 +172,13 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
   })
   world$many_releases <- lapply(world$many_analyses, function(a) list(store_id = a$store_id, release_id = a$release_id))
   world$tophits <- fake_tophits()
+  world$tophits[[long$id]] <- lapply(world$tophits[[afr$id]], function(hit) {
+    hit$store_id <- long$store_id
+    hit$release_id <- long$release_id
+    hit$analysis_label <- long$analysis_label
+    hit
+  })
+  world$stored_clumps <- fake_stored_clumps()
   # Rho Matrices, by `<store_id>/<release_id>`: the Analyses (bare ids, as ogdb-api's `_rho` sends them), their
   # Rho and `n_null`, and the estimation `settings`. Only OGS-00011's Store Release holds one; the pair of the second and third
   # Analyses has too few shared nulls to estimate, so its Rho is NaN (sent null, ogdb-api#193).
@@ -334,7 +347,8 @@ fake_ld_stores <- function() {
   resource <- function(ld_id, label, kind, ancestry, default, panel, n, k, t_far, by, restricted, t_partner,
                        far_bp, n_variants, licence) {
     list(store = label, ld_id = ld_id, kind = kind, status = "served", default = default, licence = licence,
-         ancestry = ancestry, ready = TRUE, panel = panel, n = n, k = k, t_far = t_far,
+         ancestry = ancestry, ready = TRUE, panel = panel, samples_sha256 = paste0(ld_id, "-samples"),
+         provenance_sha256 = paste0(ld_id, "-provenance"), n = n, k = k, t_far = t_far,
          t_far_by_chromosome = as.list(by), chromosomes = as.list(names(by)), restricted_chromosomes = as.list(restricted),
          x_pars_grch38 = list(list(10001L, 2781479L), list(155701383L, 156030895L)), t_partner = t_partner,
          near_bp = 3000000L, far_bp = far_bp, n_variants = n_variants, format_version = "0.3.0",
@@ -500,6 +514,61 @@ fake_tophits <- function() {
       hit("OGS-00011", "OGS-00011-completed", "GCST90475090", "HbA1c in African ancestry", "1:5200:A:G", "rs53", 7, 0.02, -12)
     )
   )
+}
+
+# Stored Clumps in the world, as ogdb-api stored_clumps.py reads them from Store Releases. Leads
+# are literal world data: the stored path never clumps or computes an LD statistic. OGS-00011's
+# recorded window is 8,000 kb and CAD's recorded resource is Pan-UKB EUR.
+fake_stored_clumps <- function() {
+  recorded <- function(store) {
+    list(name = store$panel, kind = store$kind, format_version = store$format_version,
+         samples_sha256 = store$samples_sha256, provenance_sha256 = store$provenance_sha256,
+         r2 = store$t_far, ld_id = store$ld_id, label = store$store)
+  }
+  stores <- fake_ld_stores()
+  list("OGS-00011/OGS-00011-completed" = list(
+    configuration = "default", threshold = 5e-8, kb = 8000,
+    ld_stores = list(EUR = recorded(stores[[6]]), AFR = recorded(stores[[2]])),
+    analyses = list(
+      "OGS-00011:GCST003116" = list(
+        ancestry = "EUR", leads = list(list(cpra = "9:22098620:A:G", clump_size = 4L),
+                                        list(cpra = "9:22098575:A:G", clump_size = 1L)),
+        hits = 5L, leads_count = 2L, absent = 0L, ambiguous = 0L, imputed = 1L, not_clumped = 0L),
+      "OGS-00011:GCST90475090" = list(
+        ancestry = "AFR", leads = list(list(cpra = "1:5000:A:G", clump_size = 2L)),
+        hits = 3L, leads_count = 1L, absent = 0L, ambiguous = 1L, imputed = 0L, not_clumped = 0L))),
+    "OGS-00013/OGS-00013-completed" = list(
+      configuration = "default", threshold = 5e-8, kb = 10000,
+      ld_stores = list(AFR = local({
+        afr <- fake_ld_stores()[[2]]
+        list(name = afr$panel, kind = afr$kind, format_version = afr$format_version,
+             samples_sha256 = afr$samples_sha256, provenance_sha256 = afr$provenance_sha256,
+             r2 = afr$t_far, ld_id = afr$ld_id, label = afr$store)
+      })),
+      analyses = list("OGS-00013:GCST90475090" = list(
+        ancestry = "AFR", leads = list(list(cpra = "1:5000:A:G", clump_size = 2L)),
+        hits = 3L, leads_count = 1L, absent = 1L, ambiguous = 0L, imputed = 0L, not_clumped = 0L))))
+}
+
+# The stored answer for one Analysis, or NULL when its configuration doesn't match (stored_clumps.py
+# `answers`). This first world fixture has no Y/MT resource of its own, so the primary resource is
+# the full recorded configuration.
+fake_stored_answer <- function(world, id, clump, threshold, named, hits) {
+  release_key <- if (length(hits)) paste0(hits[[1]]$store_id, "/", hits[[1]]$release_id) else ""
+  release <- world$stored_clumps[[release_key]]
+  entry <- release$analyses[[id]]
+  if (is.null(entry) || threshold > release$threshold) return(NULL)
+  if (threshold < release$threshold && any(!vapply(hits, fake_clears, NA, threshold = threshold))) return(NULL)
+  if (!is.null(clump$kb) && clump$kb != release$kb) return(NULL)
+  recorded <- release$ld_stores[[entry$ancestry]]
+  if (is.null(recorded)) return(NULL)
+  if (!is.null(clump$r2) && clump$r2 != recorded$r2) return(NULL)
+  if (!is.null(named) && !(identical(named$panel, recorded$name) && identical(named$kind, recorded$kind) &&
+                           identical(named$format_version, recorded$format_version) &&
+                           identical(named$samples_sha256, recorded$samples_sha256) &&
+                           identical(named$provenance_sha256, recorded$provenance_sha256) &&
+                           (clump$r2 %||% named$t_far) == recorded$r2)) return(NULL)
+  list(entry = entry, release = release, resource = recorded)
 }
 
 # Clumping as the API does it (plink's greedy rule): strongest score first, each lead takes every
@@ -1168,12 +1237,14 @@ fake_api <- function(world = fake_world()) {
     }
     limit <- body$limit %||% 1000L
     ids <- unlist(body$analyses)
-    # Clumped (`clump`, main.py `clump_plan` and ld_clump.py `clump_releases`): each Analysis's hits at
-    # the threshold clumped on the fly in the LD resource `clump` names, or else its Assigned
-    # Ancestry's default (an Unassigned one is refused, never clumped in EUR: 422
-    # ld_ancestry_unserved). An unset r2 is each chromosome's own t_far and an unset kb ogquery's
-    # 8,000, capped at the resource's reach; the fake's releases have no stored Clumps. `limit`
-    # counts the leads. Each resource used is judged first: one that can't answer is a 422 ld_refusal.
+    hits_of <- stats::setNames(lapply(ids, function(id) {
+      hits <- world$tophits[[id]] %||% list()
+      hits <- Filter(function(h) h$association_status == "observed" || !isTRUE(body$observed_only), hits)
+      hits <- Filter(function(h) fake_clears(h, threshold), hits)
+      fake_api_order(hits, strongest = TRUE)
+    }), ids)
+    # Stored Clumps answer per Analysis where the full recorded configuration matches; every other
+    # Analysis is clumped on the fly in the same Job (stored_clumps.py `answers`, main.py `clump_plan`).
     clump <- body$clump
     if (!is.null(clump)) {
       if (length(ids) == 0) return(fail(req, res, "invalid_request", problems = "clump needs analyses"))
@@ -1182,28 +1253,40 @@ fake_api <- function(world = fake_world()) {
         named <- ld_find(req, res, clump)
         if (is.null(named)) return()
       }
-      catalogue <- c(world$analyses, if (isTRUE(world$mode$afr_analysis)) world$afr_analysis)
+      catalogue <- c(world$analyses, if (isTRUE(world$mode$afr_analysis)) world$afr_analysis,
+                     if (isTRUE(world$mode$long_window)) world$long_window)
       ancestry_of <- function(id) {
         found <- Filter(function(a) identical(a$id, id), catalogue)
         if (length(found) == 0) "" else found[[1]]$assigned_ancestry %||% ""
       }
       resource_of <- list()
-      unserved <- character()
+      stored_of <- list()
+      unserved <- list()
       for (id in unique(ids)) {
+        stored <- fake_stored_answer(world, id, clump, threshold, named, hits_of[[id]])
+        if (!is.null(stored)) { stored_of[[id]] <- stored; next }
         if (!is.null(named)) { resource_of[[id]] <- named; next }
         ancestry <- ancestry_of(id)
         default <- Filter(function(s) isTRUE(s$ready) && isTRUE(s$default) && identical(s$ancestry, ancestry), ld_served(req))
-        if (length(default) == 0) unserved <- c(unserved, id) else resource_of[[id]] <- default[[1]]
+        if (length(default) == 0) unserved[[id]] <- ancestry else resource_of[[id]] <- default[[1]]
       }
       if (length(unserved) > 0) {
+        shown <- paste0(names(unserved), " (", ifelse(nzchar(unlist(unserved)), unlist(unserved), "Unassigned"), ")", collapse = ", ")
+        message <- paste0(length(unserved), " analysis(es) need clumping on the fly but are Unassigned or of an ancestry with no served LD resource: ",
+                          shown, ". LD never falls back to another ancestry: name a `store` or `ancestry` in `clump`, or leave `clump` out")
         return(api_detail(res, 422L, list(error = "ld_ancestry_unserved",
-                                          analyses = lapply(unserved, function(id) list(analysis = id, ancestry = "Unassigned")),
-                                          message = paste0(length(unserved), " analysis(es) need clumping on the fly but are ",
-                                                           "Unassigned or of an ancestry with no served LD resource"))))
+                                          analyses = lapply(names(unserved), function(id) list(analysis = id, ancestry = if (nzchar(unserved[[id]])) unserved[[id]] else "Unassigned")),
+                                          message = message)))
       }
-      window <- function(store) clump$kb %||% fake_default_window_kb(store$far_bp, 8000)
-      for (store in resource_of) {
-        decision <- fake_judge_partner(clump$r2 %||% store$t_far, window(store), store$t_far, store$near_bp, store$far_bp,
+      window <- function(store, id) {
+        hits <- hits_of[[id]]
+        key <- if (length(hits)) paste0(hits[[1]]$store_id, "/", hits[[1]]$release_id) else ""
+        wanted <- world$stored_clumps[[key]]$kb %||% 8000
+        clump$kb %||% fake_default_window_kb(store$far_bp, wanted)
+      }
+      for (id in names(resource_of)) {
+        store <- resource_of[[id]]
+        decision <- fake_judge_partner(clump$r2 %||% store$t_far, window(store, id), store$t_far, store$near_bp, store$far_bp,
                                        store$t_partner, store$store)
         if (!is.null(decision)) return(refuse_ld(res, decision$reason, decision$detail, store))
       }
@@ -1213,43 +1296,60 @@ fake_api <- function(world = fake_world()) {
     rows <- list()
     truncated <- FALSE
     for (id in unique(ids)) {
-      hits <- world$tophits[[id]] %||% list()
-      hits <- Filter(function(h) h$association_status == "observed" || !isTRUE(body$observed_only), hits)
-      hits <- Filter(function(h) fake_clears(h, threshold), hits)
-      # Each Analysis's strongest first, ties in genome order, before `limit` (top_hits.py:18-37).
-      hits <- fake_api_order(hits, strongest = TRUE)
+      hits <- hits_of[[id]]
       if (!is.null(clump)) {
-        store <- resource_of[[id]]
-        held <- Filter(function(h) fake_ld_holds(h$cpra, store), hits)
-        cpras <- vapply(held, function(h) h$cpra, "")
-        by_chromosome <- unlist(store$t_far_by_chromosome)
-        clumped <- fake_clump(cpras, vapply(held, function(h) abs(h$z), 0), store, clump$r2 %||% by_chromosome, window(store))
-        leads <- held[clumped$lead == cpras]
-        leads <- lapply(leads, function(h) c(h, list(clump_size = sum(clumped$lead == h$cpra))))
-        tally <- list(hits = length(hits), leads = length(leads), absent = length(hits) - length(held), imputed = 0L,
-                      ambiguous = 0L, not_clumped = 0L)
-        counts <- Map(`+`, counts, tally)
-        # ld_clump.py `_resource` and stored_clumps.py `analysis_report`: the r2 (the resource's own
-        # t_far when unset, with the chromosomes whose own differs), window and resource of each.
-        differ <- if (is.null(clump$r2)) as.list(by_chromosome[by_chromosome != store$t_far]) else list()
-        reports[[id]] <- c(tally, list(source = "computed", r2 = clump$r2 %||% store$t_far,
-                                       r2_by_chromosome = structure(differ, names = names(differ) %||% character()),
-                                       kb = window(store), ld_id = store$ld_id, label = store$store))
-        hits <- leads
+        stored <- stored_of[[id]]
+        if (!is.null(stored)) {
+          entry <- stored$entry
+          leads <- lapply(entry$leads, function(lead) {
+            hit <- Filter(function(h) identical(h$cpra, lead$cpra), hits)[[1]]
+            c(hit, list(clump_size = lead$clump_size, clump_source = "stored"))
+          })
+          tally <- list(hits = entry$hits, leads = entry$leads_count, absent = entry$absent,
+                        imputed = if (isTRUE(body$observed_only)) 0L else entry$imputed,
+                        ambiguous = entry$ambiguous, not_clumped = entry$not_clumped)
+          counts <- Map(`+`, counts, tally)
+          reports[[id]] <- c(tally, list(source = "stored", r2 = stored$resource$r2,
+                                         r2_by_chromosome = structure(list(), names = character()),
+                                         kb = stored$release$kb, ld_id = stored$resource$ld_id, label = stored$resource$label))
+          hits <- leads
+        } else {
+          store <- resource_of[[id]]
+          held <- Filter(function(h) fake_ld_holds(h$cpra, store), hits)
+          cpras <- vapply(held, function(h) h$cpra, "")
+          by_chromosome <- unlist(store$t_far_by_chromosome)
+          clumped <- fake_clump(cpras, vapply(held, function(h) abs(h$z), 0), store, clump$r2 %||% by_chromosome, window(store, id))
+          leads <- held[clumped$lead == cpras]
+          leads <- lapply(leads, function(h) c(h, list(clump_size = sum(clumped$lead == h$cpra), clump_source = "computed")))
+          tally <- list(hits = length(hits), leads = length(leads), absent = length(hits) - length(held), imputed = 0L,
+                        ambiguous = 0L, not_clumped = 0L)
+          counts <- Map(`+`, counts, tally)
+          differ <- if (is.null(clump$r2)) as.list(by_chromosome[by_chromosome != store$t_far]) else list()
+          reports[[id]] <- c(tally, list(source = "computed", r2 = clump$r2 %||% store$t_far,
+                                         r2_by_chromosome = structure(differ, names = names(differ) %||% character()),
+                                         kb = window(store, id), ld_id = store$ld_id, label = store$store))
+          hits <- leads
+        }
       }
       if (length(hits) > limit) truncated <- TRUE
       rows <- c(rows, utils::head(hits, limit))
     }
-    if (is.null(clump)) rows <- fake_api_order(rows, strongest = TRUE)
+    # Computed and stored leads share the API's Store/Release/Analysis, strength, genome order.
+    rows <- fake_api_order(rows, strongest = TRUE)
     metadata <- list(threshold = threshold, observed_only = isTRUE(body$observed_only),
                      total = length(rows), truncated = truncated)
     if (!is.null(clump)) {
       used <- unique(lapply(resource_of, function(s) s[c("ancestry", "store")]))
-      metadata$clump <- c(list(source = "computed", r2 = clump$r2, kb = clump$kb,
+      sources <- unique(vapply(reports, `[[`, "", "source"))
+      source <- if (length(sources) == 1) sources else "mixed"
+      stored_metadata <- lapply(stored_of, function(stored) {
+        stored$release[c("configuration", "threshold", "kb", "ld_stores")]
+      })
+      metadata$clump <- c(list(source = source, r2 = clump$r2, kb = clump$kb,
                                kb_source = if (is.null(clump$kb)) "default" else "user"), counts,
                           list(kb_capped = structure(list(), names = character()),
                                ld_stores = stats::setNames(lapply(used, `[[`, "store"), vapply(used, `[[`, "", "ancestry")),
-                               configurations = list(), analyses = reports, stored = structure(list(), names = character())))
+                               configurations = list(), analyses = reports, stored = stored_metadata))
     }
     submit_job(req, res, "/api/tophits", body, rows, metadata)
   })
@@ -1710,7 +1810,8 @@ fake_api <- function(world = fake_world()) {
     }
     analyses <- c(world$analyses, if (isTRUE(world$mode$many_stores)) world$many_analyses,
                   if (isTRUE(world$mode$binary_sd)) world$binary_sd,
-                  if (isTRUE(world$mode$afr_analysis)) world$afr_analysis)
+                  if (isTRUE(world$mode$afr_analysis)) world$afr_analysis,
+                  if (isTRUE(world$mode$long_window)) world$long_window)
     ids <- unlist(body$id %||% body$ids)
     if (!is.null(body$releases)) {
       wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")

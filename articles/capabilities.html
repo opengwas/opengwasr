@@ -105,9 +105,9 @@ it.</li>
 <p>† needs Python with ogquery (<code>local_ready</code>) or a PLINK
 binary (<code>plink_ready</code>); on a machine without them the chunk
 is shown, not run.</p>
-<p><strong>157 capabilities.</strong> Built: 123 yes, 7 partial, 1
-untested, 26 no. Vignettes: 34 run, 2 partly run, 88 shown but not run,
-21 in prose only, 12 not shown.</p>
+<p><strong>157 capabilities.</strong> Built: 125 yes, 7 partial, 1
+untested, 24 no. Vignettes: 34 run, 2 partly run, 89 shown but not run,
+21 in prose only, 11 not shown.</p>
 <div class="section level2">
 <h2 id="sources-and-credentials">Sources and credentials<a class="anchor" aria-label="anchor" href="#sources-and-credentials"></a>
 </h2>
@@ -944,11 +944,11 @@ normalises it</td>
 </h2>
 <table class="table">
 <colgroup>
-<col width="45%">
+<col width="67%">
+<col width="7%">
+<col width="14%">
 <col width="3%">
-<col width="10%">
-<col width="34%">
-<col width="5%">
+<col width="7%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Capability</th>
@@ -993,20 +993,20 @@ ones it does (opengwasr_indexed_subset_unavailable)</td>
 </tr>
 <tr class="odd">
 <td align="left">og_variant_subset() on the API Source: rows as the API
-sends them (beta, pval NA)</td>
+sends them (beta, pval NA; refusal as
+opengwasr_indexed_subset_unavailable)</td>
 <td align="left">API</td>
 <td align="left">#63</td>
-<td align="left">no: API half in progress (lane 63api); main stops with
-an internal error naming ogdb-api#254</td>
+<td align="left">yes</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
-<td align="left">Standalone helper deriving beta and pval from z and se
-(ogquery association_statistics)</td>
-<td align="left">API rows</td>
+<td align="left">og_statistics(data): fills missing beta and pval from z
+and se (ogquery association_statistics; pval to a relative 1e-12)</td>
+<td align="left">Any data frame</td>
 <td align="left">#63 (owner decision 19 Dec)</td>
-<td align="left">no: in progress with #63’s API half</td>
-<td align="left">not shown</td>
+<td align="left">yes</td>
+<td align="left">shown, not run</td>
 </tr>
 </tbody>
 </table>

@@ -24,9 +24,9 @@ pull request, and a test keeps it honest.
 † needs Python with ogquery (`local_ready`) or a PLINK binary
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
-**157 capabilities.** Built: 123 yes, 7 partial, 1 untested, 26 no.
-Vignettes: 34 run, 2 partly run, 88 shown but not run, 21 in prose only,
-12 not shown.
+**157 capabilities.** Built: 125 yes, 7 partial, 1 untested, 24 no.
+Vignettes: 34 run, 2 partly run, 89 shown but not run, 21 in prose only,
+11 not shown.
 
 ## Sources and credentials
 
@@ -152,8 +152,8 @@ Vignettes: 34 run, 2 partly run, 88 shown but not run, 21 in prose only,
 | og_rho() through ogquery (Dense, Hybrid’s Dense Component; Ragged refused) | Local | \#62 | yes | runs † |
 | og_variant_subset(src, analyses, subset): Associations at an Indexed Variant Subset | Local | \#63 | yes | runs † |
 | Subset the release doesn’t index refused, naming the ones it does (opengwasr_indexed_subset_unavailable) | Local | \#63 | yes | runs † |
-| og_variant_subset() on the API Source: rows as the API sends them (beta, pval NA) | API | \#63 | no: API half in progress (lane 63api); main stops with an internal error naming ogdb-api#254 | shown, not run |
-| Standalone helper deriving beta and pval from z and se (ogquery association_statistics) | API rows | \#63 (owner decision 19 Dec) | no: in progress with \#63’s API half | not shown |
+| og_variant_subset() on the API Source: rows as the API sends them (beta, pval NA; refusal as opengwasr_indexed_subset_unavailable) | API | \#63 | yes | shown, not run |
+| og_statistics(data): fills missing beta and pval from z and se (ogquery association_statistics; pval to a relative 1e-12) | Any data frame | \#63 (owner decision 19 Dec) | yes | shown, not run |
 
 ## LD
 

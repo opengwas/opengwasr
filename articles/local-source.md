@@ -382,7 +382,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-12-19 16:13:14 UTC
+    ## • Retrieved: 2026-12-20 20:53:52 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -1120,7 +1120,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned of 3 matching
-    ## • Retrieved: 2026-12-19 16:13:16 UTC
+    ## • Retrieved: 2026-12-20 20:53:54 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,

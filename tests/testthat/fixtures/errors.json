@@ -125,6 +125,26 @@
       }
     }
   },
+  "ld_ancestry_unserved": {
+    "status": 422,
+    "source": "ogdb-api ogdb_api/main.py:998-1002 @ b1cd167",
+    "body": {
+      "error": "ld_ancestry_unserved",
+      "analyses": [
+        {"analysis": "OGS-00017:finngen-r13-I9_CHD", "ancestry": "Unassigned"},
+        {"analysis": "OGS-00013:GCST90475090", "ancestry": "AFR"}
+      ],
+      "message": "2 analysis(es) need clumping on the fly but are Unassigned or of an ancestry with no served LD resource: OGS-00017:finngen-r13-I9_CHD (Unassigned), OGS-00013:GCST90475090 (AFR). LD never falls back to another ancestry: name a `store` or `ancestry` in `clump`, or leave `clump` out",
+      "detail": {
+        "error": "ld_ancestry_unserved",
+        "analyses": [
+          {"analysis": "OGS-00017:finngen-r13-I9_CHD", "ancestry": "Unassigned"},
+          {"analysis": "OGS-00013:GCST90475090", "ancestry": "AFR"}
+        ],
+        "message": "2 analysis(es) need clumping on the fly but are Unassigned or of an ancestry with no served LD resource: OGS-00017:finngen-r13-I9_CHD (Unassigned), OGS-00013:GCST90475090 (AFR). LD never falls back to another ancestry: name a `store` or `ancestry` in `clump`, or leave `clump` out"
+      }
+    }
+  },
   "rho_unavailable": {
     "status": 422,
     "source": "ogdb-api ogdb_api/main.py, query_operations.py @ a3553ac",

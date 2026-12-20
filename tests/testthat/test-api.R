@@ -213,13 +213,14 @@ fake_bodies <- function() raw_api(fake$url(), fake_key, "_fake/bodies")
 # What the API says to `body` at `path`, asked directly, outside opengwasr.
 api_says <- function(src, path, body) raw_api(src$url, src$credentials()$key, path, body)
 
-refusals <- c("unsupported_threshold", "query_too_broad", "request_too_large", "ld_refusal", "rho_unavailable",
-              "indexed_subset_unavailable")
+refusals <- c("unsupported_threshold", "query_too_broad", "request_too_large", "ld_refusal", "ld_ancestry_unserved",
+              "rho_unavailable", "indexed_subset_unavailable")
 
 test_that("every code the class table names has a real body to test it with", {
   expect_true(all(names(api_error_parents) %in% names(errors)))
   expect_true(all(c("opengwasr_refusal", "opengwasr_busy") %in% unlist(api_error_parents)))
-  expect_setequal(names(api_error_parents)[api_error_parents == "opengwasr_refusal"], refusals)
+  is_refusal <- vapply(api_error_parents, function(parents) "opengwasr_refusal" %in% parents, NA)
+  expect_setequal(names(api_error_parents)[is_refusal], refusals)
 })
 
 test_that("every API error surfaces with the API's message, a class from its code, and its fields", {
@@ -240,9 +241,14 @@ test_that("every API error surfaces with the API's message, a class from its cod
   want <- lapply(codes, function(code) {
     body <- errors[[code]]$body
     status <- errors[[code]]$status
+    advice <- if (code == "ld_ancestry_unserved") {
+      paste0("Give the Source an LD resource, such as `og_api(inherit = src, ld = \"EUR\")`; ",
+             "or pass `clump = FALSE` for unclumped top hits.")
+    }
+    message <- if (is.null(advice)) body$message else paste0(body$message, "\ni ", advice)
     list(class = c(paste0("opengwasr_", code), if (code %in% refusals) "opengwasr_refusal",
                    if (status %in% c(429, 503)) "opengwasr_busy", "opengwasr_error"),
-         message = body$message, api_error = code, api_message = body$message, status = status,
+         message = message, api_error = code, api_message = body$message, status = status,
          fields = body[setdiff(names(body), c("error", "message", "detail"))])
   })
   expect_equal(stats::setNames(got, codes), stats::setNames(want, codes))

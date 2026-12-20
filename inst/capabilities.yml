@@ -530,11 +530,11 @@
   vignette: prose
 
 - area: "Associations and identity"
-  capability: "Same rows from both Sources: the parity golden set (33 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho)"
+  capability: "Same rows from both Sources: the parity golden set (39 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho, subsets)"
   source: "API + Local"
-  planned: "epic #2 (existing); #55"
+  planned: "epic #2 (existing); #55; stored Clumps #61"
   implemented: "partial"
-  note: "golden set has no LD, stored-Clump or Indexed Variant Subset queries (#59-#61, #63 API)"
+  note: "stored-Clumps parity is API-only until #61's Local half (#59); other LD operations aren't in the golden set"
   chunks: [local-source#local-rho-parity, local-source#local-subset-parity]
 
 - area: "Associations and identity"
@@ -579,7 +579,7 @@
   chunks: [local-source#local-tophits]
 
 - area: "Top hits and clumping"
-  capability: "Clumped on the fly on the server (one Job per Analysis, Source's ld or each Assigned Ancestry's default; r2/kb sent only when given)"
+  capability: "Clumped on the fly on the server where stored Clumps don't answer (Source's ld or each Assigned Ancestry's default; r2/kb sent only when given)"
   source: "API"
   planned: "#58"
   implemented: "yes"
@@ -587,19 +587,19 @@
   chunks: [ld#clump-on-the-fly]
 
 - area: "Top hits and clumping"
-  capability: "Unassigned Analysis refused before any Job (opengwasr_ld_unmatched, offering clump = FALSE)"
+  capability: "Unassigned or unserved ancestry refused (opengwasr_ld_unmatched; API 422 ld_ancestry_unserved with e$analyses and Source ld advice)"
   source: "API"
   planned: "#58; #72 (ld_ancestry_unserved)"
-  implemented: "partial"
-  note: "client-side refusal tested; the API's own 422 ld_ancestry_unserved isn't mapped (#72)"
+  implemented: "yes"
+  tests: [test-stored-clumps.R:37, test-ld.R:50]
   chunks: [ld#unassigned]
 
 - area: "Top hits and clumping"
-  capability: "Stored Clumps by default; provenance says stored (clump_source, metadata.clump)"
+  capability: "Stored Clumps by default (`clump: {}`), mixed per-Analysis jobs, recorded-window matching; provenance says stored/computed"
   source: "API"
   planned: "#61"
-  implemented: "no"
-  note: "#61 not built (after #59); client always names store/ancestry, never sends `clump: {}`, and labels every Clump \"computed\""
+  implemented: "yes"
+  tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:75, test-stored-clumps.R:85, test-parity.R:375]
   chunks: [ld#default-clumping, ld#stored-clumps, ld#clumping-provenance, migrating-from-ieugwasr#workflow, migrating-from-ieugwasr#clumping-defaults]
 
 - area: "Top hits and clumping"
@@ -651,19 +651,19 @@
   chunks: [local-source#local-clump-refused]
 
 - area: "Top hits and clumping"
-  capability: "Top hits the LD resource doesn't hold dropped, with a warning (opengwasr_clump_absent)"
+  capability: "Absent and ambiguous top hits dropped, with per-Analysis warning counts (opengwasr_clump_absent; imputed/not_clumped separate)"
   source: "API"
   planned: "#58; #61 (per-Analysis counts)"
-  implemented: "partial"
-  note: "warns with `count` and `ids`; the vignette's w$counts (id, absent, ambiguous) waits #61"
+  implemented: "yes"
+  tests: [test-stored-clumps.R:85, test-stored-clumps.R:96]
   vignette: prose
 
 - area: "Top hits and clumping"
-  capability: "Clumping provenance og_provenance(x)$clump (ld, ld_choice, r2, kb, hits, absent, leads, clumps)"
+  capability: "Clumping provenance per Analysis (counts, resource, r2/kb and sources, stored/computed) plus job-wide clump_metadata"
   source: "API"
   planned: "#58; stored vs computed #61"
-  implemented: "partial"
-  note: "always clumps = \"computed\" (#61)"
+  implemented: "yes"
+  tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:118, test-parity.R:375]
   chunks: [ld#clumping-provenance, ld#stored-clumps]
 
 - area: "Top hits and clumping"
@@ -779,11 +779,11 @@
   chunks: [large-queries-and-jobs#variant-subsets, local-source#local-subset-parity]
 
 - area: "Rho and Indexed Variant Subsets"
-  capability: "Standalone helper deriving beta and pval from z and se (ogquery association_statistics)"
+  capability: "og_statistics(data): standalone helper deriving beta and pval from z and se (ogquery association_statistics)"
   source: "API rows"
   planned: "#63 (owner decision 19 Dec)"
-  implemented: "no"
-  note: "in progress with #63's API half"
+  implemented: "yes"
+  tests: [test-statistics.R:9, test-parity.R:438]
   vignette: absent
 
 - area: "LD"
@@ -907,11 +907,11 @@
   chunks: [local-source#local-genotype-verbs]
 
 - area: "LD"
-  capability: "og_clump(): clump data you have, by_analysis, per-ancestry LD, defaults left to the resource"
+  capability: "og_clump(): clump data you have, by_analysis, per-ancestry LD, defaults left to the resource, r2_source/kb_source provenance"
   source: "API"
-  planned: "#58"
+  planned: "#58; #72 (setting sources)"
   implemented: "yes"
-  tests: [test-ld.R:378, test-ld.R:406, test-ld.R:443, test-ld.R:461, test-ld.R:499]
+  tests: [test-ld.R:378, test-ld.R:406, test-ld.R:443, test-ld.R:461, test-ld.R:499, test-stored-clumps.R:118]
   chunks: [ld#og-clump, ld#ld-store-matching, ld#unassigned, ld#refusals]
 
 - area: "LD"
@@ -995,11 +995,11 @@
   chunks: [ld#refusals, ld#refusals-catch]
 
 - area: "LD limits"
-  capability: "Default r2 = each chromosome's t_far; kb = min(8,000 kb, far_bp); reported in clump_r2/clump_kb"
+  capability: "Default r2 = each chromosome's t_far; kb = min(8,000 kb, far_bp); r2_by_chromosome and setting sources reported"
   source: "API"
-  planned: "#58"
+  planned: "#58; #72 (setting sources)"
   implemented: "yes"
-  tests: [test-ld-registry.R:184]
+  tests: [test-ld-registry.R:184, test-stored-clumps.R:118]
   vignette: prose
 
 - area: "LD limits"

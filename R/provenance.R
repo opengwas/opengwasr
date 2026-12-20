@@ -29,11 +29,13 @@
 #'   * `retrieved`: when the answer was read, as a `POSIXct`.
 #'   * Clumped results: `clump`, a data frame with one row per Analysis clumped (one row, `id` `NA`,
 #'     for [og_clump()] of one set): `id`, `ld`, `ld_choice`, `r2`, `kb`, and the API's counts `hits`
-#'     (the variants clumped), `absent` (those not in the LD Store) and `leads` (index variants),
-#'     and `clumps`: `"computed"` (clumped on the fly, as every clumping is today) or, once Store
-#'     Releases carry them, `"stored"`. `ld_from` says where the LD came from: `"source"` (the
-#'     Source's LD resource) or `"ancestry"` (each Analysis's Assigned Ancestry, on an API Source with
-#'     none).
+#'     (the variants clumped), `absent` and `ambiguous` (dropped rows) and `leads` (index variants),
+#'     with `imputed` and `not_clumped` reported separately. `clumps` is `"stored"` or
+#'     `"computed"`. Settings include `r2_by_chromosome`, `r2_source` and `kb_source`, and `ld_id`
+#'     identifies the resource. API top hits also have `clump_metadata`: one entry per Job, with
+#'     its `source`, `kb_capped`, `configurations` and per-release `stored` details. `ld_from` says
+#'     where the LD came from: `"source"` (the Source's LD resource) or `"ancestry"` (each
+#'     Analysis's Assigned Ancestry, on an API Source with none).
 #'   * LD results: `ld`, `ld_choice`, `ld_from` (as above) and `absent` (see [og_ld_matrix()]).
 #'     [og_clump()] of Analyses matched to several LD Stores gives each in `ld`, and how each was
 #'     chosen in `ld_choice`, one for one.

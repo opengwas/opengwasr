@@ -6,10 +6,10 @@
 # Association-query engine (`clump_contribution()`). `og_clump()` clumps data the user already has
 # through `/api/ld/clump` on the LD query engine: each Analysis's rows on their own (one set per
 # Analysis, one Job each), or all as one set. Both choose an LD resource per Analysis with
-# `choose_ld_store_each()` (or one for the one set, `choose_ld_store()`), and always name it. `r2`
-# and `kb` are sent only when given: left out, the API applies its own defaults (each chromosome's
-# `t_far`, and min(8,000 kb, `far_bp`)), and the clumping columns and provenance report what it says
-# it used. Assigned Ancestry matching and its refusals stay on the client, before any Job runs.
+# `choose_ld_store_each()` (or one for the one set, `choose_ld_store()`), and name it. `og_tophits()`
+# on an API Source with no LD resource is the exception: it sends no selector, so the API can read
+# stored Clumps per Analysis and choose LD only for the rest. `r2` and `kb` are sent only when
+# given, and the clumping columns and provenance report what the API says it used.
 
 #' Clump Associations you already have
 #'
@@ -68,7 +68,8 @@
 #'   stands for, itself included), and [og_provenance()] attached: `ld` and `ld_choice` (each LD
 #'   resource used, and how they were chosen), `absent` and `clump`, one row per Analysis clumped
 #'   (one, with `id` `NA`, for one set), whose `r2` is `NA` where it varies by chromosome and whose
-#'   `clumps` is `"computed"`.
+#'   `clumps` is `"computed"`. `r2_by_chromosome` gives the varying values, `ld_id` identifies the
+#'   resource, and `r2_source` and `kb_source` are `"user"` or `"default"`.
 #' @examples
 #' \dontrun{
 #' src <- og_api()
@@ -279,7 +280,6 @@ clump_contribution <- function(src, clump, info, call) {
     },
     finish = function(rows, results, pieces, call) {
       at <- vapply(pieces, function(p) as.integer(p$scope[[1]]), 1L)
-      count <- function(name) vapply(results, function(r) as.numeric(r$job$metadata$clump[[name]] %||% NA), 0)
       # What each Job's one Analysis was clumped at, as the API reports it (`metadata.clump.analyses`).
       used <- lapply(seq_along(results), function(j) {
         reports <- results[[j]]$job$metadata$clump$analyses
@@ -380,22 +380,6 @@ clump_job_metadata <- function(results) {
   })
 }
 
-# What is about to be clumped, where and how: one message per LD Store chosen, with progress on
-# (`opengwasr.progress`), so scripts stay quiet. `group` is the Assigned Ancestry matched, or where
-# the LD came from ("source"); the message carries `ld_from`.
-inform_clumping <- function(ids, chosen, group, r2, kb) {
-  if (!progress_enabled()) return(invisible())
-  who <- if (length(ids) == 1) ids else paste0(length(ids), " Analyses (", some_ids(ids, 3), ")")
-  their <- if (length(ids) == 1) "its" else "their"
-  how <- switch(chosen$choice,
-                matched = paste0("the default of ", their, " Assigned Ancestry (", group, ")"),
-                ancestry_default = paste0("the default of ancestry ", chosen$store$ancestry, ", as the Source's LD resource asks"),
-                user = "as the Source's LD resource names it")
-  rlang::inform(c(i = paste0("Clumping ", who, " in LD resource ", chosen$store$label, ", ", how, ": ",
-                             clump_setting_text(r2 %||% NA, kb %||% NA), ".")),
-                class = "opengwasr_clumping", ld_from = chosen$from)
-}
-
 # The r² and window, as given or used; NA: the LD resource's own (each chromosome's `t_far`, its
 # default window).
 clump_setting_text <- function(r2, kb) {
@@ -433,8 +417,9 @@ format_clump <- function(clump) {
   one_set <- is.na(shown$id)
   lines <- paste0("\u2022 Clumped: ", ifelse(one_set, "one set", shown$id), " in ", shown$ld,
                   " (", shown$ld_choice, "), ", clump_setting_text(shown$r2, shown$kb), "; ",
-                  big(shown$hits), ifelse(one_set, " variants, ", " top hits, "), big(shown$absent),
-                  " not in the LD Store, ", big(shown$leads), " index variants, ",
+                  big(shown$hits), ifelse(one_set, " variants, ", " top hits, "),
+                  big(shown$absent + (shown$ambiguous %||% 0)), " absent or ambiguous, ",
+                  big(shown$leads), " index variants, ",
                   shown$clumps %||% "computed")
   c(lines, if (nrow(clump) > 5) paste0("  ... and ", nrow(clump) - 5, " more Analyses: see `og_provenance(x)$clump`"))
 }

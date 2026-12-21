@@ -354,19 +354,47 @@ test_that("default og_tophits() lets the API mix stored and computed Clumps per 
   expect_equal(suppressWarnings(og_job_result(src, handle)), top, ignore_attr = TRUE)
 })
 
-test_api("og_tophits(): the Source's `ld` names an LD resource or an ancestry; an uncovered Unassigned Analysis is refused by the API; the API refuses r2 below t_far beyond 3 Mb", {
+test_api("og_tophits(): naming the recorded LD resource by its label or its ancestry reads stored Clumps", {
+  skip_unless_completed(backend)   # stored Clumps come with the Reference-Completed release
   cad_top <- function(s) suppressMessages(suppressWarnings(og_tophits(s, cad, limit = 2, releases = rel)))
   by_name <- cad_top(with_ld(src, panukb))
   by_ancestry <- cad_top(with_ld(src, "EUR"))
-  # This fake's recorded resource is Pan-UKB, so either way of naming it reads stored Clumps.
+  # The recorded resource is Pan-UKB, so either way of naming it reads stored Clumps.
   expect_equal(unique(by_name$clump_ld_choice), "recorded")
   expect_equal(unique(by_ancestry$clump_ld_choice), "recorded")
   expect_equal(by_name$cpra, by_ancestry$cpra)
-  before <- if (backend == "fake") length(ld_bodies("/api/tophits"))
-  e <- expect_error(og_tophits(src, c(cad, unassigned)), class = "opengwasr_ld_unmatched")
-  expect_match(conditionMessage(e), unassigned, fixed = TRUE)
-  # The refusal is the API's, on its own Analysis's Job (one Analysis per Job); the other Job ran.
-  if (backend == "fake") expect_length(ld_bodies("/api/tophits"), before + 2L)
+})
+
+# An Unassigned Analysis in a served release without stored Clumps, read from the live catalogue:
+# the API must clump it on the fly, and has no LD resource for it. Skips when none is served.
+live_unclumped_unassigned <- function(src) {
+  source(testthat::test_path("raw-api.R"), local = TRUE)
+  live <- live_credentials()
+  batches <- raw_api(live$url, live$key, "api/batches")$batches
+  for (b in Filter(function(b) is.null(b$carries$stored_clumps), batches)) {
+    a <- og_analyses(src, releases = b$store_id)
+    id <- a$id[is.na(a$assigned_ancestry)]
+    if (length(id) > 0) return(id[[1]])
+  }
+  testthat::skip("the dev Data API serves no Unassigned Analysis in a release without stored Clumps; #66")
+}
+
+test_api("og_tophits(): an uncovered Unassigned Analysis is refused by the API", {
+  if (backend == "fake") {
+    before <- length(ld_bodies("/api/tophits"))
+    e <- expect_error(og_tophits(src, c(cad, unassigned)), class = "opengwasr_ld_unmatched")
+    expect_match(conditionMessage(e), unassigned, fixed = TRUE)
+    # The refusal is the API's, on its own Analysis's Job (one Analysis per Job); the other Job ran.
+    expect_length(ld_bodies("/api/tophits"), before + 2L)
+  } else {
+    id <- live_unclumped_unassigned(src)
+    e <- expect_error(og_tophits(src, id), class = "opengwasr_ld_ancestry_unserved")
+    expect_s3_class(e, "opengwasr_ld_unmatched")
+    expect_match(conditionMessage(e), id, fixed = TRUE)
+  }
+})
+
+test_api("og_tophits(): a named ancestry clumps an Unassigned Analysis; the API refuses r2 below t_far beyond 3 Mb", {
   said <- suppressMessages(suppressWarnings(og_tophits(with_ld(src, "AMR"), unassigned, limit = 2)))
   expect_equal(og_provenance(said)$clump$ld, "hgdp1kgp-v2-AMR-k10")
   e <- expect_error(suppressMessages(og_tophits(with_ld(src, eur_id), cad, r2 = 0.001, kb = 10000, releases = rel)),

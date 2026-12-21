@@ -83,9 +83,14 @@ test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable r
     assoc <- og_associations(src, c("rs1421085", snv, "rs34159589", "rs999999999"), cad, releases = rel),
     class = "opengwasr_variant_misses"
   )
-  expect_equal(w$counts, c(rsid_absent = 1L))
-  expect_equal(og_misses(assoc)$identifier, "rs999999999")
-  expect_match(conditionMessage(w), "1 Variant Miss", fixed = TRUE)
+  # Which rsIDs a release holds is the release's: the live one may miss rs34159589 too.
+  expect_equal(names(w$counts), "rsid_absent")
+  expect_true("rs999999999" %in% og_misses(assoc)$identifier)
+  if (backend == "fake") {
+    expect_equal(w$counts, c(rsid_absent = 1L))
+    expect_equal(og_misses(assoc)$identifier, "rs999999999")
+    expect_match(conditionMessage(w), "1 Variant Miss", fixed = TRUE)
+  }
   # The CPRA given twice (once by its rsID) is one row per Analysis.
   expect_false(any(duplicated(assoc$cpra)))
   if (backend == "fake") {
@@ -123,7 +128,7 @@ test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable r
 })
 
 test_api("an rsID resolves to every CPRA it names, with the lookup's rows", {
-  src_releases <- list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed"))
+  src_releases <- served(list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed")))
   rsids <- c("rs1421085", "rs34159589", "rs999999999")
   got <- resolve_variants(src, c(rsids, snv), src_releases)
   # Every CPRA the variant table gives for the rsIDs, and those it doesn't name are unresolved.

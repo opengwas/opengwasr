@@ -59,14 +59,14 @@ test_api("og_tophits() returns top hits: columns, mixed scales, underflow, trunc
   if (backend == "fake") expect_false(prov$existing)
   expect_length(prov$job_ids, 1)
   expect_match(prov$job_ids, "^[0-9a-f-]{36}$")
-  expect_true("OGS-00011/OGS-00011-completed" %in% prov$store_releases)
+  expect_true(rel %in% prov$store_releases)
   expect_true(is.numeric(prov$cost_estimate) && prov$cost_estimate > 0)
   expect_match(prov$query, "og_tophits(", fixed = TRUE)
   expect_match(prov$query, "limit = 3", fixed = TRUE)
   # The query's own arguments as given, in order; the inputs only in `args`, `releases` as resolved.
   expect_equal(prov$query, "og_tophits(threshold = 5e-08, limit = 3, observed_only = FALSE, clump = FALSE, original_units = FALSE)")
   expect_equal(names(prov$args), c("analyses", "threshold", "limit", "observed_only", "clump", "original_units", "releases"))
-  expect_equal(prov$args$releases, list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed")))
+  expect_equal(prov$args$releases, list(list(store_id = "OGS-00011", release_id = sub(".*/", "", rel))))
   expect_s3_class(prov$retrieved, "POSIXct")
   expect_output(print(prov), "Store Releases")
 
@@ -354,7 +354,7 @@ test_api("original_units = TRUE mixes a rescaled and an unchanged Analysis", {
 
 test_api("original_units = TRUE refuses Analyses with no original_sd, naming them", {
   e <- expect_error(
-    top_hits(src, c(bmi, ukb), limit = 5, releases = ukb_rel, original_units = TRUE),
+    top_hits(src, c(bmi, ukb), limit = 5, releases = served(ukb_rel), original_units = TRUE),
     class = "opengwasr_original_units_unavailable"
   )
   expect_s3_class(e, "opengwasr_refusal")
@@ -428,7 +428,7 @@ test_that("an Analysis stored per SD is rescaled only when its trait is known to
 test_api("a binary Analysis stored per SD is refused live", {
   skip_if(backend == "fake")
   e <- expect_error(
-    top_hits(src, "OGS-00009:ukb-b-13745", limit = 5, releases = ukb_rel, original_units = TRUE),
+    top_hits(src, "OGS-00009:ukb-b-13745", limit = 5, releases = served(ukb_rel), original_units = TRUE),
     class = "opengwasr_original_units_unavailable"
   )
   expect_equal(e$ids, "OGS-00009:ukb-b-13745")

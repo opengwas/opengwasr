@@ -29,6 +29,12 @@
 #  * Stored Clumps on a Local Source (#61) wait on the Local LD Store (#59), so
 #    tophits-stored-clumps is API-only: its generated answer is ogquery's stored-Clumps read and is
 #    checked against the API Source, with no Local Source comparison yet.
+#  * Clumps computed on the fly (a non-default `r2`/`kb` that the recorded Clumps don't match, an Analysis
+#    no stored Clumps cover) and a Store Release recorded at 10,000 kb have no golden query (#61). The
+#    generator follows ogquery, which clumps only with an open LD Store, and the bundled releases hold none and
+#    all record 8,000 kb. tophits-stored-clumps-kb covers the explicit setting that does match. These are
+#    covered by the fake's own tests (test-stored-clumps.R) until #59 brings an LD Store, or opengwasdb
+#    bundles a 10,000 kb release.
 #  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
 #    the generator's commit) refuses it, as for any release; ogquery 0.16, which the Local Source
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
@@ -368,6 +374,15 @@ for (query in parity_queries) local({
     if (query$verb == "og_analyses") expect_generated_analyses(result, query)
     else expect_identical(generated_differences(result, query), character())
   })
+})
+
+test_that("an explicit window equal to the recorded one is sent as given and still reads stored Clumps", {
+  query <- parity_queries[["tophits-stored-clumps-kb"]]
+  result <- api_run(query)
+  answer <- generated_answer(query)
+  expect_equal(result$value$clump_size, vapply(answer$rows, `[[`, 1L, "clump_size"))
+  expect_equal(og_provenance(result$value)$clump$clumps, "stored")
+  expect_equal(unique(result$value$clump_kb), 8000)
 })
 
 test_that("stored-Clumps parity includes the clump columns and per-Analysis provenance", {

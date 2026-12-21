@@ -68,6 +68,11 @@
    "requests": [
     {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":1000,"clump":{},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
+  {"name": "tophits-stored-clumps-kb", "source": "three", "verb": "og_tophits", "api_only": true,
+   "args": {"analyses":["contract:a"],"kb":8000,"clump":true},
+   "requests": [
+    {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":1000,"clump":{"kb":8000},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
   {"name": "tophits-two-stores", "source": "three", "verb": "og_tophits",
    "args": {"analyses":["contract-hybrid:b","contract-ragged:b"],"clump":false},
    "requests": [

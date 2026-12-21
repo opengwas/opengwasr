@@ -56,6 +56,7 @@ from ogquery.cpra_query import is_rsid, parse_cpra
 from ogquery.identity import VariantNormalisationError, chromosome_sort_key, normalise_chromosome
 from ogquery.release import open_release
 from ogquery.stats import z_critical
+from ogquery.clumped_top_hits import TopHitClumpOptions
 from ogquery.top_hits import UnstoredThresholdError
 from ogquery.version import __version__ as OGQUERY_VERSION
 
@@ -442,8 +443,13 @@ def clumped_tophits(body):
     for release in selection:
         facts = stored_facts(release)
         for analysis_id in local_analysis_ids(release, analyses):
+            # Settings the user gave go to ogquery as given: it keeps the stored Clumps only when they
+            # match. A setting that doesn't match would need an LD Store, which the bundled releases
+            # don't hold (ClumpUnavailable), so no golden query asks one.
+            given = {key: body["clump"][key] for key in ("r2", "kb") if body["clump"].get(key) is not None}
             clumped = release.query.top_hits(analysis_id=analysis_id, threshold=threshold,
-                                             observed_only=body["observed_only"], clump=True)
+                                             observed_only=body["observed_only"], clump=True,
+                                             clump_options=TopHitClumpOptions(**given) if given else None)
             leads, tally = clumped_leads(release, clumped, limit)
             rows.extend(provenance(release, leads))
             truncated = truncated or tally["truncated"]

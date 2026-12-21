@@ -255,7 +255,8 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
                      page_rows = 1000L, poll_after_ms = 10, delay_ms = 0,
                      busy = "none", busy_times = 0L, busy_after = 3L, busy_route = "submit",
                      align_max_rows = 100000L, align_max_bytes = "none", align_max_allele_cells = "none",
-                     align_fail = "none", align_fail_at = "none", align_change_digest = FALSE)
+                     align_fail = "none", align_fail_at = "none", align_change_digest = FALSE,
+                     clump_candidate_cap = 400000L)
   world$key <- fake_key
   world$ld_stores <- fake_ld_stores()
   if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit)
@@ -557,12 +558,13 @@ fake_stored_clumps <- function() {
 
 # The stored answer for one Analysis, or NULL when its configuration doesn't match (stored_clumps.py
 # `answers`), comparing the full primary, Y and MT resources, not just the primary panel.
-fake_stored_answer <- function(world, id, clump, threshold, named, hits) {
+fake_stored_answer <- function(world, id, clump, threshold, named, hits, tier = hits) {
   release_key <- if (length(hits)) paste0(hits[[1]]$store_id, "/", hits[[1]]$release_id) else ""
   release <- world$stored_clumps[[release_key]]
   entry <- release$analyses[[id]]
   if (is.null(entry) || threshold > release$threshold) return(NULL)
-  if (threshold < release$threshold && any(!vapply(hits, fake_clears, NA, threshold = threshold))) return(NULL)
+  # Ogquery decides `whole` against the full eligible stored tier, not the already-cut hits.
+  if (threshold < release$threshold && any(!vapply(tier, fake_clears, NA, threshold = threshold))) return(NULL)
   if (!is.null(clump$kb) && clump$kb != release$kb) return(NULL)
   recorded <- release$ld_stores[[entry$ancestry]]
   if (is.null(recorded)) return(NULL)
@@ -1270,12 +1272,12 @@ fake_api <- function(world = fake_world()) {
     }
     limit <- body$limit %||% 1000L
     ids <- unlist(body$analyses)
-    hits_of <- stats::setNames(lapply(ids, function(id) {
+    tier_of <- stats::setNames(lapply(ids, function(id) {
       hits <- world$tophits[[id]] %||% list()
       hits <- Filter(function(h) h$association_status == "observed" || !isTRUE(body$observed_only), hits)
-      hits <- Filter(function(h) fake_clears(h, threshold), hits)
       fake_api_order(hits, strongest = TRUE)
     }), ids)
+    hits_of <- lapply(tier_of, function(hits) Filter(function(h) fake_clears(h, threshold), hits))
     # Stored Clumps answer per Analysis where the full recorded configuration matches; every other
     # Analysis is clumped on the fly in the same Job (stored_clumps.py `answers`, main.py `clump_plan`).
     clump <- body$clump
@@ -1296,7 +1298,7 @@ fake_api <- function(world = fake_world()) {
       stored_of <- list()
       unserved <- list()
       for (id in unique(ids)) {
-        stored <- fake_stored_answer(world, id, clump, threshold, named, hits_of[[id]])
+        stored <- fake_stored_answer(world, id, clump, threshold, named, hits_of[[id]], tier_of[[id]])
         if (!is.null(stored)) { stored_of[[id]] <- stored; next }
         if (!is.null(named)) { resource_of[[id]] <- named; next }
         ancestry <- ancestry_of(id)
@@ -1322,6 +1324,16 @@ fake_api <- function(world = fake_world()) {
         decision <- fake_judge_partner(clump$r2 %||% store$t_far, window(store, id), store$t_far, store$near_bp, store$far_bp,
                                        store$t_partner, store$store)
         if (!is.null(decision)) return(refuse_ld(res, decision$reason, decision$detail, store))
+      }
+      # ld_clump.py caps candidate hits, not returned leads, across the computed part of one Job.
+      candidates <- sum(vapply(names(resource_of), function(id) length(hits_of[[id]]), 0L))
+      cap <- as.integer(world$mode$clump_candidate_cap)
+      if (candidates > cap) {
+        return(fail(req, res, "request_too_large", edit = function(b) {
+          b$message <- b$detail$message <- paste0("top hits to clump exceed ", cap,
+                                                  ": lower threshold or select fewer analyses")
+          b
+        }))
       }
       counts <- list(hits = 0L, leads = 0L, absent = 0L, imputed = 0L, ambiguous = 0L, not_clumped = 0L)
       reports <- list()

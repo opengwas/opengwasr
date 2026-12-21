@@ -73,16 +73,23 @@ test_that("non-default settings and a Source LD resource are sent and reported a
                list(name = "Pan-UKB-EUR", kind = "ld_store", r2 = 0.05, kb = 3000))
 })
 
-test_that("one default Job mixes a stored Analysis with one clumped on the fly", {
+test_that("stored and computed sources stay per Analysis; the fake also marks a combined Job mixed", {
   src <- fake_source(fake)
   top <- og_tophits(src, c(cad, bmi), releases = rel)
-  expect_length(og_provenance(top)$job_ids, 1)
   prov <- og_provenance(top)
-  expect_equal(prov$clump_metadata[[1]]$source, "mixed")
+  expect_length(prov$job_ids, 2)  # candidate-hit safety takes precedence over batching
   expect_equal(prov$clump$clumps[match(c(cad, bmi), prov$clump$id)], c("stored", "computed"))
+  expect_equal(vapply(prov$clump_metadata, `[[`, "", "source"), c("stored", "computed"))
   expect_equal(top$clump_ld_choice[match(cad, top$id)], "recorded")
   expect_equal(top$clump_ld_choice[match(bmi, top$id)], "matched")
   expect_equal(prov$clump_metadata[[1]]$analyses, NULL)  # per-Analysis reports live in prov$clump
+
+  body <- list(analyses = as.list(c(cad, bmi)), threshold = 5e-8, limit = 1000L,
+               clump = structure(list(), names = character()), observed_only = FALSE,
+               releases = list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed")))
+  accepted <- raw_api(fake$url(), fake_key, "api/tophits", body)
+  status <- raw_api(fake$url(), fake_key, paste0("api/jobs/", accepted$job_id))
+  expect_equal(status$result$metadata$clump$source, "mixed")
 })
 
 test_that("a default request matches a release whose recorded window is 10,000 kb", {
@@ -98,6 +105,26 @@ test_that("a default request matches a release whose recorded window is 10,000 k
   expect_equal(unique(top$clump_kb), 10000)
   expect_equal(og_provenance(top)$clump$kb, 10000)
   expect_equal(og_provenance(top)$clump$clumps, "stored")
+})
+
+test_that("clumped Jobs stay under the API's candidate-hit cap", {
+  fake_set(fake, "clump_candidate_cap", "6", "400000")
+  src <- fake_source(fake)
+  top <- og_tophits(src, c(cad, bmi), r2 = 0.05, kb = 3000, releases = rel)
+  prov <- og_provenance(top)
+  expect_length(prov$job_ids, 2)
+  sent <- utils::tail(request_bodies("/api/tophits"), 2)
+  expect_equal(lapply(sent, function(body) unlist(body$analyses)), list(cad, bmi))
+  expect_equal(prov$clump$id[order(prov$clump$id)], c(cad, bmi)[order(c(cad, bmi))])
+})
+
+test_that("a stricter cut that removes a stored-tier hit falls back to computed", {
+  src <- fake_source(fake)
+  top <- og_tophits(src, cad, threshold = 1e-10, releases = rel)
+  prov <- og_provenance(top)
+  expect_equal(prov$clump$clumps, "computed")
+  expect_equal(prov$clump$hits, 4)  # rs1333049, with |z| 5.6, was cut from the five stored-tier hits
+  expect_equal(prov$clump_metadata[[1]]$source, "computed")
 })
 
 test_that("a computed default window is capped and its configuration is reported", {
@@ -122,6 +149,8 @@ test_that("a named resource matches stored Clumps only with its recorded Y and M
   expect_equal(og_provenance(matched)$clump$clumps, "stored")
   expect_equal(og_provenance(matched)$clump$r2_by_chromosome[[1]][c("Y", "MT")],
                c(Y = 0.07923954372623575, MT = 0.04168))
+  expect_true(is.na(og_provenance(matched)$clump$r2))
+  expect_equal(unique(matched$clump_r2), 0.03490787269681742)  # the rows are all on chromosome 1
 
   fake_set(fake, "ld_y_changed", "true", "false")
   changed <- suppressWarnings(og_tophits(src, id, releases = releases))

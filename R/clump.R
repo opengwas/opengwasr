@@ -311,11 +311,14 @@ clump_contribution <- function(src, clump, info, call) {
 }
 
 # The API Source with no LD resource: `clump` carries only settings the user gave (an empty JSON
-# object by default). Jobs needn't be split one per Analysis: the API matches stored Clumps and LD
-# resources per Analysis and reports each in metadata.clump.analyses.
+# object by default). Jobs stay one per Analysis to respect the API's candidate-hit cap; the API
+# matches stored Clumps and LD resources and reports each in metadata.clump.analyses.
 api_clump_contribution <- function(clump, info, resource) {
   list(
     along = "scope",
+    # The API caps candidate hits, not returned leads. With no catalogue hit-count bound available,
+    # only one Analysis per Job is always within that cap when the individual request is answerable.
+    analyses_per_job = 1L,
     truncated = function(ids) truncated_message(analyses_who(ids), clump$limit, "index variants", clump$threshold),
     body = function(chunk) {
       settings <- given_settings(clump$r2, clump$kb)
@@ -359,16 +362,18 @@ api_clump_summary <- function(records, clump, choices = NULL) {
   source <- text("source")
   ld_choice <- ifelse(source == "stored", "recorded",
                       if (is.null(choices)) "matched" else choices)
+  by_chromosome <- lapply(records, function(record) clump_used(record$report)$r2_by_chromosome)
   out <- data.frame(id = vapply(records, `[[`, "", "id"), ld = text("label"),
                     ld_choice = ld_choice,
-                    r2 = value("r2"), kb = value("kb"), hits = value("hits"), absent = value("absent"),
+                    r2 = ifelse(lengths(by_chromosome) > 0, NA_real_, value("r2")),
+                    kb = value("kb"), hits = value("hits"), absent = value("absent"),
                     ambiguous = value("ambiguous"), leads = value("leads"), clumps = source,
                     imputed = value("imputed"), not_clumped = value("not_clumped"), ld_id = text("ld_id"),
                     r2_source = ifelse(source == "stored", "recorded", if (is.null(clump$r2)) "default" else "user"),
                     kb_source = ifelse(source == "stored", "recorded", vapply(records, function(record) {
                       record$metadata$kb_source %||% NA_character_
                     }, "")), stringsAsFactors = FALSE)
-  out$r2_by_chromosome <- lapply(records, function(record) clump_used(record$report)$r2_by_chromosome)
+  out$r2_by_chromosome <- by_chromosome
   out
 }
 

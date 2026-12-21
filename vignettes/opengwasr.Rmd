@@ -531,7 +531,7 @@ Report how many of the Associations you used were Imputed.
 Every Imputed Association carries two more numbers:
 
 - `r2_pred`, its **r2_pred Score**: how well it is predicted, the r² of the target from the Analysis's observed variants nearby, from 0 to 1. It is opengwasdb's own, not the source's imputation quality. Nothing is withheld for a low one.
-- `effective_n`, its **Effective N**: the sample size its standard error corresponds to, `r2_pred` times the completion's reference N (the `completion_reference_n` its Store Release records), not the Analysis's sample size. It is not a count of participants.
+- `effective_n`, its **Effective N**: the sample size its standard error corresponds to, `r2_pred` times the completion's reference N (the `completion_reference_n` its Store Release records), not the Analysis's sample size. It is not a count of participants. Until the Data API moves to ogquery 0.19 (ogdb-api#316), the API Source still gives the Analysis's sample size times `r2_pred`, as ogquery 0.16 did; a Local Source gives the completion's reference N.
 
 Both are `NA` on an Observed Association. opengwasr applies no filter on either; choose your own threshold:
 

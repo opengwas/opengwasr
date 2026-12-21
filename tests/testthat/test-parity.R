@@ -50,6 +50,11 @@
 #    (the row schema doesn't carry it: the owner's ruling of 21 December on #81). The Sources are compared on the
 #    generated answers, which are ogquery 0.19's, so (1) and (2) show nowhere as a failure; test-local-associations.R
 #    pins them as literals.
+#  * Float32 edge and Hybrid Ragged N (#81, ogdb-api#316; neither has a golden query: the fake serves ogquery
+#    0.19's answers). (a) At a top-hits threshold at the float32 edge, ogquery 0.16 keeps an Association that 0.19
+#    drops (`contract:b`, `1:619020:A:G`, threshold 1.2441921024124357e-15). (b) ogquery 0.16 refuses bundle 9's
+#    Hybrid releases (a Ragged Overflow's N beside `int8_residual` SE); 0.19 reads them. Until the Data API moves
+#    to 0.19, the real API differs from a Local Source in both.
 #  * Identity errors and a missing sample size (#56, ogdb-api#311). A Local Source refuses a spelling ogquery
 #    calls malformed or not normal with its own class (`opengwasr_identity_malformed`,
 #    `opengwasr_cpra_not_normal`) and a missing sample size with `opengwasr_sample_size_missing`; the API sends

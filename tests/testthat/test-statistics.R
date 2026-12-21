@@ -18,7 +18,9 @@ test_that("og_statistics() fills only missing beta and pval, including an extrem
     extra = letters[1:8]
   )
   x <- og_statistics(data)
-  expect_identical(x$beta, c(99, -7, 4.5, 0.36350000000000005, 0.478, Inf, NA_real_, NA_real_))
+  # beta = z * se in floating point; compare within a few ulps, as a literal of a product parses to
+  # different last bits across platforms (macOS CI).
+  expect_equal(x$beta, c(99, -7, 4.5, 0.3635, 0.478, Inf, NA_real_, NA_real_), tolerance = 1e-14)
   expect_true(close_to_ogquery(
     x$pval,
     c(0.25, 0.21129954733371056, 0.8, 2.6276789493364937e-289, 0, 0, NA_real_, NA_real_)))

@@ -316,13 +316,13 @@ test_that("default og_tophits() lets the API mix stored and computed Clumps per 
                         }),
     class = "opengwasr_clump_absent")
   expect_length(messages, 0)
-  # One Job, with no resource or settings named. CAD and AFR have stored Clumps in the world; BMI
-  # is uncovered and clumped on the fly, so the Job's source is mixed.
+  # One Job each (the API caps candidate hits per Job), with no resource or settings named. CAD and AFR
+  # have stored Clumps in the world; BMI is uncovered and clumped on the fly.
   sent <- ld_bodies("/api/tophits")
   sent <- sent[seq_along(sent) > before]
-  expect_length(sent, 1)
-  expect_equal(unlist(sent[[1]]$analyses), c(cad, afr_analysis, bmi))
-  expect_equal(sent[[1]]$clump, structure(list(), names = character()))
+  expect_length(sent, 3)
+  expect_equal(lapply(sent, function(body) unlist(body$analyses)), list(cad, afr_analysis, bmi))
+  for (body in sent) expect_equal(body$clump, structure(list(), names = character()))
   # The answer is in the API's order (Analyses by id as text, each its strongest first), not the
   # order asked or submitted. The leads (the fake's greedy clumping of fake_ld_r()) have
   # clump_size from the API and the clumping provenance columns after the Association columns.
@@ -341,7 +341,7 @@ test_that("default og_tophits() lets the API mix stored and computed Clumps per 
   expect_equal(prov$clump[1:2, c("hits", "absent", "ambiguous", "leads")],
                data.frame(hits = c(5, 3), absent = c(0, 0), ambiguous = c(0, 1), leads = c(2, 1)))
   expect_equal(prov$clump$clumps, c("stored", "stored", "computed"))
-  expect_equal(prov$clump_metadata[[1]]$source, "mixed")
+  expect_equal(vapply(prov$clump_metadata, `[[`, "", "source"), c("stored", "stored", "computed"))
   expect_equal(w$count, 1)
   expect_equal(w$ids, afr_analysis)
   expect_match(format(prov), "Clumped: OGS-00011:GCST003116 in panukb-EUR-X-k15-cpra (recorded)", fixed = TRUE, all = FALSE)
@@ -365,7 +365,8 @@ test_api("og_tophits(): the Source's `ld` names an LD resource or an ancestry; a
   before <- if (backend == "fake") length(ld_bodies("/api/tophits"))
   e <- expect_error(og_tophits(src, c(cad, unassigned)), class = "opengwasr_ld_unmatched")
   expect_match(conditionMessage(e), unassigned, fixed = TRUE)
-  if (backend == "fake") expect_length(ld_bodies("/api/tophits"), before + 1L)
+  # The refusal is the API's, on its own Analysis's Job (one Analysis per Job); the other Job ran.
+  if (backend == "fake") expect_length(ld_bodies("/api/tophits"), before + 2L)
   said <- suppressMessages(suppressWarnings(og_tophits(with_ld(src, "AMR"), unassigned, limit = 2)))
   expect_equal(og_provenance(said)$clump$ld, "hgdp1kgp-v2-AMR-k10")
   e <- expect_error(suppressMessages(og_tophits(with_ld(src, eur_id), cad, r2 = 0.001, kb = 10000, releases = rel)),

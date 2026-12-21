@@ -595,6 +595,14 @@
   chunks: [ld#unassigned]
 
 - area: "Top hits and clumping"
+  capability: "Clumped top hits are refused when pinned Store Releases overlap on an Analysis (opengwasr_clump_pins_overlap; waits on ogdb-api#315)"
+  source: "API"
+  planned: "#61"
+  implemented: "yes"
+  tests: [test-stored-clumps.R:133]
+  chunks: [ld#clump-pins-overlap]
+
+- area: "Top hits and clumping"
   capability: "Stored Clumps by default (`clump: {}`), mixed per-Analysis jobs, recorded-window matching; provenance says stored/computed"
   source: "API"
   planned: "#61"

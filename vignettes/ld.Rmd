@@ -240,6 +240,21 @@ unique(basophils$clump_ld)
 
 With no LD resource on the API Source, the same refusal applies whenever one LD resource is needed for several Analyses (an LD matrix, or `og_clump(by_analysis = FALSE)`), and their ancestries differ or one of them is Unassigned. Ancestry chooses only then: a Source that carries an LD resource uses it for every Analysis, whatever their ancestries.
 
+`og_tophits()` meets the same refusal from the API itself. Its default call reads a Store Release's stored Clumps where they answer and clumps the rest on the fly, so an Analysis that is Unassigned (or of an ancestry with no served LD resource) and has no stored Clumps is refused before any Clump is made:
+
+```{r tophits-unserved, eval = FALSE, error = TRUE}
+og_tophits(src, "OGS-00014:GCST90475125")
+```
+
+```text
+# illustrative
+Error in `og_tophits()`:
+! 1 analysis(es) need clumping on the fly but are Unassigned or of an ancestry with no served LD resource: OGS-00014:GCST90475125 (Unassigned). LD never falls back to another ancestry: name a `store` or `ancestry` in `clump`, or leave `clump` out
+ℹ Give the Source an LD resource, such as `og_api(inherit = src, ld = "EUR")`; or pass `clump = FALSE` for unclumped top hits.
+```
+
+The error has class `opengwasr_ld_ancestry_unserved`, a kind of `opengwasr_ld_unmatched` (and so of `opengwasr_refusal`), and `e$analyses` lists each Analysis with the ancestry it was refused for, as `list(analysis = "OGS-00014:GCST90475125", ancestry = "Unassigned")`. The same remedy applies: a Source whose LD resource you chose, `og_api(inherit = src, ld = "AMR")`, clumps it.
+
 ## LD matrices {#ld-matrices}
 
 `og_ld_matrix()` returns the signed LD correlation r between every pair of variants, here from `src_eur`'s LD resource:

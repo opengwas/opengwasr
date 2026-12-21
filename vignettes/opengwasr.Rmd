@@ -385,7 +385,7 @@ Error in `og_associations()`:
 
 The classes are `opengwasr_identity_malformed` (not a CPRA or an rsID, or an unsupported chromosome) and `opengwasr_cpra_not_normal` (with the CPRA it would be in `e$trimmed`). Both are kinds of `opengwasr_identity`, and carry the identifier in `e$identifier`.
 
-The third identity error is about the data, not your identifiers. Every Imputed Association's `effective_n` is its Analysis's sample size times its `r2_pred`, so a Store Release with Imputed Associations for an Analysis that records no sample size is damaged. The read stops rather than give `effective_n` as `NA`, naming the Analyses:
+The third identity error is about the data, not your identifiers. Every Imputed Association's `effective_n` is its `r2_pred` times the completion's reference N (the `completion_reference_n` the Store Release records), so a Store Release with Imputed Associations for an Analysis that has no reference N ogquery can state is damaged. The read stops rather than give `effective_n` as `NA`, naming the Analyses:
 
 ```text
 # illustrative
@@ -531,7 +531,7 @@ Report how many of the Associations you used were Imputed.
 Every Imputed Association carries two more numbers:
 
 - `r2_pred`, its **r2_pred Score**: how well it is predicted, the r² of the target from the Analysis's observed variants nearby, from 0 to 1. It is opengwasdb's own, not the source's imputation quality. Nothing is withheld for a low one.
-- `effective_n`, its **Effective N**: the sample size its standard error corresponds to, the Analysis's sample size times `r2_pred`. It is not a count of participants.
+- `effective_n`, its **Effective N**: the sample size its standard error corresponds to, `r2_pred` times the completion's reference N (the `completion_reference_n` its Store Release records), not the Analysis's sample size. It is not a count of participants.
 
 Both are `NA` on an Observed Association. opengwasr applies no filter on either; choose your own threshold:
 

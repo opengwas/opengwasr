@@ -158,6 +158,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
+  note: "opens the query facade too (#81), so a release ogquery 0.19 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery's reason"
   tests: [test-local-source.R:189, test-local-source.R:623-703, test-local-ld.R:408, test-local-ld.R:427]
   chunks: [local-source#local-check]
 
@@ -470,6 +471,7 @@
   source: "API"
   planned: "#57"
   implemented: "yes"
+  note: "the real API, on ogquery 0.16, states effective_n from the Analysis's sample_size; ogquery 0.19 uses the completion's completion_reference_n (a Local Source gives that; the API follows at ogdb-api#316)"
   tests: [test-associations.R:49-52, test-tophits.R:316, test-parity.R:331]
   chunks: [opengwasr#r2-pred]
 
@@ -478,7 +480,8 @@
   source: "Local"
   planned: "#57"
   implemented: "yes"
-  tests: [test-local-associations.R:360, test-local-associations.R:374]
+  note: "effective_n is r2_pred x the completion's completion_reference_n, not sample_size (ogquery 0.19, ogquery#66; #81)"
+  tests: [test-local-associations.R:360, test-local-associations.R:374, test-local-associations.R:397]
   chunks: [local-source#local-r2-pred, local-source#local-switch-columns]
 
 - area: "Associations and identity"
@@ -510,7 +513,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  note: "ogquery 0.19 adds n_basis after n; it is not an Association column on either Source until the owner decides (#81, ogdb-api#316)"
+  note: "n is the stored per-variant N where the release keeps one (ogquery 0.19). Decided by the owner, 21 December (#81): ogquery's n_basis is not an Association column on either Source for now"
   tests: [test-parity.R:331]
   chunks: [local-source#local-switch-columns]
 

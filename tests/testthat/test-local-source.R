@@ -167,6 +167,26 @@ test_that("a release ogquery's query facade refuses is not readable, by the chec
   }
 })
 
+# The preflight opens the query facade, which reads the release's indexes (about 93 MiB twice on OGS-00011's
+# Hybrid), so the Source keeps that facade and the first query uses it rather than opening a second (#81).
+test_that("og_local() and its first query open each release's query facade once", {
+  skip_if_no_local()
+  opens <- 0L
+  open_facade <- local_open_facade
+  local_mocked_bindings(local_open_facade = function(release) {
+    opens <<- opens + 1L
+    open_facade(release)
+  })
+  fresh <- copy_release("hyb-c", environment())
+  src <- og_local(fresh)
+  expect_equal(opens, 1L)
+  x <- og_associations(src, "1:630281:T:C", "contract-hybrid:a")
+  expect_equal(nrow(x), 1L)
+  expect_equal(opens, 1L)
+  og_range(src, "contract-hybrid:a", chromosome = "1", start = 630000, end = 637000)
+  expect_equal(opens, 1L)
+})
+
 test_that("a hidden directory, such as a build in progress, is never a GWAS Store directory's Store Release", {
   skip_if_no_local()
   store <- withr::local_tempdir()

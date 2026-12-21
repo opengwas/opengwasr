@@ -205,7 +205,11 @@ og_local <- function(gwas = NULL, plink = NULL, bfile = NULL, ld_store = NULL, g
   if (length(duplicate)) refuse_duplicate_store(rows, duplicate[[1]])
 
   handles <- new.env(parent = emptyenv())
-  for (i in seq_along(found)) assign(rows$path[[i]], found[[i]]$release, envir = handles)
+  for (i in seq_along(found)) {
+    assign(rows$path[[i]], found[[i]]$release, envir = handles)
+    # The query facade the preflight opened is kept, so the first query doesn't read the indexes again.
+    if (!is.null(found[[i]]$facade)) assign(paste0("query:", rows$path[[i]]), found[[i]]$facade, envir = handles)
+  }
   new_local_source(rows[c("store_id", "release_id", "format_version", "path")], handles, ld)
 }
 
@@ -446,6 +450,7 @@ local_release <- function(src, store_id, call = rlang::caller_env()) {
     refuse_release_problems(list(found), ogquery$info, call = call)
     release <- found$release
     assign(path, release, envir = src$handles)
+    if (!is.null(found$facade)) assign(paste0("query:", path), found$facade, envir = src$handles)
   }
   release
 }
@@ -690,11 +695,11 @@ manifest_identity <- function(dir, ogquery) {
 # ogquery doesn't implement (`UnsupportedFormatVersion`), or the Variant Axis refuses a 0.2.x
 # release opened without a reader for its Store Variant Table (`VariantTableReaderRequired`).
 read_release <- function(path, ogquery) {
-  row <- function(manifest = list(), release = NULL, problem = NA_character_, reason = NA_character_) {
+  row <- function(manifest = list(), release = NULL, problem = NA_character_, reason = NA_character_, facade = NULL) {
     list(path = path, release_path = path, store_id = manifest$store_id %||% NA_character_,
          release_id = manifest$release_id %||% NA_character_,
          format_version = manifest$format_version %||% NA_character_,
-         release = release, problem = problem, reason = reason)
+         release = release, facade = facade, problem = problem, reason = reason)
   }
   if (!dir.exists(path)) return(row(problem = problem$not_release, reason = "no such directory"))
   read <- manifest_identity(path, ogquery)
@@ -722,7 +727,7 @@ read_release <- function(path, ogquery) {
     if (inherits(probed, "error")) {
       failed <- probed
     } else {
-      return(row(manifest, release = release))
+      return(row(manifest, release = release, facade = probed))
     }
   } else {
     failed <- release
@@ -1205,11 +1210,12 @@ local_open_release <- function(ogquery, path) ogquery$release$open_release(path)
 # 0.2.x release opened without a Store Variant Table reader, and the query facade, which ogquery 0.19
 # opens by checking every Analysis's `sample_size_scope` and refuses a release that states none. A
 # release without its by-variant index has a facade local_facade() refuses later, with its own
-# message, so that one isn't a refusal here.
+# message, so that one isn't a refusal here. The facade is returned, to be kept: opening it reads the
+# release's indexes, and a second open would read them again.
 local_probe_release <- function(release) {
   release$variant_axis(aliases = FALSE)
-  local_open_facade(release)
-  invisible()
+  facade <- local_open_facade(release)
+  if (inherits(facade, "error")) NULL else facade
 }
 
 # The format series ogquery reads alone. ogquery has no public "which formats

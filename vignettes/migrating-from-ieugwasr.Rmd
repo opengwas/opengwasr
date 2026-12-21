@@ -218,7 +218,7 @@ og_provenance(exposure)$clump[, c("id", "ld", "kb", "leads", "clumps")]
 
 ### LD matches the Analysis's ancestry {#ld-by-ancestry}
 
-ieugwasr clumped against European LD unless you set `pop`. opengwasr uses each Analysis's Assigned Ancestry's default LD resource, from the LD Resource Registry, unless you choose one on the Source: `og_api(ld = "EUR")`, an `OGL-` id, or a registry label. An Analysis with no confident ancestry (Unassigned), or a set of Analyses whose ancestries differ, is refused unless you choose. There is no fallback to European LD.
+ieugwasr clumped against European LD unless you set `pop`. opengwasr uses each Analysis's Assigned Ancestry's default LD resource, from the LD Resource Registry, unless you choose one on the Source: `og_api(ld = "EUR")`, an `OGL-` id, or a registry label. Stored Clumps need no choice: a Store Release that recorded them answers `og_tophits()` from them, even for an Analysis with no confident ancestry (Unassigned), because the release records the ancestry it clumped it as. You choose only when LD must be computed. For an Unassigned Analysis whose top hits are clumped on the fly (a release without stored Clumps, or a request they don't answer), and for an operation that needs one common LD resource for Analyses whose ancestries differ or include an Unassigned one (an LD matrix, `og_clump(by_analysis = FALSE)`), opengwasr refuses unless you choose. There is no fallback to European LD.
 
 ```{r ld-by-ancestry}
 og_ld_stores(src)[, c("ld_id", "label", "kind", "ancestry", "t_far", "default")]

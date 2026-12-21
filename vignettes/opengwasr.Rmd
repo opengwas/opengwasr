@@ -428,7 +428,7 @@ Both return `cpra`, `chromosome`, `position`, `ref`, `alt`, `rsid`, `store_id` a
 
 ## Correlation between Analyses: the Rho Matrix {#rho-matrix}
 
-Analyses in one GWAS Store often share participants, and their traits can be correlated, so their z-scores are correlated even at variants with no effect on either trait. **Rho** is that correlation under the null: the traits' phenotypic correlation times the Analyses' proportion of sample overlap. A GWAS Store with a Dense Layout can carry a **Rho Matrix**: Rho for every pair of its Analyses, estimated by opengwasdb from their Observed null z-scores. Methods that combine Analyses and must allow for sample overlap, such as multivariable MR, can use it rather than estimate it again.
+Analyses in one GWAS Store often share participants, and their traits can be correlated, so their z-scores are correlated even at variants with no effect on either trait. **Rho** is that correlation under the null: the traits' phenotypic correlation times the Analyses' proportion of sample overlap. A GWAS Store with a Dense Layout can carry a **Rho Matrix**: Rho for every pair of its Analyses, estimated by opengwasdb from their Observed null z-scores. That is a Dense Store Release, or the Dense Component of a Hybrid one, whose Rho Matrix leaves out its Overflow-only Analyses: they have no Observed Associations to estimate Rho from. OGS-00033 is Hybrid. Methods that combine Analyses and must allow for sample overlap, such as multivariable MR, can use it rather than estimate it again.
 
 `og_rho()` returns a GWAS Store's whole Rho Matrix:
 
@@ -439,7 +439,7 @@ rho[1:3, 1:3]
 
 - It returns a symmetric matrix, its rows and columns named by Analysis `id`, with 1 on the diagonal. A pair with too few shared null variants to estimate Rho is `NA`.
 - `og_provenance(rho)` gives the Store Release it came from, and the matching matrix of how many null variants supported each pair, `n_null`.
-- A GWAS Store without a Rho Matrix is refused, with class `opengwasr_rho_unavailable`, a kind of `opengwasr_refusal`. Only a GWAS Store with a Dense Layout carries one, so the message says so; for Analyses in a GWAS Store without one, estimate the null correlation yourself, for example from the intercept of cross-trait LD score regression on their `og_variant_subset()` Associations.
+- A GWAS Store without a Rho Matrix is refused, with class `opengwasr_rho_unavailable`, a kind of `opengwasr_refusal`. Only a GWAS Store with a Dense Layout (a Dense Store Release, or a Hybrid's Dense Component) carries one, so the message says so; for Analyses in a GWAS Store without one, or a Hybrid's Overflow-only Analyses, estimate the null correlation yourself, for example from the intercept of cross-trait LD score regression on their `og_variant_subset()` Associations.
 - A Local Source gives the same matrix from the same Store Release ([the same Rho from either Source](local-source.html#local-parity)).
 
 ## What the columns mean {#columns}

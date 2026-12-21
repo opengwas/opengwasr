@@ -575,6 +575,13 @@ fake_overlap_hits <- function(hits) {
   lapply(hits, function(h) { h$release_id <- "OGS-00011-b"; h })
 }
 
+# The window a default request wants of a release: its recorded one only where the threshold selects the
+# Clumps tier (5e-8 or stricter; main.py `window`, `selects_clumps_tier`), else ogquery's 8,000 kb.
+fake_wanted_window <- function(world, key, threshold) {
+  recorded <- world$stored_clumps[[key]]$kb
+  if (!is.null(recorded) && threshold <= 5e-8) recorded else 8000
+}
+
 # The stored answer for one Analysis, or NULL when its configuration doesn't match (stored_clumps.py
 # `answers`), comparing the full primary, Y and MT resources, not just the primary panel.
 fake_stored_answer <- function(world, id, clump, threshold, named, hits, tier = hits) {
@@ -1343,7 +1350,7 @@ fake_api <- function(world = fake_world()) {
       window <- function(store, id) {
         hits <- hits_of[[id]]
         key <- if (length(hits)) paste0(hits[[1]]$store_id, "/", hits[[1]]$release_id) else ""
-        wanted <- world$stored_clumps[[key]]$kb %||% 8000
+        wanted <- fake_wanted_window(world, key, threshold)
         clump$kb %||% fake_default_window_kb(store$far_bp, wanted)
       }
       for (id in names(resource_of)) {
@@ -1442,7 +1449,7 @@ fake_api <- function(world = fake_world()) {
         for (id in names(resource_of)) {
           store <- resource_of[[id]]
           key <- release_key_of(id)
-          wanted <- world$stored_clumps[[key]]$kb %||% 8000
+          wanted <- fake_wanted_window(world, key, threshold)
           if (wanted * 1000 > store$far_bp) {
             capped <- kb_capped[[key]] %||% list()
             capped[[store$ancestry]] <- window(store, id)

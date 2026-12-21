@@ -234,11 +234,43 @@ clump_summary <- function(id, ld, choice, r2, kb, hits, absent, leads, clumps = 
              absent = as.numeric(absent), leads = as.numeric(leads), clumps = clumps, stringsAsFactors = FALSE)
 }
 
+# The API merges the per-Analysis clumping reports of pinned Store Releases that hold one Analysis,
+# keeping the first's settings (ogdb-api#315), so a clump of such an Analysis can't say which release's
+# Clumps it is. Refused before any Job runs; unclumped top hits are unaffected.
+refuse_overlapping_pins <- function(src, info, releases, call) {
+  if (is.null(info) || length(releases) < 2) return(invisible())
+  stores <- vapply(releases, `[[`, "", "store_id")
+  ids <- unique(info$id)
+  overlapping <- character()
+  for (store in unique(stores[duplicated(stores)])) {
+    wanted <- ids[startsWith(ids, paste0(store, ":"))]
+    held <- lapply(releases[stores == store], function(release) {
+      resp <- api_perform(src, "api/gwasinfo", body = list(id = as.list(wanted), releases = list(release)),
+                          simplify = TRUE, call = call)
+      canonical_ids(analyses_frame(resp$analyses))
+    })
+    # An Analysis held by any two of the pins overlaps, not only by all of them.
+    counts <- table(unlist(held))
+    overlapping <- c(overlapping, names(counts)[counts > 1])
+  }
+  overlapping <- unique(overlapping)
+  if (length(overlapping) == 0) return(invisible())
+  names_of <- vapply(releases, function(r) paste0(r$store_id, "/", r$release_id), "")
+  og_abort(
+    c(paste0(some_ids(overlapping, length(overlapping), quote = "`"), if (length(overlapping) == 1) " is" else " are",
+             " held by more than one of the Store Releases you pinned, and the API can't clump it for each release."),
+      i = "Query each release separately, one `releases` at a time. This waits on ogdb-api#315."),
+    class = c("opengwasr_clump_pins_overlap", "opengwasr_refusal"), analyses = overlapping,
+    releases = names_of[stores %in% stores[duplicated(stores)]], call = call
+  )
+}
+
 # The contribution (CONTRIBUTING.md) that clumps each Analysis's top hits on the server, one Job and
 # one LD Store per Analysis: the Source's for all, or the one matching its Assigned Ancestry (an
 # Unassigned one is refused first, before any Job runs). Its `finish` adds the clumping columns and provenance
 # and warns about top hits the LD Store doesn't hold.
 clump_contribution <- function(src, clump, info, call, releases = NULL) {
+  if (inherits(src, "og_api_source")) refuse_overlapping_pins(src, info, releases, call)
   # The Source's LD resource; with none, each Analysis's Assigned Ancestry.
   resource <- ld_resource(src, call, clumping = TRUE)
   if (is_plink_reference(resource$ld)) {
@@ -248,7 +280,7 @@ clump_contribution <- function(src, clump, info, call, releases = NULL) {
   # stored Clumps answer. Naming an ancestry here would suppress that path and would refuse an
   # Unassigned Analysis whose stored Clumps could answer. The API also owns the default settings.
   if (inherits(src, "og_api_source") && resource$from == "ancestry") {
-    return(api_clump_contribution(clump, info, resource, releases))
+    return(api_clump_contribution(clump, info, resource))
   }
   ancestry <- stats::setNames(as.character(info$assigned_ancestry), info$id)
   # One LD Store per ancestry when matching, else one for all ("source").
@@ -313,11 +345,9 @@ clump_contribution <- function(src, clump, info, call, releases = NULL) {
 # The API Source with no LD resource: `clump` carries only settings the user gave (an empty JSON
 # object by default). Jobs stay one per Analysis to respect the API's candidate-hit cap; the API
 # matches stored Clumps and LD resources and reports each in metadata.clump.analyses.
-api_clump_contribution <- function(clump, info, resource, releases = NULL) {
-  slots <- release_slots(info, releases %||% list())
+api_clump_contribution <- function(clump, info, resource) {
   list(
     along = "scope",
-    one_release_per_job = TRUE,
     # The API caps candidate hits, not returned leads. With no catalogue hit-count bound available,
     # only one Analysis per Job is always within that cap when the individual request is answerable.
     analyses_per_job = 1L,
@@ -328,27 +358,18 @@ api_clump_contribution <- function(clump, info, resource, releases = NULL) {
       list(clump = settings)
     },
     finish = function(rows, results, pieces, call) {
-      # One record per Job: its Analysis in its own release where pins overlap (the API's reports are
-      # keyed by Analysis alone, so they are only read from the Job that asked for one release).
-      at <- vapply(pieces, function(p) as.integer(p$scope[[1]]), 1L)
-      records <- lapply(seq_along(results), function(j) {
-        slot <- slots[at[[j]], ]
-        metadata <- results[[j]]$job$metadata$clump
-        list(id = info$id[[slot$row]], report = metadata$analyses[[info$id[[slot$row]]]], metadata = metadata,
-             release_id = if (is.na(slot$release)) NA_character_ else releases[[slot$release]]$release_id,
-             store_id = info$store_id[[slot$row]],
-             held_release = if (is.na(slot$release)) info$release_id[[slot$row]] else releases[[slot$release]]$release_id)
-      })
-      records <- records[order(slots$row[at], slots$release[at])]
+      records <- unlist(lapply(results, function(r) {
+        metadata <- r$job$metadata$clump
+        lapply(names(metadata$analyses), function(id) {
+          at <- match(id, info$id)
+          list(id = id, report = metadata$analyses[[id]], metadata = metadata,
+               store_id = info$store_id[[at]], held_release = info$release_id[[at]])
+        })
+      }), recursive = FALSE)
+      records <- unname(stats::setNames(records, vapply(records, `[[`, "", "id"))[info$id])
       summary <- api_clump_summary(records, clump)
       warn_clump_absent(summary, call)
-      # A row's record: its Analysis and, where pins overlap, its release.
-      by <- vapply(seq_len(nrow(rows)), function(i) {
-        found <- which(vapply(records, function(r) {
-          identical(r$id, rows$id[[i]]) && (is.na(r$release_id) || identical(r$release_id, rows$release_id[[i]]))
-        }, NA))
-        if (length(found)) found[[1]] else NA_integer_
-      }, 1L)
+      by <- clump_record_index(records, rows$id)
       used <- lapply(records[by], function(record) clump_used(record$report))
       r2 <- vapply(seq_len(nrow(rows)), function(i) used_r2(used[[i]], rows$chromosome[[i]]), 0)
       kb <- vapply(used, `[[`, 0, "kb")
@@ -361,6 +382,12 @@ api_clump_contribution <- function(clump, info, resource, releases = NULL) {
            provenance = list(clump = summary, clump_metadata = details, ld_from = resource$from))
     }
   )
+}
+
+# Each row's record, by one keyed lookup of its Analysis's id (which names its GWAS Store; one Store
+# Release of it is pinned, overlapping pins being refused, so Store and Analysis name one report).
+clump_record_index <- function(records, row_ids) {
+  match(row_ids, vapply(records, function(record) record$id %||% NA_character_, ""))
 }
 
 # One row per Analysis of an API clumped top-hits result. Counts and settings are the API's

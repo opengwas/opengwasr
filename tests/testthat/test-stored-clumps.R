@@ -107,6 +107,18 @@ test_that("a default request matches a release whose recorded window is 10,000 k
   expect_equal(og_provenance(top)$clump$clumps, "stored")
 })
 
+test_that("a release's recorded window is the default only where the threshold selects its Clumps tier", {
+  fake_set(fake, "long_window", "true", "false")
+  src <- fake_source(fake)
+  id <- "OGS-00013:GCST90475090"
+  pin <- "OGS-00013/OGS-00013-completed"
+  stored <- suppressWarnings(og_tophits(src, id, releases = pin))
+  expect_equal(unique(stored$clump_kb), 10000)
+  looser <- suppressWarnings(og_tophits(src, id, threshold = 1e-7, releases = pin))
+  expect_equal(og_provenance(looser)$clump$clumps, "computed")
+  expect_equal(unique(looser$clump_kb), 8000)  # ogquery's 8,000, not the release's recorded 10,000
+})
+
 test_that("clumped Jobs stay under the API's candidate-hit cap", {
   fake_set(fake, "clump_candidate_cap", "6", "400000")
   src <- fake_source(fake)
@@ -118,24 +130,35 @@ test_that("clumped Jobs stay under the API's candidate-hit cap", {
   expect_equal(prov$clump$id[order(prov$clump$id)], c(cad, bmi)[order(c(cad, bmi))])
 })
 
-test_that("two pinned releases holding one Analysis run as separate Jobs, each with its own provenance", {
+test_that("clumped top hits are refused when pinned releases overlap on an Analysis (ogdb-api#315)", {
   fake_set(fake, "overlap_release", "true", "false")
   src <- fake_source(fake)
   both <- c(rel, "OGS-00011/OGS-00011-b")
-  top <- og_tophits(src, cad, releases = both)
-  sent <- utils::tail(request_bodies("/api/tophits"), 2)
-  expect_equal(lapply(sent, function(body) vapply(body$releases, `[[`, "", "release_id")),
-               list("OGS-00011-completed", "OGS-00011-b"))
-  prov <- og_provenance(top)
-  expect_length(prov$job_ids, 2)
-  expect_equal(prov$clump$kb, c(8000, 10000))
-  expect_equal(prov$clump$id, c(cad, cad))
-  expect_equal(prov$clump$store_id, c("OGS-00011", "OGS-00011"))
-  expect_equal(prov$clump$release_id, c("OGS-00011-completed", "OGS-00011-b"))
-  # Each release's rows carry that release's window and clump size.
-  expect_equal(top$clump_kb[top$release_id == "OGS-00011-completed"], c(8000, 8000))
-  expect_equal(top$clump_kb[top$release_id == "OGS-00011-b"], 10000)
-  expect_equal(top$clump_size[top$release_id == "OGS-00011-b"], 5L)
+  before <- length(request_bodies("/api/tophits"))
+  for (s in list(src, og_api(inherit = src, ld = "EUR"))) {
+    e <- expect_error(og_tophits(s, cad, releases = both), class = "opengwasr_clump_pins_overlap")
+    expect_s3_class(e, "opengwasr_refusal")
+    expect_equal(e$analyses, cad)
+    expect_equal(e$releases, both)
+    expect_match(conditionMessage(e), "each release separately", fixed = TRUE)
+    expect_match(conditionMessage(e), "ogdb-api#315", fixed = TRUE)
+  }
+  expect_length(request_bodies("/api/tophits"), before)  # refused before any Job
+  # Unclumped top hits, and one pin each, are unaffected.
+  expect_no_error(og_tophits(src, cad, clump = FALSE, releases = both))
+  top <- og_tophits(src, cad, releases = "OGS-00011/OGS-00011-b")
+  expect_equal(og_provenance(top)$clump$release_id, "OGS-00011-b")
+  expect_equal(og_provenance(top)$clump$kb, 10000)
+})
+
+test_that("provenance is joined to a large result by key, not by scanning the reports for each row", {
+  n_reports <- 500L
+  ids <- sprintf("OGS-00011:A%03d", seq_len(n_reports))
+  records <- lapply(ids, function(id) list(id = id, report = list(kb = 8000, r2 = 0.1, source = "stored")))
+  rows_id <- rep(ids, length.out = 10000L)
+  elapsed <- system.time(at <- clump_record_index(records, rows_id))[["elapsed"]]
+  expect_lt(elapsed, 0.5)
+  expect_equal(at, match(rows_id, ids))
 })
 
 test_that("a stricter cut that removes a stored-tier hit falls back to computed", {

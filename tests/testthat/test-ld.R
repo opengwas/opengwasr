@@ -355,7 +355,7 @@ test_that("default og_tophits() lets the API mix stored and computed Clumps per 
 })
 
 test_api("og_tophits(): naming the recorded LD resource by its label or its ancestry reads stored Clumps", {
-  skip_unless_completed(backend)   # stored Clumps come with the Reference-Completed release
+  skip_unless_carries(backend, "stored_clumps")
   cad_top <- function(s) suppressMessages(suppressWarnings(og_tophits(s, cad, limit = 2, releases = rel)))
   by_name <- cad_top(with_ld(src, panukb))
   by_ancestry <- cad_top(with_ld(src, "EUR"))
@@ -368,10 +368,7 @@ test_api("og_tophits(): naming the recorded LD resource by its label or its ance
 # An Unassigned Analysis in a served release without stored Clumps, read from the live catalogue:
 # the API must clump it on the fly, and has no LD resource for it. Skips when none is served.
 live_unclumped_unassigned <- function(src) {
-  source(testthat::test_path("raw-api.R"), local = TRUE)
-  live <- live_credentials()
-  batches <- raw_api(live$url, live$key, "api/batches")$batches
-  for (b in Filter(function(b) is.null(b$carries$stored_clumps), batches)) {
+  for (b in Filter(function(b) is.null(b$carries$stored_clumps), live_batches())) {
     a <- og_analyses(src, releases = b$store_id)
     id <- a$id[is.na(a$assigned_ancestry)]
     if (length(id) > 0) return(id[[1]])
@@ -395,7 +392,10 @@ test_api("og_tophits(): an uncovered Unassigned Analysis is refused by the API",
 })
 
 test_api("og_tophits(): a named ancestry clumps an Unassigned Analysis; the API refuses r2 below t_far beyond 3 Mb", {
-  said <- suppressMessages(suppressWarnings(og_tophits(with_ld(src, "AMR"), unassigned, limit = 2)))
+  # Live, OGS-00017:finngen-r13-I9_CHD can't be clumped on HGDP AMR: ogquery refuses its deletion
+  # 14:69077365:CTTATTTAT:C as a reversed CPRA (ogquery#71). OGS-00014:GCST90475125 is Unassigned too.
+  amr_unassigned <- if (backend == "fake") unassigned else "OGS-00014:GCST90475125"
+  said <- suppressMessages(suppressWarnings(og_tophits(with_ld(src, "AMR"), amr_unassigned, limit = 2)))
   expect_equal(og_provenance(said)$clump$ld, "hgdp1kgp-v2-AMR-k10")
   e <- expect_error(suppressMessages(og_tophits(with_ld(src, eur_id), cad, r2 = 0.001, kb = 10000, releases = rel)),
                     class = "opengwasr_ld_refusal")

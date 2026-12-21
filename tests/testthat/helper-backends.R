@@ -56,28 +56,34 @@ served_pins <- function(pins, backend) {
          paste0(store, "/", unlist(served[store])), pins)
 }
 
-# The release the dev Data API serves for each GWAS Store, read once per test file.
-live_served_releases <- local({
-  served <- NULL
+# The Store Releases the dev Data API serves (`/api/batches`), read once per test run.
+live_batches <- local({
+  batches <- NULL
   function() {
-    if (is.null(served)) {
+    if (is.null(batches)) {
       source(testthat::test_path("raw-api.R"), local = TRUE)
       live <- live_credentials()
-      batches <- raw_api(live$url, live$key, "api/batches")$batches
-      served <<- stats::setNames(lapply(batches, `[[`, "release_id"), vapply(batches, `[[`, "", "store_id"))
+      batches <<- raw_api(live$url, live$key, "api/batches")$batches
     }
-    served
+    batches
   }
 })
 
-# Skips a live test that needs a Reference-Completed release (Imputed rows, stored Clumps) when the
-# dev Data API serves `store` Observed-Only. A Reference-Completed release is published as
-# `<store>-completed`; the fake's always is.
-skip_unless_completed <- function(backend, store = "OGS-00011") {
+# The release the dev Data API serves for each GWAS Store.
+live_served_releases <- function() {
+  batches <- live_batches()
+  stats::setNames(lapply(batches, `[[`, "release_id"), vapply(batches, `[[`, "", "store_id"))
+}
+
+# Skips a live test that needs a capability (a key of `carries` in `/api/batches`, such as
+# `stored_clumps`) when the release the dev Data API serves for `store` doesn't carry it, naming
+# both. The fake's releases carry what its tests need.
+skip_unless_carries <- function(backend, capability, store = "OGS-00011") {
   if (backend != "live") return(invisible())
-  release <- live_served_releases()[[store]]
-  if (!identical(release, paste0(store, "-completed"))) {
-    testthat::skip(paste0("the dev Data API serves ", store, " as ", release,
-                          ", not Reference-Completed (", store, "-completed); #66"))
+  batch <- Filter(function(b) identical(b$store_id, store), live_batches())
+  if (length(batch) == 0 || is.null(batch[[1]]$carries[[capability]])) {
+    release <- if (length(batch) > 0) batch[[1]]$release_id else "no release"
+    testthat::skip(paste0("the dev Data API serves ", store, " as ", release, ", which doesn't carry `",
+                          capability, "`; #66"))
   }
 }

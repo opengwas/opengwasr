@@ -379,3 +379,12 @@ test_that("both columns are present and NA on a release that is not Reference-Co
   expect_true(all(is.na(x$effective_n)))
   expect_type(x$r2_pred, "double")
 })
+
+# ogquery 0.19's association rows carry `n_basis` after `n` (ogquery#66). The row schema is one on both
+# Sources and the API doesn't send it yet, so it is read out of ogquery's fields, never returned (#81).
+test_that("ogquery's n_basis is not an Association column", {
+  rows <- api_association_rows(list(cpra = c("1:630000:A:G", "1:630001:C:T"), analysis_id = c("a", "a"),
+                                    n = c(9000, 9500), n_basis = c("stored", "fallback")))
+  expect_true("n" %in% names(rows))
+  expect_false("n_basis" %in% names(rows))
+})

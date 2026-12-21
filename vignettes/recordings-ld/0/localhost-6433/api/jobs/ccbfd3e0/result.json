@@ -1,0 +1,41 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 2,
+        "total_rows": 2,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 85,
+        "total_bytes": 85,
+        "sha256": "32e3be03fbd4338a62abb9f63a0d9696b77efbc47ad34467a5e7ac8efe088107",
+        "page_sha256": [
+            "32e3be03fbd4338a62abb9f63a0d9696b77efbc47ad34467a5e7ac8efe088107"
+        ],
+        "retention_expires_at": "2026-12-21T23:21:18.470701+00:00",
+        "page_encoding": "text",
+        "job_id": "ccbfd3e0",
+        "fingerprint": "sha256:c786521b37dd4ccde70b6e726a0b4d13609ba92f0a69640c672181f7228f13e8",
+        "release_id": "ld:panukb-EUR-X-k15-cpra",
+        "releases": [
+            {
+                "store_id": "panukb-EUR-X-k15-cpra",
+                "release_id": "panukb-EUR-X-k15-cpra"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 2,
+    "byte_count": 85,
+    "sha256": "32e3be03fbd4338a62abb9f63a0d9696b77efbc47ad34467a5e7ac8efe088107",
+    "ndjson": "{\"cpra\":\"16:53767042:T:C\",\"present\":true}\n{\"cpra\":\"16:53767042:T:G\",\"present\":false}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

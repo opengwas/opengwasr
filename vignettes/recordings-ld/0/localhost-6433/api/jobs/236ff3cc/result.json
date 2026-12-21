@@ -1,0 +1,41 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 5,
+        "total_rows": 5,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 605,
+        "total_bytes": 605,
+        "sha256": "5cd74e3c7c9c4725e7e1d6ff7170d8edc614b5f3dfb6e86f0e677a5ac20b0388",
+        "page_sha256": [
+            "5cd74e3c7c9c4725e7e1d6ff7170d8edc614b5f3dfb6e86f0e677a5ac20b0388"
+        ],
+        "retention_expires_at": "2026-12-21T23:21:08.641159+00:00",
+        "page_encoding": "text",
+        "job_id": "236ff3cc",
+        "fingerprint": "sha256:2e5ee5d1af50164e535ab7bd50430a4da2cfd5101bfcbe2c839e2bc20423cf41",
+        "release_id": "ld:panukb-EUR-X-k15-cpra",
+        "releases": [
+            {
+                "store_id": "panukb-EUR-X-k15-cpra",
+                "release_id": "panukb-EUR-X-k15-cpra"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 5,
+    "byte_count": 605,
+    "sha256": "5cd74e3c7c9c4725e7e1d6ff7170d8edc614b5f3dfb6e86f0e677a5ac20b0388",
+    "ndjson": "{\"alt\":\"T\",\"chromosome\":\"7\",\"cpra\":\"7:105919152:C:T\",\"position\":105919152,\"r\":[1.0,-0.1441133365901319,null,null,null],\"ref\":\"C\"}\n{\"alt\":\"G\",\"chromosome\":\"7\",\"cpra\":\"7:105920689:A:G\",\"position\":105920689,\"r\":[-0.1441133365901319,1.0,null,null,null],\"ref\":\"A\"}\n{\"alt\":\"T\",\"chromosome\":\"7\",\"cpra\":\"7:110998200:C:T\",\"position\":110998200,\"r\":[null,null,1.0,null,null],\"ref\":\"C\"}\n{\"alt\":\"G\",\"chromosome\":\"7\",\"cpra\":\"7:117559403:A:G\",\"position\":117559403,\"r\":[null,null,null,1.0,null],\"ref\":\"A\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"r\":[null,null,null,null,1.0],\"ref\":\"T\"}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

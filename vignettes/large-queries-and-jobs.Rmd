@@ -21,6 +21,8 @@ The OpenGWAS API answers every data query as a **Job**: it queues the query fair
 >
 > `variant-subsets` and `variant-subset-statistics` stay `eval = FALSE` until #66 records them against the Data API. The API Source answers with the same columns as a Local Source; its lean subset payload doesn't send `beta` or `pval`, so those columns are `NA`. The separate `og_statistics()` helper fills them with ogquery's own derivation when the user asks.
 >
+> **Not recorded yet (#66).** Every API chunk stays `eval = FALSE`: each reads OGS-00011 or the Source `splitting` makes from it. The development Data API now serves GWAS Store OGS-00011 as the Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the Reference-Completed `OGS-00011-completed` these chunks were written against, so their Imputed rows, stored Clumps, rsIDs and pinned release would not show as the text says (#72).
+>
 > *Developer note:* The API responses in this vignette were recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
 ```{r recordings, include = FALSE}

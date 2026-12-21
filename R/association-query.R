@@ -25,7 +25,7 @@ association_query <- function(src, path, analyses, observed_only, original_units
     releases <- scope$releases
     info <- scope$info
     # Clumping chooses its LD Stores now, before any Job runs, so a refusal costs none.
-    clump <- if (!is.null(spec$clump)) clump_contribution(src, spec$clump, info, method)
+    clump <- if (!is.null(spec$clump)) clump_contribution(src, spec$clump, info, method, releases)
     # Preparation: rsIDs name CPRAs only in these Store Releases.
     resolved <- if (!is.null(kinds)) resolve_variants(src, kinds, releases, deadline, method)
     # A bigger request than one Job takes is split, one contribution per part of the request, and put

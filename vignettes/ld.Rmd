@@ -240,6 +240,21 @@ unique(basophils$clump_ld)
 
 With no LD resource on the API Source, the same refusal applies whenever one LD resource is needed for several Analyses (an LD matrix, or `og_clump(by_analysis = FALSE)`), and their ancestries differ or one of them is Unassigned. Ancestry chooses only then: a Source that carries an LD resource uses it for every Analysis, whatever their ancestries.
 
+`og_tophits()` meets the same refusal from the API itself. Its default call reads a Store Release's stored Clumps where they answer and clumps the rest on the fly. `OGS-00014:GCST90475125` is Unassigned, but its Store Release records the ancestry it was clumped as (`EUR`) and holds stored Clumps, so the default call is answered from them. A threshold looser than the stored tier (here `5e-6`) can't use them: the top hits must be clumped on the fly, which needs an LD resource, and an Unassigned Analysis has none to match, so the API refuses it before any Clump is made:
+
+```{r tophits-unserved, eval = FALSE, error = TRUE}
+og_tophits(src, "OGS-00014:GCST90475125", threshold = 5e-6)
+```
+
+```text
+# illustrative
+Error in `og_tophits()`:
+! 1 analysis(es) need clumping on the fly but are Unassigned or of an ancestry with no served LD resource: OGS-00014:GCST90475125 (Unassigned). LD never falls back to another ancestry: name a `store` or `ancestry` in `clump`, or leave `clump` out
+ℹ Give the Source an LD resource, such as `og_api(inherit = src, ld = "EUR")`; or pass `clump = FALSE` for unclumped top hits.
+```
+
+The error has class `opengwasr_ld_ancestry_unserved`, a kind of `opengwasr_ld_unmatched` (and so of `opengwasr_refusal`), and `e$analyses` lists each Analysis with the ancestry it was refused for, as `list(analysis = "OGS-00014:GCST90475125", ancestry = "Unassigned")`. The same remedy applies: a Source whose LD resource you chose, `og_api(inherit = src, ld = "AMR")`, clumps it.
+
 ## LD matrices {#ld-matrices}
 
 `og_ld_matrix()` returns the signed LD correlation r between every pair of variants, here from `src_eur`'s LD resource:
@@ -368,6 +383,22 @@ Stored Clumps answer a request only when all three of these hold. These are the 
 
 Otherwise the top hits are clumped on the fly, with the Source's LD resource, or, on the API Source with none, each Analysis's ancestry default. Clumps that are merely close to what you asked are never used. A Store Release may record an ancestry its Unassigned Analyses were clumped as; such an Analysis is matched like any other. An Analysis it didn't clump at all is clumped on the fly with the Source's LD resource, and, on a Local Source with none, refused ([Stored Clumps on a Local Source](local-source.html#local-stored-clumps)). Provenance says which happened:
 
+If you pin two Store Releases of one GWAS Store that both hold an Analysis, a clumped `og_tophits()` is refused, with the default LD resource or one you name, before any Job runs: the API merges the clumping reports of the two releases and keeps the first's settings (ogdb-api#315), so it can't say which release's Clumps each top hit is of. Query each release separately. Unclumped top hits are unaffected:
+
+```{r clump-pins-overlap, eval = FALSE, error = TRUE}
+og_tophits(src, "OGS-00011:GCST003116",
+           releases = c("OGS-00011/OGS-00011-completed", "OGS-00011/OGS-00011-b"))
+```
+
+```text
+# illustrative
+Error in `og_tophits()`:
+! `OGS-00011:GCST003116` is held by more than one of the Store Releases you pinned, and the API can't clump it for each release.
+ℹ Query each release separately, one `releases` at a time. This waits on ogdb-api#315.
+```
+
+The error has class `opengwasr_clump_pins_overlap`, a kind of `opengwasr_refusal`, with the Analyses in `e$analyses` and the pinned Store Releases in `e$releases`.
+
 ```{r stored-clumps, eval = FALSE}
 og_provenance(cad)$clump
 ```
@@ -471,14 +502,18 @@ og_provenance(two)$clump
 
 ```text
 # illustrative
-                      id              ld ld_choice         r2    kb  hits absent ambiguous leads clumps
-1   OGS-00011:GCST003116 hgdp1kgp-v2-EUR  recorded 0.03186544  8000  2194      9         1    49 stored
-2 OGS-00013:GCST90475090 hgdp1kgp-v2-AFR  recorded 0.02084932 10000   412      3         0    11 stored
+                      id  store_id          release_id              ld ld_choice         r2    kb  hits absent ambiguous leads clumps
+1   OGS-00011:GCST003116 OGS-00011 OGS-00011-completed hgdp1kgp-v2-EUR  recorded 0.03186544  8000  2194      9         1    49 stored
+2 OGS-00013:GCST90475090 OGS-00013 OGS-00013-completed hgdp1kgp-v2-AFR  recorded 0.02084932 10000   412      3         0    11 stored
 ```
 
 Both requests are the default, and both are answered from stored Clumps. `OGS-00013`'s Store Release was clumped before the window changed, at 10,000 kb: a request that leaves out `kb` takes the recorded window, so it matches, and `kb` says which window each Analysis's Clumps used.
 
-`hits` counts the top hits at the threshold, `absent` and `ambiguous` those the LD resource doesn't hold, and `leads` the index variants. `clumps` says whether the Clumps were `"stored"`, read with the Store Release, or `"computed"` on the fly. `r2` is `NA` where it varies by chromosome. Two clumpings that differ can be explained from these alone.
+`store_id` and `release_id` name the Store Release each row's Clumps are of, so an Analysis held by two Store Releases you pinned has two rows, one for each, each with its own window. `hits` counts the top hits at the threshold, `absent` and `ambiguous` those the LD resource doesn't hold, and `leads` the index variants. `imputed` and `not_clumped` are reported beside them, but aren't dropped rows and don't contribute to the warning. `clumps` says whether the Clumps were `"stored"`, read with the Store Release, or `"computed"` on the fly. `r2` is `NA` where it varies by chromosome; `r2_by_chromosome` is a list column giving those chromosome-specific values, and `ld_id` identifies the LD resource as well as its `label`. `r2_source` and `kb_source` say whether each setting was `"user"`, `"default"` or, for stored Clumps, `"recorded"`.
+
+The job-wide API metadata is kept beside this per-Analysis table as `og_provenance(two)$clump_metadata`, one entry per Job. Its `source` is `"stored"`, `"computed"` or `"mixed"`; `kb_capped` records any default window capped by an LD resource's reach, `configurations` the on-the-fly configurations, and `stored` each Store Release's stored-Clumps configuration and counts. These are job-wide because the API doesn't attribute them to individual Analyses.
+
+`og_clump()` has the same setting provenance for the Clumps it always computes: `r2_source` and `kb_source` are `"user"` when you gave the setting and `"default"` when the LD resource supplied it, and `r2_by_chromosome` records any chromosome-specific defaults.
 
 ## Using a PLINK Reference {#plink-reference}
 

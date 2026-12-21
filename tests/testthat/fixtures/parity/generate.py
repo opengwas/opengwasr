@@ -39,6 +39,7 @@ code where ogquery has no say:
 from __future__ import annotations
 
 import atexit
+from collections import Counter
 import csv
 import hashlib
 import json
@@ -55,6 +56,7 @@ from ogquery.cpra_query import is_rsid, parse_cpra
 from ogquery.identity import VariantNormalisationError, chromosome_sort_key, normalise_chromosome
 from ogquery.release import open_release
 from ogquery.stats import z_critical
+from ogquery.clumped_top_hits import TopHitClumpOptions
 from ogquery.top_hits import UnstoredThresholdError
 from ogquery.version import __version__ as OGQUERY_VERSION
 
@@ -366,6 +368,114 @@ def associations_range(body):
     return federated(selection, read), {}
 
 
+def stored_facts(release: Release) -> dict:
+    """stored_clumps.py `read_facts`, for the Dense release's recorded 5e-8 Clumps."""
+    tier = release.handle.top_hit_tiers().tier(5e-8)
+    stored = tier.clumps(-1, expect_space=tier.index_space)
+    attribute = dict(stored.attribute)
+    keys = ("configuration", "threshold", "score", "ties", "kb", "join", "opengwasdb", "created_at")
+    facts = {key: attribute.get(key) for key in keys}
+    facts["ld_stores"] = attribute.get("ld_stores") or {}
+    for key in ("ld_stores_y", "ld_stores_mt"):
+        if attribute.get(key):
+            facts[key] = attribute[key]
+    return facts
+
+
+def stored_settings(facts: dict, ancestry: str) -> dict:
+    """stored_clumps.py `settings_of`: the recorded resource, r2 by chromosome and window."""
+    entry = facts["ld_stores"][ancestry]
+    by = {}
+    for chromosome, key in (("Y", "ld_stores_y"), ("MT", "ld_stores_mt")):
+        other = (facts.get(key) or {}).get(ancestry)
+        if other is not None and float(other["r2"]) != float(entry["r2"]):
+            by[chromosome] = float(other["r2"])
+    return {"r2": float(entry["r2"]), "r2_by_chromosome": by,
+            "kb": float(facts["kb"]), "ld_id": None, "label": entry["name"]}
+
+
+def clumped_leads(release: Release, clumped, limit: int):
+    """stored_clumps.py `clumped_leads` and `analysis_report`, using ogquery's own markers.
+
+    Only leads are resolved. `clump_size` counts each lead's members and itself; absent, ambiguous,
+    imputed and not_clumped are separate markers. No clumping or LD is computed here.
+    """
+    found = clumped.associations
+    status = np.asarray(clumped.clump_status, dtype=object)
+    lead = np.asarray(clumped.lead_variant_index)
+    analysis = np.asarray(found.analysis_index)
+    variant = np.asarray(found.variant_index)
+    is_lead = status == "lead"
+    joined = lead >= 0
+    sizes = Counter(zip(analysis[joined].tolist(), lead[joined].tolist(), strict=True))
+    at = np.flatnonzero(is_lead)
+    origins = {str(value) for value in np.asarray(clumped.source)}
+    source = "computed" if "computed" in origins else "stored"
+    rows = resolve(release, found.take(at))
+    for i, row in zip(at, rows, strict=True):
+        row["clump_size"] = sizes[(int(analysis[i]), int(variant[i]))]
+        row["clump_source"] = source
+    rows.sort(key=lambda row: (-strength_of_row(row), *genome_key(row)))
+    marked = Counter(str(value) for value in status[~joined])
+    tally = {"hits": len(status), "leads": len(rows), "truncated": len(rows) > limit,
+             "source": source, "absent": marked.get("absent", 0), "imputed": marked.get("imputed", 0),
+             "ambiguous": marked.get("ambiguous", 0),
+             "not_clumped": sum(count for name, count in marked.items()
+                                if name not in {"absent", "imputed", "ambiguous"})}
+    return rows[:limit], tally
+
+
+def clumped_tophits(body):
+    """The stored-Clumps golden path of ogdb-api's `_top_hits` and `clumped_leads` (#292, #295).
+
+    ogquery decides whether its stored Clumps answer, exactly as it does for a Local Source. These
+    API-only golden queries name no LD resource, so an uncovered Analysis has no computed answer
+    here; the bundled `contract:a` read is covered and needs no such fallback.
+    """
+    threshold, limit = body["threshold"], body["limit"]
+    analyses = body.get("analyses")
+    selection = select(body)
+    validate_analysis_membership(selection, analyses)
+    rows = []
+    reports = {}
+    stored_metadata = {}
+    truncated = False
+    for release in selection:
+        facts = stored_facts(release)
+        for analysis_id in local_analysis_ids(release, analyses):
+            # Settings the user gave go to ogquery as given: it keeps the stored Clumps only when they
+            # match. A setting that doesn't match would need an LD Store, which the bundled releases
+            # don't hold (ClumpUnavailable), so no golden query asks one.
+            given = {key: body["clump"][key] for key in ("r2", "kb") if body["clump"].get(key) is not None}
+            clumped = release.query.top_hits(analysis_id=analysis_id, threshold=threshold,
+                                             observed_only=body["observed_only"], clump=True,
+                                             clump_options=TopHitClumpOptions(**given) if given else None)
+            leads, tally = clumped_leads(release, clumped, limit)
+            rows.extend(provenance(release, leads))
+            truncated = truncated or tally["truncated"]
+            catalog_id = f"{release.store_id}:{analysis_id}"
+            analysis = next(row for row in release.analyses.values() if row["analysis_id"] == analysis_id)
+            ancestry = str(analysis["assigned_ancestry"] or "EUR")
+            reports[catalog_id] = {**{key: int(tally[key]) for key in
+                                      ("hits", "leads", "absent", "imputed", "ambiguous", "not_clumped")},
+                                   "source": tally["source"], **stored_settings(facts, ancestry)}
+            stored_metadata[f"{release.store_id}/{release.release_id}"] = {
+                key: facts.get(key) for key in ("configuration", "threshold", "kb", "ld_stores")}
+    rows.sort(key=lambda row: (*source_key(row), -strength_of_row(row), *genome_key(row)))
+    counts = {key: sum(report[key] for report in reports.values())
+              for key in ("hits", "leads", "absent", "imputed", "ambiguous", "not_clumped")}
+    sources = {report["source"] for report in reports.values()}
+    source = sources.pop() if len(sources) == 1 else "mixed"
+    metadata = {"threshold": threshold, "observed_only": body["observed_only"], "total": len(rows),
+                "truncated": truncated,
+                "clump": {"source": source, "r2": body["clump"].get("r2"),
+                          "kb": body["clump"].get("kb"),
+                          "kb_source": "user" if body["clump"].get("kb") is not None else "default",
+                          **counts, "kb_capped": {}, "ld_stores": {}, "configurations": [],
+                          "analyses": reports, "stored": stored_metadata}}
+    return rows, metadata
+
+
 def tophits(body):
     """The body model (schemas.py: threshold in (0, 1), limit 1-10,000, refused as malformed()),
     then `_top_hits` with ogquery's meaning: each Analysis's `top_hits(threshold, limit,
@@ -378,6 +488,8 @@ def tophits(body):
     limit = body["limit"]
     if not 0 < threshold < 1 or not 1 <= limit <= MAX_LIMIT:
         raise malformed()
+    if "clump" in body:
+        return clumped_tophits(body)
     analyses = body.get("analyses")
     selection = select(body)
     validate_analysis_membership(selection, analyses)

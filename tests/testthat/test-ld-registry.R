@@ -106,7 +106,8 @@ test_that("og_api(ld = ) takes an OGL- id, a registry label or an ancestry code,
     }
     expect_equal(unique(cl$clump_ld), panukb)
     expect_equal(unique(top$clump_ld), panukb)
-    expect_equal(unique(top$clump_ld_choice), case$choice)
+    # The named resource is the fake's recorded one, so top hits are stored, not computed.
+    expect_equal(unique(top$clump_ld_choice), "recorded")
     for (endpoint in c("/api/ld/matrix", "/api/ld/proxies", "/api/ld/reflookup", "/api/ld/clump")) {
       expect_equal(selector(last_body(endpoint)), case$sent, info = paste(case$ld, endpoint))
     }
@@ -129,7 +130,8 @@ test_that("with no `ld`, each Analysis's Assigned Ancestry is sent as `ancestry`
                data.frame(id = c(cad, afr_analysis), clump_ld = c(panukb, hgdp_afr), clump_ld_choice = "matched"),
                ignore_attr = TRUE)
   suppressWarnings(og_tophits(src, afr_analysis, limit = 2))
-  expect_equal(selector(last_body("/api/tophits")$clump), list(ancestry = "AFR"))
+  # Top hits alone leave the choice to the API, which may answer from stored Clumps.
+  expect_equal(last_body("/api/tophits")$clump, structure(list(), names = character()))
 })
 
 test_api("an `ld` that names nothing in the registry is refused when the Source is first used for LD", {

@@ -21,11 +21,13 @@ API reattached you to a Job it already had.
 \item \code{retrieved}: when the answer was read, as a \code{POSIXct}.
 \item Clumped results: \code{clump}, a data frame with one row per Analysis clumped (one row, \code{id} \code{NA},
 for \code{\link[=og_clump]{og_clump()}} of one set): \code{id}, \code{ld}, \code{ld_choice}, \code{r2}, \code{kb}, and the API's counts \code{hits}
-(the variants clumped), \code{absent} (those not in the LD Store) and \code{leads} (index variants),
-and \code{clumps}: \code{"computed"} (clumped on the fly, as every clumping is today) or, once Store
-Releases carry them, \code{"stored"}. \code{ld_from} says where the LD came from: \code{"source"} (the
-Source's LD resource) or \code{"ancestry"} (each Analysis's Assigned Ancestry, on an API Source with
-none).
+(the variants clumped), \code{absent} and \code{ambiguous} (dropped rows) and \code{leads} (index variants),
+with \code{imputed} and \code{not_clumped} reported separately. \code{clumps} is \code{"stored"} or
+\code{"computed"}. Settings include \code{r2_by_chromosome}, \code{r2_source} and \code{kb_source}, and \code{ld_id}
+identifies the resource. API top hits also have \code{clump_metadata}: one entry per Job, with
+its \code{source}, \code{kb_capped}, \code{configurations} and per-release \code{stored} details. \code{ld_from} says
+where the LD came from: \code{"source"} (the Source's LD resource) or \code{"ancestry"} (each
+Analysis's Assigned Ancestry, on an API Source with none).
 \item LD results: \code{ld}, \code{ld_choice}, \code{ld_from} (as above) and \code{absent} (see \code{\link[=og_ld_matrix]{og_ld_matrix()}}).
 \code{\link[=og_clump]{og_clump()}} of Analyses matched to several LD Stores gives each in \code{ld}, and how each was
 chosen in \code{ld_choice}, one for one.

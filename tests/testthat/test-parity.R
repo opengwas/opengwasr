@@ -26,6 +26,15 @@
 # Known differences ------------------------------------------------------------------------------
 # What the two Sources, or the real API and the fake, still do differently, each left out of the
 # golden set or asserted below:
+#  * Stored Clumps on a Local Source (#61) wait on the Local LD Store (#59), so
+#    tophits-stored-clumps is API-only: its generated answer is ogquery's stored-Clumps read and is
+#    checked against the API Source, with no Local Source comparison yet.
+#  * Clumps computed on the fly (a non-default `r2`/`kb` that the recorded Clumps don't match, an Analysis
+#    no stored Clumps cover) and a Store Release recorded at 10,000 kb have no golden query (#61). The
+#    generator follows ogquery, which clumps only with an open LD Store, and the bundled releases hold none and
+#    all record 8,000 kb. tophits-stored-clumps-kb covers the explicit setting that does match. These are
+#    covered by the fake's own tests (test-stored-clumps.R) until #59 brings an LD Store, or opengwasdb
+#    bundles a 10,000 kb release.
 #  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
 #    the generator's commit) refuses it, as for any release; ogquery 0.16, which the Local Source
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
@@ -236,7 +245,7 @@ generated_frame <- function(rows, fields) {
   out <- list()
   for (name in fields) {
     out[[name]] <- switch(name,
-      position = as.integer(number("position")),
+      position = , clump_size = as.integer(number(name)),
       eaf = , beta = , z = , se = , pval = , r2_pred = , effective_n = number(name),
       text(name))
   }
@@ -276,6 +285,8 @@ generated_differences <- function(result, query, answers = parity_answers) {
   # ogquery resolution of the same read in `resolved`: the oracle for the joined Association rows.
   # Its known difference (above): beta and pval are NA on the API, and og_statistics() fills them.
   if (query$verb == "og_variant_subset") fields <- setdiff(fields, c("beta", "pval"))
+  clumped <- any(vapply(query$requests, function(r) !is.null(r$body$clump), NA))
+  if (clumped) fields <- c(fields, "clump_size")
   expected <- generated_frame(if (query$verb == "og_variant_subset") answer$resolved else answer$rows, fields)
   key <- function(x) paste(x$store_id, x$release_id, if (!lookup) x$analysis_id, x$cpra)
   at <- match(key(expected), key(value))
@@ -365,9 +376,34 @@ for (query in parity_queries) local({
   })
 })
 
+test_that("an explicit window equal to the recorded one is sent as given and still reads stored Clumps", {
+  query <- parity_queries[["tophits-stored-clumps-kb"]]
+  result <- api_run(query)
+  answer <- generated_answer(query)
+  expect_equal(result$value$clump_size, vapply(answer$rows, `[[`, 1L, "clump_size"))
+  expect_equal(og_provenance(result$value)$clump$clumps, "stored")
+  expect_equal(unique(result$value$clump_kb), 8000)
+})
+
+test_that("stored-Clumps parity includes the clump columns and per-Analysis provenance", {
+  query <- parity_queries[["tophits-stored-clumps"]]
+  result <- api_run(query)
+  answer <- generated_answer(query)
+  expect_equal(result$value$clump_size, vapply(answer$rows, `[[`, 1L, "clump_size"))
+  expect_equal(unique(result$value$clump_ld_choice), "recorded")
+  report <- answer$metadata$clump$analyses[["contract:a"]]
+  prov <- og_provenance(result$value)
+  expect_equal(prov$clump$hits, report$hits)
+  expect_equal(prov$clump$absent, report$absent)
+  expect_equal(prov$clump$leads, report$leads)
+  expect_equal(prov$clump$clumps, "stored")
+  expect_equal(prov$clump_metadata[[1]]$source, "stored")
+})
+
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("a Local Source gives the real API's answer: ", query$name), {
+    skip_if(isTRUE(query$api_only), "#61's Local stored-Clumps half waits on #59")
     skip_if_no_local()
     result <- local_run(query)
     if (query$verb == "og_analyses") {
@@ -387,6 +423,7 @@ spelling_queries <- c("associations-chr-spelling", "phewas-chr-spelling")
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("the API Source and a Local Source return the same: ", query$name), {
+    skip_if(isTRUE(query$api_only), "#61's Local stored-Clumps half waits on #59")
     skip_if_no_local()
     api <- api_run(query)
     here <- local_run(query)

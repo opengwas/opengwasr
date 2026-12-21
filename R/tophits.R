@@ -4,21 +4,23 @@
 #' `limit` per Analysis. The query runs as a Job on the API, and `og_tophits()` waits for it (see
 #' `vignette("large-queries-and-jobs")`).
 #'
-#' By default (`clump = TRUE`) the top hits are clumped on the API, one index variant per
-#' independent signal (see `vignette("ld")`): every top hit at `threshold` is clumped, and `limit`
-#' then caps the index variants. Each Analysis is clumped in the Source's LD resource
-#' (`og_api(ld = )`), or, if it has none, in the default LD resource of its Assigned Ancestry; an
-#' Unassigned Analysis is then refused (`opengwasr_ld_unmatched`), before any Job runs. The Jobs, one per Analysis, are submitted grouped by
-#' LD resource; with progress on (option `opengwasr.progress`), a message of class
-#' `opengwasr_clumping` says which LD resource each Analysis is clumped in. Left out, `r2` and `kb`
-#' are the API's: each chromosome's Far Threshold (`t_far`), and 8,000 kb or the resource's far
-#' reach (`far_bp`), whichever is less; `clump_r2` and `clump_kb` say what was used. Given, they are
-#' sent as given, and a request the LD resource can't answer exactly is refused by the API
-#' (`opengwasr_ld_refusal`). Top hits the LD resource doesn't hold
-#' can't be clumped: they are left out, with a warning of class `opengwasr_clump_absent` (`count`).
-#' Clumped rows add `clump_ld`, `clump_ld_choice`, `clump_r2`, `clump_kb` and `clump_size`, and
-#' `og_provenance(x)$clump` has each Analysis's `hits`, `absent` and `leads`. Pass `clump = FALSE`
-#' for every top hit.
+#' By default (`clump = TRUE`) each Analysis's top hits come from its Store Release's stored
+#' Clumps where their configuration answers the request, and are clumped on the API otherwise
+#' (see `vignette("ld")`). Every top hit at `threshold` is considered and `limit` caps the index
+#' variants. With no Source LD resource, the request sends `clump: {}`: the API makes that choice
+#' per Analysis and applies its own defaults. A user `r2` or `kb`, or the Source's LD resource, is
+#' sent as given; an exact recorded configuration can still read stored Clumps. Clumping on the fly
+#' uses the Source's resource or each Analysis's Assigned Ancestry default. An uncovered Analysis
+#' whose ancestry has no served resource is refused by the API (`opengwasr_ld_ancestry_unserved`,
+#' also `opengwasr_ld_unmatched`), with its `analyses` and advice to give the Source an `ld`.
+#' `clump_r2` and `clump_kb` report what was used. A request the LD resource can't answer exactly
+#' is refused (`opengwasr_ld_refusal`). Top hits absent or ambiguous in the LD resource are left
+#' out, with one `opengwasr_clump_absent` warning whose `counts` gives `absent` and `ambiguous`
+#' per Analysis; `imputed` and `not_clumped` are reported separately, not counted as dropped.
+#' Clumped rows add `clump_ld`, `clump_ld_choice`, `clump_r2`, `clump_kb` and `clump_size`.
+#' `og_provenance(x)$clump` has each Analysis's counts, resource, settings and `"stored"` or
+#' `"computed"` origin; `og_provenance(x)$clump_metadata` keeps the job-wide source, configurations
+#' and stored-release details. Pass `clump = FALSE` for every top hit.
 #'
 #' The LD is the Source's LD resource (`og_api(ld = )`, `og_local(bfile = )`), and nothing
 #' else: for other LD, pass another Source, such as `og_api(inherit = src, ld = "EUR")`. A
@@ -65,8 +67,9 @@
 #' @param observed_only Leave out Imputed Associations.
 #' @param clump Clump the top hits to one per independent signal.
 #' @param r2,kb The r² above which a top hit joins an index variant's clump, and the window in
-#'   kilobases; `NULL` for the API's own (each chromosome's `t_far`; 8,000 kb or the LD resource's
-#'   far reach), and only those given are sent. Required with a PLINK Reference. Only with
+#'   kilobases; `NULL` for the recorded Clumps' or LD resource's own (each chromosome's `t_far`;
+#'   the Store Release's recorded window, else 8,000 kb, capped at its far reach). Only settings
+#'   given are sent. Required with a PLINK Reference. Only with
 #'   `clump = TRUE`.
 #' @param original_units Give `beta` and `se` in the trait's original units: Analyses stored per SD are
 #'   multiplied by their recorded phenotype SD (`original_sd`), and log-odds Analyses are unchanged. It

@@ -28,7 +28,8 @@ applied to the row's chromosome), \code{clump_kb} and \code{clump_size} (the var
 stands for, itself included), and \code{\link[=og_provenance]{og_provenance()}} attached: \code{ld} and \code{ld_choice} (each LD
 resource used, and how they were chosen), \code{absent} and \code{clump}, one row per Analysis clumped
 (one, with \code{id} \code{NA}, for one set), whose \code{r2} is \code{NA} where it varies by chromosome and whose
-\code{clumps} is \code{"computed"}.
+\code{clumps} is \code{"computed"}. \code{r2_by_chromosome} gives the varying values, \code{ld_id} identifies the
+resource, and \code{r2_source} and \code{kb_source} are \code{"user"} or \code{"default"}.
 }
 \description{
 \code{og_clump()} clumps a data frame of Associations, such as top hits fetched unclumped from another

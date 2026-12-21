@@ -32,8 +32,9 @@ og_tophits(
 \item{clump}{Clump the top hits to one per independent signal.}
 
 \item{r2, kb}{The r² above which a top hit joins an index variant's clump, and the window in
-kilobases; \code{NULL} for the API's own (each chromosome's \code{t_far}; 8,000 kb or the LD resource's
-far reach), and only those given are sent. Required with a PLINK Reference. Only with
+kilobases; \code{NULL} for the recorded Clumps' or LD resource's own (each chromosome's \code{t_far};
+the Store Release's recorded window, else 8,000 kb, capped at its far reach). Only settings
+given are sent. Required with a PLINK Reference. Only with
 \code{clump = TRUE}.}
 
 \item{original_units}{Give \code{beta} and \code{se} in the trait's original units: Analyses stored per SD are
@@ -53,21 +54,23 @@ Returns each Analysis's Associations at or below a p-value \code{threshold}, str
 \code{vignette("large-queries-and-jobs")}).
 }
 \details{
-By default (\code{clump = TRUE}) the top hits are clumped on the API, one index variant per
-independent signal (see \code{vignette("ld")}): every top hit at \code{threshold} is clumped, and \code{limit}
-then caps the index variants. Each Analysis is clumped in the Source's LD resource
-(\code{og_api(ld = )}), or, if it has none, in the default LD resource of its Assigned Ancestry; an
-Unassigned Analysis is then refused (\code{opengwasr_ld_unmatched}), before any Job runs. The Jobs, one per Analysis, are submitted grouped by
-LD resource; with progress on (option \code{opengwasr.progress}), a message of class
-\code{opengwasr_clumping} says which LD resource each Analysis is clumped in. Left out, \code{r2} and \code{kb}
-are the API's: each chromosome's Far Threshold (\code{t_far}), and 8,000 kb or the resource's far
-reach (\code{far_bp}), whichever is less; \code{clump_r2} and \code{clump_kb} say what was used. Given, they are
-sent as given, and a request the LD resource can't answer exactly is refused by the API
-(\code{opengwasr_ld_refusal}). Top hits the LD resource doesn't hold
-can't be clumped: they are left out, with a warning of class \code{opengwasr_clump_absent} (\code{count}).
-Clumped rows add \code{clump_ld}, \code{clump_ld_choice}, \code{clump_r2}, \code{clump_kb} and \code{clump_size}, and
-\code{og_provenance(x)$clump} has each Analysis's \code{hits}, \code{absent} and \code{leads}. Pass \code{clump = FALSE}
-for every top hit.
+By default (\code{clump = TRUE}) each Analysis's top hits come from its Store Release's stored
+Clumps where their configuration answers the request, and are clumped on the API otherwise
+(see \code{vignette("ld")}). Every top hit at \code{threshold} is considered and \code{limit} caps the index
+variants. With no Source LD resource, the request sends \code{clump: {}}: the API makes that choice
+per Analysis and applies its own defaults. A user \code{r2} or \code{kb}, or the Source's LD resource, is
+sent as given; an exact recorded configuration can still read stored Clumps. Clumping on the fly
+uses the Source's resource or each Analysis's Assigned Ancestry default. An uncovered Analysis
+whose ancestry has no served resource is refused by the API (\code{opengwasr_ld_ancestry_unserved},
+also \code{opengwasr_ld_unmatched}), with its \code{analyses} and advice to give the Source an \code{ld}.
+\code{clump_r2} and \code{clump_kb} report what was used. A request the LD resource can't answer exactly
+is refused (\code{opengwasr_ld_refusal}). Top hits absent or ambiguous in the LD resource are left
+out, with one \code{opengwasr_clump_absent} warning whose \code{counts} gives \code{absent} and \code{ambiguous}
+per Analysis; \code{imputed} and \code{not_clumped} are reported separately, not counted as dropped.
+Clumped rows add \code{clump_ld}, \code{clump_ld_choice}, \code{clump_r2}, \code{clump_kb} and \code{clump_size}.
+\code{og_provenance(x)$clump} has each Analysis's counts, resource, settings and \code{"stored"} or
+\code{"computed"} origin; \code{og_provenance(x)$clump_metadata} keeps the job-wide source, configurations
+and stored-release details. Pass \code{clump = FALSE} for every top hit.
 
 The LD is the Source's LD resource (\code{og_api(ld = )}, \code{og_local(bfile = )}), and nothing
 else: for other LD, pass another Source, such as \code{og_api(inherit = src, ld = "EUR")}. A

@@ -148,6 +148,8 @@ api_error_parents <- list(
   query_too_broad = "opengwasr_refusal",
   request_too_large = "opengwasr_refusal",
   ld_refusal = "opengwasr_refusal",
+  # The same user choice as an ancestry the client can't match: choose the Source's LD resource.
+  ld_ancestry_unserved = c("opengwasr_ld_unmatched", "opengwasr_refusal"),
   rho_unavailable = "opengwasr_refusal",
   indexed_subset_unavailable = "opengwasr_refusal",
   user_queue_full = "opengwasr_busy",
@@ -226,6 +228,10 @@ api_body_abort <- function(src, body, status, call, fields = NULL, class = NULL,
     own$indexed_subsets <- if (length(quoted)) gsub("^'|'$", "", quoted) else character()
   }
   if ("opengwasr_busy" %in% classes) own$retry_after <- busy()
+  if (identical(code, "ld_ancestry_unserved")) {
+    bullets <- c(bullets, i = paste0("Give the Source an LD resource, such as `og_api(inherit = src, ld = \"EUR\")`; ",
+                                     "or pass `clump = FALSE` for unclumped top hits."))
+  }
   rlang::exec(og_abort, c(message, bullets), class = classes, !!!own, call = call)
 }
 

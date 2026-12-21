@@ -8,16 +8,12 @@
 # release's Indexed Variant Subset, is 98. Nothing inside a release changes. The bundle's Byte
 # Genome, LD Store and Genotype Store are not copied here: the tickets that read them add them.
 repository https://github.com/opengwas/opengwasdb.git
-commit b47550fed4dad959d46bb25907ca918df12e6078
+commit b46d1105
+branch orch/579/bundle9 (unmerged: opengwasdb PR #589; re-take these files from main once it merges)
 path tests/store_reader_contract/0.4.0/releases
-tree fdf0d3b063db152b22fe9617cd2b75cf0e12ab04
-bundle 3
+tree f1eb048d57e4cf31a69a3e775d05acce2ab10a8b
+bundle 9
 format_version 0.4.0
-#
-# Local change (#81): ogquery 0.19 refuses a 0.4.0 Dense or Hybrid release whose analyses.tsv leaves
-# `sample_size_scope` blank (spec section 8), as the upstream bundle does. In dense_o, dense_c, hyb_o and
-# hyb_c, column 14 of analyses.tsv is `analysis_level` (those releases keep no per-variant N); nothing else
-# differs. Not byte for byte until opengwasdb regenerates the bundle: drop this change then.
 #
 # Here       There (upstream)    store_id  release_id        layout  completion
 # dense_o/   dense_observed/     contract  dense_observed    dense   observed only

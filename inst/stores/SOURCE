@@ -14,6 +14,11 @@ tree fdf0d3b063db152b22fe9617cd2b75cf0e12ab04
 bundle 3
 format_version 0.4.0
 #
+# Local change (#81): ogquery 0.19 refuses a 0.4.0 Dense or Hybrid release whose analyses.tsv leaves
+# `sample_size_scope` blank (spec section 8), as the upstream bundle does. In dense_o, dense_c, hyb_o and
+# hyb_c, column 14 of analyses.tsv is `analysis_level` (those releases keep no per-variant N); nothing else
+# differs. Not byte for byte until opengwasdb regenerates the bundle: drop this change then.
+#
 # Here       There (upstream)    store_id  release_id        layout  completion
 # dense_o/   dense_observed/     contract  dense_observed    dense   observed only
 # dense_c/   dense_completed/    contract  dense_completed   dense   Reference-Completed

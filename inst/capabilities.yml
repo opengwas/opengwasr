@@ -146,7 +146,7 @@
   chunks: [local-source#local-python-hpc-shell, local-source#local-python-conda]
 
 - area: "Sources and credentials"
-  capability: "ogquery outside >=0.16,<0.17 refused before any read"
+  capability: "ogquery outside >=0.19,<0.20 refused before any read"
   source: "Local"
   planned: "#55"
   implemented: "yes"
@@ -182,7 +182,7 @@
   source: "Local"
   planned: "#59"
   implemented: "no"
-  note: "waits ogquery#61 (#59 blocked); og_local() has no `ld` argument on main"
+  note: "ogquery#61 is in 0.19 (#81); waits #59; og_local() has no `ld` argument on main"
   chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-ld-only]
 
 - area: "Sources and credentials"
@@ -190,7 +190,7 @@
   source: "Local"
   planned: "#60"
   implemented: "no"
-  note: "waits ogquery#60 (#60 blocked by #59)"
+  note: "ogquery#60 is in 0.19 (#81); waits #60, which waits #59"
   chunks: [local-source#local-genotype-store]
 
 - area: "Sources and credentials"
@@ -214,7 +214,7 @@
   source: "Local"
   planned: "#59"
   implemented: "no"
-  note: "waits ogquery#61 (#59)"
+  note: "ogquery#61 is in 0.19 (#81); waits #59"
   chunks: [local-source#local-ld-inherit]
 
 - area: "Sources and credentials"
@@ -238,7 +238,7 @@
   source: "Local"
   planned: "#59, #60"
   implemented: "no"
-  note: "waits ogquery#61 / ogquery#60"
+  note: "ogquery#60 and #61 are in 0.19 (#81)"
   chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-genotype-store]
 
 - area: "Catalogue and metadata"
@@ -510,6 +510,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
+  note: "ogquery 0.19 adds n_basis after n; it is not an Association column on either Source until the owner decides (#81, ogdb-api#316)"
   tests: [test-parity.R:331]
   chunks: [local-source#local-switch-columns]
 
@@ -639,7 +640,7 @@
   source: "Local"
   planned: "#59, #61"
   implemented: "no"
-  note: "waits ogquery#61 (#59), then #61"
+  note: "ogquery#61 is in 0.19 (#81); waits #59, then #61"
   chunks: [local-source#local-clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -647,7 +648,7 @@
   source: "Local"
   planned: "#60, #61"
   implemented: "no"
-  note: "waits ogquery#60 (#60), then #61"
+  note: "ogquery#60 is in 0.19 (#81); waits #60, then #61"
   vignette: prose
 
 - area: "Top hits and clumping"
@@ -839,7 +840,7 @@
   source: "Local"
   planned: "#59"
   implemented: "no"
-  note: "waits ogquery#61 (#59)"
+  note: "ogquery#61 is in 0.19 (#81); waits #59"
   chunks: [local-source#local-ld-verbs, local-source#local-ld-only, local-source#local-ld-inherit]
 
 - area: "LD"
@@ -847,7 +848,7 @@
   source: "Local"
   planned: "#60"
   implemented: "no"
-  note: "waits ogquery#60 (#60)"
+  note: "ogquery#60 is in 0.19 (#81); waits #60"
   chunks: [local-source#local-genotype-verbs]
 
 - area: "LD"
@@ -871,7 +872,7 @@
   source: "Local"
   planned: "#59"
   implemented: "no"
-  note: "waits ogquery#61 (#59)"
+  note: "ogquery#61 is in 0.19 (#81); waits #59"
   chunks: [local-source#local-ld-verbs]
 
 - area: "LD"
@@ -879,7 +880,7 @@
   source: "Local"
   planned: "#60"
   implemented: "no"
-  note: "waits ogquery#60 (#60)"
+  note: "ogquery#60 is in 0.19 (#81); waits #60"
   chunks: [local-source#local-genotype-verbs]
 
 - area: "LD"
@@ -903,7 +904,7 @@
   source: "Local"
   planned: "#59"
   implemented: "no"
-  note: "waits ogquery#61 (#59)"
+  note: "ogquery#61 is in 0.19 (#81); waits #59"
   chunks: [local-source#local-ld-verbs]
 
 - area: "LD"
@@ -911,7 +912,7 @@
   source: "Local"
   planned: "#60"
   implemented: "no"
-  note: "waits ogquery#60 (#60)"
+  note: "ogquery#60 is in 0.19 (#81); waits #60"
   chunks: [local-source#local-genotype-verbs]
 
 - area: "LD"
@@ -951,7 +952,7 @@
   source: "Local"
   planned: "#59"
   implemented: "no"
-  note: "waits ogquery#61 (#59)"
+  note: "ogquery#61 is in 0.19 (#81); waits #59"
   chunks: [local-source#local-ld-verbs, local-source#local-ld-limits]
 
 - area: "LD"
@@ -959,7 +960,7 @@
   source: "Local"
   planned: "#60"
   implemented: "no"
-  note: "waits ogquery#60 (#60)"
+  note: "ogquery#60 is in 0.19 (#81); waits #60"
   chunks: [local-source#local-genotype-store]
 
 - area: "LD"
@@ -1015,7 +1016,7 @@
   source: "Local"
   planned: "#59"
   implemented: "no"
-  note: "waits ogquery#61 (#59)"
+  note: "ogquery#61 is in 0.19 (#81); waits #59"
   chunks: [local-source#local-ld-limits]
 
 - area: "LD limits"
@@ -1023,7 +1024,7 @@
   source: "Local"
   planned: "#60"
   implemented: "no"
-  note: "waits ogquery#60 (#60)"
+  note: "ogquery#60 is in 0.19 (#81); waits #60"
   chunks: [local-source#local-genotype-limits]
 
 - area: "Your own data"

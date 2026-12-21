@@ -36,9 +36,14 @@
 #    covered by the fake's own tests (test-stored-clumps.R) until #59 brings an LD Store, or opengwasdb
 #    bundles a 10,000 kb release.
 #  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
-#    the generator's commit) refuses it, as for any release; ogquery 0.16, which the Local Source
+#    the generator's commit) refuses it, as for any release; ogquery 0.19, which the Local Source
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
 #    resolves it (the owner's comment of 12 December 2026 there asks the API to follow ogquery).
+#  * `sample_size_scope` of an Analysis on a Dense or Hybrid Store Release (#81). ogquery 0.19 refuses a 0.4.0
+#    Dense or Hybrid release that doesn't state every Analysis's scope, so the bundled releases carry
+#    `analysis_level` (inst/stores/SOURCE); the API, whose fake follows ogdb-api b1cd167 on ogquery 0.19, sends
+#    null. The column is left out of the og_analyses() comparison between the Sources until ogdb-api#316
+#    moves the API to ogquery 0.19; the generated answers (regenerated on 0.19) are compared in full.
 #  * Identity errors and a missing sample size (#56, ogdb-api#311). A Local Source refuses a spelling ogquery
 #    calls malformed or not normal with its own class (`opengwasr_identity_malformed`,
 #    `opengwasr_cpra_not_normal`) and a missing sample size with `opengwasr_sample_size_missing`; the API sends
@@ -361,7 +366,7 @@ test_that("the golden set covers every verb, with refusals, truncation and pins"
   keys <- vapply(parity_answers$answers, function(a) server_env$parity_key(a$endpoint, a$body), "")
   for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)
   # The header names what the answers were made from.
-  expect_identical(parity_answers$header$ogquery, "0.16.0")
+  expect_identical(parity_answers$header$ogquery, "0.19.0")
   expect_identical(parity_answers$header$ogdb_api_commit, "b1cd167")
   expect_identical(parity_answers$header$bundle$commit, "b47550fed4dad959d46bb25907ca918df12e6078")
   expect_identical(parity_answers$header$bundle$format_version, "0.4.0")
@@ -437,7 +442,7 @@ for (query in parity_queries) local({
     expect_identical(here$warnings, api$warnings)
     expect_identical(here$messages, api$messages)
     if (query$verb == "og_analyses") {
-      shared <- setdiff(names(api$value), catalogue_only)
+      shared <- setdiff(names(api$value), c(catalogue_only, "sample_size_scope"))  # known difference, ogdb-api#316
       expect_identical(names(here$value)[seq_along(names(api$value))], names(api$value))
       expect_identical(here$value[shared], api$value[shared])
     } else if (inherits(api$value, "condition") || inherits(here$value, "condition")) {

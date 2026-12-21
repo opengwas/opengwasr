@@ -43,12 +43,15 @@ A list of class `og_provenance`:
   clumped (one row, `id` `NA`, for
   [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
   of one set): `id`, `ld`, `ld_choice`, `r2`, `kb`, and the API's counts
-  `hits` (the variants clumped), `absent` (those not in the LD Store)
-  and `leads` (index variants), and `clumps`: `"computed"` (clumped on
-  the fly, as every clumping is today) or, once Store Releases carry
-  them, `"stored"`. `ld_from` says where the LD came from: `"source"`
-  (the Source's LD resource) or `"ancestry"` (each Analysis's Assigned
-  Ancestry, on an API Source with none).
+  `hits` (the variants clumped), `absent` and `ambiguous` (dropped rows)
+  and `leads` (index variants), with `imputed` and `not_clumped`
+  reported separately. `clumps` is `"stored"` or `"computed"`. Settings
+  include `r2_by_chromosome`, `r2_source` and `kb_source`, and `ld_id`
+  identifies the resource. API top hits also have `clump_metadata`: one
+  entry per Job, with its `source`, `kb_capped`, `configurations` and
+  per-release `stored` details. `ld_from` says where the LD came from:
+  `"source"` (the Source's LD resource) or `"ancestry"` (each Analysis's
+  Assigned Ancestry, on an API Source with none).
 
 - LD results: `ld`, `ld_choice`, `ld_from` (as above) and `absent` (see
   [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)).

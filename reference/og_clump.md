@@ -63,7 +63,9 @@ stands for, itself included), and
 attached: `ld` and `ld_choice` (each LD resource used, and how they were
 chosen), `absent` and `clump`, one row per Analysis clumped (one, with
 `id` `NA`, for one set), whose `r2` is `NA` where it varies by
-chromosome and whose `clumps` is `"computed"`.
+chromosome and whose `clumps` is `"computed"`. `r2_by_chromosome` gives
+the varying values, `ld_id` identifies the resource, and `r2_source` and
+`kb_source` are `"user"` or `"default"`.
 
 ## Details
 

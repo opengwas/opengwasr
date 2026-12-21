@@ -24,8 +24,8 @@ pull request, and a test keeps it honest.
 † needs Python with ogquery (`local_ready`) or a PLINK binary
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
-**157 capabilities.** Built: 125 yes, 7 partial, 1 untested, 24 no.
-Vignettes: 34 run, 2 partly run, 89 shown but not run, 21 in prose only,
+**158 capabilities.** Built: 130 yes, 4 partial, 1 untested, 23 no.
+Vignettes: 34 run, 2 partly run, 90 shown but not run, 21 in prose only,
 11 not shown.
 
 ## Sources and credentials
@@ -107,7 +107,7 @@ Vignettes: 34 run, 2 partly run, 89 shown but not run, 21 in prose only,
 | n, sample_size_kind, ncase, ncontrol | Local | epic \#2 (existing) | yes | runs † |
 | Row order: the API’s row_key (GWAS Store, Release, Analysis, genome order by ogquery genome_key), whatever the Job split | API | \#55 | yes | prose only |
 | Row order by ogquery genome_key | Local | \#55 | yes | prose only |
-| Same rows from both Sources: the parity golden set (33 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho) | API + Local | epic \#2 (existing); \#55 | partial: golden set has no LD, stored-Clump or Indexed Variant Subset queries (#59-#61, \#63 API) | shown, not run |
+| Same rows from both Sources: the parity golden set (39 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho, subsets) | API + Local | epic \#2 (existing); \#55; stored Clumps \#61 | partial: stored-Clumps parity is API-only until \#61’s Local half (#59); other LD operations aren’t in the golden set | shown, not run |
 | og_alid() and the canonical-ALID check removed | API + Local | \#55 | yes: asserted by an exports test: og_alid is not exported | prose only |
 
 ## Top hits and clumping
@@ -118,17 +118,18 @@ Vignettes: 34 run, 2 partly run, 89 shown but not run, 21 in prose only,
 | og_tophits(clump = FALSE) | Local | epic \#2 (existing); \#55 | yes | runs † |
 | threshold tiers (5e-8/5e-6/5e-4, looser refused), limit per Analysis with opengwasr_truncated warning | API | epic \#1 (existing) | yes | shown, not run |
 | threshold and limit | Local | epic \#2 (existing); \#55 | yes | runs † |
-| Clumped on the fly on the server (one Job per Analysis, Source’s ld or each Assigned Ancestry’s default; r2/kb sent only when given) | API | \#58 | yes | shown, not run |
-| Unassigned Analysis refused before any Job (opengwasr_ld_unmatched, offering clump = FALSE) | API | \#58; \#72 (ld_ancestry_unserved) | partial: client-side refusal tested; the API’s own 422 ld_ancestry_unserved isn’t mapped (#72) | shown, not run |
-| Stored Clumps by default; provenance says stored (clump_source, metadata.clump) | API | \#61 | no: \#61 not built (after \#59); client always names store/ancestry, never sends `clump: {}`, and labels every Clump “computed” | shown, not run |
+| Clumped on the fly on the server where stored Clumps don’t answer (Source’s ld or each Assigned Ancestry’s default; r2/kb sent only when given) | API | \#58 | yes | shown, not run |
+| Unassigned or unserved ancestry refused (opengwasr_ld_unmatched; API 422 ld_ancestry_unserved with e\$analyses and Source ld advice) | API | \#58; \#72 (ld_ancestry_unserved) | yes | shown, not run |
+| Clumped top hits are refused when pinned Store Releases overlap on an Analysis (opengwasr_clump_pins_overlap; waits on ogdb-api#315) | API | \#61 | yes | shown, not run |
+| Stored Clumps by default (`clump: {}`), mixed per-Analysis jobs, recorded-window matching; provenance says stored/computed | API | \#61 | yes | shown, not run |
 | Stored Clumps with no LD resource | Local | \#61 | no: \#61 (after \#59); a Local Source with no LD resource refuses every clumped request | shown, not run |
 | Clumped via PLINK Reference (top hits fetched unclumped, matched by rsID, PLINK clumps; r2/kb required) | Local | epic \#2 (existing) | yes | runs † |
 | PLINK clumping without r2 and kb refused (opengwasr_plink_settings_required) | Local | existing (epic \#2) | yes | runs † |
 | Clumped on the fly via a local LD Store (non-default r2/kb) | Local | \#59, \#61 | no: waits ogquery#61 (#59), then \#61 | shown, not run |
 | Clumped on the fly via a local Genotype Store | Local | \#60, \#61 | no: waits ogquery#60 (#60), then \#61 | prose only |
 | Refusal when the Source has no LD resource (opengwasr_ld_resource_required, offers clump = FALSE) | Local | epic \#2 (existing); \#61 narrows it to unclumped Analyses | partial: refuses the whole request today; \#61’s per-Analysis refusal (with e\$ids) waits \#61 | shown, not run |
-| Top hits the LD resource doesn’t hold dropped, with a warning (opengwasr_clump_absent) | API | \#58; \#61 (per-Analysis counts) | partial: warns with `count` and `ids`; the vignette’s w\$counts (id, absent, ambiguous) waits \#61 | prose only |
-| Clumping provenance og_provenance(x)\$clump (ld, ld_choice, r2, kb, hits, absent, leads, clumps) | API | \#58; stored vs computed \#61 | partial: always clumps = “computed” (#61) | shown, not run |
+| Absent and ambiguous top hits dropped, with per-Analysis warning counts (opengwasr_clump_absent; imputed/not_clumped separate) | API | \#58; \#61 (per-Analysis counts) | yes | prose only |
+| Clumping provenance per Analysis (counts, resource, r2/kb and sources, stored/computed) plus job-wide clump_metadata | API | \#58; stored vs computed \#61 | yes | shown, not run |
 | PLINK clumping provenance (reference path, r2, kb, hits, absent, leads) | Local | existing (epic \#2) | yes | shown, not run |
 
 ## PheWAS, range and variant lookups
@@ -174,7 +175,7 @@ Vignettes: 34 run, 2 partly run, 89 shown but not run, 21 in prose only,
 | og_ld_reflookup() refused on a PLINK Reference / any Local Source today | Local | not planned for PLINK | yes | prose only |
 | og_ld_reflookup() via a local LD Store | Local | \#59 | no: waits ogquery#61 (#59) | shown, not run |
 | og_ld_reflookup() via a local Genotype Store | Local | \#60 | no: waits ogquery#60 (#60) | shown, not run |
-| og_clump(): clump data you have, by_analysis, per-ancestry LD, defaults left to the resource | API | \#58 | yes | shown, not run |
+| og_clump(): clump data you have, by_analysis, per-ancestry LD, defaults left to the resource, r2_source/kb_source provenance | API | \#58; \#72 (setting sources) | yes | shown, not run |
 | og_clump(og_api(), \<rows from a Local Source\>): local Associations clumped with the API’s LD | API | epic \#2 story 8 (existing) | untested: og_clump() takes any data frame, but no test feeds it Local Source rows | shown, not run |
 | og_clump() via PLINK Reference (r2/kb required, ranked by &#124;z&#124;, one PLINK run per Analysis) | Local | existing (epic \#2) | yes | runs † |
 | og_clump(og_local(bfile =), og_tophits(og_api(), …)): API top hits clumped with PLINK | API + Local | existing (epic \#2) | yes | shown, not run |
@@ -190,7 +191,7 @@ Vignettes: 34 run, 2 partly run, 89 shown but not run, 21 in prose only,
 | Capability | Source | Planned | Built | Vignette |
 |:---|:---|:---|:---|:---|
 | Refusals as opengwasr_ld_refusal with reason and limits: threshold_below_t_far, threshold_below_t_partner, window_over_far, region_over_far, chromosome_not_held; also raised inside a Job | API | \#58 | yes | shown, not run |
-| Default r2 = each chromosome’s t_far; kb = min(8,000 kb, far_bp); reported in clump_r2/clump_kb | API | \#58 | yes | prose only |
+| Default r2 = each chromosome’s t_far; kb = min(8,000 kb, far_bp); r2_by_chromosome and setting sources reported | API | \#58; \#72 (setting sources) | yes | prose only |
 | Limit refusals on a local LD Store, same classes as the API | Local | \#59 | no: waits ogquery#61 (#59) | shown, not run |
 | Limit refusals and per-chromosome default r2 on a local Genotype Store | Local | \#60 | no: waits ogquery#60 (#60) | shown, not run |
 

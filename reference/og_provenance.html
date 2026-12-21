@@ -78,11 +78,13 @@ API reattached you to a Job it already had.</p></li>
 <li><p><code>retrieved</code>: when the answer was read, as a <code>POSIXct</code>.</p></li>
 <li><p>Clumped results: <code>clump</code>, a data frame with one row per Analysis clumped (one row, <code>id</code> <code>NA</code>,
 for <code><a href="og_clump.html">og_clump()</a></code> of one set): <code>id</code>, <code>ld</code>, <code>ld_choice</code>, <code>r2</code>, <code>kb</code>, and the API's counts <code>hits</code>
-(the variants clumped), <code>absent</code> (those not in the LD Store) and <code>leads</code> (index variants),
-and <code>clumps</code>: <code>"computed"</code> (clumped on the fly, as every clumping is today) or, once Store
-Releases carry them, <code>"stored"</code>. <code>ld_from</code> says where the LD came from: <code>"source"</code> (the
-Source's LD resource) or <code>"ancestry"</code> (each Analysis's Assigned Ancestry, on an API Source with
-none).</p></li>
+(the variants clumped), <code>absent</code> and <code>ambiguous</code> (dropped rows) and <code>leads</code> (index variants),
+with <code>imputed</code> and <code>not_clumped</code> reported separately. <code>clumps</code> is <code>"stored"</code> or
+<code>"computed"</code>. Settings include <code>r2_by_chromosome</code>, <code>r2_source</code> and <code>kb_source</code>, and <code>ld_id</code>
+identifies the resource. API top hits also have <code>clump_metadata</code>: one entry per Job, with
+its <code>source</code>, <code>kb_capped</code>, <code>configurations</code> and per-release <code>stored</code> details. <code>ld_from</code> says
+where the LD came from: <code>"source"</code> (the Source's LD resource) or <code>"ancestry"</code> (each
+Analysis's Assigned Ancestry, on an API Source with none).</p></li>
 <li><p>LD results: <code>ld</code>, <code>ld_choice</code>, <code>ld_from</code> (as above) and <code>absent</code> (see <code><a href="og_ld_matrix.html">og_ld_matrix()</a></code>).
 <code><a href="og_clump.html">og_clump()</a></code> of Analyses matched to several LD Stores gives each in <code>ld</code>, and how each was
 chosen in <code>ld_choice</code>, one for one.</p></li>

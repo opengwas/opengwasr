@@ -228,7 +228,7 @@ test_that("a completed release without completion_reference_n, and a variant_lev
                            observed_only = TRUE))
 })
 
-# KNOWN LIMITATION (ogquery 0.19; note notes/81-ogquery-unrequested.md, to be filed upstream): `phewas()` and
+# KNOWN LIMITATION (ogquery 0.19, ogquery#76): `phewas()` and
 # `range_phewas()` take no Analysis selection and derive Effective N for every Analysis, so an Analysis the
 # caller didn't ask for, here `b`, refuses a query for `a`. opengwasr cuts Analyses only after ogquery answers
 # and builds nothing around it. Pins today's behaviour: when ogquery limits the derivation to the Analyses

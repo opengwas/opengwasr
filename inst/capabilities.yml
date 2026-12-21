@@ -480,7 +480,7 @@
   source: "Local"
   planned: "#57"
   implemented: "yes"
-  note: "effective_n is r2_pred x the completion's completion_reference_n, not sample_size (ogquery 0.19, ogquery#66; #81). Known limitation: ogquery 0.19's phewas() and range_phewas() take no Analysis selection, so an unrequested Analysis with no reference N refuses a query for another (test-local-misses.R); to be filed upstream"
+  note: "effective_n is r2_pred x the completion's completion_reference_n, not sample_size (ogquery 0.19, ogquery#66; #81). Known limitation: ogquery 0.19's phewas() and range_phewas() take no Analysis selection, so an unrequested Analysis with no reference N refuses a query for another (test-local-misses.R; ogquery#76)"
   tests: [test-local-associations.R:360, test-local-associations.R:374, test-local-associations.R:397]
   chunks: [local-source#local-r2-pred, local-source#local-switch-columns]
 

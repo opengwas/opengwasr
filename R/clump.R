@@ -238,7 +238,7 @@ clump_summary <- function(id, ld, choice, r2, kb, hits, absent, leads, clumps = 
 # one LD Store per Analysis: the Source's for all, or the one matching its Assigned Ancestry (an
 # Unassigned one is refused first, before any Job runs). Its `finish` adds the clumping columns and provenance
 # and warns about top hits the LD Store doesn't hold.
-clump_contribution <- function(src, clump, info, call) {
+clump_contribution <- function(src, clump, info, call, releases = NULL) {
   # The Source's LD resource; with none, each Analysis's Assigned Ancestry.
   resource <- ld_resource(src, call, clumping = TRUE)
   if (is_plink_reference(resource$ld)) {
@@ -248,7 +248,7 @@ clump_contribution <- function(src, clump, info, call) {
   # stored Clumps answer. Naming an ancestry here would suppress that path and would refuse an
   # Unassigned Analysis whose stored Clumps could answer. The API also owns the default settings.
   if (inherits(src, "og_api_source") && resource$from == "ancestry") {
-    return(api_clump_contribution(clump, info, resource))
+    return(api_clump_contribution(clump, info, resource, releases))
   }
   ancestry <- stats::setNames(as.character(info$assigned_ancestry), info$id)
   # One LD Store per ancestry when matching, else one for all ("source").
@@ -313,9 +313,11 @@ clump_contribution <- function(src, clump, info, call) {
 # The API Source with no LD resource: `clump` carries only settings the user gave (an empty JSON
 # object by default). Jobs stay one per Analysis to respect the API's candidate-hit cap; the API
 # matches stored Clumps and LD resources and reports each in metadata.clump.analyses.
-api_clump_contribution <- function(clump, info, resource) {
+api_clump_contribution <- function(clump, info, resource, releases = NULL) {
+  slots <- release_slots(info, releases %||% list())
   list(
     along = "scope",
+    one_release_per_job = TRUE,
     # The API caps candidate hits, not returned leads. With no catalogue hit-count bound available,
     # only one Analysis per Job is always within that cap when the individual request is answerable.
     analyses_per_job = 1L,
@@ -326,17 +328,25 @@ api_clump_contribution <- function(clump, info, resource) {
       list(clump = settings)
     },
     finish = function(rows, results, pieces, call) {
-      records <- unlist(lapply(results, function(r) {
-        metadata <- r$job$metadata$clump
-        lapply(names(metadata$analyses), function(id) {
-          list(id = id, report = metadata$analyses[[id]], metadata = metadata)
-        })
-      }), recursive = FALSE)
-      by_id <- stats::setNames(records, vapply(records, `[[`, "", "id"))
-      records <- unname(by_id[info$id])
+      # One record per Job: its Analysis in its own release where pins overlap (the API's reports are
+      # keyed by Analysis alone, so they are only read from the Job that asked for one release).
+      at <- vapply(pieces, function(p) as.integer(p$scope[[1]]), 1L)
+      records <- lapply(seq_along(results), function(j) {
+        slot <- slots[at[[j]], ]
+        metadata <- results[[j]]$job$metadata$clump
+        list(id = info$id[[slot$row]], report = metadata$analyses[[info$id[[slot$row]]]], metadata = metadata,
+             release_id = if (is.na(slot$release)) NA_character_ else releases[[slot$release]]$release_id)
+      })
+      records <- records[order(slots$row[at], slots$release[at])]
       summary <- api_clump_summary(records, clump)
       warn_clump_absent(summary, call)
-      by <- match(rows$id, info$id)
+      # A row's record: its Analysis and, where pins overlap, its release.
+      by <- vapply(seq_len(nrow(rows)), function(i) {
+        found <- which(vapply(records, function(r) {
+          identical(r$id, rows$id[[i]]) && (is.na(r$release_id) || identical(r$release_id, rows$release_id[[i]]))
+        }, NA))
+        if (length(found)) found[[1]] else NA_integer_
+      }, 1L)
       used <- lapply(records[by], function(record) clump_used(record$report))
       r2 <- vapply(seq_len(nrow(rows)), function(i) used_r2(used[[i]], rows$chromosome[[i]]), 0)
       kb <- vapply(used, `[[`, 0, "kb")

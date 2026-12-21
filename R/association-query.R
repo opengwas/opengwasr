@@ -25,7 +25,9 @@ association_query <- function(src, path, analyses, observed_only, original_units
     releases <- scope$releases
     info <- scope$info
     # Clumping chooses its LD Stores now, before any Job runs, so a refusal costs none.
-    clump <- if (!is.null(spec$clump)) clump_contribution(src, spec$clump, info, method)
+    clump <- if (!is.null(spec$clump)) clump_contribution(src, spec$clump, info, method, releases)
+    # Pins that overlap on an Analysis give it one Job each, so no report is merged across releases.
+    if (isTRUE(clump$one_release_per_job)) scope <- scope_by_release(scope, releases)
     # Preparation: rsIDs name CPRAs only in these Store Releases.
     resolved <- if (!is.null(kinds)) resolve_variants(src, kinds, releases, deadline, method)
     # A bigger request than one Job takes is split, one contribution per part of the request, and put
@@ -110,6 +112,39 @@ query_scope <- function(src, analyses, releases, original_units, limits, call) {
        info = info, releases = releases,
        body = function(chunk) list(analyses = as.list(info$id[chunk]),
                                    releases = releases_of_analyses(releases, info[chunk, , drop = FALSE])))
+}
+
+# The slots of a clumped query: one per Analysis, or, where several pinned Store Releases of its GWAS
+# Store may hold it, one per release (the API merges their reports by Analysis id). `release` indexes
+# `releases`, and is NA for an Analysis of a GWAS Store with one pinned release.
+release_slots <- function(info, releases) {
+  stores <- vapply(releases, `[[`, "", "store_id")
+  slots <- lapply(seq_len(nrow(info)), function(i) {
+    at <- which(stores == info$store_id[[i]])
+    data.frame(row = i, release = if (length(at) > 1) at else NA_integer_)
+  })
+  do.call(rbind, slots)
+}
+
+# `scope` with one dimension item per slot (release_slots()): each Job names its one release.
+scope_by_release <- function(scope, releases) {
+  if (is.null(scope$info)) return(scope)
+  info <- scope$info
+  slots <- release_slots(info, releases)
+  scope$slots <- slots
+  scope$split <- function(per_job) {
+    split_dim(nrow(slots), per_job, group = info$store_id[slots$row], group_limit = job_limits()$releases)
+  }
+  scope$body <- function(chunk) {
+    rows <- unique(slots$row[chunk])
+    narrowed <- if (length(chunk) == 1 && !is.na(slots$release[[chunk]])) {
+      releases[slots$release[[chunk]]]
+    } else {
+      releases_of_analyses(releases, info[rows, , drop = FALSE])
+    }
+    list(analyses = as.list(info$id[rows]), releases = narrowed)
+  }
+  scope
 }
 
 # The CPRAs to query: `variants` in each Job, or, for a query of one variant, `variant`.

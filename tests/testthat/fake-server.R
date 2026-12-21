@@ -256,7 +256,7 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
                      busy = "none", busy_times = 0L, busy_after = 3L, busy_route = "submit",
                      align_max_rows = 100000L, align_max_bytes = "none", align_max_allele_cells = "none",
                      align_fail = "none", align_fail_at = "none", align_change_digest = FALSE,
-                     clump_candidate_cap = 400000L)
+                     clump_candidate_cap = 400000L, overlap_release = FALSE)
   world$key <- fake_key
   world$ld_stores <- fake_ld_stores()
   if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit)
@@ -553,7 +553,26 @@ fake_stored_clumps <- function() {
       ld_stores_mt = list(AFR = recorded(stores[[2]], "MT")),
       analyses = list("OGS-00013:GCST90475090" = list(
         ancestry = "AFR", leads = list(list(cpra = "1:5000:A:G", clump_size = 2L)),
-        hits = 3L, leads_count = 1L, absent = 1L, ambiguous = 0L, imputed = 0L, not_clumped = 0L))))
+        hits = 3L, leads_count = 1L, absent = 1L, ambiguous = 0L, imputed = 0L, not_clumped = 0L))),
+    # The `overlap_release` scenario: a second OGS-00011 release holding CAD too, recorded at 10,000 kb.
+    "OGS-00011/OGS-00011-b" = list(
+      configuration = "default", threshold = 5e-8, kb = 10000,
+      ld_stores = list(EUR = recorded(stores[[6]])),
+      analyses = list("OGS-00011:GCST003116" = list(
+        ancestry = "EUR", leads = list(list(cpra = "9:22098620:A:G", clump_size = 5L)),
+        hits = 5L, leads_count = 1L, absent = 0L, ambiguous = 0L, imputed = 0L, not_clumped = 0L))))
+}
+
+# The Analyses a second release of GWAS Store OGS-00011 holds (`overlap_release`), and its top hits.
+fake_overlap_analyses <- function(world) {
+  Filter(Negate(is.null), lapply(world$analyses, function(a) {
+    if (!identical(a$id, "OGS-00011:GCST003116")) return(NULL)
+    a$release_id <- "OGS-00011-b"
+    a
+  }))
+}
+fake_overlap_hits <- function(hits) {
+  lapply(hits, function(h) { h$release_id <- "OGS-00011-b"; h })
 }
 
 # The stored answer for one Analysis, or NULL when its configuration doesn't match (stored_clumps.py
@@ -810,7 +829,8 @@ fake_diagnostics <- function(world, identifiers, releases, cap = 1000L) {
 
 served_releases <- function(world) {
   c(world$releases, if (isTRUE(world$mode$two_releases)) world$extra_releases,
-    if (isTRUE(world$mode$many_stores)) world$many_releases)
+    if (isTRUE(world$mode$many_stores)) world$many_releases,
+    if (isTRUE(world$mode$overlap_release)) list(list(store_id = "OGS-00011", release_id = "OGS-00011-b")))
 }
 
 # When the fake Gateway's allowance window resets, in Unix seconds (2026-12-18 22:46:45 UTC).
@@ -1274,6 +1294,13 @@ fake_api <- function(world = fake_world()) {
     ids <- unlist(body$analyses)
     tier_of <- stats::setNames(lapply(ids, function(id) {
       hits <- world$tophits[[id]] %||% list()
+      if (isTRUE(world$mode$overlap_release) && identical(id, "OGS-00011:GCST003116")) {
+        hits <- c(hits, fake_overlap_hits(hits))
+      }
+      if (!is.null(body$releases)) {
+        wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")
+        hits <- Filter(function(h) paste0(h$store_id, "/", h$release_id) %in% wanted, hits)
+      }
       hits <- Filter(function(h) h$association_status == "observed" || !isTRUE(body$observed_only), hits)
       fake_api_order(hits, strongest = TRUE)
     }), ids)
@@ -1895,7 +1922,8 @@ fake_api <- function(world = fake_world()) {
     analyses <- c(world$analyses, if (isTRUE(world$mode$many_stores)) world$many_analyses,
                   if (isTRUE(world$mode$binary_sd)) world$binary_sd,
                   if (isTRUE(world$mode$afr_analysis)) world$afr_analysis,
-                  if (isTRUE(world$mode$long_window)) world$long_window)
+                  if (isTRUE(world$mode$long_window)) world$long_window,
+                  if (isTRUE(world$mode$overlap_release)) fake_overlap_analyses(world))
     ids <- unlist(body$id %||% body$ids)
     if (!is.null(body$releases)) {
       wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")

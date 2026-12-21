@@ -118,6 +118,23 @@ test_that("clumped Jobs stay under the API's candidate-hit cap", {
   expect_equal(prov$clump$id[order(prov$clump$id)], c(cad, bmi)[order(c(cad, bmi))])
 })
 
+test_that("two pinned releases holding one Analysis run as separate Jobs, each with its own provenance", {
+  fake_set(fake, "overlap_release", "true", "false")
+  src <- fake_source(fake)
+  both <- c(rel, "OGS-00011/OGS-00011-b")
+  top <- og_tophits(src, cad, releases = both)
+  sent <- utils::tail(request_bodies("/api/tophits"), 2)
+  expect_equal(lapply(sent, function(body) vapply(body$releases, `[[`, "", "release_id")),
+               list("OGS-00011-completed", "OGS-00011-b"))
+  prov <- og_provenance(top)
+  expect_length(prov$job_ids, 2)
+  expect_equal(prov$clump$kb, c(8000, 10000))
+  # Each release's rows carry that release's window and clump size.
+  expect_equal(top$clump_kb[top$release_id == "OGS-00011-completed"], c(8000, 8000))
+  expect_equal(top$clump_kb[top$release_id == "OGS-00011-b"], 10000)
+  expect_equal(top$clump_size[top$release_id == "OGS-00011-b"], 5L)
+})
+
 test_that("a stricter cut that removes a stored-tier hit falls back to computed", {
   src <- fake_source(fake)
   top <- og_tophits(src, cad, threshold = 1e-10, releases = rel)

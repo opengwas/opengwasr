@@ -289,7 +289,7 @@ clump_contribution <- function(src, clump, info, call, releases = NULL) {
         metadata <- results[[j]]$job$metadata$clump
         list(id = per$id[at[[j]]], report = metadata$analyses[[per$id[at[[j]]]]] %||%
                (if (length(metadata$analyses) == 1) metadata$analyses[[1]]) %||% metadata,
-             metadata = metadata)
+             metadata = metadata, store_id = info$store_id[[at[[j]]]], held_release = info$release_id[[at[[j]]]])
       })
       choices <- ifelse(vapply(records, function(record) record$report$source, "") == "stored",
                         "recorded", per$ld_choice[at])
@@ -335,7 +335,9 @@ api_clump_contribution <- function(clump, info, resource, releases = NULL) {
         slot <- slots[at[[j]], ]
         metadata <- results[[j]]$job$metadata$clump
         list(id = info$id[[slot$row]], report = metadata$analyses[[info$id[[slot$row]]]], metadata = metadata,
-             release_id = if (is.na(slot$release)) NA_character_ else releases[[slot$release]]$release_id)
+             release_id = if (is.na(slot$release)) NA_character_ else releases[[slot$release]]$release_id,
+             store_id = info$store_id[[slot$row]],
+             held_release = if (is.na(slot$release)) info$release_id[[slot$row]] else releases[[slot$release]]$release_id)
       })
       records <- records[order(slots$row[at], slots$release[at])]
       summary <- api_clump_summary(records, clump)
@@ -373,7 +375,9 @@ api_clump_summary <- function(records, clump, choices = NULL) {
   ld_choice <- ifelse(source == "stored", "recorded",
                       if (is.null(choices)) "matched" else choices)
   by_chromosome <- lapply(records, function(record) clump_used(record$report)$r2_by_chromosome)
-  out <- data.frame(id = vapply(records, `[[`, "", "id"), ld = text("label"),
+  field <- function(name) vapply(records, function(record) as.character(record[[name]] %||% NA_character_), "")
+  out <- data.frame(id = vapply(records, `[[`, "", "id"), store_id = field("store_id"),
+                    release_id = field("held_release"), ld = text("label"),
                     ld_choice = ld_choice,
                     r2 = ifelse(lengths(by_chromosome) > 0, NA_real_, value("r2")),
                     kb = value("kb"), hits = value("hits"), absent = value("absent"),

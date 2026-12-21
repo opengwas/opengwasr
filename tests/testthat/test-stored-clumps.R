@@ -129,6 +129,9 @@ test_that("two pinned releases holding one Analysis run as separate Jobs, each w
   prov <- og_provenance(top)
   expect_length(prov$job_ids, 2)
   expect_equal(prov$clump$kb, c(8000, 10000))
+  expect_equal(prov$clump$id, c(cad, cad))
+  expect_equal(prov$clump$store_id, c("OGS-00011", "OGS-00011"))
+  expect_equal(prov$clump$release_id, c("OGS-00011-completed", "OGS-00011-b"))
   # Each release's rows carry that release's window and clump size.
   expect_equal(top$clump_kb[top$release_id == "OGS-00011-completed"], c(8000, 8000))
   expect_equal(top$clump_kb[top$release_id == "OGS-00011-b"], 10000)

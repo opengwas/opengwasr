@@ -218,7 +218,7 @@ og_provenance(exposure)$clump[, c("id", "ld", "kb", "leads", "clumps")]
 
 ieugwasr clumped against European LD unless you set `pop`. opengwasr uses each Analysis's Assigned Ancestry's default LD resource, from the LD Resource Registry, unless you choose one on the Source: `og_api(ld = "EUR")`, an `OGL-` id, or a registry label. An Analysis with no confident ancestry (Unassigned), or a set of Analyses whose ancestries differ, is refused unless you choose. There is no fallback to European LD.
 
-```{r ld-by-ancestry, eval = FALSE}
+```{r ld-by-ancestry}
 og_ld_stores(src)[, c("ld_id", "label", "kind", "ancestry", "t_far", "default")]
 ```
 

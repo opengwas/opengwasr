@@ -8,7 +8,11 @@
 # No body holds the caller's key.
 source("tests/testthat/raw-api.R")
 live <- live_credentials()
-release <- function(store, id = paste0(store, "-completed")) list(list(store_id = store, release_id = id))
+# The Store Release the API serves for `store`, unless `id` names another.
+served <- raw_api(live$url, live$key, "api/batches")$batches
+release <- function(store, id = Filter(function(b) identical(b$store_id, store), served)[[1]]$release_id) {
+  list(list(store_id = store, release_id = id))
+}
 provoke <- function(path, body = NULL, key = live$key) {
   req <- httr2::request(live$url) |>
     httr2::req_url_path_append(path) |>
@@ -34,7 +38,7 @@ recorded <- list(
   release_not_found = provoke("api/tophits", tophits(releases = release("OGS-00011", "nonesuch"))),
   unsupported_threshold = provoke("api/tophits", tophits(threshold = 1e-3)),
   not_found = provoke("api/jobs/00000000-0000-0000-0000-000000000000"),
-  ld_refusal = provoke("api/tophits", tophits(limit = 5L, clump = list(r2 = 0.001, kb = 10000L, ancestry = "EUR")))
+  ld_refusal = provoke("api/tophits", tophits(limit = 5L, clump = list(r2 = 0.001, kb = 10000L, store = "OGL-00001")))
 )
 
 # The ogdb-api checkout the copied bodies come from, and its commit.

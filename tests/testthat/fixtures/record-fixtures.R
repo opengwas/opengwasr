@@ -5,15 +5,21 @@
 source("tests/testthat/raw-api.R")
 live <- live_credentials()
 get <- function(path, body = NULL, parse = TRUE) raw_api(live$url, live$key, path, body, parse = parse)
-# A Job's first page of rows.
-job_rows <- function(endpoint, body) {
+# A Job's first page of rows. Polls while the Job is queued or running, for at most `deadline`
+# seconds; stops on any other state but `succeeded` (failed, cancelled, expired).
+job_rows <- function(endpoint, body, deadline = 300) {
   job <- get(endpoint, body)
+  give_up <- Sys.time() + deadline
   repeat {
     state <- get(paste0("api/jobs/", job$job_id))
-    if (state$status %in% c("succeeded", "failed")) break
+    if (!state$status %in% c("queued", "running")) break
+    if (Sys.time() > give_up) stop("Job ", job$job_id, " for ", endpoint, " still ", state$status, " after ", deadline, " s")
     Sys.sleep(0.5)
   }
-  stopifnot(state$status == "succeeded")
+  if (!identical(state$status, "succeeded")) {
+    stop("Job ", job$job_id, " for ", endpoint, " ended ", state$status,
+         if (!is.null(state$error$message)) paste0(": ", state$error$message))
+  }
   lapply(strsplit(get(paste0("api/jobs/", job$job_id, "/result"))$ndjson, "\n", fixed = TRUE)[[1]], jsonlite::parse_json)
 }
 keep <- c("OGS-00011:GCST90029007", "OGS-00011:GCST003116", "OGS-00009:ukb-b-19953",

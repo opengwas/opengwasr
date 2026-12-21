@@ -145,6 +145,28 @@ test_that("a Store Release directory without its manifest.json is refused, never
   expect_equal(check$releases$problem, "not_release")
 })
 
+# ogquery 0.19 checks every Analysis's `sample_size_scope` when the query facade opens, not when the Variant
+# Axis does (#81). The check and og_local() must open the facade, so a release ogquery refuses is refused
+# there, with its path and ogquery's reason, and not by the first query as a raw Python ValueError.
+test_that("a release ogquery's query facade refuses is not readable, by the check and by og_local()", {
+  skip_if_no_local()
+  for (layout in c("dense", "hyb-c")) {
+    damaged <- copy_release(layout, environment())
+    table <- file.path(damaged, "analyses.tsv")
+    analyses <- utils::read.delim(table, colClasses = "character", check.names = FALSE, quote = "")
+    analyses$sample_size_scope <- ""
+    utils::write.table(analyses, table, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
+    check <- og_local_check(damaged)
+    expect_false(check$releases$readable, info = layout)
+    expect_equal(check$releases$problem, "not_release", info = layout)
+    expect_match(check$releases$reason, "sample_size_scope", info = layout)
+    e <- expect_error(og_local(damaged), class = "opengwasr_not_store_release")
+    expect_equal(e$paths, local_path(damaged))
+    expect_match(e$reasons, "sample_size_scope")
+    expect_false(inherits(e, "python.builtin.ValueError"))
+  }
+})
+
 test_that("a hidden directory, such as a build in progress, is never a GWAS Store directory's Store Release", {
   skip_if_no_local()
   store <- withr::local_tempdir()

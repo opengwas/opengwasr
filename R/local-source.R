@@ -1201,10 +1201,14 @@ local_declared_manifest <- function(ogquery, path) {
 
 local_open_release <- function(ogquery, path) ogquery$release$open_release(path)
 
-# Reads what a query needs before it can read anything else, the Variant Axis, which refuses a
-# 0.2.x release opened without a Store Variant Table reader.
+# Reads what a query needs before it can read anything else: the Variant Axis, which refuses a
+# 0.2.x release opened without a Store Variant Table reader, and the query facade, which ogquery 0.19
+# opens by checking every Analysis's `sample_size_scope` and refuses a release that states none. A
+# release without its by-variant index has a facade local_facade() refuses later, with its own
+# message, so that one isn't a refusal here.
 local_probe_release <- function(release) {
   release$variant_axis(aliases = FALSE)
+  local_open_facade(release)
   invisible()
 }
 

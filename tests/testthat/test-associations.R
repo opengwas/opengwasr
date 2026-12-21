@@ -100,12 +100,13 @@ test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable r
 
   # The Associations Job is asked for CPRAs only, every CPRA each rsID names (the API itself would
   # expand an rsID; opengwasr resolves them, so what was asked is on the record).
-  asked <- unlist(utils::tail(fake_bodies("/api/associations"), 1)[[1]]$body$variants)
+  # (What was asked is read from the fake's record of the bodies; a live run has no such record.)
   if (backend == "fake") {
+    asked <- unlist(utils::tail(fake_bodies("/api/associations"), 1)[[1]]$body$variants)
     expect_setequal(asked, c(other_snv, snv, insertion, "5:75701728:AAAAT:AAAATAAAT"))
+    expect_false(any(grepl("^rs", asked)))
+    expect_false(any(duplicated(asked)))
   }
-  expect_false(any(grepl("^rs", asked)))
-  expect_false(any(duplicated(asked)))
 
   # An rsID that names two CPRAs gives every one an Analysis holds. (Only the fake's BMI holds both.)
   if (backend == "fake") {
@@ -129,8 +130,10 @@ test_api("an rsID resolves to every CPRA it names, with the lookup's rows", {
   expect_warning(table <- og_variants_rsid(src, rsids, releases = rel), class = "opengwasr_variant_misses")
   expect_setequal(got$cpras, unique(c(snv, table$cpra)))
   expect_setequal(got$unresolved, setdiff(rsids, table$rsid))
-  expect_setequal(got$map$cpra[got$map$rsid == "rs1421085"], c(other_snv, snv))
+  expect_true(snv %in% got$map$cpra[got$map$rsid == "rs1421085"])
   if (backend == "fake") {
+    # Only the fake's rs1421085 names a second CPRA.
+    expect_setequal(got$map$cpra[got$map$rsid == "rs1421085"], c(other_snv, snv))
     expect_equal(got$unresolved, "rs999999999")
     expect_setequal(got$map$cpra[got$map$rsid == "rs34159589"], c(insertion, "5:75701728:AAAAT:AAAATAAAT"))
     expect_equal(got$lookup$alt[got$lookup$cpra == "5:75701728:AAAAT:AAAATAAAT"], "AAAATAAAT")

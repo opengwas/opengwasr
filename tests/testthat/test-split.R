@@ -92,7 +92,7 @@ test_api("rsIDs over a Job's limit are looked up in several Jobs, and every Job 
   # Variants at exactly a Job's limit, where an rsID names CPRAs already among them, are one Job (after
   # the lookup's own): the limit is on the resolved CPRAs.
   withr::local_options(opengwasr.job_limits = list(variants = 2))
-  one <- og_associations(src, c("16:53767042:A:G", "16:53767042:C:T", "rs1421085"), cad, releases = rel)
+  one <- og_associations(src, c("16:53767042:A:G", "16:53767042:T:C", "rs1421085"), cad, releases = rel)
   expect_length(og_provenance(one)$job_ids, 2)
 })
 

@@ -8,7 +8,7 @@ withr::local_options(opengwasr.poll_cap = 0.05, opengwasr.progress = FALSE)
 cad <- "OGS-00011:GCST003116"
 bmi <- "OGS-00011:GCST90029007"
 rel <- "OGS-00011/OGS-00011-completed"
-snv <- "16:53767042:C:T"
+snv <- "16:53767042:T:C"
 other_snv <- "16:53767042:A:G"
 syn <- sprintf("OGS-00006:SYN%05d", 1:11)
 syn_rel <- "OGS-00006/OGS-00006-completed"
@@ -113,7 +113,7 @@ test_that("og_phewas() of several variants runs one PheWAS per CPRA, combined in
 test_api("og_phewas() of a CPRA and an rsID, combined in the API's order [small]", {
   both <- c(cad, bmi)
   ph <- og_phewas(src, c("rs6567160", snv), threshold = 1, analyses = both, releases = rel)
-  expect_true(all(c(snv, "18:60161902:C:T") %in% ph$cpra))
+  expect_true(all(c(snv, "18:60161902:T:C") %in% ph$cpra))
   # By Analysis, as text, then genome order (chromosome 16 before 18), not the order asked.
   expect_equal(ph$analysis_id, sort(ph$analysis_id, method = "radix"))
   for (id in unique(ph$id)) expect_equal(ph$chromosome[ph$id == id], sort(ph$chromosome[ph$id == id]))
@@ -249,11 +249,11 @@ test_api("og_variants_rsid() returns every CPRA an rsID names, one row each", {
                         classes = "opengwasr_variant_misses")
   expect_setequal(names(v), c("cpra", "chromosome", "position", "ref", "alt", "rsid",
                               "store_id", "release_id"))
-  expect_true(all(c(other_snv, snv, "18:60161902:C:T") %in% v$cpra))
+  expect_true(all(c(snv, "18:60161902:T:C") %in% v$cpra))
   expect_true(all(c("rs1421085", "rs6567160") %in% v$rsid))
   expect_false("rs9999999" %in% v$rsid)
   if (backend == "fake") {
-    expect_setequal(v$cpra, c("5:75701728:A:AAAAT", "5:75701728:AAAAT:AAAATAAAT", other_snv, snv, "18:60161902:C:T"))
+    expect_setequal(v$cpra, c("5:75701728:A:AAAAT", "5:75701728:AAAAT:AAAATAAAT", other_snv, snv, "18:60161902:T:C"))
     expect_equal(nrow(v), 5)
     expect_setequal(v$rsid, c("rs34159589", "rs1421085", "rs6567160"))
   }
@@ -262,7 +262,7 @@ test_api("og_variants_rsid() returns every CPRA an rsID names, one row each", {
 
 test_api("og_variants_chrpos() returns every CPRA at a position", {
   v <- og_variants_chrpos(src, c("16:53767042", "chr5:75701728", "1:1"), releases = "OGS-00011")
-  expect_true(all(c("5:75701728:A:AAAAT", other_snv, snv) %in% v$cpra))
+  expect_true(all(c("5:75701728:A:AAAAT", snv) %in% v$cpra))
   expect_true(all(paste0(v$chromosome, ":", v$position) %in% c("16:53767042", "5:75701728")))
   if (backend == "fake") {
     expect_equal(nrow(v), 4)
@@ -279,7 +279,7 @@ test_that("variant lookups split over the Job limits and put the rows back toget
   withr::local_options(opengwasr.job_limits = list(positions = 1))
   p <- og_variants_chrpos(src, c("18:60161902", "16:53767042"), releases = "OGS-00011")
   expect_equal(length(og_provenance(p)$job_ids), 2)
-  expect_equal(p$cpra, c("18:60161902:C:T", other_snv, snv))
+  expect_equal(p$cpra, c("18:60161902:T:C", other_snv, snv))
 })
 
 # ---- og_submit() ----

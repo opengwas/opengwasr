@@ -115,8 +115,8 @@ test_api("variants the LD Store doesn't hold are left out with a classed warning
   expect_equal(og_provenance(none)$absent, absent)
 })
 
-# Fake only: these keys are the fake's rsID fixtures (rs1421085 names 16:53767042:A:G and :C:T,
-# rs6567160 names 18:60161902:C:T), not CPRAs an LD resource holds.
+# Fake only: these keys are the fake's rsID fixtures (rs1421085 names 16:53767042:A:G and :T:C,
+# rs6567160 names 18:60161902:T:C); 16:53767042:A:G is the fake's own, not the dev Data API's.
 test_that("rsIDs are resolved to every CPRA they name; one that resolves to none is left out with the absent", {
   src <- fake_source(fake)
   warned <- NULL
@@ -124,19 +124,19 @@ test_that("rsIDs are resolved to every CPRA they name; one that resolves to none
     og_ld_matrix(with_ld(src, eur_id), c("rs1421085", "rs6567160", "rs1")),
     opengwasr_ld_absent_variants = function(w) { warned <<- w; invokeRestart("muffleWarning") })
   expect_equal(warned$ids, "rs1")
-  expect_setequal(rownames(m), c("16:53767042:A:G", "16:53767042:C:T", "18:60161902:C:T"))
+  expect_setequal(rownames(m), c("16:53767042:A:G", "16:53767042:T:C", "18:60161902:T:C"))
   expect_equal(og_provenance(m)$absent, "rs1")
 })
 
 test_that("an rsID's CPRAs stay where the rsID was asked, among CPRAs given as such", {
   src <- with_ld(fake_source(fake), eur_id)
   m <- og_ld_matrix(src, c("rs6567160", "16:53772541:A:G"))
-  expect_equal(dimnames(m), rep(list(c("18:60161902:C:T", "16:53772541:A:G")), 2))
+  expect_equal(dimnames(m), rep(list(c("18:60161902:T:C", "16:53772541:A:G")), 2))
   m <- og_ld_matrix(src, c("16:53772541:A:G", "rs6567160"))
-  expect_equal(dimnames(m), rep(list(c("16:53772541:A:G", "18:60161902:C:T")), 2))
+  expect_equal(dimnames(m), rep(list(c("16:53772541:A:G", "18:60161902:T:C")), 2))
   # An rsID that names two CPRAs, between two CPRAs: both in its place.
-  m <- og_ld_matrix(src, c("18:60161902:C:T", "rs1421085", "16:53772541:A:G"))
-  expect_equal(rownames(m), c("18:60161902:C:T", "16:53767042:A:G", "16:53767042:C:T", "16:53772541:A:G"))
+  m <- og_ld_matrix(src, c("18:60161902:T:C", "rs1421085", "16:53772541:A:G"))
+  expect_equal(rownames(m), c("18:60161902:T:C", "16:53767042:A:G", "16:53767042:T:C", "16:53772541:A:G"))
   expect_equal(colnames(m), rownames(m))
 })
 

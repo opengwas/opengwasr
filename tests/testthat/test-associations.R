@@ -5,7 +5,7 @@ bmi <- "OGS-00011:GCST90029007"
 ukb <- "OGS-00009:ukb-b-19953"
 # Pinned, so the tests that aren't about discovering Store Releases skip the /api/batches call.
 rel <- "OGS-00011/OGS-00011-completed"
-snv <- "16:53767042:C:T"
+snv <- "16:53767042:T:C"
 other_snv <- "16:53767042:A:G"
 insertion <- "5:75701728:A:AAAAT"
 
@@ -118,7 +118,7 @@ test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable r
 
   # Resolved but absent from the Analysis is not "unresolved": no warning, no rows for it.
   none <- expect_no_warning(og_associations(src, "rs6567160", cad, releases = rel))
-  expect_equal(none$cpra, "18:60161902:C:T")
+  expect_equal(none$cpra, "18:60161902:T:C")
 })
 
 test_api("an rsID resolves to every CPRA it names, with the lookup's rows", {

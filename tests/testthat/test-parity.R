@@ -551,11 +551,11 @@ cpras_of <- function(job) vapply(job$rows, `[[`, "", "cpra")
 
 test_that("the fake orders rows as the API does: GWAS Store, Release, Analysis, then genome order", {
   # ordering.py `row_key`: GCST003116 sorts before GCST90029007, whatever order they are asked in.
-  job <- plain_job("api/associations", list(variants = list("18:60161902:C:T", "5:75701728:A:AAAAT"),
+  job <- plain_job("api/associations", list(variants = list("18:60161902:T:C", "5:75701728:A:AAAAT"),
                                             analyses = list(plain_bmi, plain_cad), observed_only = FALSE,
                                             releases = plain_releases))
   expect_identical(vapply(job$rows, `[[`, "", "analysis_id"), c("GCST003116", "GCST003116", "GCST90029007", "GCST90029007"))
-  expect_identical(cpras_of(job), rep(c("5:75701728:A:AAAAT", "18:60161902:C:T"), 2))
+  expect_identical(cpras_of(job), rep(c("5:75701728:A:AAAAT", "18:60161902:T:C"), 2))
   # Top hits: each Analysis strongest first, ties in genome order (query_operations.py:202).
   job <- plain_job("api/tophits", list(analyses = list(plain_bmi, plain_cad), threshold = 5e-8, limit = 1000L,
                                        observed_only = FALSE, releases = plain_releases))
@@ -596,15 +596,15 @@ test_that("the fake refuses a top-hits threshold looser than every tier, as the 
 
 test_that("the fake's PheWAS counts every match in `total` and cuts the ordered rows at `limit`", {
   phewas <- function(threshold, limit) {
-    plain_job("api/phewas", list(variant = "16:53767042:C:T", threshold = threshold, limit = limit,
+    plain_job("api/phewas", list(variant = "16:53767042:T:C", threshold = threshold, limit = limit,
                                  observed_only = FALSE, releases = plain_releases))
   }
   # CAD (z 3.08) and BMI (z 38) hold it; threshold 1 keeps both (top_hits.py `significant`).
   job <- phewas(1, 1L)
-  expect_identical(cpras_of(job), "16:53767042:C:T")
+  expect_identical(cpras_of(job), "16:53767042:T:C")
   expect_identical(job$rows[[1]]$analysis_id, "GCST003116")
   expect_identical(job$metadata[c("variant", "total", "returned", "truncated")],
-                   list(variant = "16:53767042:C:T", total = 2L, returned = 1L, truncated = TRUE))
+                   list(variant = "16:53767042:T:C", total = 2L, returned = 1L, truncated = TRUE))
   # At 1e-8 (z_critical about 5.73) only BMI's clears.
   job <- phewas(1e-8, 1000L)
   expect_identical(vapply(job$rows, `[[`, "", "analysis_id"), "GCST90029007")
@@ -625,9 +625,9 @@ test_that("the fake refuses a range on a chromosome other than 1-22, X, Y or MT,
 
 test_that("the fake sends each Association once, and a missing one with null statistics and EAF \".\"", {
   # An Analysis named twice reads it once (releases.py `local_analysis_ids`, planner.py:259-266).
-  job <- plain_job("api/associations", list(variants = list("18:60161902:C:T"), analyses = list(plain_cad, plain_cad),
+  job <- plain_job("api/associations", list(variants = list("18:60161902:T:C"), analyses = list(plain_cad, plain_cad),
                                             observed_only = FALSE, releases = plain_releases))
-  expect_identical(cpras_of(job), "18:60161902:C:T")
+  expect_identical(cpras_of(job), "18:60161902:T:C")
   # As the API writes it (ndjson.py `finite`): the missing row's statistics null.
   raw <- plain_job("api/associations", list(variants = list("21:5000:A:G"), analyses = list(plain_cad),
                                             observed_only = FALSE, releases = plain_releases))

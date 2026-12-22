@@ -34,11 +34,11 @@ test_that("a Reference-Completed Dense release's subset holds its Imputed Associ
   expect_equal(names(table(x$association_status)), c("imputed", "observed"))
   imputed <- x[x$association_status == "imputed", ][1:2, ]
   expect_equal(imputed$cpra, c("1:630281:T:C", "1:636287:C:G"))
-  expect_equal(imputed$z, c(-0.341796875, -0.982421875))
-  expect_equal(imputed$beta, c(-0.01362811162834987, -0.042774287016072776))
+  expect_equal(imputed$z, c(-0.337890625, -1.02734375))
+  expect_equal(imputed$beta, c(-0.013366696795856114, -0.04437934905581642))
   # #57: ogquery's r2_pred and effective_n (`resolve`, as they are), NA on every observed row.
-  expect_identical(imputed$r2_pred, c(0.7007874015748031, 0.6692913385826772))
-  expect_identical(imputed$effective_n, c(7007.8740157480315, 6692.913385826771))
+  expect_identical(imputed$r2_pred, c(0.6929133858267716, 0.6614173228346457))
+  expect_identical(imputed$effective_n, c(6790.5511811023625, 6481.889763779527))  # r2_pred x 9800, b's completion_reference_n (ogquery 0.19)
   expect_true(all(is.na(x$r2_pred[x$association_status == "observed"])))
   expect_true(all(is.na(x$effective_n[x$association_status == "observed"])))
   seen <- og_variant_subset(local_source_of(), "contract:b", subset = "contract", observed_only = TRUE)

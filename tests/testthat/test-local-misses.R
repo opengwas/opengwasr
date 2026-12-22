@@ -208,21 +208,45 @@ test_that("a CPRA not in normal form is opengwasr_cpra_not_normal, with the CPRA
   expect_error(og_phewas(local_source_of(), "1:619020:AT:AC"), class = "opengwasr_cpra_not_normal")
 })
 
-test_that("a Store Release with Imputed Associations and no sample size is opengwasr_sample_size_missing", {
+# ogquery 0.19 (#66): a completed release that records `completion_reference_n` states an imputed row's
+# effective_n from it, so a blank sample_size no longer matters there. A `variant_level` Analysis (b) of a
+# completed release that records none has no reference N ogquery will state: refused by name.
+test_that("a completed release without completion_reference_n, and a variant_level Analysis, is opengwasr_sample_size_missing", {
   skip_if_no_local()
   path <- copy_release("dense", environment())
   table <- file.path(path, "analyses.tsv")
   analyses <- utils::read.delim(table, colClasses = "character", check.names = FALSE, quote = "")
-  analyses$sample_size <- ""
+  analyses$completion_reference_n <- NULL
   utils::write.table(analyses, table, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
   damaged <- og_local(path)
   # Not an identity error, whatever it names: the data are damaged, not the identifiers.
-  e <- expect_error(og_range(damaged, "contract:a", chromosome = "1", start = 630000, end = 637000),
+  e <- expect_error(og_range(damaged, "contract:b", chromosome = "1", start = 630000, end = 637000),
                     class = "opengwasr_sample_size_missing")
   expect_false(inherits(e, "opengwasr_identity"))
   expect_null(e$ids)  # ogquery#70
-  expect_no_error(og_range(damaged, "contract:a", chromosome = "1", start = 630000, end = 637000,
+  expect_no_error(og_range(damaged, "contract:b", chromosome = "1", start = 630000, end = 637000,
                            observed_only = TRUE))
+})
+
+# KNOWN LIMITATION (ogquery 0.19, ogquery#76): `phewas()` and
+# `range_phewas()` take no Analysis selection and derive Effective N for every Analysis, so an Analysis the
+# caller didn't ask for, here `b`, refuses a query for `a`. opengwasr cuts Analyses only after ogquery answers
+# and builds nothing around it. Pins today's behaviour: when ogquery limits the derivation to the Analyses
+# asked for, the two refusals below stop and this test is to assert the answers instead.
+test_that("KNOWN LIMITATION: an unrequested Analysis with no reference N refuses a range or PheWAS query for another", {
+  skip_if_no_local()
+  path <- copy_release("dense", environment())
+  table <- file.path(path, "analyses.tsv")
+  analyses <- utils::read.delim(table, colClasses = "character", check.names = FALSE, quote = "")
+  analyses$completion_reference_n <- NULL
+  utils::write.table(analyses, table, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
+  damaged <- og_local(path)
+  expect_error(og_range(damaged, "contract:a", chromosome = "1", start = 630000, end = 637000),
+               class = "opengwasr_sample_size_missing")
+  expect_error(og_phewas(damaged, "1:630281:T:C", "contract:a", threshold = 1),
+               class = "opengwasr_sample_size_missing")
+  # A lookup takes the Analysis selection, so it answers a.
+  expect_equal(nrow(og_associations(damaged, "1:630281:T:C", "contract:a")), 1L)
 })
 
 # The API Source ------------------------------------------------------------------------------------

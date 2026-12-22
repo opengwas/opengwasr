@@ -36,9 +36,25 @@
 #    covered by the fake's own tests (test-stored-clumps.R) until #59 brings an LD Store, or opengwasdb
 #    bundles a 10,000 kb release.
 #  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
-#    the generator's commit) refuses it, as for any release; ogquery 0.16, which the Local Source
+#    the generator's commit) refuses it, as for any release; ogquery 0.19, which the Local Source
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
 #    resolves it (the owner's comment of 12 December 2026 there asks the API to follow ogquery).
+#  * Sample sizes (#81, ogdb-api#316). The fake follows ogdb-api b1cd167 on ogquery 0.16; the Local Source and the
+#    generated answers (regenerated on 0.19, bundle 9) follow ogquery 0.19 (ogquery#66), so the real API and a Local
+#    Source differ until ogdb-api#316 moves the API to 0.19: (1) an imputed row's `effective_n` is r2_pred times the
+#    completion's `completion_reference_n`, where 0.16 used the Analysis's sample_size (on real OGS-00011
+#    GCST90624455 at 6:32574861:T:C, 397151.57 on 0.16, 5682.09 on 0.19); (2) `n` is the stored per-variant N where
+#    the release keeps one (bundle 9 Analysis b: 9100, 9200, 9800 against its sample_size 10000); (3) an
+#    Analysis's `sample_size_scope` is stated by the release and null from the 0.16 API, so it is left out of the
+#    og_analyses() comparison between the Sources below; (4) ogquery's `n_basis` is dropped from the generated rows
+#    (the row schema doesn't carry it: the owner's ruling of 21 December on #81). The Sources are compared on the
+#    generated answers, which are ogquery 0.19's, so (1) and (2) show nowhere as a failure; test-local-associations.R
+#    pins them as literals.
+#  * Float32 edge and Hybrid Ragged N (#81, ogdb-api#316; neither has a golden query: the fake serves ogquery
+#    0.19's answers). (a) At a top-hits threshold at the float32 edge, ogquery 0.16 keeps an Association that 0.19
+#    drops (`contract:b`, `1:619020:A:G`, threshold 1.2441921024124357e-15). (b) ogquery 0.16 refuses bundle 9's
+#    Hybrid releases (a Ragged Overflow's N beside `int8_residual` SE); 0.19 reads them. Until the Data API moves
+#    to 0.19, the real API differs from a Local Source in both.
 #  * Identity errors and a missing sample size (#56, ogdb-api#311). A Local Source refuses a spelling ogquery
 #    calls malformed or not normal with its own class (`opengwasr_identity_malformed`,
 #    `opengwasr_cpra_not_normal`) and a missing sample size with `opengwasr_sample_size_missing`; the API sends
@@ -361,9 +377,9 @@ test_that("the golden set covers every verb, with refusals, truncation and pins"
   keys <- vapply(parity_answers$answers, function(a) server_env$parity_key(a$endpoint, a$body), "")
   for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)
   # The header names what the answers were made from.
-  expect_identical(parity_answers$header$ogquery, "0.16.0")
+  expect_identical(parity_answers$header$ogquery, "0.19.0")
   expect_identical(parity_answers$header$ogdb_api_commit, "b1cd167")
-  expect_identical(parity_answers$header$bundle$commit, "b47550fed4dad959d46bb25907ca918df12e6078")
+  expect_identical(parity_answers$header$bundle$commit, "b46d1105")
   expect_identical(parity_answers$header$bundle$format_version, "0.4.0")
 })
 
@@ -437,7 +453,7 @@ for (query in parity_queries) local({
     expect_identical(here$warnings, api$warnings)
     expect_identical(here$messages, api$messages)
     if (query$verb == "og_analyses") {
-      shared <- setdiff(names(api$value), catalogue_only)
+      shared <- setdiff(names(api$value), c(catalogue_only, "sample_size_scope"))  # known difference, ogdb-api#316
       expect_identical(names(here$value)[seq_along(names(api$value))], names(api$value))
       expect_identical(here$value[shared], api$value[shared])
     } else if (inherits(api$value, "condition") || inherits(here$value, "condition")) {

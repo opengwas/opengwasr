@@ -62,7 +62,7 @@ test_that("a Local Source gives analyses.tsv's release-only columns their types"
   # The completed Hybrid release's, on its own: four Analyses, d among them.
   y <- og_analyses(local_source_of(c("hyb-c")))
   expect_equal(y$id, paste0("contract-hybrid:", c("a", "b", "c", "d")))
-  expect_identical(y$completion_median_pearson_r, c(0.723361, 0.670137, NA, NA))
+  expect_identical(y$completion_median_pearson_r, c(0.723361, 0.670348, NA, NA))
   expect_identical(y$completion_n_missing_total, c(0L, 1L, 0L, 3L))
 })
 
@@ -129,7 +129,7 @@ test_that("a local Analysis row has every API Source column in its order, then t
     # analyses.tsv's columns the API Source doesn't return, in the file's order.
     "eaf_scope", "original_sd_dispersion", "completed_against", "completion_median_pearson_r",
     "completion_n_imputed_total", "completion_n_missing_total", "completion_observed_maf_floor",
-    "completion_n_below_floor_total", "n_missing_se_out_of_range", "eaf_orientation", "eaf_orientation_r",
+    "completion_n_below_floor_total", "completion_reference_n", "n_missing_se_out_of_range", "eaf_orientation", "eaf_orientation_r",
     "eaf_orientation_n", "effect_consistency", "effect_consistency_reason", "effect_consistency_median_abs_delta",
     "effect_consistency_median_delta", "effect_consistency_n", "n_hits_5e8", "n_hits_5e6", "n_hits_5e4",
     "n_loci_5e8", "n_unclumped_5e8",

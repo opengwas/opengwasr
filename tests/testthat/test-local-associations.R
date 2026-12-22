@@ -54,7 +54,7 @@ test_that("og_associations() on a Local Source returns CPRA rows, effects for AL
   expect_equal(x$eaf, rep(c(0.6022999882698059, 0.07050000131130219, 0.7250000238418579), 2))
   expect_equal(x$association_status, rep("observed", 6))
   expect_equal(x$effect_scale, rep("sd", 6))
-  expect_equal(x$n, rep(10000, 6))
+  expect_equal(x$n, c(10000, 10000, 10000, 9100, 9200, 9800))  # b keeps its own N per variant (ogquery 0.19)
   expect_equal(x$ncase, rep(NA_real_, 6))
 })
 
@@ -201,7 +201,7 @@ test_that("og_phewas() on a Local Source searches every Analysis held, in the AP
                        "contract-ragged:a", "contract-ragged:b"))
   expect_equal(x$z, rep(c(9, 8), 3))
   expect_equal(x$se[1:2], c(0.049928247928619385, 0.050108350813388824))
-  expect_equal(x$n, rep(10000, 6))
+  expect_equal(x$n, c(10000, 9200, 10000, 9200, 10000, 10000))  # ogquery 0.19: b's stored N, not its sample_size
   expect_equal(og_provenance(x)$total, 6)
 })
 
@@ -354,7 +354,7 @@ test_that("original_units = TRUE rescales a local per-SD continuous Analysis by 
 
 # r2_pred and effective_n (#57) -------------------------------------------------------------------
 
-# ogquery 0.16 on dense_completed, Analysis a, `range_phewas("1", 630000, 637000)` then
+# ogquery 0.19 on dense_completed, Analysis a, `range_phewas("1", 630000, 637000)` then
 # `resolve(include_variant_info = True)`: the three Imputed rows' r2_pred and effective_n (every other
 # row has "."); dense_observed's rows have neither field. Written in as literals.
 test_that("an Imputed Association carries ogquery's r2_pred and effective_n, an observed one NA", {
@@ -378,4 +378,37 @@ test_that("both columns are present and NA on a release that is not Reference-Co
   expect_true(all(is.na(x$r2_pred)))
   expect_true(all(is.na(x$effective_n)))
   expect_type(x$r2_pred, "double")
+})
+
+# ogquery 0.19's association rows carry `n_basis` after `n` (ogquery#66). The row schema is one on both
+# Sources and the API doesn't send it yet, so it is read out of ogquery's fields, never returned (#81).
+test_that("ogquery's n_basis is not an Association column", {
+  rows <- api_association_rows(list(cpra = c("1:630000:A:G", "1:630001:C:T"), analysis_id = c("a", "a"),
+                                    n = c(9000, 9500), n_basis = c("stored", "fallback")))
+  expect_true("n" %in% names(rows))
+  expect_false("n_basis" %in% names(rows))
+})
+
+# ogquery 0.19 (ogquery#66): an imputed row's effective_n is r2_pred times the completion's
+# `completion_reference_n`, not the Analysis's sample_size, and its `n` is the stored per-variant N where
+# the release keeps one. ogquery 0.16 (and the Data API on it, ogdb-api#316) used sample_size.
+# ogquery 0.19, dense_completed, Analysis b (sample_size 10000, completion_reference_n 9800),
+# `range_phewas("1", 630000, 637000)` then `resolve(include_variant_info = True)`, imputed rows. Literals.
+test_that("an Imputed Association's effective_n is r2_pred times the completion's reference N", {
+  skip_if_no_local()
+  x <- og_range(local_source_of(), "contract:b", chromosome = "1", start = 630000, end = 637000)
+  imputed <- x[x$association_status == "imputed", ]
+  expect_equal(imputed$cpra, c("1:630031:C:A", "1:630281:T:C", "1:633284:A:G", "1:636037:T:A", "1:636287:C:G"))
+  expect_identical(imputed$effective_n, c(6443.307086614173, 6790.5511811023625, 6636.220472440945,
+                                          6867.716535433071, 6481.889763779527))
+  expect_equal(imputed$effective_n, imputed$r2_pred * 9800)
+  expect_false(isTRUE(all.equal(imputed$effective_n, imputed$r2_pred * 10000)))
+  expect_false("n_basis" %in% names(x))
+})
+
+test_that("a stored per-variant N is the row's n where the release keeps one", {
+  skip_if_no_local()
+  x <- og_associations(local_source_of("dense-obs"), c("1:660561:T:A", "1:660561:T:C", "1:690591:CATG:C"),
+                       "contract:b")
+  expect_equal(x$n, c(9100, 9200, 9800))
 })

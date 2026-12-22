@@ -50,9 +50,9 @@
 #' starts a lower choice, its automatic one or one it found itself instead, `og_local()` refuses.
 #' Otherwise (and with `RETICULATE_PYTHON=managed` or `RETICULATE_USE_MANAGED_VENV=true`, which ask
 #' for it) reticulate sets one up automatically with uv
-#' (`reticulate::py_require("ogquery>=0.16,<0.17")`), which needs the internet the first time.
+#' (`reticulate::py_require("ogquery>=0.19,<0.20")`), which needs the internet the first time.
 #'
-#' opengwasr reads ogquery `>=0.16,<0.17`. An ogquery outside that range, or without
+#' opengwasr reads ogquery `>=0.19,<0.20`. An ogquery outside that range, or without
 #' `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.
 #'
 #' One gap: a `use_virtualenv()`, `use_condaenv()` or `use_python()` call can't be seen before
@@ -66,7 +66,7 @@
 #' with `opengwasr_local_unavailable`, as it does whenever no Python with ogquery can be found.
 #' That error carries `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"` or
 #' `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery version found, or `NA` for
-#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.16,<0.17"`),
+#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.19,<0.20"`),
 #' `e$python`, `e$chosen_by` (how the Python was chosen: `"RETICULATE_PYTHON"`,
 #' `"RETICULATE_PYTHON_ENV"`, `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
 #' reticulate found itself), `e$started_by` (for `"chosen_python"`, how the Python reticulate
@@ -205,7 +205,11 @@ og_local <- function(gwas = NULL, plink = NULL, bfile = NULL, ld_store = NULL, g
   if (length(duplicate)) refuse_duplicate_store(rows, duplicate[[1]])
 
   handles <- new.env(parent = emptyenv())
-  for (i in seq_along(found)) assign(rows$path[[i]], found[[i]]$release, envir = handles)
+  for (i in seq_along(found)) {
+    assign(rows$path[[i]], found[[i]]$release, envir = handles)
+    # The query facade the preflight opened is kept, so the first query doesn't read the indexes again.
+    if (!is.null(found[[i]]$facade)) assign(paste0("query:", rows$path[[i]]), found[[i]]$facade, envir = handles)
+  }
   new_local_source(rows[c("store_id", "release_id", "format_version", "path")], handles, ld)
 }
 
@@ -302,7 +306,7 @@ print.og_local_source <- print_formatted
 #'     errors: `"RETICULATE_PYTHON"`, `"use_python"`, `"automatic"`, ...);
 #'   * `reticulate` and `ogquery`, their versions (`ogquery` is the one found, even when opengwasr
 #'     doesn't support it);
-#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.16,<0.17"`), and
+#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.19,<0.20"`), and
 #'     `ogquery_in_range`, whether the ogquery found is one of them (`NA` when none is found);
 #'   * `reads`, the format series opengwasr reads with that ogquery: `"0.4"` (any 0.4.x);
 #'   * `releases`, a data frame with one row per path: `path` (as given), `release_path` (the
@@ -446,6 +450,7 @@ local_release <- function(src, store_id, call = rlang::caller_env()) {
     refuse_release_problems(list(found), ogquery$info, call = call)
     release <- found$release
     assign(path, release, envir = src$handles)
+    if (!is.null(found$facade)) assign(paste0("query:", path), found$facade, envir = src$handles)
   }
   release
 }
@@ -690,11 +695,11 @@ manifest_identity <- function(dir, ogquery) {
 # ogquery doesn't implement (`UnsupportedFormatVersion`), or the Variant Axis refuses a 0.2.x
 # release opened without a reader for its Store Variant Table (`VariantTableReaderRequired`).
 read_release <- function(path, ogquery) {
-  row <- function(manifest = list(), release = NULL, problem = NA_character_, reason = NA_character_) {
+  row <- function(manifest = list(), release = NULL, problem = NA_character_, reason = NA_character_, facade = NULL) {
     list(path = path, release_path = path, store_id = manifest$store_id %||% NA_character_,
          release_id = manifest$release_id %||% NA_character_,
          format_version = manifest$format_version %||% NA_character_,
-         release = release, problem = problem, reason = reason)
+         release = release, facade = facade, problem = problem, reason = reason)
   }
   if (!dir.exists(path)) return(row(problem = problem$not_release, reason = "no such directory"))
   read <- manifest_identity(path, ogquery)
@@ -722,7 +727,7 @@ read_release <- function(path, ogquery) {
     if (inherits(probed, "error")) {
       failed <- probed
     } else {
-      return(row(manifest, release = release))
+      return(row(manifest, release = release, facade = probed))
     }
   } else {
     failed <- release
@@ -829,18 +834,18 @@ refuse_duplicate_store <- function(rows, store_id, call = rlang::caller_env()) {
 # can't be swapped once it has.
 local_state <- new.env(parent = emptyenv())
 
-# The ogquery releases opengwasr reads, as one pip requirement: the 0.16 series, which reads 0.4.0
+# The ogquery releases opengwasr reads, as one pip requirement: the 0.19 series, which reads 0.4.0
 # Store Releases with the top-hit and PheWAS semantics the Data API shares (ogquery#59) and gives
-# every CPRA that names no row a reason (ogquery#65), up to, not including, 0.17. ogquery 0.0.0, an
+# every CPRA that names no row a reason (ogquery#65), up to, not including, 0.20. ogquery 0.0.0, an
 # early placeholder on PyPI, has no `ogquery.release`. Everything that names the range uses these: py_require(), the version
 # check, the install advice, og_local_check(); and, as text, DESCRIPTION, the CI workflows and
 # vignette("local-source"), which say it once each.
-ogquery_range <- c(lower = "0.16", upper = "0.17")
+ogquery_range <- c(lower = "0.19", upper = "0.20")
 ogquery_required <- paste0(">=", ogquery_range[["lower"]], ",<", ogquery_range[["upper"]])
 ogquery_requirement <- paste0("ogquery", ogquery_required)
 
 # Whether an ogquery version is in ogquery_range. Only its release numbers are compared, so a
-# pre-release or development build counts as its release: "0.17.0rc1" is outside, "0.16.1.dev2" in.
+# pre-release or development build counts as its release: "0.20.0rc1" is outside, "0.19.1.dev2" in.
 # No version (NA or NULL), or one that doesn't start with a number, is outside.
 ogquery_in_range <- function(version) {
   if (!length(version) || is.na(version)) return(FALSE)
@@ -1201,11 +1206,16 @@ local_declared_manifest <- function(ogquery, path) {
 
 local_open_release <- function(ogquery, path) ogquery$release$open_release(path)
 
-# Reads what a query needs before it can read anything else, the Variant Axis, which refuses a
-# 0.2.x release opened without a Store Variant Table reader.
+# Reads what a query needs before it can read anything else: the Variant Axis, which refuses a
+# 0.2.x release opened without a Store Variant Table reader, and the query facade, which ogquery 0.19
+# opens by checking every Analysis's `sample_size_scope` and refuses a release that states none. A
+# release without its by-variant index has a facade local_facade() refuses later, with its own
+# message, so that one isn't a refusal here. The facade is returned, to be kept: opening it reads the
+# release's indexes, and a second open would read them again.
 local_probe_release <- function(release) {
   release$variant_axis(aliases = FALSE)
-  invisible()
+  facade <- local_open_facade(release)
+  if (inherits(facade, "error")) NULL else facade
 }
 
 # The format series ogquery reads alone. ogquery has no public "which formats

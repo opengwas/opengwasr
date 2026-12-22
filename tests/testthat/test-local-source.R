@@ -145,6 +145,48 @@ test_that("a Store Release directory without its manifest.json is refused, never
   expect_equal(check$releases$problem, "not_release")
 })
 
+# ogquery 0.19 checks every Analysis's `sample_size_scope` when the query facade opens, not when the Variant
+# Axis does (#81). The check and og_local() must open the facade, so a release ogquery refuses is refused
+# there, with its path and ogquery's reason, and not by the first query as a raw Python ValueError.
+test_that("a release ogquery's query facade refuses is not readable, by the check and by og_local()", {
+  skip_if_no_local()
+  for (layout in c("dense", "hyb-c")) {
+    damaged <- copy_release(layout, environment())
+    table <- file.path(damaged, "analyses.tsv")
+    analyses <- utils::read.delim(table, colClasses = "character", check.names = FALSE, quote = "")
+    analyses$sample_size_scope <- ""
+    utils::write.table(analyses, table, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
+    check <- og_local_check(damaged)
+    expect_false(check$releases$readable, info = layout)
+    expect_equal(check$releases$problem, "not_release", info = layout)
+    expect_match(check$releases$reason, "sample_size_scope", info = layout)
+    e <- expect_error(og_local(damaged), class = "opengwasr_not_store_release")
+    expect_equal(e$paths, local_path(damaged))
+    expect_match(e$reasons, "sample_size_scope")
+    expect_false(inherits(e, "python.builtin.ValueError"))
+  }
+})
+
+# The preflight opens the query facade, which reads the release's indexes (about 93 MiB twice on OGS-00011's
+# Hybrid), so the Source keeps that facade and the first query uses it rather than opening a second (#81).
+test_that("og_local() and its first query open each release's query facade once", {
+  skip_if_no_local()
+  opens <- 0L
+  open_facade <- local_open_facade
+  local_mocked_bindings(local_open_facade = function(release) {
+    opens <<- opens + 1L
+    open_facade(release)
+  })
+  fresh <- copy_release("hyb-c", environment())
+  src <- og_local(fresh)
+  expect_equal(opens, 1L)
+  x <- og_associations(src, "1:630281:T:C", "contract-hybrid:a")
+  expect_equal(nrow(x), 1L)
+  expect_equal(opens, 1L)
+  og_range(src, "contract-hybrid:a", chromosome = "1", start = 630000, end = 637000)
+  expect_equal(opens, 1L)
+})
+
 test_that("a hidden directory, such as a build in progress, is never a GWAS Store directory's Store Release", {
   skip_if_no_local()
   store <- withr::local_tempdir()
@@ -236,7 +278,7 @@ test_that("a manifest ogquery can't parse isn't a Store Release, and the parse e
 
 test_that("og_local() refuses a Store Release of any format but 0.4.x, naming each one's format", {
   skip_if_no_local()
-  # Format 0.3.0, which ogquery 0.16 reads, but whose variants aren't CPRAs (ADR 0007): refused by
+  # Format 0.3.0, which ogquery 0.19 reads, but whose variants aren't CPRAs (ADR 0007): refused by
   # its manifest's format_version, whatever its files hold.
   old <- release_with_format("0.3.0")
   e <- expect_error(og_local(old), class = "opengwasr_format_unsupported")
@@ -360,24 +402,24 @@ test_that("a Python without ogquery is refused with how to install it there", {
   e <- expect_error(og_local(example_releases("dense")), class = "opengwasr_local_unavailable")
   expect_equal(e$need, "ogquery")
   expect_equal(e$python, "/opt/py/bin/python")
-  expect_equal(e$install, '/opt/py/bin/python -m pip install "ogquery>=0.16,<0.17"')
+  expect_equal(e$install, '/opt/py/bin/python -m pip install "ogquery>=0.19,<0.20"')
 
   # A Python without pip, such as a uv-made environment: uv installs into it.
   calls <- mock_python(ogquery = list(installed = FALSE, pip = FALSE))
   e <- expect_error(og_local(example_releases("dense")), class = "opengwasr_local_unavailable")
   expect_equal(e$need, "ogquery")
-  expect_equal(e$install, 'uv pip install --python /opt/py/bin/python "ogquery>=0.16,<0.17"')
+  expect_equal(e$install, 'uv pip install --python /opt/py/bin/python "ogquery>=0.19,<0.20"')
 
   # ogquery found, but one of the modules opengwasr imports isn't.
   calls <- mock_python(import = python_error("python.builtin.ModuleNotFoundError", "No module named 'ogquery'"))
   e <- expect_error(og_local(example_releases("dense")), class = "opengwasr_local_unavailable")
   expect_equal(e$need, "ogquery")
-  expect_equal(e$install, '/opt/py/bin/python -m pip install "ogquery>=0.16,<0.17"')
+  expect_equal(e$install, '/opt/py/bin/python -m pip install "ogquery>=0.19,<0.20"')
 })
 
-# Which ogquery releases opengwasr reads: the 0.16 series, up to, not including, 0.17. ogquery
+# Which ogquery releases opengwasr reads: the 0.19 series, up to, not including, 0.20. ogquery
 # 0.0.0, an early placeholder on PyPI, has neither a version nor `ogquery.release`.
-test_that("ogquery outside >=0.16,<0.17, or without ogquery.release, is refused before any read", {
+test_that("ogquery outside >=0.19,<0.20, or without ogquery.release, is refused before any read", {
   user_python <- list(python = "/home/me/venvs/og/bin/python", forced = "RETICULATE_PYTHON", ephemeral = FALSE)
   refused <- function(ogquery, config = user_python) {
     mock_python(config = config, ogquery = ogquery, env = parent.frame())
@@ -390,10 +432,10 @@ test_that("ogquery outside >=0.16,<0.17, or without ogquery.release, is refused 
   expect_false(inherits(e, "opengwasr_refusal"))
   expect_equal(e$need, "ogquery_version")
   expect_true(is.na(e$found))
-  expect_equal(e$required, ">=0.16,<0.17")
+  expect_equal(e$required, ">=0.19,<0.20")
   expect_equal(e$python, "/home/me/venvs/og/bin/python")
   expect_equal(e$chosen_by, "RETICULATE_PYTHON")
-  expect_equal(e$install, '/home/me/venvs/og/bin/python -m pip install "ogquery>=0.16,<0.17"')
+  expect_equal(e$install, '/home/me/venvs/og/bin/python -m pip install "ogquery>=0.19,<0.20"')
 
   # 0.0.0, its version read from the installed distribution.
   e <- refused(list(installed = TRUE, version = "0.0.0", release = FALSE, pip = TRUE))
@@ -401,24 +443,24 @@ test_that("ogquery outside >=0.16,<0.17, or without ogquery.release, is refused 
   expect_equal(e$found, "0.0.0")
 
   # Too new, too old, and a version in range that lacks ogquery.release.
-  e <- refused(list(installed = TRUE, version = "0.17.0", release = TRUE, pip = TRUE))
+  e <- refused(list(installed = TRUE, version = "0.20.0", release = TRUE, pip = TRUE))
   expect_equal(e$need, "ogquery_version")
-  expect_equal(e$found, "0.17.0")
-  e <- refused(list(installed = TRUE, version = "0.17.0rc1", release = TRUE, pip = TRUE))
-  expect_equal(e$found, "0.17.0rc1")
+  expect_equal(e$found, "0.20.0")
+  e <- refused(list(installed = TRUE, version = "0.20.0rc1", release = TRUE, pip = TRUE))
+  expect_equal(e$found, "0.20.0rc1")
   e <- refused(list(installed = TRUE, version = "1.2.0", release = TRUE, pip = TRUE))
   expect_equal(e$found, "1.2.0")
-  e <- refused(list(installed = TRUE, version = "0.15.2", release = TRUE, pip = TRUE))
-  expect_equal(e$found, "0.15.2")
+  e <- refused(list(installed = TRUE, version = "0.18.2", release = TRUE, pip = TRUE))
+  expect_equal(e$found, "0.18.2")
   e <- refused(list(installed = TRUE, version = "0.1.0", release = TRUE, pip = TRUE))
   expect_equal(e$found, "0.1.0")
-  e <- refused(list(installed = TRUE, version = "0.16.0", release = FALSE, pip = TRUE))
+  e <- refused(list(installed = TRUE, version = "0.19.0", release = FALSE, pip = TRUE))
   expect_equal(e$need, "ogquery_version")
-  expect_equal(e$found, "0.16.0")
+  expect_equal(e$found, "0.19.0")
 
   # A Python the user chose without pip: uv installs into it.
   e <- refused(list(installed = TRUE, version = "0.0.0", release = FALSE, pip = FALSE))
-  expect_equal(e$install, 'uv pip install --python /home/me/venvs/og/bin/python "ogquery>=0.16,<0.17"')
+  expect_equal(e$install, 'uv pip install --python /home/me/venvs/og/bin/python "ogquery>=0.19,<0.20"')
 
   # reticulate's automatic environment: clear uv's cached ogquery (as reticulate's own uv sees it).
   local_mocked_bindings(local_uv_cache_clean = function() "/home/me/.cache/R/reticulate/uv/bin/uv cache clean ogquery")
@@ -429,8 +471,8 @@ test_that("ogquery outside >=0.16,<0.17, or without ogquery.release, is refused 
   expect_equal(e$install, "/home/me/.cache/R/reticulate/uv/bin/uv cache clean ogquery")
 })
 
-test_that("ogquery 0.16.0 and later 0.16 releases are read", {
-  for (version in c("0.16.0", "0.16.3", "0.16.1.dev2")) {
+test_that("ogquery 0.19.0 and later 0.19 releases are read", {
+  for (version in c("0.19.0", "0.19.3", "0.19.1.dev2")) {
     mock_python(ogquery = list(installed = TRUE, version = version, release = TRUE, pip = TRUE))
     expect_equal(local_ogquery()$info$ogquery, version)
   }
@@ -439,7 +481,7 @@ test_that("ogquery 0.16.0 and later 0.16 releases are read", {
 test_that("the automatic setup asks py_require() for a supported ogquery", {
   calls <- mock_python(config = automatic_python)
   local_ogquery()
-  expect_equal(calls$packages, "ogquery>=0.16,<0.17")
+  expect_equal(calls$packages, "ogquery>=0.19,<0.20")
 })
 
 test_that("the uv cache advice names the uv reticulate uses, and its cache", {
@@ -547,7 +589,7 @@ test_that("a Python the user chose without ogquery is refused, never swapped for
   expect_equal(calls$required, 0)
   expect_equal(e$need, "ogquery")
   expect_equal(e$chosen_by, "RETICULATE_PYTHON")
-  expect_equal(e$install, '/home/me/venvs/bare/bin/python -m pip install "ogquery>=0.16,<0.17"')
+  expect_equal(e$install, '/home/me/venvs/bare/bin/python -m pip install "ogquery>=0.19,<0.20"')
 })
 
 test_that("if reticulate starts a Python other than the one the user chose, og_local() refuses", {
@@ -590,7 +632,7 @@ test_that("with no `forced`, the Python started is compared with the one named",
 
 test_that("a stale handle is opened again the way og_local() opens it, probe and all", {
   local_fresh_python()
-  local_state$ogquery <- list(info = list(python = "/p", chosen_by = "RETICULATE_PYTHON", ogquery = "0.16.0", reads = "0.4"))
+  local_state$ogquery <- list(info = list(python = "/p", chosen_by = "RETICULATE_PYTHON", ogquery = "0.19.0", reads = "0.4"))
   dir <- local_path(withr::local_tempdir())
   src <- unopened_source(data.frame(store_id = "s", release_id = "r", format_version = "0.4.0", path = dir))
   assign(dir, "old", envir = src$handles)
@@ -682,14 +724,14 @@ test_that("og_local_check() reports the ogquery version found and whether opengw
   check <- og_local_check(empty)
   expect_equal(check$ogquery, "0.0.0")
   expect_false(check$ogquery_in_range)
-  expect_equal(check$ogquery_required, ">=0.16,<0.17")
+  expect_equal(check$ogquery_required, ">=0.19,<0.20")
   expect_equal(check$unavailable$need, "ogquery_version")
   expect_equal(check$releases$problem, "unavailable")
   expect_identical(expect_output(print(check)), check)
 
-  mock_python(ogquery = list(installed = TRUE, version = "0.16.0", release = TRUE, pip = TRUE))
+  mock_python(ogquery = list(installed = TRUE, version = "0.19.0", release = TRUE, pip = TRUE))
   check <- og_local_check(empty)
-  expect_equal(check$ogquery, "0.16.0")
+  expect_equal(check$ogquery, "0.19.0")
   expect_true(check$ogquery_in_range)
   expect_null(check$unavailable)
 

@@ -115,8 +115,8 @@ test_api("variants the LD Store doesn't hold are left out with a classed warning
   expect_equal(og_provenance(none)$absent, absent)
 })
 
-# Fake only: these keys are the fake's rsID fixtures (rs1421085 names 16:53767042:A:G and :C:T,
-# rs6567160 names 18:60161902:C:T), not CPRAs an LD resource holds.
+# Fake only: these keys are the fake's rsID fixtures (rs1421085 names 16:53767042:A:G and :T:C,
+# rs6567160 names 18:60161902:T:C); 16:53767042:A:G is the fake's own, not the dev Data API's.
 test_that("rsIDs are resolved to every CPRA they name; one that resolves to none is left out with the absent", {
   src <- fake_source(fake)
   warned <- NULL
@@ -124,19 +124,19 @@ test_that("rsIDs are resolved to every CPRA they name; one that resolves to none
     og_ld_matrix(with_ld(src, eur_id), c("rs1421085", "rs6567160", "rs1")),
     opengwasr_ld_absent_variants = function(w) { warned <<- w; invokeRestart("muffleWarning") })
   expect_equal(warned$ids, "rs1")
-  expect_setequal(rownames(m), c("16:53767042:A:G", "16:53767042:C:T", "18:60161902:C:T"))
+  expect_setequal(rownames(m), c("16:53767042:A:G", "16:53767042:T:C", "18:60161902:T:C"))
   expect_equal(og_provenance(m)$absent, "rs1")
 })
 
 test_that("an rsID's CPRAs stay where the rsID was asked, among CPRAs given as such", {
   src <- with_ld(fake_source(fake), eur_id)
   m <- og_ld_matrix(src, c("rs6567160", "16:53772541:A:G"))
-  expect_equal(dimnames(m), rep(list(c("18:60161902:C:T", "16:53772541:A:G")), 2))
+  expect_equal(dimnames(m), rep(list(c("18:60161902:T:C", "16:53772541:A:G")), 2))
   m <- og_ld_matrix(src, c("16:53772541:A:G", "rs6567160"))
-  expect_equal(dimnames(m), rep(list(c("16:53772541:A:G", "18:60161902:C:T")), 2))
+  expect_equal(dimnames(m), rep(list(c("16:53772541:A:G", "18:60161902:T:C")), 2))
   # An rsID that names two CPRAs, between two CPRAs: both in its place.
-  m <- og_ld_matrix(src, c("18:60161902:C:T", "rs1421085", "16:53772541:A:G"))
-  expect_equal(rownames(m), c("18:60161902:C:T", "16:53767042:A:G", "16:53767042:C:T", "16:53772541:A:G"))
+  m <- og_ld_matrix(src, c("18:60161902:T:C", "rs1421085", "16:53772541:A:G"))
+  expect_equal(rownames(m), c("18:60161902:T:C", "16:53767042:A:G", "16:53767042:T:C", "16:53772541:A:G"))
   expect_equal(colnames(m), rownames(m))
 })
 
@@ -354,20 +354,48 @@ test_that("default og_tophits() lets the API mix stored and computed Clumps per 
   expect_equal(suppressWarnings(og_job_result(src, handle)), top, ignore_attr = TRUE)
 })
 
-test_api("og_tophits(): the Source's `ld` names an LD resource or an ancestry; an uncovered Unassigned Analysis is refused by the API; the API refuses r2 below t_far beyond 3 Mb", {
+test_api("og_tophits(): naming the recorded LD resource by its label or its ancestry reads stored Clumps", {
+  skip_unless_carries(backend, "stored_clumps")
   cad_top <- function(s) suppressMessages(suppressWarnings(og_tophits(s, cad, limit = 2, releases = rel)))
   by_name <- cad_top(with_ld(src, panukb))
   by_ancestry <- cad_top(with_ld(src, "EUR"))
-  # This fake's recorded resource is Pan-UKB, so either way of naming it reads stored Clumps.
+  # The recorded resource is Pan-UKB, so either way of naming it reads stored Clumps.
   expect_equal(unique(by_name$clump_ld_choice), "recorded")
   expect_equal(unique(by_ancestry$clump_ld_choice), "recorded")
   expect_equal(by_name$cpra, by_ancestry$cpra)
-  before <- if (backend == "fake") length(ld_bodies("/api/tophits"))
-  e <- expect_error(og_tophits(src, c(cad, unassigned)), class = "opengwasr_ld_unmatched")
-  expect_match(conditionMessage(e), unassigned, fixed = TRUE)
-  # The refusal is the API's, on its own Analysis's Job (one Analysis per Job); the other Job ran.
-  if (backend == "fake") expect_length(ld_bodies("/api/tophits"), before + 2L)
-  said <- suppressMessages(suppressWarnings(og_tophits(with_ld(src, "AMR"), unassigned, limit = 2)))
+})
+
+# An Unassigned Analysis in a served release without stored Clumps, read from the live catalogue:
+# the API must clump it on the fly, and has no LD resource for it. Skips when none is served.
+live_unclumped_unassigned <- function(src) {
+  for (b in Filter(function(b) is.null(b$carries$stored_clumps), live_batches())) {
+    a <- og_analyses(src, releases = b$store_id)
+    id <- a$id[is.na(a$assigned_ancestry)]
+    if (length(id) > 0) return(id[[1]])
+  }
+  testthat::skip("the dev Data API serves no Unassigned Analysis in a release without stored Clumps; #66")
+}
+
+test_api("og_tophits(): an uncovered Unassigned Analysis is refused by the API", {
+  if (backend == "fake") {
+    before <- length(ld_bodies("/api/tophits"))
+    e <- expect_error(og_tophits(src, c(cad, unassigned)), class = "opengwasr_ld_unmatched")
+    expect_match(conditionMessage(e), unassigned, fixed = TRUE)
+    # The refusal is the API's, on its own Analysis's Job (one Analysis per Job); the other Job ran.
+    expect_length(ld_bodies("/api/tophits"), before + 2L)
+  } else {
+    id <- live_unclumped_unassigned(src)
+    e <- expect_error(og_tophits(src, id), class = "opengwasr_ld_ancestry_unserved")
+    expect_s3_class(e, "opengwasr_ld_unmatched")
+    expect_match(conditionMessage(e), id, fixed = TRUE)
+  }
+})
+
+test_api("og_tophits(): a named ancestry clumps an Unassigned Analysis; the API refuses r2 below t_far beyond 3 Mb", {
+  # Live, OGS-00017:finngen-r13-I9_CHD can't be clumped on HGDP AMR: ogquery refuses its deletion
+  # 14:69077365:CTTATTTAT:C as a reversed CPRA (ogquery#71). OGS-00014:GCST90475125 is Unassigned too.
+  amr_unassigned <- if (backend == "fake") unassigned else "OGS-00014:GCST90475125"
+  said <- suppressMessages(suppressWarnings(og_tophits(with_ld(src, "AMR"), amr_unassigned, limit = 2)))
   expect_equal(og_provenance(said)$clump$ld, "hgdp1kgp-v2-AMR-k10")
   e <- expect_error(suppressMessages(og_tophits(with_ld(src, eur_id), cad, r2 = 0.001, kb = 10000, releases = rel)),
                     class = "opengwasr_ld_refusal")

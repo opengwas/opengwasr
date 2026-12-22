@@ -263,7 +263,7 @@ fake <- local_fake_api(n_synthetic = 1)
 withr::local_options(opengwasr.poll_cap = 0.05, opengwasr.progress = FALSE)
 
 test_api("on the API Source og_misses() is an empty frame with the right columns, until ogdb-api#251", {
-  found <- og_associations(src, "16:53767042:C:T", "OGS-00011:GCST003116", releases = "OGS-00011/OGS-00011-completed")
+  found <- og_associations(src, "16:53767042:T:C", "OGS-00011:GCST003116", releases = "OGS-00011/OGS-00011-completed")
   expect_equal(og_misses(found), data.frame(identifier = character(), reason = character(),
                                             store_id = character(), release_id = character(),
                                             stringsAsFactors = FALSE))

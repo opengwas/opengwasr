@@ -667,8 +667,8 @@ fake_variants <- function() {
          ref = parts[[3]], release_id = "OGS-00011-completed", rsid = rsid, store_id = "OGS-00011")
   }
   list(variant("5:75701728:A:AAAAT", "rs34159589"), variant("5:75701728:AAAAT:AAAATAAAT", "rs34159589"),
-       variant("16:53767042:A:G", "rs1421085"), variant("16:53767042:C:T", "rs1421085"),
-       variant("18:60161902:C:T", "rs6567160"))
+       variant("16:53767042:A:G", "rs1421085"), variant("16:53767042:T:C", "rs1421085"),
+       variant("18:60161902:T:C", "rs6567160"))
 }
 
 # 1 to 22, then X, Y and MT, then any other name, as the API orders genome positions
@@ -748,8 +748,8 @@ fake_associations <- function() {
   list(
     "OGS-00011:GCST003116" = list(
       cad("5:75701728:A:AAAAT", "rs34159589", 0.369216, -0.3066406, 0.009841919, -0.1196913, "imputed"),
-      cad("16:53767042:C:T", "rs1421085", 0.3791291, 3.0810547, 0.009628296, -2.6855665, "observed"),
-      cad("18:60161902:C:T", "rs6567160", 0.25, 5.5, 0.01, -7.5, "observed"),
+      cad("16:53767042:T:C", "rs1421085", 0.3791291, 3.0810547, 0.009628296, -2.6855665, "observed"),
+      cad("18:60161902:T:C", "rs6567160", 0.25, 5.5, 0.01, -7.5, "observed"),
       # The variants of `fake_tophits()`'s BMI hits, for the vignette's BMI-to-CAD workflow.
       cad("16:53767042:A:C", "rs1558902", 0.4, 2, 0.01, -1.4, "imputed"),
       cad("16:53800000:A:G", "rs9939609", 0.3, 4, 0.01, -4.2, "observed"),
@@ -759,8 +759,8 @@ fake_associations <- function() {
     ),
     "OGS-00011:GCST90029007" = list(
       bmi("5:75701728:A:AAAAT", "rs34159589", 0.37, -12, 0.002, -33, "imputed"),
-      bmi("16:53767042:C:T", "rs1421085", 0.38, 38, 0.002, -300, "observed"),
-      bmi("18:60161902:C:T", "rs6567160", 0.25, 24, 0.002, -125, "observed"),
+      bmi("16:53767042:T:C", "rs1421085", 0.38, 38, 0.002, -300, "observed"),
+      bmi("18:60161902:T:C", "rs6567160", 0.25, 24, 0.002, -125, "observed"),
       # Not in the dev Data API: the one Analysis that holds both CPRAs of a multiallelic rsID.
       # The API sends rsid "." where a variant has no rsID.
       bmi("16:53767042:A:G", ".", 0.62, -38, 0.002, -300, "observed"),

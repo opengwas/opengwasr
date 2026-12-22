@@ -135,7 +135,7 @@ test_that("an alias the Data API had but didn't send is said so in the message",
 })
 
 # The default fake, as ogdb-api main reports (#56 fix round 1) --------------------------------------------
-# It holds rs6567160 (18:60161902:C:T) and the two CPRAs of rs1421085, and two merged rsIDs: rs90001 into
+# It holds rs6567160 (18:60161902:T:C) and the two CPRAs of rs1421085, and two merged rsIDs: rs90001 into
 # rs6567160, rs90002 into rs1421085. Each has an Association in OGS-00011:GCST003116.
 
 plain_fake <- local_fake_api(n_synthetic = 0)
@@ -146,12 +146,12 @@ test_that("two merged rsIDs are two aliases, and every verb answers, on the API 
   m <- expect_message(x <- og_variants_rsid(plain, c("rs90001", "rs90002"), releases = "OGS-00011"), class = "opengwasr_rsid_alias")
   expect_equal(m$aliases$identifier, c("rs90001", "rs90002"))
   expect_equal(m$aliases$rsid, c("rs6567160", "rs1421085"))
-  expect_equal(sort(x$cpra), c("16:53767042:A:G", "16:53767042:C:T", "18:60161902:C:T"))
+  expect_equal(sort(x$cpra), c("16:53767042:A:G", "16:53767042:T:C", "18:60161902:T:C"))
   m <- expect_message(a <- og_associations(plain, c("rs90001", "rs90002"), cad), class = "opengwasr_rsid_alias")
   expect_equal(m$aliases$identifier, c("rs90001", "rs90002"))
-  expect_equal(sort(a$cpra), c("16:53767042:C:T", "18:60161902:C:T"))
+  expect_equal(sort(a$cpra), c("16:53767042:T:C", "18:60161902:T:C"))
   suppressMessages(p <- og_phewas(plain, c("rs90001", "rs90002"), threshold = 1, analyses = cad))
-  expect_equal(sort(p$cpra), c("16:53767042:C:T", "18:60161902:C:T"))
+  expect_equal(sort(p$cpra), c("16:53767042:T:C", "18:60161902:T:C"))
 })
 
 test_that("two merged rsIDs are two aliases, and every verb answers, on a Local Source", {
@@ -171,9 +171,9 @@ test_that("a PheWAS plans from every CPRA the rsID lookup returned, whatever the
   # (Asked in this order: a Job is found by its body, and an earlier test asked the other.) rs90002's alias isn't sent (the cap is 1), but its variants are.
   m <- expect_message(x <- og_variants_rsid(plain, c("rs90002", "rs90001"), releases = "OGS-00011"), class = "opengwasr_rsid_alias")
   expect_equal(m$aliases$identifier, "rs90001")
-  expect_equal(sort(x$cpra), c("16:53767042:A:G", "16:53767042:C:T", "18:60161902:C:T"))
+  expect_equal(sort(x$cpra), c("16:53767042:A:G", "16:53767042:T:C", "18:60161902:T:C"))
   suppressMessages(p <- og_phewas(plain, c("rs90002", "rs90001"), threshold = 1, analyses = cad))
-  expect_equal(sort(p$cpra), c("16:53767042:C:T", "18:60161902:C:T"))
+  expect_equal(sort(p$cpra), c("16:53767042:T:C", "18:60161902:T:C"))
 })
 
 test_that("the default fake reports an rsID it doesn't hold as a Variant Miss", {
@@ -215,10 +215,10 @@ test_that("a valid CPRA spelling the API canonicalises still reports its Variant
 })
 
 test_that("a Job that mixes the user's CPRAs with expanded ones flags truncation, and gives no `omitted`", {
-  # rs1421085 expands to 16:53767042:A:G and :C:T; the user also gave :C:T. In OGS-00009 the Association Job
+  # rs1421085 expands to 16:53767042:A:G and :T:C; the user also gave :T:C. In OGS-00009 the Association Job
   # misses both; with a cap of 1 it sends one of two, and which user misses are left out can't be known.
   fake_set(plain_fake, "diagnostics_cap", "1", "1000")
-  w <- expect_warning(a <- og_associations(plain, c("rs1421085", "16:53767042:C:T"), c(cad, "OGS-00009:ukb-b-19953")),
+  w <- expect_warning(a <- og_associations(plain, c("rs1421085", "16:53767042:T:C"), c(cad, "OGS-00009:ukb-b-19953")),
                       class = "opengwasr_variant_misses")
   expect_identical(w$omitted, 0L)
   expect_true(w$truncated)

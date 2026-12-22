@@ -16,7 +16,15 @@
     "source": "dev Data API",
     "body": {
       "error": "invalid_request",
-      "message": "Malformed request"
+      "message": "`limit` must be at most 10000 (got 20000)",
+      "errors": [
+        {
+          "field": "limit",
+          "rule": "must be at most 10000",
+          "type": "less_than_equal",
+          "got": 20000
+        }
+      ]
     }
   },
   "invalid_query": {
@@ -97,8 +105,11 @@
       "reason": "threshold_below_t_far",
       "message": "r2=0.001 is below t_far=0.03186544342507645: beyond 3,000,000 bp the store holds only the Bound r² < t_far for unstored pairs, which does not decide r̂² ≥ r2",
       "store": "hgdp1kgp-v2-EUR-k10",
+      "ld_id": "OGL-00001",
+      "kind": "genotype_store",
       "ancestry": "EUR",
       "t_far": 0.0318654434250765,
+      "t_partner": 0.01,
       "near_bp": 3000000,
       "far_bp": 10000000,
       "detail": {
@@ -106,8 +117,11 @@
         "reason": "threshold_below_t_far",
         "message": "r2=0.001 is below t_far=0.03186544342507645: beyond 3,000,000 bp the store holds only the Bound r² < t_far for unstored pairs, which does not decide r̂² ≥ r2",
         "store": "hgdp1kgp-v2-EUR-k10",
+        "ld_id": "OGL-00001",
+        "kind": "genotype_store",
         "ancestry": "EUR",
         "t_far": 0.0318654434250765,
+        "t_partner": 0.01,
         "near_bp": 3000000,
         "far_bp": 10000000
       }
@@ -131,15 +145,27 @@
     "body": {
       "error": "ld_ancestry_unserved",
       "analyses": [
-        {"analysis": "OGS-00017:finngen-r13-I9_CHD", "ancestry": "Unassigned"},
-        {"analysis": "OGS-00013:GCST90475090", "ancestry": "AFR"}
+        {
+          "analysis": "OGS-00017:finngen-r13-I9_CHD",
+          "ancestry": "Unassigned"
+        },
+        {
+          "analysis": "OGS-00013:GCST90475090",
+          "ancestry": "AFR"
+        }
       ],
       "message": "2 analysis(es) need clumping on the fly but are Unassigned or of an ancestry with no served LD resource: OGS-00017:finngen-r13-I9_CHD (Unassigned), OGS-00013:GCST90475090 (AFR). LD never falls back to another ancestry: name a `store` or `ancestry` in `clump`, or leave `clump` out",
       "detail": {
         "error": "ld_ancestry_unserved",
         "analyses": [
-          {"analysis": "OGS-00017:finngen-r13-I9_CHD", "ancestry": "Unassigned"},
-          {"analysis": "OGS-00013:GCST90475090", "ancestry": "AFR"}
+          {
+            "analysis": "OGS-00017:finngen-r13-I9_CHD",
+            "ancestry": "Unassigned"
+          },
+          {
+            "analysis": "OGS-00013:GCST90475090",
+            "ancestry": "AFR"
+          }
         ],
         "message": "2 analysis(es) need clumping on the fly but are Unassigned or of an ancestry with no served LD resource: OGS-00017:finngen-r13-I9_CHD (Unassigned), OGS-00013:GCST90475090 (AFR). LD never falls back to another ancestry: name a `store` or `ancestry` in `clump`, or leave `clump` out"
       }

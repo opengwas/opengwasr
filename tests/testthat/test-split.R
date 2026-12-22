@@ -78,13 +78,18 @@ test_that("top hits split so that `limit` x Analyses stays within a Job's 100,00
 
 test_api("rsIDs over a Job's limit are looked up in several Jobs, and every Job is in provenance", {
   cad <- "OGS-00011:GCST003116"
-  rel <- "OGS-00011/OGS-00011-completed"
+  rel <- served("OGS-00011/OGS-00011-completed")
   rsids <- c("rs1421085", "rs34159589", "rs999999999")
   reference <- suppressWarnings(og_associations(src, rsids, cad, releases = rel), classes = "opengwasr_variant_misses")
   withr::local_options(opengwasr.job_limits = list(rsids = 1))
   w <- expect_warning(got <- og_associations(src, rsids, cad, releases = rel), class = "opengwasr_variant_misses")
-  expect_equal(og_misses(got)$identifier, "rs999999999")
-  expect_equal(w$counts, c(rsid_absent = 1L))
+  # Which rsIDs a release holds is the release's: the live one may miss rs34159589 too.
+  expect_equal(og_misses(got), og_misses(reference))
+  expect_equal(names(w$counts), "rsid_absent")
+  if (backend == "fake") {
+    expect_equal(og_misses(got)$identifier, "rs999999999")
+    expect_equal(w$counts, c(rsid_absent = 1L))
+  }
   expect_equal(bare(got), bare(reference))
   # Three lookups of one rsID each, and the Associations Job.
   expect_length(og_provenance(got)$job_ids, 4)
@@ -92,7 +97,7 @@ test_api("rsIDs over a Job's limit are looked up in several Jobs, and every Job 
   # Variants at exactly a Job's limit, where an rsID names CPRAs already among them, are one Job (after
   # the lookup's own): the limit is on the resolved CPRAs.
   withr::local_options(opengwasr.job_limits = list(variants = 2))
-  one <- og_associations(src, c("16:53767042:A:G", "16:53767042:C:T", "rs1421085"), cad, releases = rel)
+  one <- og_associations(src, c("16:53767042:A:G", "16:53767042:T:C", "rs1421085"), cad, releases = rel)
   expect_length(og_provenance(one)$job_ids, 2)
 })
 
@@ -164,7 +169,7 @@ test_that("og_submit() refuses a plan over the per-user queue before submitting 
 test_api("a modest split, live: three GWAS Stores' top hits in three Jobs equal the unsplit call", {
   skip_if(backend == "fake")   # the fake is covered by the top-hits test above
   ids <- c("OGS-00011:GCST003116", "OGS-00009:ukb-b-19953", "OGS-00027:ENSG00000000419")
-  pins <- c("OGS-00011/OGS-00011-completed", "OGS-00009/OGS-00009-completed", "OGS-00027/OGS-00027")
+  pins <- served(c("OGS-00011/OGS-00011-completed", "OGS-00009/OGS-00009-completed", "OGS-00027/OGS-00027"))
   quietly <- function(x) suppressWarnings(x, classes = "opengwasr_truncated")
   reference <- quietly(og_tophits(src, ids, clump = FALSE, limit = 2, releases = pins))
   withr::local_options(opengwasr.job_limits = list(releases = 1))

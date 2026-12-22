@@ -37,7 +37,7 @@ test_that("the fake's Association and variant rows carry every key the CPRA API'
   # shapes.json `association_row` and `variant_row`: the keys every row of every bundled Store
   # Release carries, from ogdb-api#221's branch (record-fixtures.R says how).
   releases <- list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed"))
-  associations <- job_rows("api/associations", list(variants = list("16:53767042:C:T", "21:5000:A:G"),
+  associations <- job_rows("api/associations", list(variants = list("16:53767042:T:C", "21:5000:A:G"),
                                                      analyses = list("OGS-00011:GCST003116"),
                                                      observed_only = FALSE, releases = releases))
   variants <- job_rows("api/variants/chrpos", list(positions = list("16:53767042"), releases = releases))

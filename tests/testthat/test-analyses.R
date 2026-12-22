@@ -15,7 +15,7 @@ test_api("og_analyses() looks up Analyses by canonical id, in the order given", 
   expect_equal(info$sample_size, c(187599, 532396))
   expect_equal(info$outcome_type, c("binary", "continuous"))
   expect_equal(info$stored_effect_scale, c("log_or", "sd"))
-  expect_equal(info$release_id, rep("OGS-00011-completed", 2))
+  expect_equal(info$release_id, rep(sub(".*/", "", served("OGS-00011/OGS-00011-completed")), 2))
   expect_true(all(c("assigned_ancestry", "n_cases", "n_controls", "original_sd", "license") %in% names(info)))
   expect_equal(names(info)[1:2], c("requested_id", "id"))
 })
@@ -135,15 +135,15 @@ test_api("more than 1,000 ids come back complete and in order", {
 
 test_api("a Store Release can be pinned, in either form", {
   by_store <- og_analyses(src, cad, releases = "OGS-00011")
-  by_release <- og_analyses(src, cad, releases = "OGS-00011/OGS-00011-completed")
-  expect_equal(by_store$release_id, "OGS-00011-completed")
-  expect_equal(by_release$release_id, "OGS-00011-completed")
+  by_release <- og_analyses(src, cad, releases = served("OGS-00011/OGS-00011-completed"))
+  expect_equal(by_store$release_id, sub(".*/", "", served("OGS-00011/OGS-00011-completed")))
+  expect_equal(by_release$release_id, sub(".*/", "", served("OGS-00011/OGS-00011-completed")))
   expect_equal(by_store$id, cad)
 })
 
 test_api("without `releases`, each GWAS Store answers from its sole served Store Release", {
   info <- og_analyses(src, c(cad, "OGS-00009:ukb-b-19953"))
-  expect_equal(info$release_id, c("OGS-00011-completed", "OGS-00009-completed"))
+  expect_equal(info$release_id, c(sub(".*/", "", served("OGS-00011/OGS-00011-completed")), "OGS-00009-completed"))
 })
 
 test_api("several Releases can be pinned at once", {

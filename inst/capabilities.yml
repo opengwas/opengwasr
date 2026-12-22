@@ -158,7 +158,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  note: "opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery's reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e$file`, from a query (test-local-source.R:178, :193; #84)"
+  note: "opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery's reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e$file`, from a query (test-local-source.R:178, :193, :207; #84); og_rho() and og_analyses() too (local_reading())"
   tests: [test-local-source.R:151, test-local-source.R:178, test-local-source.R:623-703, test-local-ld.R:408, test-local-ld.R:427]
   chunks: [local-source#local-check]
 

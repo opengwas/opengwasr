@@ -202,6 +202,27 @@ test_that("a sidecar that goes bad after the open is the same condition from a q
   expect_false(inherits(e, "python.builtin.ValueError"))
 })
 
+# Every read of a Local Source meets the same condition, not only a query's: og_rho() and og_analyses()
+# read the facade too (local_reading() owns the mapping).
+test_that("a damaged release is opengwasr_not_store_release, with the file, from og_rho() and og_analyses()", {
+  skip_if_no_local()
+  src <- og_local(copy_release("hyb-c", environment()))
+  store <- src$releases$store_id
+  reticulate::py_run_string(paste0(
+    "from ogquery.opening import UnreadableRelease\n",
+    "class DamagedFacade:\n",
+    "    def rho_matrix(self, ids):\n",
+    "        raise UnreadableRelease('/r/rho.zarr', ValueError('checksum'))\n",
+    "    def analyses_table(self):\n",
+    "        raise UnreadableRelease('/r/analyses.npy', ValueError('truncated'))\n"))
+  local_mocked_bindings(local_facade = function(...) reticulate::py$DamagedFacade())
+  e <- expect_error(og_rho(src, store), class = "opengwasr_not_store_release")
+  expect_equal(e$file, "/r/rho.zarr")
+  expect_false(inherits(e, "python.builtin.ValueError"))
+  e <- expect_error(og_analyses(src), class = "opengwasr_not_store_release")
+  expect_equal(e$file, "/r/analyses.npy")
+})
+
 # The preflight opens the query facade, which reads the release's indexes (about 93 MiB twice on OGS-00011's
 # Hybrid), so the Source keeps that facade and the first query uses it rather than opening a second (#81).
 test_that("og_local() and its first query open each release's query facade once", {

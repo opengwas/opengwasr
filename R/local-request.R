@@ -18,8 +18,7 @@ local_request <- function(src, path, body, call = rlang::caller_env()) {
   }
   releases <- local_releases_held(src, body$releases, call)
   # A release damaged where only a read meets it: not readable, with the file named.
-  answer <- tryCatch(endpoint(src, body, releases, call),
-                     ogquery.opening.UnreadableRelease = function(e) local_unreadable(e, call))
+  answer <- local_reading(endpoint(src, body, releases, call), call)
   rows <- answer$rows
   rownames(rows) <- NULL
   list(rows = rows, diagnostics = answer$diagnostics, job = list(

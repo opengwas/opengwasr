@@ -749,7 +749,14 @@ unreadable_reason <- function(e) {
   paste0("a damaged Store Release: ", sub("^ogquery\\.opening\\.UnreadableRelease: ", "", python_message(e)))
 }
 
-# The same, as the condition a query meets: a Store Release that isn't readable, with the file
+# The one owner of the mapping for every read of a Store Release a Local Source makes (a query's
+# endpoints, og_analyses()): `expr` is evaluated, and ogquery's UnreadableRelease from it becomes
+# local_unreadable(). A new read goes through here, so none can skip it.
+local_reading <- function(expr, call = rlang::caller_env()) {
+  tryCatch(expr, ogquery.opening.UnreadableRelease = function(e) local_unreadable(e, call))
+}
+
+# The same, as the condition a read meets: a Store Release that isn't readable, with the file
 # named in `file`, as opengwasr_not_store_release says of any release that can't be read.
 local_unreadable <- function(e, call = rlang::caller_env()) {
   file <- as.character(e$path)

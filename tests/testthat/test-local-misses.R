@@ -257,6 +257,19 @@ test_that("KNOWN LIMITATION: an unrequested Analysis with no reference N refuses
   expect_equal(nrow(og_associations(damaged, "1:630281:T:C", "contract:a")), 1L)
 })
 
+test_that("og_variant_subset() names the Analysis lacking a reference N as <store_id>:<analysis_id>", {
+  skip_if_no_local()
+  path <- copy_release("dense", environment())
+  table <- file.path(path, "analyses.tsv")
+  analyses <- utils::read.delim(table, colClasses = "character", check.names = FALSE, quote = "")
+  analyses$completion_reference_n <- NULL
+  utils::write.table(analyses, table, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
+  damaged <- og_local(path)
+  e <- expect_error(og_variant_subset(damaged, "contract:b", subset = "contract"),
+                    class = "opengwasr_sample_size_missing")
+  expect_equal(e$ids, "contract:b")
+})
+
 # The API Source ------------------------------------------------------------------------------------
 
 fake <- local_fake_api(n_synthetic = 1)

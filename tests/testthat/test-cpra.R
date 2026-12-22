@@ -136,12 +136,20 @@ test_that("the API's missing-value refusal is passed on (ogdb-api accepts no nul
     e <- expect_error(api_cpra(x), class = "opengwasr_invalid_request")
     expect_identical(e$api_message, unname(messages[[column]]))
   }
-  # A missing position is the API's refusal too, as the others (ogdb-api#316: the API's ogquery 0.16
-  # doesn't answer it `position_missing`, as the Byte Genome path does with ogquery 0.20).
+  # A missing position is refused here, before any request: the API's ogquery 0.16 has no
+  # `position_missing` (ogdb-api#316), as the Byte Genome path has with ogquery 0.20.
   x <- align_table()[1, ]
   x$pos <- NA
-  e <- expect_error(api_cpra(x), class = "opengwasr_invalid_request")
-  expect_match(e$api_message, "pos")
+  expect_error(api_cpra(x), class = "opengwasr_argument")
+})
+
+test_that("a missing position is refused before any request when aligning through the API", {
+  x <- align_table()[1:2, ]
+  x$pos[2] <- NA
+  before <- raw_api(fake$url(), fake_key, "_fake/align")
+  expect_error(api_cpra(x), class = "opengwasr_argument")
+  after <- raw_api(fake$url(), fake_key, "_fake/align")
+  expect_equal(after, before)  # neither `info` nor `align` was called
 })
 
 test_that("the API refuses an allele over its per-field character cap", {

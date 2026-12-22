@@ -158,7 +158,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  note: "opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery's reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e$file`, from a query (test-local-source.R:178, :193, :207; #84); og_rho() and og_analyses() too (local_reading())"
+  note: "opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery's reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e$file`, from a query or a reopened saved Source; a manifest.json that is not JSON or UTF-8 is the same, naming manifest.json (test-local-source.R:178, :193, :207; #84); og_rho() and og_analyses() too (local_reading())"
   tests: [test-local-source.R:151, test-local-source.R:178, test-local-source.R:623-703, test-local-ld.R:408, test-local-ld.R:427]
   chunks: [local-source#local-check]
 
@@ -1076,7 +1076,7 @@
   source: "API + Offline"
   planned: "#64"
   implemented: "partial"
-  note: "offline (ogquery 0.20; #84) the row is kept with status position_missing and no CPRA, as missing chr/a1/a2 are (test-cpra.R:208). The API still fails the whole call, opengwasr_invalid_request, for a missing position as for a missing chr/a1/a2 (test-cpra.R:129; ogdb-api#312, ogdb-api#316): it runs ogquery 0.16, which has no position_missing"
+  note: "offline (ogquery 0.20; #84) the row is kept with status position_missing and no CPRA, as missing chr/a1/a2 are (test-cpra.R:208). Through the API a missing position is refused before any request, opengwasr_argument (test-cpra.R:143, :150), because the API runs ogquery 0.16, which has no position_missing (ogdb-api#316); a missing chr/a1/a2 still fails the whole API call, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312)"
   vignette: prose
 
 - area: "Your own data"

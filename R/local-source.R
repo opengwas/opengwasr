@@ -684,7 +684,15 @@ find_release <- function(path, ogquery) {
 manifest_identity <- function(dir, ogquery) {
   loaded <- tryCatch(local_load_manifest(ogquery, dir), error = identity)
   if (!inherits(loaded, "error")) return(list(identity = loaded, error = NULL))
-  list(identity = local_declared_manifest(ogquery, dir), error = loaded)
+  # What the file declares is read only for the one refusal it exists for, a format series ogquery
+  # doesn't implement. Any other failure (not JSON, not UTF-8) is left to open_release(), which owns
+  # reading and decoding the manifest (read_release()).
+  identity <- if (inherits(loaded, "ogquery.format.UnsupportedFormatVersion")) {
+    local_declared_manifest(ogquery, dir)
+  } else {
+    list(store_id = NA_character_, release_id = NA_character_, format_version = NA_character_)
+  }
+  list(identity = identity, error = loaded)
 }
 
 # What ogquery makes of one path: its manifest's identity, the opened release, and its `problem`
@@ -695,11 +703,12 @@ manifest_identity <- function(dir, ogquery) {
 # ogquery doesn't implement (`UnsupportedFormatVersion`), or the Variant Axis refuses a 0.2.x
 # release opened without a reader for its Store Variant Table (`VariantTableReaderRequired`).
 read_release <- function(path, ogquery) {
-  row <- function(manifest = list(), release = NULL, problem = NA_character_, reason = NA_character_, facade = NULL) {
+  row <- function(manifest = list(), release = NULL, problem = NA_character_, reason = NA_character_, facade = NULL,
+                 file = NA_character_) {
     list(path = path, release_path = path, store_id = manifest$store_id %||% NA_character_,
          release_id = manifest$release_id %||% NA_character_,
          format_version = manifest$format_version %||% NA_character_,
-         release = release, facade = facade, problem = problem, reason = reason)
+         release = release, facade = facade, problem = problem, reason = reason, file = file)
   }
   if (!dir.exists(path)) return(row(problem = problem$not_release, reason = "no such directory"))
   read <- manifest_identity(path, ogquery)
@@ -713,6 +722,12 @@ read_release <- function(path, ogquery) {
     return(row(problem = problem$not_release, reason = "not a Store Release (no manifest)"))
   }
   if (!is.null(read$error)) {
+    # A manifest that isn't JSON or UTF-8: ogquery's open_release() reads and decodes it, and says so
+    # (UnreadableRelease, naming manifest.json).
+    opened <- tryCatch(local_open_release(ogquery, path), error = identity)
+    if (inherits(opened, "ogquery.opening.UnreadableRelease")) {
+      return(row(problem = problem$not_release, reason = unreadable_reason(opened), file = unreadable_file(opened)))
+    }
     return(row(problem = problem$not_release,
                reason = paste0("not a Store Release (its manifest can't be read: ", python_message(read$error), ")")))
   }
@@ -737,7 +752,8 @@ read_release <- function(path, ogquery) {
     return(row(manifest, problem = problem$format, reason = format_reason(ogquery$info)))
   }
   if (inherits(failed, "ogquery.opening.UnreadableRelease")) {
-    return(row(manifest, problem = problem$not_release, reason = unreadable_reason(failed)))
+    return(row(manifest, problem = problem$not_release, reason = unreadable_reason(failed),
+               file = unreadable_file(failed)))
   }
   row(manifest, problem = problem$not_release,
       reason = paste0("not a Store Release ogquery can read: ", python_message(failed)))
@@ -745,6 +761,8 @@ read_release <- function(path, ogquery) {
 
 # ogquery's UnreadableRelease: a damaged Store Release. `e$path` names the file or
 # array whose read failed, as far as ogquery can say, else the release; the message adds the cause.
+unreadable_file <- function(e) as.character(e$path)
+
 unreadable_reason <- function(e) {
   paste0("a damaged Store Release: ", sub("^ogquery\\.opening\\.UnreadableRelease: ", "", python_message(e)))
 }
@@ -759,17 +777,17 @@ local_reading <- function(expr, call = rlang::caller_env()) {
 # The same, as the condition a read meets: a Store Release that isn't readable, with the file
 # named in `file`, as opengwasr_not_store_release says of any release that can't be read.
 local_unreadable <- function(e, call = rlang::caller_env()) {
-  file <- as.character(e$path)
+  file <- unreadable_file(e)
   og_abort(c("A Store Release can't be read: it is damaged.", x = python_message(e)),
            class = "opengwasr_not_store_release", paths = file, reasons = unreadable_reason(e), file = file,
            call = call)
 }
 
 release_rows <- function(found) {
-  field <- function(name) vapply(found, function(f) as.character(f[[name]]), character(1))
+  field <- function(name) vapply(found, function(f) as.character(f[[name]] %||% NA_character_), character(1))
   data.frame(store_id = field("store_id"), release_id = field("release_id"),
              format_version = field("format_version"), path = field("path"), release_path = field("release_path"),
-             problem = field("problem"), reason = field("reason"), stringsAsFactors = FALSE)
+             problem = field("problem"), reason = field("reason"), file = field("file"), stringsAsFactors = FALSE)
 }
 
 # Refuse the paths whose Store Release can't be read (`found`, from find_release() or
@@ -780,7 +798,9 @@ refuse_release_problems <- function(found, info, call = rlang::caller_env()) {
   rows <- release_rows(found)
   where <- ifelse(is.na(rows$release_path), rows$path, rows$release_path)
   not_release <- which(rows$problem %in% problem$not_release)
-  if (length(not_release)) refuse_not_store_release(where[not_release], rows$reason[not_release], call = call)
+  if (length(not_release)) {
+    refuse_not_store_release(where[not_release], rows$reason[not_release], files = rows$file[not_release], call = call)
+  }
   several <- which(rows$problem %in% problem$several)
   if (length(several)) refuse_several_releases(found[several], call = call)
   unreadable <- which(rows$problem %in% problem$format)
@@ -802,12 +822,14 @@ refuse_several_releases <- function(found, call = rlang::caller_env()) {
            paths = candidates$path, call = call)
 }
 
-refuse_not_store_release <- function(paths, reasons, call = rlang::caller_env()) {
+refuse_not_store_release <- function(paths, reasons, files = NULL, call = rlang::caller_env()) {
+  # `file`: the file an UnreadableRelease names, per path (NA where the refusal names none).
+  extra <- if (!is.null(files) && !all(is.na(files))) list(file = files) else list()
   og_abort(c(paste0(if (length(paths) == 1) "This path isn't a Store Release:" else "These paths aren't Store Releases:"),
              stats::setNames(paste0(paths, " (", reasons, ")"), rep("x", length(paths))),
              i = paste("Give `og_local()` the directory of each GWAS Store, holding its Store Release one level down,",
                        "or of each Store Release, the one holding its `manifest.json`.")),
-           class = "opengwasr_not_store_release", paths = paths, reasons = reasons, call = call)
+           class = "opengwasr_not_store_release", paths = paths, reasons = reasons, !!!extra, call = call)
 }
 
 series_text <- function(series) paste0(series, ".x", collapse = ", ")
@@ -1192,6 +1214,15 @@ local_python_columns <- "
 def analyses(record):
     return record['analysis_index'].tolist()
 
+def declared_manifest(path):
+    import json
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
 def resolved(query, record, keep):
     if keep is not None:
         record = record.take(keep)
@@ -1218,10 +1249,8 @@ local_load_manifest <- function(ogquery, path) {
 # `store_id`, `release_id` and `format_version`, the three fields of manifest.json, parsed with
 # Python's json, as ogquery parses it. NA for each the file has no such field for.
 local_declared_manifest <- function(ogquery, path) {
-  data <- tryCatch({
-    text <- paste(readLines(file.path(path, "manifest.json"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-    ogquery$json$loads(text)
-  }, error = function(e) list())
+  # The file is read and decoded in Python (`declared_manifest`), never as text in R.
+  data <- tryCatch(ogquery$columns$declared_manifest(file.path(path, "manifest.json")), error = function(e) list())
   field <- function(name) {
     value <- if (is.list(data)) data[[name]]
     if (is.character(value) && length(value) == 1) value else NA_character_

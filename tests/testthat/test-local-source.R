@@ -202,6 +202,46 @@ test_that("a sidecar that goes bad after the open is the same condition from a q
   expect_false(inherits(e, "python.builtin.ValueError"))
 })
 
+# ogquery's open_release() owns reading and decoding manifest.json: a manifest that is not JSON, or not
+# UTF-8, is a damaged release naming that file, and R decodes none of its bytes (an invalid byte once
+# crashed R in the identity fallback).
+test_that("a truncated manifest.json, or one with an invalid UTF-8 byte, is not readable, naming the file", {
+  skip_if_no_local()
+  damage <- list(truncated = function(f) truncate_file(f, 40L),
+                 `invalid UTF-8` = function(f) {
+                   bytes <- readBin(f, "raw", file.size(f))
+                   bytes[10] <- as.raw(0xff)
+                   writeBin(bytes, f)
+                 })
+  for (what in names(damage)) {
+    damaged <- copy_release("dense", environment())
+    damage[[what]](file.path(damaged, "manifest.json"))
+    check <- og_local_check(damaged)
+    expect_false(check$releases$readable, info = what)
+    expect_match(check$releases$reason, "manifest.json", fixed = TRUE, info = what)
+    e <- expect_error(og_local(damaged), class = "opengwasr_not_store_release", info = what)
+    expect_equal(basename(e$file), "manifest.json", info = what)
+    expect_match(e$reasons, "manifest.json", fixed = TRUE, info = what)
+  }
+})
+
+# An UnreadableRelease keeps its file in the condition when a Source restored from disk reopens the
+# release (the handle no longer reaches Python), as a first open does.
+test_that("e$file survives a reopen of a saved Source: og_analyses() and og_rho()", {
+  skip_if_no_local()
+  path <- copy_release("hyb-c", environment())
+  src <- og_local(path)
+  saved <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(src, saved)
+  truncate_file(file.path(path, "variant_cpra_keys.npy"))
+  restored <- readRDS(saved)
+  e <- expect_error(og_analyses(restored), class = "opengwasr_not_store_release")
+  expect_equal(basename(e$file), "variant_cpra_keys.npy")
+  restored <- readRDS(saved)
+  e <- expect_error(og_rho(restored, src$releases$store_id), class = "opengwasr_not_store_release")
+  expect_equal(basename(e$file), "variant_cpra_keys.npy")
+})
+
 # Every read of a Local Source meets the same condition, not only a query's: og_rho() and og_analyses()
 # read the facade too (local_reading() owns the mapping).
 test_that("a damaged release is opengwasr_not_store_release, with the file, from og_rho() and og_analyses()", {

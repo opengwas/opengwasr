@@ -54,6 +54,13 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
              class = "opengwasr_argument", call = call)
   }
   if (is.null(genome)) {
+    # The API's ogquery has no `position_missing` yet (ogdb-api#316): a missing position is refused
+    # here, before any request. Only the Byte Genome path keeps its row.
+    if (anyNA(positions)) {
+      og_abort(c(paste0("`", pos, "` must hold whole numbers, with none missing, to align through the API."),
+                 i = "With a Byte Genome (`genome`), a row with no position is kept, with status `position_missing`."),
+               class = "opengwasr_argument", call = call)
+    }
     return(cpra_api(data, columns, positions, call))
   }
   if (!is.character(genome) || length(genome) != 1 || is.na(genome) || !file.exists(genome)) {

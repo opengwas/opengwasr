@@ -459,7 +459,12 @@ for (query in parity_queries) local({
     if (query$verb == "og_analyses") {
       shared <- setdiff(names(api$value), c(catalogue_only, "sample_size_scope"))  # known difference, ogdb-api#316
       expect_identical(names(here$value)[seq_along(names(api$value))], names(api$value))
-      expect_identical(here$value[shared], api$value[shared])
+      # A double read from the catalogue's 17-digit text can land an ulp or two apart between the two
+      # parsers (R's on macOS reads long literals differently, as in #78), so doubles are compared at a
+      # relative 1e-12 and everything else exactly.
+      doubles <- shared[vapply(api$value[shared], is.double, logical(1))]
+      expect_identical(here$value[setdiff(shared, doubles)], api$value[setdiff(shared, doubles)])
+      expect_equal(here$value[doubles], api$value[doubles], tolerance = 1e-12)
       # The #616 columns are compared, and the bundled releases give each a value somewhere.
       new <- c("completion_observed_maf_floor", "completion_n_below_floor_total", "observed_maf_floor",
                "n_loci_5e8", "n_unclumped_5e8")

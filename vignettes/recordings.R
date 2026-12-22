@@ -29,7 +29,8 @@ vignette_credentials <- function() {
 }
 
 catalogue_columns <- c("id", "store_id", "analysis_id", "analysis_label", "assigned_ancestry",
-                       "sample_size", "outcome_type", "release_id")
+                       "sample_size", "outcome_type", "release_id", "completion_observed_maf_floor",
+                       "completion_n_below_floor_total", "observed_maf_floor", "n_loci_5e8", "n_unclumped_5e8")
 
 # httptest2 passes both requests and responses through the redactor.
 redact_response <- function(response) {

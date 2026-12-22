@@ -419,6 +419,14 @@ release_analysis_columns <- c(
   effect_consistency_n = "count"
 )
 
+# The release-only columns the API's catalogue serves too (opengwasdb-stores#616), between
+# `first_author` and `outcome_type` in its rows. A Local Source gives them the same place, and NA when
+# a Store Release's analyses.tsv lacks one, so the two Sources' columns agree in names and order. The
+# other release-only columns follow `release_id`, and `n_hits_5e8`, `n_hits_5e6` and `n_hits_5e4` are
+# a Local Source's alone (the API sends none).
+catalogue_release_columns <- c("completion_observed_maf_floor", "completion_n_below_floor_total",
+                               "observed_maf_floor", "n_loci_5e8", "n_unclumped_5e8")
+
 # The release-only columns named by a prefix, and their type: `ancestry_prop_<population>`, one per
 # reference population (analyses.py ANCESTRY_PROP_PREFIX; `Analysis.ancestry_prop`, "{population:
 # proportion}"; spec §7a), each a proportion, a number in [0, 1].
@@ -452,6 +460,13 @@ local_analysis_rows <- function(table, store_id, release_id, call = rlang::calle
   }
   rows$outcome_type <- analysis_outcome_type(rows$stored_effect_scale, rows$sample_size_kind)
   rows$release_id <- rep(release_id, n)
+  for (name in catalogue_release_columns) {
+    cell <- if (name %in% names(table)) trimws(table[[name]]) else rep("", n)
+    rows[[name]] <- catalogue_value(cell, name, release_analysis_columns[[name]], store_id, release_id, call)
+  }
+  before <- match("outcome_type", names(rows))
+  rows <- rows[c(names(rows)[seq_len(before - 1)], catalogue_release_columns,
+                 setdiff(names(rows)[-seq_len(before - 1)], catalogue_release_columns))]
   for (name in setdiff(names(table), c("analysis_index", names(rows)))) {
     type <- release_column_type(name)
     if (!is.na(type)) {

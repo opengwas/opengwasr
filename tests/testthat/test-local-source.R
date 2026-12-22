@@ -229,6 +229,9 @@ test_that("a truncated manifest.json, or one with an invalid UTF-8 byte, is not 
 # release (the handle no longer reaches Python), as a first open does.
 test_that("e$file survives a reopen of a saved Source: og_analyses() and og_rho()", {
   skip_if_no_local()
+  # The open Source keeps the release's .npy files memory-mapped, and Windows refuses to rewrite a
+  # mapped file, so the damage can't be made while it is open there. Linux and macOS cover it.
+  skip_on_os("windows")
   path <- copy_release("hyb-c", environment())
   src <- og_local(path)
   saved <- withr::local_tempfile(fileext = ".rds")

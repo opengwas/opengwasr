@@ -16,7 +16,9 @@ cpra_columns <- c("cpra", "ref", "alt", "effect_is_alt", "status")
 #'
 #' @param data A data frame, one row per variant.
 #' @param chr,pos,a1,a2 The names of the columns holding the chromosome, the 1-based GRCh38
-#'   position (whole numbers; `NA` keeps its row, with status `position_missing`), the effect
+#'   position (whole numbers; with a Byte Genome (`genome`), `NA` keeps its row, with status
+#'   `position_missing`; through the API, the default, a table with an `NA` position is refused,
+#'   class `opengwasr_argument`, until ogdb-api#316), the effect
 #'   allele and the other allele.
 #' @param ref The name of a column holding the allele your table declares to be REF (`NA` or `""`
 #'   for rows that declare none), or `NULL`. An indel's alleles alone don't say which is REF, so name

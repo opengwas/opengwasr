@@ -266,3 +266,15 @@ test_api("an explicit empty `analyses` is an empty catalogue", {
   expect_equal(nrow(catalogue), 0)
   expect_equal(names(catalogue)[1:2], c("requested_id", "id"))
 }, live = FALSE)
+
+# The vignette's recording keeps the catalogue's doubles whole (vignettes/recordings.R writes 17
+# digits): the BMI Analysis's floor is what the live API sent.
+test_that("the recorded catalogue page holds the BMI floor at full precision", {
+  dir <- file.path("..", "..", "vignettes", "recordings-opengwasr", "0", "localhost-6433", "api")
+  skip_if_not(dir.exists(dir), "the vignette recordings are not in the installed package")
+  floors <- unlist(lapply(list.files(dir, "^gwasinfo-.*\\.json$", full.names = TRUE), function(f) {
+    rows <- jsonlite::read_json(f)$analyses
+    lapply(Filter(function(r) identical(r$id, "OGS-00009:ukb-b-19953"), rows), `[[`, "completion_observed_maf_floor")
+  }))
+  expect_true(0.0009920839220285416 %in% floors)
+})

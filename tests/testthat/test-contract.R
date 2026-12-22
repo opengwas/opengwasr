@@ -94,3 +94,15 @@ test_that("the live API still matches the contract the fake keeps", {
   problems <- check_responses(live$url, live$key)
   expect_equal(problems, lapply(problems, function(p) character()))
 })
+
+# The fixture writer keeps a double whole: `digits = NA` writes 15 significant digits, which rounds a
+# floor such as the BMI Analysis's 0.0009920839220285416 (#57).
+test_that("write_fixture_json() round-trips a double at 17 significant digits", {
+  value <- 0.0009920839220285416
+  path <- withr::local_tempfile(fileext = ".json")
+  write_fixture_json(list(floor = value, none = NULL, n = 7006298L), path)
+  back <- jsonlite::read_json(path)
+  expect_identical(back$floor, value)
+  expect_identical(back$n, 7006298L)
+  expect_false(identical(jsonlite::fromJSON(jsonlite::toJSON(value, digits = NA)), value))
+})

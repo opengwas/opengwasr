@@ -40,7 +40,8 @@ redact_response <- function(response) {
   body <- jsonlite::fromJSON(httr2::resp_body_string(response), simplifyVector = FALSE)
   if (is.list(body) && all(c("offset", "limit", "analyses") %in% names(body))) {
     body$analyses <- lapply(body$analyses, function(a) a[intersect(names(a), catalogue_columns)])
-    response$body <- charToRaw(as.character(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null")))
+    # 17 significant digits, so a floor replays as the double the API sent (`digits = NA` keeps 15).
+    response$body <- charToRaw(as.character(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null", digits = I(17))))
   }
   if (is.list(body) && all(c("job_id", "poll_after_seconds") %in% names(body))) {
     # The interval the API asked for when it was recorded (seconds, under load) is not part of the

@@ -16,7 +16,8 @@ cpra_columns <- c("cpra", "ref", "alt", "effect_is_alt", "status")
 #'
 #' @param data A data frame, one row per variant.
 #' @param chr,pos,a1,a2 The names of the columns holding the chromosome, the 1-based GRCh38
-#'   position (whole numbers), the effect allele and the other allele.
+#'   position (whole numbers; `NA` keeps its row, with status `position_missing`), the effect
+#'   allele and the other allele.
 #' @param ref The name of a column holding the allele your table declares to be REF (`NA` or `""`
 #'   for rows that declare none), or `NULL`. An indel's alleles alone don't say which is REF, so name
 #'   it for indels.
@@ -46,10 +47,10 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
   if (!is.null(ref)) columns$ref <- ref
   cpra_check_columns(data, columns, call)
   positions <- data[[pos]]
-  # Until ogquery accepts a missing position (ogquery#68): `align` needs an integer array.
-  if (!is.numeric(positions) || anyNA(positions) || any(positions != round(positions))) {
-    og_abort(c(paste0("`", pos, "` must hold whole numbers, with none missing."),
-               i = "ogquery's alignment needs every position; it can't take a missing one."),
+  if (is.logical(positions) && all(is.na(positions))) positions <- as.numeric(positions)  # `NA` throughout
+  # A missing position (`NA`) keeps its row: ogquery answers it `position_missing`.
+  if (!is.numeric(positions) || any(positions != round(positions), na.rm = TRUE)) {
+    og_abort(paste0("`", pos, "` must hold whole numbers (a missing one keeps its row, as `position_missing`)."),
              class = "opengwasr_argument", call = call)
   }
   if (is.null(genome)) {
@@ -62,10 +63,11 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
   handle <- byte_genome_open(ogquery, genome)
   on.exit(handle$close(), add = TRUE)
   # Every column goes to Python as a list (a length-one vector would become a str), with a
-  # missing value as None: ogquery answers contig_not_primary or invalid_allele for it.
+  # missing value as None: ogquery answers contig_not_primary or invalid_allele for it. A missing
+  # position goes as NaN in a float array, which it answers position_missing.
   as_list <- function(x) lapply(as.character(x), function(v) if (is.na(v)) NULL else v)
   declared <- if (!is.null(ref)) as_list(data[[ref]])
-  found <- ogquery$align$align(handle, as_list(data[[chr]]), reticulate::np_array(as.numeric(positions), dtype = "int64"),
+  found <- ogquery$align$align(handle, as_list(data[[chr]]), reticulate::np_array(as.numeric(positions), dtype = "float64"),
                                as_list(data[[a1]]), as_list(data[[a2]]), declared)
   # reticulate has converted the columns: strings (None is NA) and a list for effect_is_alt.
   text <- function(x) as.character(as.vector(x))

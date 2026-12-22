@@ -18,7 +18,8 @@ og_cpra(
 \item{data}{A data frame, one row per variant.}
 
 \item{chr, pos, a1, a2}{The names of the columns holding the chromosome, the 1-based GRCh38
-position (whole numbers), the effect allele and the other allele.}
+position (whole numbers; \code{NA} keeps its row, with status \code{position_missing}), the effect
+allele and the other allele.}
 
 \item{ref}{The name of a column holding the allele your table declares to be REF (\code{NA} or \code{""}
 for rows that declare none), or \code{NULL}. An indel's alleles alone don't say which is REF, so name

@@ -50,9 +50,9 @@
 #' starts a lower choice, its automatic one or one it found itself instead, `og_local()` refuses.
 #' Otherwise (and with `RETICULATE_PYTHON=managed` or `RETICULATE_USE_MANAGED_VENV=true`, which ask
 #' for it) reticulate sets one up automatically with uv
-#' (`reticulate::py_require("ogquery>=0.19,<0.20")`), which needs the internet the first time.
+#' (`reticulate::py_require("ogquery>=0.20,<0.21")`), which needs the internet the first time.
 #'
-#' opengwasr reads ogquery `>=0.19,<0.20`. An ogquery outside that range, or without
+#' opengwasr reads ogquery `>=0.20,<0.21`. An ogquery outside that range, or without
 #' `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.
 #'
 #' One gap: a `use_virtualenv()`, `use_condaenv()` or `use_python()` call can't be seen before
@@ -66,7 +66,7 @@
 #' with `opengwasr_local_unavailable`, as it does whenever no Python with ogquery can be found.
 #' That error carries `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"` or
 #' `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery version found, or `NA` for
-#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.19,<0.20"`),
+#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.20,<0.21"`),
 #' `e$python`, `e$chosen_by` (how the Python was chosen: `"RETICULATE_PYTHON"`,
 #' `"RETICULATE_PYTHON_ENV"`, `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
 #' reticulate found itself), `e$started_by` (for `"chosen_python"`, how the Python reticulate
@@ -306,7 +306,7 @@ print.og_local_source <- print_formatted
 #'     errors: `"RETICULATE_PYTHON"`, `"use_python"`, `"automatic"`, ...);
 #'   * `reticulate` and `ogquery`, their versions (`ogquery` is the one found, even when opengwasr
 #'     doesn't support it);
-#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.19,<0.20"`), and
+#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.20,<0.21"`), and
 #'     `ogquery_in_range`, whether the ogquery found is one of them (`NA` when none is found);
 #'   * `reads`, the format series opengwasr reads with that ogquery: `"0.4"` (any 0.4.x);
 #'   * `releases`, a data frame with one row per path: `path` (as given), `release_path` (the
@@ -736,8 +736,26 @@ read_release <- function(path, ogquery) {
       inherits(failed, "ogquery.format.UnsupportedFormatVersion")) {
     return(row(manifest, problem = problem$format, reason = format_reason(ogquery$info)))
   }
+  if (inherits(failed, "ogquery.opening.UnreadableRelease")) {
+    return(row(manifest, problem = problem$not_release, reason = unreadable_reason(failed)))
+  }
   row(manifest, problem = problem$not_release,
       reason = paste0("not a Store Release ogquery can read: ", python_message(failed)))
+}
+
+# ogquery's UnreadableRelease: a damaged Store Release. `e$path` names the file or
+# array whose read failed, as far as ogquery can say, else the release; the message adds the cause.
+unreadable_reason <- function(e) {
+  paste0("a damaged Store Release: ", sub("^ogquery\\.opening\\.UnreadableRelease: ", "", python_message(e)))
+}
+
+# The same, as the condition a query meets: a Store Release that isn't readable, with the file
+# named in `file`, as opengwasr_not_store_release says of any release that can't be read.
+local_unreadable <- function(e, call = rlang::caller_env()) {
+  file <- as.character(e$path)
+  og_abort(c("A Store Release can't be read: it is damaged.", x = python_message(e)),
+           class = "opengwasr_not_store_release", paths = file, reasons = unreadable_reason(e), file = file,
+           call = call)
 }
 
 release_rows <- function(found) {
@@ -834,18 +852,18 @@ refuse_duplicate_store <- function(rows, store_id, call = rlang::caller_env()) {
 # can't be swapped once it has.
 local_state <- new.env(parent = emptyenv())
 
-# The ogquery releases opengwasr reads, as one pip requirement: the 0.19 series, which reads 0.4.0
+# The ogquery releases opengwasr reads, as one pip requirement: the 0.20 series, which reads 0.4.0
 # Store Releases with the top-hit and PheWAS semantics the Data API shares (ogquery#59) and gives
-# every CPRA that names no row a reason (ogquery#65), up to, not including, 0.20. ogquery 0.0.0, an
+# every CPRA that names no row a reason (ogquery#65), up to, not including, 0.21. ogquery 0.0.0, an
 # early placeholder on PyPI, has no `ogquery.release`. Everything that names the range uses these: py_require(), the version
 # check, the install advice, og_local_check(); and, as text, DESCRIPTION, the CI workflows and
 # vignette("local-source"), which say it once each.
-ogquery_range <- c(lower = "0.19", upper = "0.20")
+ogquery_range <- c(lower = "0.20", upper = "0.21")
 ogquery_required <- paste0(">=", ogquery_range[["lower"]], ",<", ogquery_range[["upper"]])
 ogquery_requirement <- paste0("ogquery", ogquery_required)
 
 # Whether an ogquery version is in ogquery_range. Only its release numbers are compared, so a
-# pre-release or development build counts as its release: "0.20.0rc1" is outside, "0.19.1.dev2" in.
+# pre-release or development build counts as its release: "0.21.0rc1" is outside, "0.20.1.dev2" in.
 # No version (NA or NULL), or one that doesn't start with a number, is outside.
 ogquery_in_range <- function(version) {
   if (!length(version) || is.na(version)) return(FALSE)
@@ -1207,7 +1225,7 @@ local_declared_manifest <- function(ogquery, path) {
 local_open_release <- function(ogquery, path) ogquery$release$open_release(path)
 
 # Reads what a query needs before it can read anything else: the Variant Axis, which refuses a
-# 0.2.x release opened without a Store Variant Table reader, and the query facade, which ogquery 0.19
+# 0.2.x release opened without a Store Variant Table reader, and the query facade, which ogquery 0.20
 # opens by checking every Analysis's `sample_size_scope` and refuses a release that states none. A
 # release without its by-variant index has a facade local_facade() refuses later, with its own
 # message, so that one isn't a refusal here. The facade is returned, to be kept: opening it reads the
@@ -1358,29 +1376,38 @@ local_read_associations <- function(facade, read, args, call = rlang::caller_env
                class = api_error_class("unsupported_threshold", 400L), api_error = "unsupported_threshold",
                indexed_thresholds = as.list(sort(stored)), call = call)
     },
-    # ogquery#70: only NotNormalCpra carries the identifier it refused (and `trimmed`). A
-    # MalformedIdentity, an UnsupportedChromosome (its `chromosome` only) and a MissingSampleSize
-    # name neither the identifier nor the Analyses in a field, and opengwasr never reads them out of
-    # the message: each is passed on with its class and ogquery's message.
+    # ogquery 0.20: every identity error carries the `identifier` it was asked (None for a
+    # range query's chromosome), and MissingSampleSize the `analysis_ids` lacking a usable N, bare
+    # within the release; they are named here as the other Analyses are, `<store_id>:<analysis_id>`.
     ogquery.cpra_query.NotNormalCpra = function(e) {
       og_abort(conditionMessage(e), class = c("opengwasr_cpra_not_normal", "opengwasr_identity"),
                identifier = as.character(e$identifier), trimmed = as.character(e$trimmed), call = call)
     },
     ogquery.identity.UnsupportedChromosome = function(e) {
       og_abort(conditionMessage(e), class = c("opengwasr_identity_malformed", "opengwasr_identity"),
-               chromosome = as.character(e$chromosome), call = call)
+               chromosome = as.character(e$chromosome), !!!local_identifier(e), call = call)
     },
     ogquery.identity.MalformedIdentity = function(e) {
-      og_abort(conditionMessage(e), class = c("opengwasr_identity_malformed", "opengwasr_identity"), call = call)
+      og_abort(conditionMessage(e), class = c("opengwasr_identity_malformed", "opengwasr_identity"),
+               !!!local_identifier(e), call = call)
     },
     ogquery.identity.VariantNormalisationError = function(e) {
       og_abort(conditionMessage(e), class = api_error_class("invalid_query", 400L),
                api_error = "invalid_query", call = call)
     },
     ogquery.associations.record.MissingSampleSize = function(e) {
-      og_abort(conditionMessage(e), class = "opengwasr_sample_size_missing", call = call)
+      ids <- as.character(unlist(e$analysis_ids))
+      og_abort(conditionMessage(e), class = "opengwasr_sample_size_missing",
+               ids = if (length(ids) && !is.null(store_id)) paste0(store_id, ":", ids) else ids, call = call)
     }
   )
+}
+
+# The `identifier` field of an ogquery identity error, when it carries one (a query that resolved
+# one; a range query's has none), as a list to splice into og_abort().
+local_identifier <- function(e) {
+  identifier <- e$identifier
+  if (is.null(identifier)) list() else list(identifier = as.character(identifier))
 }
 
 # A record's `analysis_index` of each row (integers), which the API's cut to the Analyses named

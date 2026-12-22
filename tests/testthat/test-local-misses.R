@@ -190,12 +190,15 @@ test_that("an identifier that is no CPRA, or an unsupported chromosome, is openg
   e <- expect_error(og_associations(local_source_of(), "banana", "contract:a"), class = "opengwasr_identity_malformed")
   expect_s3_class(e, "opengwasr_identity")
   expect_s3_class(e, "opengwasr_error")
-  # ogquery#70: the identifier isn't a field of its exception, so opengwasr gives none.
-  expect_null(e$identifier)
+  # ogquery 0.20: the identifier as it was asked is a field of the condition.
+  expect_equal(e$identifier, "banana")
   e <- expect_error(og_associations(local_source_of(), "99:5:A:C", "contract:a"), class = "opengwasr_identity_malformed")
   expect_equal(e$chromosome, "99")
-  expect_error(og_associations(local_source_of(), "1:5:A:N", "contract:a"), class = "opengwasr_identity_malformed")
-  expect_error(og_phewas(local_source_of(), "banana"), class = "opengwasr_identity_malformed")
+  expect_equal(e$identifier, "99:5:A:C")
+  e <- expect_error(og_associations(local_source_of(), "1:5:A:N", "contract:a"), class = "opengwasr_identity_malformed")
+  expect_equal(e$identifier, "1:5:A:N")
+  e <- expect_error(og_phewas(local_source_of(), "banana"), class = "opengwasr_identity_malformed")
+  expect_equal(e$identifier, "banana")
 })
 
 test_that("a CPRA not in normal form is opengwasr_cpra_not_normal, with the CPRA it would be", {
@@ -223,12 +226,14 @@ test_that("a completed release without completion_reference_n, and a variant_lev
   e <- expect_error(og_range(damaged, "contract:b", chromosome = "1", start = 630000, end = 637000),
                     class = "opengwasr_sample_size_missing")
   expect_false(inherits(e, "opengwasr_identity"))
-  expect_null(e$ids)  # ogquery#70
+  # ogquery 0.20: every Analysis lacking a usable N, by its id, as `og_analyses()` gives it.
+  expect_equal(e$ids, "contract:b")
+  expect_true(all(e$ids %in% og_analyses(damaged)$id))
   expect_no_error(og_range(damaged, "contract:b", chromosome = "1", start = 630000, end = 637000,
                            observed_only = TRUE))
 })
 
-# KNOWN LIMITATION (ogquery 0.19, ogquery#76): `phewas()` and
+# KNOWN LIMITATION (ogquery 0.20, ogquery#76): `phewas()` and
 # `range_phewas()` take no Analysis selection and derive Effective N for every Analysis, so an Analysis the
 # caller didn't ask for, here `b`, refuses a query for `a`. opengwasr cuts Analyses only after ogquery answers
 # and builds nothing around it. Pins today's behaviour: when ogquery limits the derivation to the Analyses
@@ -241,10 +246,13 @@ test_that("KNOWN LIMITATION: an unrequested Analysis with no reference N refuses
   analyses$completion_reference_n <- NULL
   utils::write.table(analyses, table, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
   damaged <- og_local(path)
-  expect_error(og_range(damaged, "contract:a", chromosome = "1", start = 630000, end = 637000),
-               class = "opengwasr_sample_size_missing")
-  expect_error(og_phewas(damaged, "1:630281:T:C", "contract:a", threshold = 1),
-               class = "opengwasr_sample_size_missing")
+  # ogquery 0.20 names the unrequested Analysis, `b`, in `analysis_ids`; keep it pinned.
+  e <- expect_error(og_range(damaged, "contract:a", chromosome = "1", start = 630000, end = 637000),
+                    class = "opengwasr_sample_size_missing")
+  expect_equal(e$ids, "contract:b")
+  e <- expect_error(og_phewas(damaged, "1:630281:T:C", "contract:a", threshold = 1),
+                    class = "opengwasr_sample_size_missing")
+  expect_equal(e$ids, "contract:b")
   # A lookup takes the Analysis selection, so it answers a.
   expect_equal(nrow(og_associations(damaged, "1:630281:T:C", "contract:a")), 1L)
 })

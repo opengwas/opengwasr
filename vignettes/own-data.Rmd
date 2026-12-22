@@ -86,6 +86,7 @@ The statuses are the Store Reader's:
 | `off_sequence` | The position is beyond the end of the chromosome |
 | `contig_not_primary` | The chromosome isn't one of GRCh38's 25 primary ones |
 | `invalid_allele` | An allele that isn't made of `A`, `C`, `G` and `T` |
+| `position_missing` | The row has no position (`NA`): the row is kept, with no CPRA, as for any other status. Offline only for now: the API refuses a table with a missing position, as it does a missing chromosome or allele (ogdb-api#316) |
 
 **Indels need their REF declared.** The alleles of an indel alone can't say which one is REF: at a repeat, an insertion and a deletion can have the same two alleles. If your data came from a VCF, or otherwise says which allele is REF, name that column as `ref`. `og_cpra()` then trims the alleles and moves the indel to its leftmost position, as VCF normalisation does, so its CPRA is the one a GWAS Store holds:
 

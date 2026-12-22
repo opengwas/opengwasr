@@ -146,7 +146,7 @@
   chunks: [local-source#local-python-hpc-shell, local-source#local-python-conda]
 
 - area: "Sources and credentials"
-  capability: "ogquery outside >=0.19,<0.20 refused before any read"
+  capability: "ogquery outside >=0.20,<0.21 refused before any read"
   source: "Local"
   planned: "#55"
   implemented: "yes"
@@ -158,8 +158,8 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  note: "opens the query facade too (#81), so a release ogquery 0.19 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery's reason"
-  tests: [test-local-source.R:189, test-local-source.R:623-703, test-local-ld.R:408, test-local-ld.R:427]
+  note: "opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery's reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e$file`, from a query (test-local-source.R:178, :193; #84)"
+  tests: [test-local-source.R:151, test-local-source.R:178, test-local-source.R:623-703, test-local-ld.R:408, test-local-ld.R:427]
   chunks: [local-source#local-check]
 
 - area: "Sources and credentials"
@@ -447,7 +447,8 @@
   source: "Local"
   planned: "#56"
   implemented: "yes"
-  tests: [test-local-misses.R:188, test-local-misses.R:201, test-local-misses.R:211]
+  tests: [test-local-misses.R:188, test-local-misses.R:204, test-local-misses.R:217, test-local-misses.R:241]
+  note: "the conditions carry what ogquery 0.20 names: `e$identifier` on identity errors, `e$ids` (as <store_id>:<analysis_id>) on opengwasr_sample_size_missing"
   chunks: [opengwasr#identity-errors]
 
 - area: "Associations and identity"
@@ -1075,8 +1076,8 @@
   source: "API + Offline"
   planned: "#64"
   implemented: "partial"
-  note: "refused (opengwasr_argument) until ogquery#68 accepts it; missing chr/a1/a2 keep their rows with a status offline (test-cpra.R:205) but fail the whole call on the API, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312)"
-  vignette: absent
+  note: "offline (ogquery 0.20; #84) the row is kept with status position_missing and no CPRA, as missing chr/a1/a2 are (test-cpra.R:208). The API still fails the whole call, opengwasr_invalid_request, for a missing position as for a missing chr/a1/a2 (test-cpra.R:129; ogdb-api#312, ogdb-api#316): it runs ogquery 0.16, which has no position_missing"
+  vignette: prose
 
 - area: "Your own data"
   capability: "og_flip(data, flip, beta, z, eaf, a1, a2): re-sign where flip is TRUE; NA untouched; NULL column skipped"

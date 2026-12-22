@@ -136,9 +136,12 @@ test_that("the API's missing-value refusal is passed on (ogdb-api accepts no nul
     e <- expect_error(api_cpra(x), class = "opengwasr_invalid_request")
     expect_identical(e$api_message, unname(messages[[column]]))
   }
+  # A missing position is the API's refusal too, as the others (ogdb-api#316: the API's ogquery 0.16
+  # doesn't answer it `position_missing`, as the Byte Genome path does with ogquery 0.20).
   x <- align_table()[1, ]
   x$pos <- NA
-  expect_error(api_cpra(x), class = "opengwasr_argument")
+  e <- expect_error(api_cpra(x), class = "opengwasr_invalid_request")
+  expect_match(e$api_message, "pos")
 })
 
 test_that("the API refuses an allele over its per-field character cap", {
@@ -202,7 +205,7 @@ test_that("a one-row table aligns, however its alleles are spelt", {
   expect_equal(og_cpra(snv, genome = align_genome())$cpra, "1:619020:A:G")
 })
 
-test_that("a missing chr, a1 or a2 keeps its row with a status from ogquery; a missing pos is refused", {
+test_that("a missing chr, a1 or a2 keeps its row with a status from ogquery; a missing pos keeps its row as position_missing", {
   skip_if_no_local()
   x <- data.frame(chr = c("1", NA, "1", "1"), pos = c(619020L, 619020L, 619020L, 690590L),
                   a1 = c("G", "G", NA, "GC"), a2 = c("A", "A", "A", "GCATG"))
@@ -211,8 +214,20 @@ test_that("a missing chr, a1 or a2 keeps its row with a status from ogquery; a m
   expect_equal(nrow(got), 4)
   expect_equal(w$counts, c(indel_unresolved = 1L, contig_not_primary = 1L, invalid_allele = 1L))
   x$pos[1] <- NA
-  e <- expect_error(og_cpra(x, genome = align_genome()), class = "opengwasr_argument")
-  expect_match(conditionMessage(e), "ogquery")
+  w <- expect_warning(got <- og_cpra(x, genome = align_genome()), class = "opengwasr_cpra_unaligned")
+  expect_equal(got$status, c("position_missing", "contig_not_primary", "invalid_allele", "indel_unresolved"))
+  expect_equal(nrow(got), 4)
+  expect_true(all(is.na(got$cpra)))
+  expect_equal(w$counts[["position_missing"]], 1L)
+  expect_equal(x$pos, got$pos)  # the table is untouched, its NA included
+  # A float column with NaN (what R's numeric NA becomes in Python), and a whole table of them.
+  x$pos <- as.numeric(x$pos)
+  got <- suppressWarnings(og_cpra(x, genome = align_genome()))
+  expect_equal(got$status[1], "position_missing")
+  y <- align_table()[1:2, ]
+  y$pos <- NA_integer_
+  got <- suppressWarnings(og_cpra(y, genome = align_genome()))
+  expect_equal(got$status, rep("position_missing", 2))
 })
 
 test_that("an unreadable Byte Genome is refused with ogquery's reason", {
@@ -237,8 +252,6 @@ test_that("og_cpra() takes positions as numbers or integers, and refuses others"
   as_double <- x
   as_double$pos <- as.numeric(as_double$pos)
   expect_equal(og_cpra(as_double, genome = align_genome())$cpra, c("1:619020:A:G", "1:621022:G:A"))
-  x$pos[1] <- NA
-  expect_error(og_cpra(x, genome = align_genome()), class = "opengwasr_argument")
   x$pos <- c(1.5, 2)
   expect_error(og_cpra(x, genome = align_genome()), class = "opengwasr_argument")
   expect_error(og_cpra(x, chr = "nope", genome = align_genome()), class = "opengwasr_argument")

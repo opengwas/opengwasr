@@ -1,7 +1,7 @@
 {
  "header": {
  "generated_by": "tests/testthat/fixtures/parity/generate.py",
- "ogquery": "0.19.0",
+ "ogquery": "0.20.0",
  "ogdb_api_commit": "b1cd167",
  "catalog_commit": "6dcf0841",
  "bundle": {

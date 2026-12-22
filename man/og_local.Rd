@@ -87,9 +87,9 @@ there. opengwasr never swaps it for another: if reticulate can't start the Pytho
 starts a lower choice, its automatic one or one it found itself instead, \code{og_local()} refuses.
 Otherwise (and with \code{RETICULATE_PYTHON=managed} or \code{RETICULATE_USE_MANAGED_VENV=true}, which ask
 for it) reticulate sets one up automatically with uv
-(\code{reticulate::py_require("ogquery>=0.19,<0.20")}), which needs the internet the first time.
+(\code{reticulate::py_require("ogquery>=0.20,<0.21")}), which needs the internet the first time.
 
-opengwasr reads ogquery \verb{>=0.19,<0.20}. An ogquery outside that range, or without
+opengwasr reads ogquery \verb{>=0.20,<0.21}. An ogquery outside that range, or without
 \code{ogquery.release} (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.
 
 One gap: a \code{use_virtualenv()}, \code{use_condaenv()} or \code{use_python()} call can't be seen before
@@ -103,7 +103,7 @@ Without reticulate, \code{og_local()} offers to install it, or, when R isn't int
 with \code{opengwasr_local_unavailable}, as it does whenever no Python with ogquery can be found.
 That error carries \code{e$need} (\code{"reticulate"}, \code{"python"}, \code{"ogquery"}, \code{"ogquery_version"} or
 \code{"chosen_python"}), \code{e$found} (for \code{"ogquery_version"}, the ogquery version found, or \code{NA} for
-none), \code{e$required} (the ogquery versions opengwasr supports, \code{">=0.19,<0.20"}),
+none), \code{e$required} (the ogquery versions opengwasr supports, \code{">=0.20,<0.21"}),
 \code{e$python}, \code{e$chosen_by} (how the Python was chosen: \code{"RETICULATE_PYTHON"},
 \code{"RETICULATE_PYTHON_ENV"}, \code{"use_python"}, \code{"VIRTUAL_ENV"}, \code{"automatic"} or \code{"reticulate"}, one
 reticulate found itself), \code{e$started_by} (for \code{"chosen_python"}, how the Python reticulate

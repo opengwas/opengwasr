@@ -4,6 +4,12 @@ An R package that is **thin**: the R face of the OpenGWAS Data API and
 of ogquery, the Store Reader. Its value is a consistent, intuitive
 interface, not logic of its own.
 
+**Performance is the product:** correct but slow is a defect. Vectorise,
+batch API calls, and never send a request per row in a loop; read each
+result once. Fixtures prove logic, not speed: measure a budget at real
+scale. See [opengwasdb’s
+rule](https://github.com/opengwas/opengwasdb/blob/main/CONTRIBUTING.md#performance-is-the-product).
+
 Read before changing anything: -
 [CONTRIBUTING.md](https://opengwas.github.io/opengwasr/CONTRIBUTING.md),
 “opengwasr is thin”: what opengwasr owns, and the **upstream gap** rule.

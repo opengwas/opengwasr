@@ -43,7 +43,7 @@ the Source LD of its own.
 >
 > \#56’s `local-misses` needs ogquery 0.16, which gives every CPRA that
 > names no row a reason (`position_absent`, `cpra_absent`); \#55 set the
-> pin, `>=0.16,<0.17`. It is on, with real output. \#56’s API chunks
+> pin, `>=0.19,<0.20`. It is on, with real output. \#56’s API chunks
 > (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and
 > `swapped-miss`) stay off until \#66 records them against a Data API
 > (the Variant Misses and aliases are built: the API Source reads them
@@ -113,7 +113,7 @@ over the automatic setup:
 3.  **Automatic setup.** Otherwise reticulate makes an environment with
     ogquery in it, using uv.
 
-opengwasr reads **ogquery 0.16** (`"ogquery>=0.16,<0.17"`, as pip writes
+opengwasr reads **ogquery 0.19** (`"ogquery>=0.19,<0.20"`, as pip writes
 it), and every install below asks for that range. Any other ogquery is
 refused before anything is read (class `opengwasr_local_unavailable`,
 with `e$need` `"ogquery_version"` and the version found in `e$found`).
@@ -139,7 +139,7 @@ login node and tell R where it is. In a shell on the login node:
 ``` bash
 module load python/3.12
 python3 -m venv /home/me/venvs/ogquery
-/home/me/venvs/ogquery/bin/pip install "ogquery>=0.16,<0.17"
+/home/me/venvs/ogquery/bin/pip install "ogquery>=0.19,<0.20"
 ```
 
 Then, in your `.Renviron`, with an absolute path, because R doesn’t
@@ -154,7 +154,7 @@ If you use conda, make the environment on the login node instead:
 ``` bash
 conda create -n ogquery python=3.13
 conda activate ogquery
-pip install "ogquery>=0.16,<0.17"
+pip install "ogquery>=0.19,<0.20"
 ```
 
 Then either set `RETICULATE_PYTHON` to that environment’s `python` in
@@ -196,7 +196,7 @@ og_local_check(file.path(stores, c("dense_c", "ragged_c")))
     ## <og_local_check>
     ## Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)
     ## reticulate: 1.48.0
-    ## ogquery:    0.16.0, reads format 0.4.x
+    ## ogquery:    0.19.0, reads format 0.4.x
     ## 
     ## Store Releases:
     ##   /home/runner/work/_temp/Library/opengwasr/stores/dense_c
@@ -213,7 +213,7 @@ error of class `opengwasr_local_unavailable` that says what to do:
 # illustrative
 Error in `og_local()`:
 ! The Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), can't import ogquery.
-ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.16,<0.17"`, then restart R.
+ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.19,<0.20"`, then restart R.
 ```
 
 ## Opening Store Releases
@@ -382,7 +382,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-12-21 19:56:15 UTC
+    ## • Retrieved: 2026-12-22 08:42:33 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -544,10 +544,14 @@ og_status(local)
 Associations carry an r2_pred Score and an Effective N, as on the API
 Source ([Imputed
 Associations](https://opengwas.github.io/opengwasr/articles/opengwasr.html#imputed-associations)).
-The Analysis’s sample size is 10,000, so `effective_n` is 10,000 times
-`r2_pred`. This window holds 11 Associations of `contract:a`: 3 are
-Imputed, with a score in both columns, and the 8 Observed ones have `NA`
-in both:
+The completion’s reference N for `contract:a` is 10,000, so
+`effective_n` is 10,000 times `r2_pred`. (`effective_n` is `r2_pred`
+times the completion’s reference N, which ogquery 0.19 gives a Local
+Source. Until the Data API moves to ogquery 0.19 (ogdb-api#316), the API
+Source still uses the Analysis’s sample size times `r2_pred`, so the two
+Sources can differ for an Analysis whose reference N is not its sample
+size.) This window holds 11 Associations of `contract:a`: 3 are Imputed,
+with a score in both columns, and the 8 Observed ones have `NA` in both:
 
 ``` r
 
@@ -882,7 +886,7 @@ use a Genotype Store, and never before. When you manage your own Python,
 install it there:
 
 ``` bash
-/home/me/venvs/ogquery/bin/pip install "ogquery[genotype]>=0.16,<0.17"
+/home/me/venvs/ogquery/bin/pip install "ogquery[genotype]>=0.19,<0.20"
 ```
 
 Without it, a Genotype Store is refused, with the command:
@@ -891,7 +895,7 @@ Without it, a Genotype Store is refused, with the command:
 # illustrative
 Error in `og_local()`:
 ! Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), doesn't have.
-ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.16,<0.17"`, then restart R.
+ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.19,<0.20"`, then restart R.
 ```
 
 That error has class `opengwasr_local_unavailable`, with `e$need`
@@ -1120,7 +1124,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned of 3 matching
-    ## • Retrieved: 2026-12-21 19:56:17 UTC
+    ## • Retrieved: 2026-12-22 08:42:35 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,

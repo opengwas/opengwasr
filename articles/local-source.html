@@ -193,7 +193,7 @@ bundle.</p>
 <p>#56’s <code>local-misses</code> needs ogquery 0.16, which gives every
 CPRA that names no row a reason (<code>position_absent</code>,
 <code>cpra_absent</code>); #55 set the pin,
-<code>&gt;=0.16,&lt;0.17</code>. It is on, with real output. #56’s API
+<code>&gt;=0.19,&lt;0.20</code>. It is on, with real output. #56’s API
 chunks (<code>variant-misses</code>, <code>og-misses</code>,
 <code>rsid-alias</code>, <code>identity-errors</code> and
 <code>swapped-miss</code>) stay off until #66 records them against a
@@ -271,8 +271,8 @@ in this R session.</li>
 <strong>Automatic setup.</strong> Otherwise reticulate makes an
 environment with ogquery in it, using uv.</li>
 </ol>
-<p>opengwasr reads <strong>ogquery 0.16</strong>
-(<code>"ogquery&gt;=0.16,&lt;0.17"</code>, as pip writes it), and every
+<p>opengwasr reads <strong>ogquery 0.19</strong>
+(<code>"ogquery&gt;=0.19,&lt;0.20"</code>, as pip writes it), and every
 install below asks for that range. Any other ogquery is refused before
 anything is read (class <code>opengwasr_local_unavailable</code>, with
 <code>e$need</code> <code>"ogquery_version"</code> and the version found
@@ -296,14 +296,14 @@ do.</p>
 login node and tell R where it is. In a shell on the login node:</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="ex">module</span> load python/3.12</span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-m</span> venv /home/me/venvs/ogquery</span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery&gt;=0.16,&lt;0.17"</span></span></code></pre></div>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery&gt;=0.19,&lt;0.20"</span></span></code></pre></div>
 <p>Then, in your <code>.Renviron</code>, with an absolute path, because
 R doesn’t expand <code>~</code> there:</p>
 <pre class="text"><code>RETICULATE_PYTHON=/home/me/venvs/ogquery/bin/python</code></pre>
 <p>If you use conda, make the environment on the login node instead:</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="ex">conda</span> create <span class="at">-n</span> ogquery python=3.13</span>
 <span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="ex">conda</span> activate ogquery</span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"ogquery&gt;=0.16,&lt;0.17"</span></span></code></pre></div>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"ogquery&gt;=0.19,&lt;0.20"</span></span></code></pre></div>
 <p>Then either set <code>RETICULATE_PYTHON</code> to that environment’s
 <code>python</code> in <code>.Renviron</code>, as above, or name the
 environment in R before the first <code><a href="../reference/og_local.html">og_local()</a></code> call:</p>
@@ -332,7 +332,7 @@ one GWAS Store directory. This vignette uses them:</p>
 <pre><code><span><span class="co">## &lt;og_local_check&gt;</span></span>
 <span><span class="co">## Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)</span></span>
 <span><span class="co">## reticulate: 1.48.0</span></span>
-<span><span class="co">## ogquery:    0.16.0, reads format 0.4.x</span></span>
+<span><span class="co">## ogquery:    0.19.0, reads format 0.4.x</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## Store Releases:</span></span>
 <span><span class="co">##   /home/runner/work/_temp/Library/opengwasr/stores/dense_c</span></span>
@@ -347,7 +347,7 @@ what to do:</p>
 <pre class="text"><code># illustrative
 Error in `og_local()`:
 ! The Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), can't import ogquery.
-ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery&gt;=0.16,&lt;0.17"`, then restart R.</code></pre>
+ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery&gt;=0.19,&lt;0.20"`, then restart R.</code></pre>
 </div>
 </div>
 <div class="section level2">
@@ -472,7 +472,7 @@ warning the API Source gives (<code>opengwasr_truncated</code>):</p>
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 5 returned of 5 matching (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-21 19:56:15 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-22 08:42:33 UTC</span></span></code></pre>
 <p>A local result’s provenance names the Store Releases read, and no
 Jobs: a Local Source answers at once.</p>
 <p>The other verbs work the same way. The Associations of variants in
@@ -592,10 +592,16 @@ is where to look at a Local Source instead:</p>
 <p><code>dense_completed</code> is a Reference-Completed Store Release,
 so its Imputed Associations carry an r2_pred Score and an Effective N,
 as on the API Source (<a href="opengwasr.html#imputed-associations">Imputed Associations</a>).
-The Analysis’s sample size is 10,000, so <code>effective_n</code> is
-10,000 times <code>r2_pred</code>. This window holds 11 Associations of
-<code>contract:a</code>: 3 are Imputed, with a score in both columns,
-and the 8 Observed ones have <code>NA</code> in both:</p>
+The completion’s reference N for <code>contract:a</code> is 10,000, so
+<code>effective_n</code> is 10,000 times <code>r2_pred</code>.
+(<code>effective_n</code> is <code>r2_pred</code> times the completion’s
+reference N, which ogquery 0.19 gives a Local Source. Until the Data API
+moves to ogquery 0.19 (ogdb-api#316), the API Source still uses the
+Analysis’s sample size times <code>r2_pred</code>, so the two Sources
+can differ for an Analysis whose reference N is not its sample size.)
+This window holds 11 Associations of <code>contract:a</code>: 3 are
+Imputed, with a score in both columns, and the 8 Observed ones have
+<code>NA</code> in both:</p>
 <div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">near</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_range.html">og_range</a></span><span class="op">(</span><span class="va">local</span>, <span class="st">"contract:a"</span>, chromosome <span class="op">=</span> <span class="st">"1"</span>, start <span class="op">=</span> <span class="fl">630000</span>, end <span class="op">=</span> <span class="fl">637000</span><span class="op">)</span></span>
 <span><span class="va">near</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"n"</span>, <span class="st">"r2_pred"</span>, <span class="st">"effective_n"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
@@ -906,12 +912,12 @@ one needs ogquery’s <code>genotype</code> extra. When reticulate manages
 your Python (the automatic setup), opengwasr asks for it the first time
 you use a Genotype Store, and never before. When you manage your own
 Python, install it there:</p>
-<div class="sourceCode" id="cb71"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb71-1"><a href="#cb71-1" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery[genotype]&gt;=0.16,&lt;0.17"</span></span></code></pre></div>
+<div class="sourceCode" id="cb71"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb71-1"><a href="#cb71-1" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery[genotype]&gt;=0.19,&lt;0.20"</span></span></code></pre></div>
 <p>Without it, a Genotype Store is refused, with the command:</p>
 <pre class="text"><code># illustrative
 Error in `og_local()`:
 ! Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), doesn't have.
-ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]&gt;=0.16,&lt;0.17"`, then restart R.</code></pre>
+ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]&gt;=0.19,&lt;0.20"`, then restart R.</code></pre>
 <p>That error has class <code>opengwasr_local_unavailable</code>, with
 <code>e$need</code> <code>"genotype_extra"</code>.</p>
 <p>A Genotype Store’s Far Threshold differs by chromosome: each
@@ -1081,7 +1087,7 @@ Store Release carries a Rho Matrix and an Indexed Variant Subset named
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 3 returned of 3 matching</span></span>
-<span><span class="co">## • Retrieved: 2026-12-21 19:56:17 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-22 08:42:35 UTC</span></span></code></pre>
 <p><code><a href="../reference/og_provenance.html">og_provenance()</a></code> of the matrix gives the Store Release it
 came from, <code>contract/dense_completed</code>, and
 <code>n_null</code>, how many null variants supported each pair.</p>

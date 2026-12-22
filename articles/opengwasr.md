@@ -49,7 +49,7 @@ a different answer.
 > blocked by merged, so no chunk reads an object made in a chunk of a
 > later ticket. \#56’s chunks need ogquery 0.16, which gives every CPRA
 > that names no row a reason (`position_absent`, `cpra_absent`); \#55
-> sets the pin, `>=0.16,<0.17`. On the API Source, Variant Misses and
+> sets the pin, `>=0.19,<0.20`. On the API Source, Variant Misses and
 > rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) are built:
 > ogdb-api#251 is done and the API Source reads them from the Job’s
 > metadata, as a Local Source reads them from the Store Reader
@@ -638,10 +638,11 @@ CPRA it would be in `e$trimmed`). Both are kinds of
 `opengwasr_identity`, and carry the identifier in `e$identifier`.
 
 The third identity error is about the data, not your identifiers. Every
-Imputed Association’s `effective_n` is its Analysis’s sample size times
-its `r2_pred`, so a Store Release with Imputed Associations for an
-Analysis that records no sample size is damaged. The read stops rather
-than give `effective_n` as `NA`, naming the Analyses:
+Imputed Association’s `effective_n` is its `r2_pred` times the
+completion’s reference N (the `completion_reference_n` the Store Release
+records), so a Store Release with Imputed Associations for an Analysis
+that has no reference N ogquery can state is damaged. The read stops
+rather than give `effective_n` as `NA`, naming the Analyses:
 
 ``` text
 # illustrative
@@ -878,8 +879,12 @@ Every Imputed Association carries two more numbers:
   It is opengwasdb’s own, not the source’s imputation quality. Nothing
   is withheld for a low one.
 - `effective_n`, its **Effective N**: the sample size its standard error
-  corresponds to, the Analysis’s sample size times `r2_pred`. It is not
-  a count of participants.
+  corresponds to, `r2_pred` times the completion’s reference N (the
+  `completion_reference_n` its Store Release records), not the
+  Analysis’s sample size. It is not a count of participants. Until the
+  Data API moves to ogquery 0.19 (ogdb-api#316), the API Source still
+  gives the Analysis’s sample size times `r2_pred`, as ogquery 0.16 did;
+  a Local Source gives the completion’s reference N.
 
 Both are `NA` on an Observed Association. opengwasr applies no filter on
 either; choose your own threshold:

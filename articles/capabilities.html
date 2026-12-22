@@ -111,13 +111,13 @@ untested, 23 no. Vignettes: 34 run, 2 partly run, 90 shown but not run,
 <div class="section level2">
 <h2 id="sources-and-credentials">Sources and credentials<a class="anchor" aria-label="anchor" href="#sources-and-credentials"></a>
 </h2>
-<table style="width:100%;" class="table">
+<table class="table">
 <colgroup>
-<col width="50%">
-<col width="2%">
-<col width="14%">
-<col width="26%">
-<col width="5%">
+<col width="35%">
+<col width="1%">
+<col width="10%">
+<col width="49%">
+<col width="3%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Capability</th>
@@ -261,7 +261,7 @@ the user’s RETICULATE_PYTHON / conda / virtualenv</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
-<td align="left">ogquery outside &gt;=0.16,&lt;0.17 refused before any
+<td align="left">ogquery outside &gt;=0.19,&lt;0.20 refused before any
 read</td>
 <td align="left">Local</td>
 <td align="left">#55</td>
@@ -273,7 +273,10 @@ read</td>
 Release found, raising nothing</td>
 <td align="left">Local</td>
 <td align="left">epic #2 (existing)</td>
-<td align="left">yes</td>
+<td align="left">yes: opens the query facade too (#81), so a release
+ogquery 0.19 refuses (a blank sample_size_scope) is not readable here,
+and og_local() refuses it as opengwasr_not_store_release with ogquery’s
+reason</td>
 <td align="left">runs †</td>
 </tr>
 <tr class="even">
@@ -297,8 +300,8 @@ Source, no Python, no credentials</td>
 the manifest</td>
 <td align="left">Local</td>
 <td align="left">#59</td>
-<td align="left">no: waits ogquery#61 (#59 blocked); og_local() has no
-<code>ld</code> argument on main</td>
+<td align="left">no: ogquery#61 is in 0.19 (#81); waits #59; og_local()
+has no <code>ld</code> argument on main</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="odd">
@@ -307,7 +310,8 @@ the manifest</td>
 with the install command</td>
 <td align="left">Local</td>
 <td align="left">#60</td>
-<td align="left">no: waits ogquery#60 (#60 blocked by #59)</td>
+<td align="left">no: ogquery#60 is in 0.19 (#81); waits #60, which waits
+#59</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
@@ -332,7 +336,7 @@ swap the PLINK Reference, or drop gwas for LD-only</td>
 <td align="left">og_local(inherit = src, ld = &lt;path&gt;)</td>
 <td align="left">Local</td>
 <td align="left">#59</td>
-<td align="left">no: waits ogquery#61 (#59)</td>
+<td align="left">no: ogquery#61 is in 0.19 (#81); waits #59</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="odd">
@@ -357,7 +361,7 @@ near/far reach)</td>
 (kind, path, t_far, t_far_by_chromosome)</td>
 <td align="left">Local</td>
 <td align="left">#59, #60</td>
-<td align="left">no: waits ogquery#61 / ogquery#60</td>
+<td align="left">no: ogquery#60 and #61 are in 0.19 (#81)</td>
 <td align="left">shown, not run</td>
 </tr>
 </tbody>
@@ -478,11 +482,11 @@ serve them)</td>
 </h2>
 <table class="table">
 <colgroup>
-<col width="44%">
-<col width="3%">
-<col width="12%">
-<col width="34%">
-<col width="4%">
+<col width="23%">
+<col width="1%">
+<col width="6%">
+<col width="65%">
+<col width="2%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Capability</th>
@@ -626,14 +630,24 @@ distinct codes and missing sample size wait ogdb-api#311</td>
 association_status, NA unless Imputed</td>
 <td align="left">API</td>
 <td align="left">#57</td>
-<td align="left">yes</td>
+<td align="left">yes: the real API, on ogquery 0.16, states effective_n
+from the Analysis’s sample_size; ogquery 0.19 uses the completion’s
+completion_reference_n (a Local Source gives that; the API follows at
+ogdb-api#316). Also differing until then: at a threshold at the float32
+edge 0.16 keeps an Association 0.19 drops (contract:b 1:619020:A:G,
+1.2441921024124357e-15), and 0.16 refuses bundle 9’s Hybrid releases
+that 0.19 reads</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="odd">
 <td align="left">r2_pred and effective_n</td>
 <td align="left">Local</td>
 <td align="left">#57</td>
-<td align="left">yes</td>
+<td align="left">yes: effective_n is r2_pred x the completion’s
+completion_reference_n, not sample_size (ogquery 0.19, ogquery#66; #81).
+Known limitation: ogquery 0.19’s phewas() and range_phewas() take no
+Analysis selection, so an unrequested Analysis with no reference N
+refuses a query for another (test-local-misses.R; ogquery#76)</td>
 <td align="left">runs †</td>
 </tr>
 <tr class="even">
@@ -662,7 +676,10 @@ Analyses; refused otherwise (opengwasr_original_units_unavailable)</td>
 <td align="left">n, sample_size_kind, ncase, ncontrol</td>
 <td align="left">Local</td>
 <td align="left">epic #2 (existing)</td>
-<td align="left">yes</td>
+<td align="left">yes: n is the stored per-variant N where the release
+keeps one (ogquery 0.19). Decided by the owner, 21 December (#81):
+ogquery’s n_basis is not an Association column on either Source for
+now</td>
 <td align="left">runs †</td>
 </tr>
 <tr class="even">
@@ -816,14 +833,16 @@ unclumped, matched by rsID, PLINK clumps; r2/kb required)</td>
 r2/kb)</td>
 <td align="left">Local</td>
 <td align="left">#59, #61</td>
-<td align="left">no: waits ogquery#61 (#59), then #61</td>
+<td align="left">no: ogquery#61 is in 0.19 (#81); waits #59, then
+#61</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="odd">
 <td align="left">Clumped on the fly via a local Genotype Store</td>
 <td align="left">Local</td>
 <td align="left">#60, #61</td>
-<td align="left">no: waits ogquery#60 (#60), then #61</td>
+<td align="left">no: ogquery#60 is in 0.19 (#81); waits #60, then
+#61</td>
 <td align="left">prose only</td>
 </tr>
 <tr class="even">
@@ -1082,14 +1101,14 @@ for A1; fill has nothing to fill)</td>
 <td align="left">og_ld_matrix() via a local LD Store</td>
 <td align="left">Local</td>
 <td align="left">#59</td>
-<td align="left">no: waits ogquery#61 (#59)</td>
+<td align="left">no: ogquery#61 is in 0.19 (#81); waits #59</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="odd">
 <td align="left">og_ld_matrix() via a local Genotype Store</td>
 <td align="left">Local</td>
 <td align="left">#60</td>
-<td align="left">no: waits ogquery#60 (#60)</td>
+<td align="left">no: ogquery#60 is in 0.19 (#81); waits #60</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
@@ -1112,14 +1131,14 @@ Local Source today</td>
 <td align="left">og_ld_proxies() via a local LD Store</td>
 <td align="left">Local</td>
 <td align="left">#59</td>
-<td align="left">no: waits ogquery#61 (#59)</td>
+<td align="left">no: ogquery#61 is in 0.19 (#81); waits #59</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="odd">
 <td align="left">og_ld_proxies() via a local Genotype Store</td>
 <td align="left">Local</td>
 <td align="left">#60</td>
-<td align="left">no: waits ogquery#60 (#60)</td>
+<td align="left">no: ogquery#60 is in 0.19 (#81); waits #60</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
@@ -1142,14 +1161,14 @@ Local Source today</td>
 <td align="left">og_ld_reflookup() via a local LD Store</td>
 <td align="left">Local</td>
 <td align="left">#59</td>
-<td align="left">no: waits ogquery#61 (#59)</td>
+<td align="left">no: ogquery#61 is in 0.19 (#81); waits #59</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="odd">
 <td align="left">og_ld_reflookup() via a local Genotype Store</td>
 <td align="left">Local</td>
 <td align="left">#60</td>
-<td align="left">no: waits ogquery#60 (#60)</td>
+<td align="left">no: ogquery#60 is in 0.19 (#81); waits #60</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
@@ -1190,7 +1209,7 @@ API top hits clumped with PLINK</td>
 <td align="left">og_clump() via a local LD Store</td>
 <td align="left">Local</td>
 <td align="left">#59</td>
-<td align="left">no: waits ogquery#61 (#59)</td>
+<td align="left">no: ogquery#61 is in 0.19 (#81); waits #59</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="odd">
@@ -1198,7 +1217,7 @@ API top hits clumped with PLINK</td>
 t_far)</td>
 <td align="left">Local</td>
 <td align="left">#60</td>
-<td align="left">no: waits ogquery#60 (#60)</td>
+<td align="left">no: ogquery#60 is in 0.19 (#81); waits #60</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
@@ -1241,10 +1260,10 @@ og_ld_matrix()/og_clump() refused (opengwasr_ld_resource_required)</td>
 </h2>
 <table class="table">
 <colgroup>
-<col width="71%">
+<col width="67%">
 <col width="2%">
-<col width="10%">
-<col width="10%">
+<col width="9%">
+<col width="15%">
 <col width="5%">
 </colgroup>
 <thead><tr class="header">
@@ -1278,7 +1297,7 @@ kb, far_bp); r2_by_chromosome and setting sources reported</td>
 API</td>
 <td align="left">Local</td>
 <td align="left">#59</td>
-<td align="left">no: waits ogquery#61 (#59)</td>
+<td align="left">no: ogquery#61 is in 0.19 (#81); waits #59</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
@@ -1286,7 +1305,7 @@ API</td>
 Genotype Store</td>
 <td align="left">Local</td>
 <td align="left">#60</td>
-<td align="left">no: waits ogquery#60 (#60)</td>
+<td align="left">no: ogquery#60 is in 0.19 (#81); waits #60</td>
 <td align="left">shown, not run</td>
 </tr>
 </tbody>

@@ -5,7 +5,7 @@ bmi <- "OGS-00011:GCST90029007"
 ukb <- "OGS-00009:ukb-b-19953"
 # Pinned, so the tests that aren't about discovering Store Releases skip the /api/batches call.
 rel <- "OGS-00011/OGS-00011-completed"
-snv <- "16:53767042:C:T"
+snv <- "16:53767042:T:C"
 other_snv <- "16:53767042:A:G"
 insertion <- "5:75701728:A:AAAAT"
 
@@ -83,9 +83,14 @@ test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable r
     assoc <- og_associations(src, c("rs1421085", snv, "rs34159589", "rs999999999"), cad, releases = rel),
     class = "opengwasr_variant_misses"
   )
-  expect_equal(w$counts, c(rsid_absent = 1L))
-  expect_equal(og_misses(assoc)$identifier, "rs999999999")
-  expect_match(conditionMessage(w), "1 Variant Miss", fixed = TRUE)
+  # Which rsIDs a release holds is the release's: the live one may miss rs34159589 too.
+  expect_equal(names(w$counts), "rsid_absent")
+  expect_true("rs999999999" %in% og_misses(assoc)$identifier)
+  if (backend == "fake") {
+    expect_equal(w$counts, c(rsid_absent = 1L))
+    expect_equal(og_misses(assoc)$identifier, "rs999999999")
+    expect_match(conditionMessage(w), "1 Variant Miss", fixed = TRUE)
+  }
   # The CPRA given twice (once by its rsID) is one row per Analysis.
   expect_false(any(duplicated(assoc$cpra)))
   if (backend == "fake") {
@@ -100,12 +105,13 @@ test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable r
 
   # The Associations Job is asked for CPRAs only, every CPRA each rsID names (the API itself would
   # expand an rsID; opengwasr resolves them, so what was asked is on the record).
-  asked <- unlist(utils::tail(fake_bodies("/api/associations"), 1)[[1]]$body$variants)
+  # (What was asked is read from the fake's record of the bodies; a live run has no such record.)
   if (backend == "fake") {
+    asked <- unlist(utils::tail(fake_bodies("/api/associations"), 1)[[1]]$body$variants)
     expect_setequal(asked, c(other_snv, snv, insertion, "5:75701728:AAAAT:AAAATAAAT"))
+    expect_false(any(grepl("^rs", asked)))
+    expect_false(any(duplicated(asked)))
   }
-  expect_false(any(grepl("^rs", asked)))
-  expect_false(any(duplicated(asked)))
 
   # An rsID that names two CPRAs gives every one an Analysis holds. (Only the fake's BMI holds both.)
   if (backend == "fake") {
@@ -118,19 +124,21 @@ test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable r
 
   # Resolved but absent from the Analysis is not "unresolved": no warning, no rows for it.
   none <- expect_no_warning(og_associations(src, "rs6567160", cad, releases = rel))
-  expect_equal(none$cpra, "18:60161902:C:T")
+  expect_equal(none$cpra, "18:60161902:T:C")
 })
 
 test_api("an rsID resolves to every CPRA it names, with the lookup's rows", {
-  src_releases <- list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed"))
+  src_releases <- served(list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed")))
   rsids <- c("rs1421085", "rs34159589", "rs999999999")
   got <- resolve_variants(src, c(rsids, snv), src_releases)
   # Every CPRA the variant table gives for the rsIDs, and those it doesn't name are unresolved.
   expect_warning(table <- og_variants_rsid(src, rsids, releases = rel), class = "opengwasr_variant_misses")
   expect_setequal(got$cpras, unique(c(snv, table$cpra)))
   expect_setequal(got$unresolved, setdiff(rsids, table$rsid))
-  expect_setequal(got$map$cpra[got$map$rsid == "rs1421085"], c(other_snv, snv))
+  expect_true(snv %in% got$map$cpra[got$map$rsid == "rs1421085"])
   if (backend == "fake") {
+    # Only the fake's rs1421085 names a second CPRA.
+    expect_setequal(got$map$cpra[got$map$rsid == "rs1421085"], c(other_snv, snv))
     expect_equal(got$unresolved, "rs999999999")
     expect_setequal(got$map$cpra[got$map$rsid == "rs34159589"], c(insertion, "5:75701728:AAAAT:AAAATAAAT"))
     expect_equal(got$lookup$alt[got$lookup$cpra == "5:75701728:AAAAT:AAAATAAAT"], "AAAATAAAT")

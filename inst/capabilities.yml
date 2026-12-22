@@ -596,7 +596,7 @@
   planned: "#58; #72 (ld_ancestry_unserved)"
   implemented: "yes"
   tests: [test-stored-clumps.R:37, test-ld.R:50]
-  chunks: [ld#unassigned]
+  chunks: [ld#unassigned, ld#tophits-unserved]
 
 - area: "Top hits and clumping"
   capability: "Clumped top hits are refused when pinned Store Releases overlap on an Analysis (opengwasr_clump_pins_overlap; waits on ogdb-api#315)"

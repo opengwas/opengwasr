@@ -3,9 +3,10 @@
     "ready": true,
     "execution": {
         "schema_version": "ogdb-execution-v1",
-        "source_revision": "sha256:29ee30fbbd71aab682968ebea1968430bd534d9103113ae58a80ad32b34dcfde",
-        "backend_revision": "42850d8b49ba0ad2626f1598ccf7956375c704ec",
-        "image_digest": "sha256:d20dddee948b06fb2f62e2d1cb7c6b1ed1f30b511bc2b9c1f575eb8357fc93b3",
+        "source_revision": "sha256:1fdc758c92be3e4170cfdc036f1e82c6a1ae85e392f265be14e3a4645c2398ed",
+        "backend_revision": "ogquery 0.16.0",
+        "image_digest": "sha256:0cf9b1110659ae00aafd3770242d42f76fc30e03bc015a3e7a6e1d9e257f5d41",
+        "git_commit": "a2eedc11a7e3f41527aa448fc40b4e31b809adc1",
         "operations": {
             "/api/associations": {
                 "queued": true,
@@ -60,6 +61,20 @@
                     true
                 ],
                 "all_analyses": false
+            },
+            "/api/rho": {
+                "queued": true,
+                "observed_only_modes": [
+
+                ],
+                "all_analyses": false
+            },
+            "/api/variants/subset": {
+                "queued": true,
+                "observed_only_modes": [
+
+                ],
+                "all_analyses": false
             }
         },
         "result_contract": "ogdb-result-v1",
@@ -103,28 +118,30 @@
     "release_ids": [
         "OGS-00006-completed",
         "OGS-00009-completed",
-        "OGS-00011-completed",
+        "OGS-00011-n-20261213T143225Z",
         "OGS-00012-completed",
         "OGS-00013-completed",
         "OGS-00014-completed",
         "OGS-00015-completed",
         "OGS-00016",
         "OGS-00017-completed",
-        "OGS-00024",
-        "OGS-00025",
-        "OGS-00026",
-        "OGS-00027"
+        "OGS-00024-completed",
+        "OGS-00025-completed",
+        "OGS-00026-completed",
+        "OGS-00027",
+        "OGS-00032-completed",
+        "OGS-00033-completed"
     ],
     "catalog": {
-        "version": "2b9d06d6f8b200d2",
-        "built_at": "2026-11-18T03:40:28.718201+00:00",
+        "version": "97f1fcdd64f82b49",
+        "built_at": "2026-12-16T22:12:24.405984+00:00",
         "reload": {
             "requested": {
-                "version": "2b9d06d6f8b200d2",
-                "requested_at": "2026-11-18T14:56:05.306458+00:00"
+                "version": "97f1fcdd64f82b49",
+                "requested_at": "2026-12-17T11:13:36.238840+00:00"
             },
             "serving": {
-                "2b9d06d6f8b200d2": 65
+                "97f1fcdd64f82b49": 65
             },
             "errors": [
 
@@ -135,26 +152,37 @@
         {
             "ancestry": "EUR",
             "store": "hgdp1kgp-v2-EUR-k10",
+            "default": false,
             "ready": true
         },
         {
             "ancestry": "AFR",
             "store": "hgdp1kgp-v2-AFR-k10",
-            "ready": true
-        },
-        {
-            "ancestry": "EAS",
-            "store": "hgdp1kgp-v2-EAS-k10",
-            "ready": true
-        },
-        {
-            "ancestry": "SAS",
-            "store": "hgdp1kgp-v2-SAS-k10",
+            "default": true,
             "ready": true
         },
         {
             "ancestry": "AMR",
             "store": "hgdp1kgp-v2-AMR-k10",
+            "default": true,
+            "ready": true
+        },
+        {
+            "ancestry": "EAS",
+            "store": "hgdp1kgp-v2-EAS-k10",
+            "default": true,
+            "ready": true
+        },
+        {
+            "ancestry": "SAS",
+            "store": "hgdp1kgp-v2-SAS-k10",
+            "default": true,
+            "ready": true
+        },
+        {
+            "ancestry": "EUR",
+            "store": "panukb-EUR-X-k15-cpra",
+            "default": true,
             "ready": true
         }
     ],
@@ -171,10 +199,15 @@
     "dependencies": {
         "redis": "configured"
     },
+    "align": {
+        "state": "unavailable",
+        "reason": "OGDB_GENOME is not set",
+        "max_rows": 100000
+    },
     "results_cache": {
         "state": "available",
-        "bytes": 535153032,
-        "results": 161,
+        "bytes": 2366124,
+        "results": 17,
         "max_bytes": 4294967296,
         "max_age_seconds": 86400,
         "grace_seconds": 300,
@@ -244,7 +277,7 @@
         "retiring": 0,
         "restarts": 0
     },
-    "jobs_running": 1,
+    "jobs_running": 0,
     "store_queries": {
         "running": 0,
         "stalled": 0,

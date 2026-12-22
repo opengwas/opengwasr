@@ -27,6 +27,8 @@ You never handle the API's Jobs, polling, paging or variant encodings yourself. 
 >
 > Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks need ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 sets the pin, `>=0.19,<0.20`. On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) are built: ogdb-api#251 is done and the API Source reads them from the Job's metadata, as a Local Source reads them from the Store Reader (`local-misses` of [Querying downloaded Store Releases](local-source.html#local-misses)). These chunks stay off only until #66 records them against a Data API. `identity-errors` waits on more: the API sends every identity refusal as a generic `400 invalid_query`, and a missing sample size as null, until ogdb-api#311 gives them codes; its API handling is unchanged.
 >
+> **Recorded (#66).** These API chunks evaluate: `sources-api`, `og-api`, `og-api-options`, `og-status`, `legacy-unknown`, `legacy-successor`, `original-units-refused`, `errors`, `rho-matrix` (on OGS-00033, whose Rho Matrix covers 193 Analyses). Recorded by #66 on 21 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The other built API chunks read OGS-00011 and stay `eval = FALSE`. The development Data API now serves GWAS Store OGS-00011 as the Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the Reference-Completed `OGS-00011-completed` these chunks were written against, so their Imputed rows, stored Clumps, rsIDs and pinned release would not show as the text says (#72). `browsing-the-catalogue` also waits on #57's Analysis columns (opengwasdb-stores#616), `sources-local` on #59, and `identity-errors` on ogdb-api#311.
+>
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
 The examples follow one Mendelian randomization question: does body mass index (BMI) affect coronary artery disease (CAD)?
@@ -59,7 +61,7 @@ A **Source** says two things: where Associations come from, and which **LD resou
 
 A Source carries at most one LD resource, named with one argument, `ld`. An LD resource is an **LD Store** (the precomputed LD of one panel of people), a **Genotype Store** (the genotypes of one panel, from which LD is computed when asked) or your own **PLINK Reference** (a PLINK binary fileset, given as `bfile`). On the API, `ld` names one from the LD Resource Registry; on your machine, it is a path. With none, `og_api()` lets each Analysis's Assigned Ancestry choose. [The Source's LD resource](ld.html#ld-resource) tabulates every form, on the API and on your machine.
 
-```{r sources-api, eval = FALSE}
+```{r sources-api}
 src <- og_api()                          # LD: each Analysis's Assigned Ancestry chooses
 src_eur <- og_api(ld = "EUR")            # LD: EUR's default LD resource in the registry
 src_ogl <- og_api(ld = "OGL-00006")      # LD: one LD resource, by its id
@@ -122,14 +124,14 @@ The live tests run against a real API only when `OPENGWAS_URL` is set: the dev D
 
 ### Creating the API Source {#og-api}
 
-```{r og-api, eval = FALSE}
+```{r og-api}
 src <- og_api()
 src
 ```
 
 `og_api()` takes `url`, `timeout` (seconds to wait for any one call before giving up), `max_in_flight` (how many Jobs one call may run at once) and `ld` (its LD resource). The first three default to an option (`opengwasr.url`, `opengwasr.timeout`, `opengwasr.max_in_flight`), so you can set them once for a session. A fourth option, `opengwasr.progress`, turns the progress display off when `FALSE`; it is on in interactive sessions by default.
 
-```{r og-api-options, eval = FALSE}
+```{r og-api-options}
 options(opengwasr.timeout = 600)
 src <- og_api()
 ```
@@ -149,7 +151,7 @@ That error has class `opengwasr_auth`, as has the one for a token that has expir
 
 `og_status()` reports whether the API is up. `og_user()` reports who you are signed in as and your allowance, and is the call that checks your key. Through the Gateway, your allowance is a number of requests in a ten-minute window: `og_user()` shows how many are left, when the window resets (`allowance_remaining`, `allowance_limit`, `allowance_reset`) and when your token expires (`token_expires`). A call made when the allowance is used up stops with class `opengwasr_rate_limited`, which carries the same fields; wait until `allowance_reset`.
 
-```{r og-status, eval = FALSE}
+```{r og-status}
 og_status(src)
 og_user(src)
 ```
@@ -180,13 +182,13 @@ og_analyses(src, c("ukb-b-19953", "ebi-a-GCST003116"))[, c("requested_id", "id",
 
 An identifier that names no Analysis is an error, of class `opengwasr_analysis_not_found`. Where the API gives a reason, as it does for a Legacy OpenGWAS family it doesn't hold, the message quotes it and `e$api_reasons` keeps it:
 
-```{r legacy-unknown, eval = FALSE, error = TRUE}
+```{r legacy-unknown, error = TRUE}
 og_analyses(src, "ieu-a-2")
 ```
 
 Some legacy identifiers now point to a later release of the same analysis. For example, `finn-b-I9_CHD` points to FinnGen release 13, `OGS-00017:finngen-r13-I9_CHD`. opengwasr answers with the successor, and warns you, because its numbers differ from the ones Legacy OpenGWAS served:
 
-```{r legacy-successor, eval = FALSE}
+```{r legacy-successor}
 og_analyses(src, "finn-b-I9_CHD")[, c("requested_id", "id", "analysis_label")]
 ```
 
@@ -426,26 +428,18 @@ Both return `cpra`, `chromosome`, `position`, `ref`, `alt`, `rsid`, `store_id` a
 
 ## Correlation between Analyses: the Rho Matrix {#rho-matrix}
 
-Analyses in one GWAS Store often share participants, and their traits can be correlated, so their z-scores are correlated even at variants with no effect on either trait. **Rho** is that correlation under the null: the traits' phenotypic correlation times the Analyses' proportion of sample overlap. A GWAS Store with a Dense Layout can carry a **Rho Matrix**: Rho for every pair of its Analyses, estimated by opengwasdb from their Observed null z-scores. Methods that combine Analyses and must allow for sample overlap, such as multivariable MR, can use it rather than estimate it again.
+Analyses in one GWAS Store often share participants, and their traits can be correlated, so their z-scores are correlated even at variants with no effect on either trait. **Rho** is that correlation under the null: the traits' phenotypic correlation times the Analyses' proportion of sample overlap. A GWAS Store with a Dense Layout can carry a **Rho Matrix**: Rho for every pair of its Analyses, estimated by opengwasdb from their Observed null z-scores. That is a Dense Store Release, or the Dense Component of a Hybrid one, whose Rho Matrix leaves out its Overflow-only Analyses: they have no Observed Associations to estimate Rho from. OGS-00033 is Hybrid. Methods that combine Analyses and must allow for sample overlap, such as multivariable MR, can use it rather than estimate it again.
 
 `og_rho()` returns a GWAS Store's whole Rho Matrix:
 
-```{r rho-matrix, eval = FALSE}
-rho <- og_rho(src, store = "OGS-00009")
+```{r rho-matrix}
+rho <- og_rho(src, store = "OGS-00033")
 rho[1:3, 1:3]
-```
-
-```text
-# illustrative
-                      OGS-00009:ukb-b-10003 OGS-00009:ukb-b-10011 OGS-00009:ukb-b-10023
-OGS-00009:ukb-b-10003            1.00000000            0.01205133           -0.00310442
-OGS-00009:ukb-b-10011            0.01205133            1.00000000            0.21974510
-OGS-00009:ukb-b-10023           -0.00310442            0.21974510            1.00000000
 ```
 
 - It returns a symmetric matrix, its rows and columns named by Analysis `id`, with 1 on the diagonal. A pair with too few shared null variants to estimate Rho is `NA`.
 - `og_provenance(rho)` gives the Store Release it came from, and the matching matrix of how many null variants supported each pair, `n_null`.
-- A GWAS Store without a Rho Matrix is refused, with class `opengwasr_rho_unavailable`, a kind of `opengwasr_refusal`. Only a GWAS Store with a Dense Layout carries one, so the message says so; for Analyses in a GWAS Store without one, estimate the null correlation yourself, for example from the intercept of cross-trait LD score regression on their `og_variant_subset()` Associations.
+- A GWAS Store without a Rho Matrix is refused, with class `opengwasr_rho_unavailable`, a kind of `opengwasr_refusal`. Only a GWAS Store with a Dense Layout (a Dense Store Release, or a Hybrid's Dense Component) carries one, so the message says so; for Analyses in a GWAS Store without one, or a Hybrid's Overflow-only Analyses, estimate the null correlation yourself, for example from the intercept of cross-trait LD score regression on their `og_variant_subset()` Associations.
 - A Local Source gives the same matrix from the same Store Release ([the same Rho from either Source](local-source.html#local-parity)).
 
 ## What the columns mean {#columns}
@@ -496,7 +490,7 @@ head(original[, c("cpra", "beta", "se", "effect_scale")], 3)
 
 When an Analysis stored per SD isn't a continuous trait with a recorded phenotype SD, opengwasr refuses rather than guess:
 
-```{r original-units-refused, eval = FALSE, error = TRUE}
+```{r original-units-refused, error = TRUE}
 og_tophits(src, "OGS-00009:ukb-b-19953", clump = FALSE, original_units = TRUE)
 ```
 
@@ -601,7 +595,7 @@ Elsewhere opengwasr writes its own message only where the API can't speak:
 
 All of them also have class `opengwasr_error`. Catch one by its class:
 
-```{r errors, eval = FALSE}
+```{r errors}
 info <- tryCatch(
   og_analyses(src, c("ukb-b-19953", "ieu-a-2")),
   opengwasr_analysis_not_found = function(e) {

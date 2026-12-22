@@ -5,11 +5,33 @@
 source("tests/testthat/raw-api.R")
 live <- live_credentials()
 get <- function(path, body = NULL, parse = TRUE) raw_api(live$url, live$key, path, body, parse = parse)
+# A Job's first page of rows. Polls while the Job is queued or running, for at most `deadline`
+# seconds; stops on any other state but `succeeded` (failed, cancelled, expired).
+job_rows <- function(endpoint, body, deadline = 300) {
+  job <- get(endpoint, body)
+  give_up <- Sys.time() + deadline
+  repeat {
+    state <- get(paste0("api/jobs/", job$job_id))
+    if (!state$status %in% c("queued", "running")) break
+    if (Sys.time() > give_up) stop("Job ", job$job_id, " for ", endpoint, " still ", state$status, " after ", deadline, " s")
+    Sys.sleep(0.5)
+  }
+  if (!identical(state$status, "succeeded")) {
+    stop("Job ", job$job_id, " for ", endpoint, " ended ", state$status,
+         if (!is.null(state$error$message)) paste0(": ", state$error$message))
+  }
+  lapply(strsplit(get(paste0("api/jobs/", job$job_id, "/result"))$ndjson, "\n", fixed = TRUE)[[1]], jsonlite::parse_json)
+}
 keep <- c("OGS-00011:GCST90029007", "OGS-00011:GCST003116", "OGS-00009:ukb-b-19953",
           "OGS-00017:finngen-r13-I9_CHD", "OGS-00027:ENSG00000000419")
 info <- get("api/gwasinfo", list(id = as.list(keep)))
 status <- get("api/status")
 batches <- get("api/batches")
+# The Store Release the API serves for a GWAS Store, as `releases`.
+served <- function(store) {
+  row <- Filter(function(b) identical(b$store_id, store), batches$batches)[[1]]
+  list(list(store_id = store, release_id = row$release_id))
+}
 world <- list(
   releases = lapply(batches$batches, `[`, c("store_id", "release_id")),
   analyses = info$analyses,
@@ -35,19 +57,22 @@ shapes <- list(
   retired_entry = c("id", "catalog_id", "superseded_by"),
   batches = "batches",
   batch_row = c("release_id", "store_id", "analysis_count"),
-  # The keys of every CPRA Association and variant Job row. The dev API doesn't serve CPRA rows
-  # until ogdb-api#221 is deployed, so these are kept as recorded from that branch (a3553ac):
-  # its `resolve_rows` and `variants_by_position`, each with `_provenance`, run over the six
-  # bundled Store Releases (inst/stores), keeping the keys every row carries (`r2_pred` and
-  # `effective_n` only on Reference-Completed releases, and #57 adds them).
-  association_row = jsonlite::read_json("tests/testthat/fixtures/shapes.json")$association_row,
-  variant_row = jsonlite::read_json("tests/testthat/fixtures/shapes.json")$variant_row
+  # The keys every Association and variant Job row carries, over an Imputed and an Observed row of a
+  # Reference-Completed release and an Observed row of an Observed-Only one (`r2_pred` and
+  # `effective_n` are on every row, null where they don't apply).
+  association_row = sort(Reduce(intersect, lapply(c(
+    job_rows("api/associations", list(variants = list("16:53767042:T:C", "16:53701371:T:C"),
+                                      analyses = list("OGS-00009:ukb-b-19953"), observed_only = FALSE,
+                                      releases = served("OGS-00009"))),
+    job_rows("api/associations", list(variants = list("16:53767042:T:C"), analyses = list("OGS-00011:GCST003116"),
+                                      observed_only = FALSE, releases = served("OGS-00011")))), names))),
+  variant_row = sort(Reduce(intersect, lapply(
+    job_rows("api/variants/chrpos", list(positions = list("16:53767042", "5:75701728"), releases = served("OGS-00011"))),
+    names)))
 )
 jsonlite::write_json(shapes, "tests/testthat/fixtures/shapes.json", auto_unbox = TRUE, pretty = TRUE)
-# The OpenAPI snapshot, verbatim. Until the dev API serves ogdb-api#221, the snapshot is that
-# ogdb-api main's (b1cd167) instead: its `create_app()` (ogdb_api.main) served `/openapi.json` through FastAPI's TestClient,
-# in a venv with the branch's web dependencies and ogquery 0.16, written verbatim plus a newline.
-# Skip this line until then.
+# The OpenAPI snapshot, verbatim. (On 21 Dec 2026 the dev API's, at ogdb-api a2eedc11, was byte for
+# byte the snapshot taken from ogdb-api main b1cd167.)
 writeLines(get("openapi.json", parse = FALSE), "tests/testthat/fixtures/openapi.json")
 # 1,001 real ids (one more than a lookup holds) from one GWAS Store, for the live batching test.
 page <- get("api/gwasinfo", list(limit = 1000, releases = list(list(store_id = "OGS-00006", release_id = "OGS-00006-completed"))))

@@ -388,7 +388,7 @@ test_api("an unsupported threshold surfaces with the API's message, as an opengw
   e <- expect_error(og_tophits(src, cad, threshold = 1e-3, clump = FALSE, releases = rel),
                     class = "opengwasr_unsupported_threshold")
   expect_s3_class(e, "opengwasr_refusal")
-  releases <- list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed"))
+  releases <- served(list(list(store_id = "OGS-00011", release_id = "OGS-00011-completed")))
   said <- api_says(src, "api/tophits", list(analyses = list(cad), threshold = 1e-3, limit = 1L, releases = releases))
   expect_equal(conditionMessage(e), said$message)
   expect_equal(e$indexed_thresholds, said$indexed_thresholds)

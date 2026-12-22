@@ -4,7 +4,7 @@ withr::local_options(opengwasr.poll_cap = 0.05, opengwasr.progress = FALSE)
 cad <- "OGS-00011:GCST003116"
 bmi <- "OGS-00011:GCST90029007"
 rel <- "OGS-00011/OGS-00011-completed"
-snv <- "16:53767042:C:T"
+snv <- "16:53767042:T:C"
 quietly <- function(x) suppressWarnings(x, classes = "opengwasr_truncated")
 without_time <- function(x, existing = NULL) {   # provenance minus the moment it was read
   prov <- attr(x, "og_provenance")

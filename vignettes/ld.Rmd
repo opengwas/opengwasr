@@ -24,6 +24,8 @@ Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.htm
 >
 > The PLINK chunks need a PLINK binary, and turn on as `eval = plink_ready`. #55's four read top hits or rsIDs from the API Source (`plink-ld-only` reads `plink-reference`'s `ld_src`), so they are API chunks, and wait for #66 like the rest. LD from a Local Source's LD Store or Genotype Store is in [Querying downloaded Store Releases](local-source.html#local-clumping).
 >
+> **Recorded (#66).** These API chunks evaluate: `listing-ld-stores`, `ld-stores-t-far`, `ld-resource-api`, `ld-unknown`, `og-ld-resource`, `ld-resource-override`, `ld-matrices`, `ld-matrix-fill`, `ld-proxies`, `ld-reflookup`, `unassigned`, `unassigned-ld`, `tophits-unserved`. Recorded by #66 on 21 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The others read OGS-00011 and stay `eval = FALSE`: `ld-store-matching`, `ld-matrices-matched`, `default-clumping`, `clump-pins-overlap`, `stored-clumps`, `clump-on-the-fly`, `refusals`, `refusals-catch`, `og-clump`, `clumping-provenance` and the four PLINK chunks (which also need a PLINK binary). The development Data API now serves GWAS Store OGS-00011 as the Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the Reference-Completed `OGS-00011-completed` these chunks were written against, so their Imputed rows, stored Clumps, rsIDs and pinned release would not show as the text says (#72).
+>
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
 ```{r credentials, include = FALSE}
@@ -45,36 +47,11 @@ library(opengwasr)
 
 The API's LD resources are listed in the **LD Resource Registry**. Each has an `OGL-` id, unique across kinds, and is of one ancestry: the Pan-UKB European LD Store, and a Genotype Store of HGDP and 1000 Genomes for each ancestry. `og_ld_stores()` lists them:
 
-```{r listing-ld-stores, eval = FALSE}
+```{r listing-ld-stores}
 src <- og_api()
 stores <- og_ld_stores(src)
 stores[, names(stores) != "t_far_by_chromosome"]
 str(stores[1, ])
-```
-
-```text
-# illustrative
-      ld_id                 label           kind ancestry      t_far t_partner near_bp   far_bp format_version default
-1 OGL-00001   hgdp1kgp-v2-EUR-k10 genotype_store      EUR 0.03186544     0.010 3000000 10000000          0.3.0   FALSE
-2 OGL-00002   hgdp1kgp-v2-AFR-k10 genotype_store      AFR 0.03490787     0.010 3000000 10000000          0.3.0    TRUE
-3 OGL-00003   hgdp1kgp-v2-AMR-k10 genotype_store      AMR 0.06315152     0.010 3000000 10000000          0.3.0    TRUE
-4 OGL-00004   hgdp1kgp-v2-EAS-k10 genotype_store      EAS 0.02922861     0.010 3000000 10000000          0.3.0    TRUE
-5 OGL-00005   hgdp1kgp-v2-SAS-k10 genotype_store      SAS 0.03152799     0.010 3000000 10000000          0.3.0    TRUE
-6 OGL-00006 panukb-EUR-X-k15-cpra       ld_store      EUR 0.00100000     0.001 3000000  8032456          0.3.0    TRUE
-'data.frame':	1 obs. of  11 variables:
- $ ld_id              : chr "OGL-00001"
- $ label              : chr "hgdp1kgp-v2-EUR-k10"
- $ kind               : chr "genotype_store"
- $ ancestry           : chr "EUR"
- $ t_far              : num 0.0319
- $ t_far_by_chromosome:List of 1
-  ..$ : Named num  0.0319 0.0319 0.0319 0.0319 0.0319 ...
-  .. ..- attr(*, "names")= chr [1:25] "1" "2" "3" "4" ...
- $ t_partner          : num 0.01
- $ near_bp            : num 3e+06
- $ far_bp             : num 1e+07
- $ format_version     : chr "0.3.0"
- $ default            : logi FALSE
 ```
 
 The registry has one more column, `t_far_by_chromosome`, a list column, so the first print leaves it out and `str()` shows one row whole.
@@ -86,16 +63,9 @@ The registry has one more column, `t_far_by_chromosome`, a list column, so the f
 
 A Genotype Store's Far Threshold differs by chromosome, because each chromosome's depends on how many people it holds (Y and MT, read from fewer people, differ). The registry's `t_far` is the autosomes' value, and `t_far_by_chromosome` holds each chromosome's, named by chromosome. The LD resource a Source carries gives the same in `og_ld_resource()` ([below](#ld-resource)), the same way on either Source:
 
-```{r ld-stores-t-far, eval = FALSE}
+```{r ld-stores-t-far}
 stores$t_far_by_chromosome[[1]]
 identical(stores$t_far_by_chromosome[[1]], og_ld_resource(og_api(ld = "OGL-00001"))$t_far_by_chromosome)
-```
-
-```text
-# illustrative
-         1          2  ...         22          X          Y         MT
-0.03186544 0.03186544  ... 0.03186544 0.03186544 0.08237154 0.04143142
-[1] TRUE
 ```
 
 ## Choosing the LD {#choosing-ld}
@@ -117,7 +87,7 @@ A Source says where Associations come from, and which **LD resource** answers LD
 - a registry label, such as `"panukb-EUR-X-k15-cpra"`;
 - an ancestry code, such as `"EUR"`, for that ancestry's default LD resource.
 
-```{r ld-resource-api, eval = FALSE}
+```{r ld-resource-api}
 src_ogl <- og_api(ld = "OGL-00006")
 src_label <- og_api(ld = "panukb-EUR-X-k15-cpra")
 src_eur <- og_api(ld = "EUR")
@@ -125,54 +95,21 @@ m <- og_ld_matrix(src_eur, c("16:53767042:T:C", "16:53772541:A:G"))
 og_provenance(m)[c("ld", "ld_choice")]
 ```
 
-```text
-# illustrative
-$ld
-[1] "panukb-EUR-X-k15-cpra"
-
-$ld_choice
-[1] "ancestry_default"
-```
-
 `ld` is the `label` of the LD resource that answered, its name in the registry, and `ld_choice` how it was chosen: `"user"` for an id or label, `"ancestry_default"` for an ancestry code, `"matched"` for an Analysis's own Assigned Ancestry, and `"recorded"` for stored Clumps ([below](#stored-clumps)).
 
 A value that names nothing in the registry is refused, listing the registry, when the Source is first used for LD:
 
-```{r ld-unknown, eval = FALSE, error = TRUE}
+```{r ld-unknown, error = TRUE}
 og_ld_matrix(og_api(ld = "OGL-09999"), c("16:53767042:T:C", "18:60161902:T:C"))
-```
-
-```text
-# illustrative
-Error in `og_ld_matrix()`:
-! The Source's `ld` = "OGL-09999" is neither an LD resource's id or label nor an ancestry code.
-ℹ Give the Source an LD resource, such as `og_api(inherit = src, ld = "EUR")`, from: "AFR", "AMR", "EAS", "EUR", "SAS" (see `og_ld_stores()`).
 ```
 
 The error has class `opengwasr_ld_unmatched`, a kind of `opengwasr_refusal`, with the registry in `e$ld_stores`.
 
 `og_ld_resource()` returns the LD resource a Source carries, as a list (`NULL` when it carries none): what `ld` named, and the LD resource's registry entry, with each chromosome's Far Threshold. Packages built on opengwasr, such as TwoSampleMR, use it to honour the Source's LD resource:
 
-```{r og-ld-resource, eval = FALSE}
+```{r og-ld-resource}
 str(og_ld_resource(src_eur))
 og_ld_resource(og_api())
-```
-
-```text
-# illustrative
-List of 10
- $ ld                 : chr "EUR"
- $ ld_id              : chr "OGL-00006"
- $ label              : chr "panukb-EUR-X-k15-cpra"
- $ kind               : chr "ld_store"
- $ ancestry           : chr "EUR"
- $ t_far              : num 0.001
- $ t_far_by_chromosome: Named num [1:23] 0.001 0.001 0.001 0.001 0.001 ...
-  ..- attr(*, "names")= chr [1:23] "1" "2" "3" "4" ...
- $ t_partner          : num 0.001
- $ near_bp            : num 3e+06
- $ far_bp             : num 8032456
-NULL
 ```
 
 On a Local Source, `path` stands in place of `ld` and `ld_id` ([With an LD Store](local-source.html#local-ld-store)).
@@ -181,7 +118,7 @@ On a Local Source, `path` stands in place of `ld` and `ld_id` ([With an LD Store
 
 To use other LD for one call, make a Source like the one you have, with other LD. `inherit =` does it in one line: every argument you give replaces the inherited one, and everything else (the URL, key, timeout and `max_in_flight` of an API Source; the Store Releases of a Local Source) comes from `inherit`. `ld` replaces the inherited LD resource as a whole.
 
-```{r ld-resource-override, eval = FALSE, warning = FALSE}
+```{r ld-resource-override, warning = FALSE}
 src_amr <- og_api(inherit = src_eur, ld = "AMR")
 m <- og_ld_matrix(src_amr, c("16:53767042:T:C", "16:53772541:A:G"))
 og_provenance(m)$ld
@@ -226,13 +163,13 @@ unique(both[, c("id", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb")])
 
 An Analysis whose allele frequencies match no single ancestry confidently is **Unassigned** (`assigned_ancestry` is `NA` in `og_analyses()`). opengwasr won't guess an LD resource for it, and never falls back to European LD:
 
-```{r unassigned, eval = FALSE, error = TRUE}
+```{r unassigned, error = TRUE}
 og_clump(src, og_tophits(src, "OGS-00014:GCST90475125", clump = FALSE))
 ```
 
 The error has class `opengwasr_ld_unmatched`, a kind of `opengwasr_refusal`, with the registry in `e$ld_stores`. If you decide AMR LD is right for it, say so, with a Source whose LD resource is AMR's:
 
-```{r unassigned-ld, eval = FALSE, warning = FALSE}
+```{r unassigned-ld, warning = FALSE}
 basophils <- og_clump(og_api(inherit = src, ld = "AMR"),
                       og_tophits(src, "OGS-00014:GCST90475125", clump = FALSE))
 unique(basophils$clump_ld)
@@ -242,15 +179,8 @@ With no LD resource on the API Source, the same refusal applies whenever one LD 
 
 `og_tophits()` meets the same refusal from the API itself. Its default call reads a Store Release's stored Clumps where they answer and clumps the rest on the fly. `OGS-00014:GCST90475125` is Unassigned, but its Store Release records the ancestry it was clumped as (`EUR`) and holds stored Clumps, so the default call is answered from them. A threshold looser than the stored tier (here `5e-6`) can't use them: the top hits must be clumped on the fly, which needs an LD resource, and an Unassigned Analysis has none to match, so the API refuses it before any Clump is made:
 
-```{r tophits-unserved, eval = FALSE, error = TRUE}
+```{r tophits-unserved, error = TRUE}
 og_tophits(src, "OGS-00014:GCST90475125", threshold = 5e-6)
-```
-
-```text
-# illustrative
-Error in `og_tophits()`:
-! 1 analysis(es) need clumping on the fly but are Unassigned or of an ancestry with no served LD resource: OGS-00014:GCST90475125 (Unassigned). LD never falls back to another ancestry: name a `store` or `ancestry` in `clump`, or leave `clump` out
-ℹ Give the Source an LD resource, such as `og_api(inherit = src, ld = "EUR")`; or pass `clump = FALSE` for unclumped top hits.
 ```
 
 The error has class `opengwasr_ld_ancestry_unserved`, a kind of `opengwasr_ld_unmatched` (and so of `opengwasr_refusal`), and `e$analyses` lists each Analysis with the ancestry it was refused for, as `list(analysis = "OGS-00014:GCST90475125", ancestry = "Unassigned")`. The same remedy applies: a Source whose LD resource you chose, `og_api(inherit = src, ld = "AMR")`, clumps it.
@@ -259,21 +189,12 @@ The error has class `opengwasr_ld_ancestry_unserved`, a kind of `opengwasr_ld_un
 
 `og_ld_matrix()` returns the signed LD correlation r between every pair of variants, here from `src_eur`'s LD resource:
 
-```{r ld-matrices, eval = FALSE}
+```{r ld-matrices}
 m <- og_ld_matrix(
   src_eur,
   c("18:60161902:T:C", "16:53767042:T:C", "16:53772541:A:G", "5:75701701:C:T")
 )
 round(m, 3)
-```
-
-```text
-# illustrative
-                18:60161902:T:C 16:53767042:T:C 16:53772541:A:G 5:75701701:C:T
-18:60161902:T:C               1              NA              NA             NA
-16:53767042:T:C              NA           1.000           0.998             NA
-16:53772541:A:G              NA           0.998           1.000             NA
-5:75701701:C:T               NA              NA              NA              1
 ```
 
 - **The rows and columns are in the order you gave the variants**, named by CPRA, so you can line the matrix up with your data.
@@ -299,7 +220,7 @@ A pair the LD resource doesn't hold is `NA`, never 0 by default. `NA` means one 
 
 Many methods need a number for every pair. `fill` gives one: every pair the LD resource doesn't hold, of either kind, becomes that number, as the LD resource's own `fill` does. The two kinds aren't told apart:
 
-```{r ld-matrix-fill, eval = FALSE}
+```{r ld-matrix-fill}
 v <- c("7:105919152:C:T", "7:105920689:A:G", "7:110998200:C:T", "7:117559403:A:G", "16:53767042:T:C")
 round(og_ld_matrix(src_eur, v), 3)
 round(og_ld_matrix(src_eur, v, fill = 0), 3)
@@ -311,17 +232,9 @@ In the second matrix every `NA` of the first is 0, the pairs on chromosome 7 bel
 
 `og_ld_proxies()` finds the variants in LD with each variant you give: every variant within `kb` kilobases whose r² with it is at least `r2` (left out, the LD resource's own: r² 0.8, within 10,000 kb or its `far_bp`, whichever is less). Strongest first:
 
-```{r ld-proxies, eval = FALSE}
+```{r ld-proxies}
 px <- og_ld_proxies(src_eur, "16:53767042:T:C")
 head(px, 3)
-```
-
-```text
-# illustrative
-            query           proxy         r        r2 distance
-1 16:53767042:T:C 16:53768582:C:T 0.9995115 0.9990232     1540
-2 16:53767042:T:C 16:53769311:G:A 0.9995115 0.9990232     2269
-3 16:53767042:T:C 16:53769662:T:A 0.9995115 0.9990232     2620
 ```
 
 - `query` is the variant you gave, and `proxy` its LD proxy, both CPRAs: the column names are the API's and the Store Reader's own. `r` is signed for the ALT of `query` and the ALT of `proxy`; `distance` is in base pairs.
@@ -335,16 +248,8 @@ This is an LD lookup, for questions about LD itself. opengwasr never swaps anoth
 
 `og_ld_reflookup()` says whether the LD resource holds each variant, so you can check instruments before clumping or building an LD matrix. It returns one row per variant asked, with `cpra`, `rsid` (when known) and `present`:
 
-```{r ld-reflookup, eval = FALSE}
+```{r ld-reflookup}
 og_ld_reflookup(src_eur, c("16:53767042:T:C", "rs1421085", "16:53767042:T:G"))
-```
-
-```text
-# illustrative
-             cpra      rsid present
-1 16:53767042:T:C      <NA>    TRUE
-2 16:53767042:T:C rs1421085    TRUE
-3 16:53767042:T:G      <NA>   FALSE
 ```
 
 - An rsID stands for every CPRA it names, one row each. An rsID no GWAS Store holds has one row with `cpra` `NA` and `present` `FALSE`.

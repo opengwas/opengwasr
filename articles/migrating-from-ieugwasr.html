@@ -153,6 +153,20 @@ them. ieugwasr code is shown for comparison only, and isn’t run.</p>
 <p>Each ticket’s chunks run with only that ticket and the tickets it is
 blocked by merged: the #55 chunks fetch their own top hits, unclumped,
 rather than read <code>workflow</code>’s stored Clumps (#61).</p>
+<p><strong>Recorded (#66).</strong> <code>ld-by-ancestry</code>
+evaluates. Recorded by #66 on 21 December 2026 against the development
+Data API (ogdb-api <code>a2eedc11</code>, catalogue
+<code>97f1fcdd64f82b49</code>, ogquery 0.16.0); they show real output.
+The other API chunks read OGS-00011, directly or through
+<code>ebi-a-GCST003116</code>, and stay <code>eval = FALSE</code>. The
+development Data API now serves GWAS Store OGS-00011 as the
+Observed-Only Store Release <code>OGS-00011-n-20261213T143225Z</code>,
+not the Reference-Completed <code>OGS-00011-completed</code> these
+chunks were written against, so their Imputed rows, stored Clumps, rsIDs
+and pinned release would not show as the text says (#72).
+<code>saved-table-to-cpra</code> also needs <code>/api/align</code>,
+which the development Data API reports unavailable
+(<code>OGDB_GENOME is not set</code>).</p>
 <p><em>Developer note:</em> The API responses in this vignette are
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). The Gateway is now live
@@ -581,11 +595,25 @@ provenance</a>).</p>
 opengwasr uses each Analysis’s Assigned Ancestry’s default LD resource,
 from the LD Resource Registry, unless you choose one on the Source:
 <code>og_api(ld = "EUR")</code>, an <code>OGL-</code> id, or a registry
-label. An Analysis with no confident ancestry (Unassigned), or a set of
-Analyses whose ancestries differ, is refused unless you choose. There is
-no fallback to European LD.</p>
+label. Stored Clumps need no choice: a Store Release that recorded them
+answers <code><a href="../reference/og_tophits.html">og_tophits()</a></code> from them, even for an Analysis with
+no confident ancestry (Unassigned), because the release records the
+ancestry it clumped it as. You choose only when LD must be computed. For
+an Unassigned Analysis whose top hits are clumped on the fly (a release
+without stored Clumps, or a request they don’t answer), and for an
+operation that needs one common LD resource for Analyses whose
+ancestries differ or include an Unassigned one (an LD matrix,
+<code>og_clump(by_analysis = FALSE)</code>), opengwasr refuses unless
+you choose. There is no fallback to European LD.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_ld_stores.html">og_ld_stores</a></span><span class="op">(</span><span class="va">src</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ld_id"</span>, <span class="st">"label"</span>, <span class="st">"kind"</span>, <span class="st">"ancestry"</span>, <span class="st">"t_far"</span>, <span class="st">"default"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">##       ld_id                 label           kind ancestry      t_far default</span></span>
+<span><span class="co">## 1 OGL-00001   hgdp1kgp-v2-EUR-k10 genotype_store      EUR 0.03186544   FALSE</span></span>
+<span><span class="co">## 2 OGL-00002   hgdp1kgp-v2-AFR-k10 genotype_store      AFR 0.03490787    TRUE</span></span>
+<span><span class="co">## 3 OGL-00003   hgdp1kgp-v2-AMR-k10 genotype_store      AMR 0.06315152    TRUE</span></span>
+<span><span class="co">## 4 OGL-00004   hgdp1kgp-v2-EAS-k10 genotype_store      EAS 0.02922861    TRUE</span></span>
+<span><span class="co">## 5 OGL-00005   hgdp1kgp-v2-SAS-k10 genotype_store      SAS 0.03152799    TRUE</span></span>
+<span><span class="co">## 6 OGL-00006 panukb-EUR-X-k15-cpra       ld_store      EUR 0.00100000    TRUE</span></span></code></pre>
 </div>
 <div class="section level3">
 <h3 id="derived-beta-pval">
@@ -597,7 +625,7 @@ Association carries <code>beta</code> (<code>z * se</code>) and
 <code>pval</code> too, computed by the Store Reader, the same on either
 Source. When |z| is above about 38.5, <code>pval</code> underflows to 0,
 the limit of R’s numbers, while <code>z</code> stays exact.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">instruments</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"z"</span>, <span class="st">"se"</span>, <span class="st">"beta"</span>, <span class="st">"pval"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>

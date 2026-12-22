@@ -44,6 +44,11 @@ the effects, and join the result to a GWAS Store.
 > | \#70, `og_byte_genome()` | `byte-genome` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
+> **Not recorded yet (#66).** `cpra-api` and `cpra-api-ref` stay
+> `eval = FALSE`: on 21 December 2026 the development Data API (ogdb-api
+> `a2eedc11`) reports `/api/align` unavailable
+> (`OGDB_GENOME is not set`).
+>
 > Each ticket’s chunks run with only that ticket and the tickets it is
 > blocked by merged: `byte-genome` (#70) reads the table `cpra-offline`
 > (#64) makes. It builds a Byte Genome from `inst/genome/mini.fa`, which

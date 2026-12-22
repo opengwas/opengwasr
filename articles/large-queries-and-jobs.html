@@ -136,6 +136,22 @@ the same columns as a Local Source; its lean subset payload doesn’t send
 <code>beta</code> or <code>pval</code>, so those columns are
 <code>NA</code>. The separate <code><a href="../reference/og_statistics.html">og_statistics()</a></code> helper fills
 them with ogquery’s own derivation when the user asks.</p>
+<p><strong>Not recorded yet (#66).</strong> Every API chunk stays
+<code>eval = FALSE</code>. #55’s read OGS-00011. The development Data
+API now serves GWAS Store OGS-00011 as the Observed-Only Store Release
+<code>OGS-00011-n-20261213T143225Z</code>, not the Reference-Completed
+<code>OGS-00011-completed</code> these chunks were written against, so
+their Imputed rows, stored Clumps, rsIDs and pinned release would not
+show as the text says (#72). #63’s <code>variant-subsets</code> and
+<code>variant-subset-statistics</code> use the Source the setup chunk
+makes, not OGS-00011, but their recording is too large to ship:
+OGS-00013:GCST90475090’s HapMap3 subset is 1,212,404 Associations,
+recorded on 21 December 2026 as 153 MB of Job pages. Every Indexed
+Variant Subset the development Data API serves is <code>hm3</code>, of
+about 1.2 million variants, and a Dense Analysis holds all of them, so
+no smaller one shows the same thing. Their output blocks are the first
+rows the development Data API returned on 21 December 2026, still marked
+<code># illustrative</code> because they are not replayed.</p>
 <p><em>Developer note:</em> The API responses in this vignette were
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). The Gateway is now live
@@ -143,7 +159,8 @@ key (see <code>vignettes/recordings.R</code>). The Gateway is now live
 have, is #66’s.</p>
 </blockquote>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://opengwas.github.io/opengwasr/">opengwasr</a></span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://opengwas.github.io/opengwasr/">opengwasr</a></span><span class="op">)</span></span>
+<span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="splitting">Large queries are split automatically<a class="anchor" aria-label="anchor" href="#splitting"></a>
 </h2>
@@ -191,8 +208,7 @@ get from one Job.</p>
 <p>For example, 1,100 LDL cholesterol top hits looked up in two BMI
 Analyses:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">ldl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST90002412"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">1100</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">ldl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST90002412"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">1100</span><span class="op">)</span></span>
 <span><span class="va">bmi_ids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OGS-00011:GCST90029007"</span>, <span class="st">"OGS-00011:GCST90025994"</span><span class="op">)</span></span>
 <span><span class="va">outcome</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">ldl</span><span class="op">$</span><span class="va">cpra</span>, <span class="va">bmi_ids</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">outcome</span><span class="op">)</span><span class="op">$</span><span class="va">job_ids</span><span class="op">)</span></span></code></pre></div>
@@ -376,12 +392,12 @@ Analysis’s can be read quickly.
 <code>og_variant_subset(src, analyses, subset)</code> fetches them:</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hm3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00013:GCST90475090"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"pval"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
-          cpra      rsid         beta          se association_status
-1 1:752566:G:A rs3094315           NA 0.009920193           observed
-2 1:779322:A:G rs4040617           NA 0.010311402            imputed
-3 1:785989:T:C rs2980300           NA 0.009877031           observed</code></pre>
+          cpra      rsid beta          se pval association_status
+1 1:817186:G:A rs3094315   NA 0.005496420   NA           observed
+2 1:817341:A:G rs3131972   NA 0.005164224   NA           observed
+3 1:818802:A:G rs3131969   NA 0.005631958   NA           observed</code></pre>
 <p>The API’s subset payload is lean: it sends <code>z</code> and
 <code>se</code>, but not <code>beta</code> or <code>pval</code>. Call
 <code><a href="../reference/og_statistics.html">og_statistics()</a></code> to fill those two missing columns with
@@ -389,12 +405,12 @@ ogquery’s own derivation. It leaves values already present untouched and
 computes nothing else:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hm3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_statistics.html">og_statistics</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"pval"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
-          cpra      rsid         beta          se association_status
-1 1:752566:G:A rs3094315  0.004503129 0.009920193           observed
-2 1:779322:A:G rs4040617 -0.002140881 0.010311402            imputed
-3 1:785989:T:C rs2980300  0.003866011 0.009877031           observed</code></pre>
+          cpra      rsid         beta          se      pval association_status
+1 1:817186:G:A rs3094315 -0.005158261 0.005496420 0.3479996           observed
+2 1:817341:A:G rs3131972 -0.002950265 0.005164224 0.5678037           observed
+3 1:818802:A:G rs3131969 -0.005147961 0.005631958 0.3606840           observed</code></pre>
 <ul>
 <li>It returns the same columns as <code><a href="../reference/og_associations.html">og_associations()</a></code> (<a href="opengwasr.html#columns">What the columns mean</a>), one row per
 variant of the subset the Analysis holds, Imputed Associations with

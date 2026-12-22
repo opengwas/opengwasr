@@ -47,6 +47,19 @@ Familiar names that quietly behaved differently would be worse.
 > blocked by merged: the \#55 chunks fetch their own top hits,
 > unclumped, rather than read `workflow`’s stored Clumps (#61).
 >
+> **Recorded (#66).** `ld-by-ancestry` evaluates. Recorded by \#66 on 21
+> December 2026 against the development Data API (ogdb-api `a2eedc11`,
+> catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output.
+> The other API chunks read OGS-00011, directly or through
+> `ebi-a-GCST003116`, and stay `eval = FALSE`. The development Data API
+> now serves GWAS Store OGS-00011 as the Observed-Only Store Release
+> `OGS-00011-n-20261213T143225Z`, not the Reference-Completed
+> `OGS-00011-completed` these chunks were written against, so their
+> Imputed rows, stored Clumps, rsIDs and pinned release would not show
+> as the text says (#72). `saved-table-to-cpra` also needs `/api/align`,
+> which the development Data API reports unavailable
+> (`OGDB_GENOME is not set`).
+>
 > *Developer note:* The API responses in this vignette are recorded
 > against the development Data API, directly, with a developer key (see
 > `vignettes/recordings.R`). The Gateway is now live (#18): re-recording
@@ -337,15 +350,30 @@ og_provenance(exposure)$clump[, c("id", "ld", "kb", "leads", "clumps")]
 ieugwasr clumped against European LD unless you set `pop`. opengwasr
 uses each Analysis’s Assigned Ancestry’s default LD resource, from the
 LD Resource Registry, unless you choose one on the Source:
-`og_api(ld = "EUR")`, an `OGL-` id, or a registry label. An Analysis
-with no confident ancestry (Unassigned), or a set of Analyses whose
-ancestries differ, is refused unless you choose. There is no fallback to
-European LD.
+`og_api(ld = "EUR")`, an `OGL-` id, or a registry label. Stored Clumps
+need no choice: a Store Release that recorded them answers
+[`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
+from them, even for an Analysis with no confident ancestry (Unassigned),
+because the release records the ancestry it clumped it as. You choose
+only when LD must be computed. For an Unassigned Analysis whose top hits
+are clumped on the fly (a release without stored Clumps, or a request
+they don’t answer), and for an operation that needs one common LD
+resource for Analyses whose ancestries differ or include an Unassigned
+one (an LD matrix, `og_clump(by_analysis = FALSE)`), opengwasr refuses
+unless you choose. There is no fallback to European LD.
 
 ``` r
 
 og_ld_stores(src)[, c("ld_id", "label", "kind", "ancestry", "t_far", "default")]
 ```
+
+    ##       ld_id                 label           kind ancestry      t_far default
+    ## 1 OGL-00001   hgdp1kgp-v2-EUR-k10 genotype_store      EUR 0.03186544   FALSE
+    ## 2 OGL-00002   hgdp1kgp-v2-AFR-k10 genotype_store      AFR 0.03490787    TRUE
+    ## 3 OGL-00003   hgdp1kgp-v2-AMR-k10 genotype_store      AMR 0.06315152    TRUE
+    ## 4 OGL-00004   hgdp1kgp-v2-EAS-k10 genotype_store      EAS 0.02922861    TRUE
+    ## 5 OGL-00005   hgdp1kgp-v2-SAS-k10 genotype_store      SAS 0.03152799    TRUE
+    ## 6 OGL-00006 panukb-EUR-X-k15-cpra       ld_store      EUR 0.00100000    TRUE
 
 ### `beta` and `pval` come with every Association
 

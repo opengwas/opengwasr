@@ -60,6 +60,22 @@ a different answer.
 > as a generic `400 invalid_query`, and a missing sample size as null,
 > until ogdb-api#311 gives them codes; its API handling is unchanged.
 >
+> **Recorded (#66).** These API chunks evaluate: `sources-api`,
+> `og-api`, `og-api-options`, `og-status`, `legacy-unknown`,
+> `legacy-successor`, `original-units-refused`, `errors`, `rho-matrix`
+> (on OGS-00033, whose Rho Matrix covers 193 Analyses). Recorded by \#66
+> on 21 December 2026 against the development Data API (ogdb-api
+> `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show
+> real output. The other built API chunks read OGS-00011 and stay
+> `eval = FALSE`. The development Data API now serves GWAS Store
+> OGS-00011 as the Observed-Only Store Release
+> `OGS-00011-n-20261213T143225Z`, not the Reference-Completed
+> `OGS-00011-completed` these chunks were written against, so their
+> Imputed rows, stored Clumps, rsIDs and pinned release would not show
+> as the text says (#72). `browsing-the-catalogue` also waits on \#57’s
+> Analysis columns (opengwasdb-stores#616), `sources-local` on \#59, and
+> `identity-errors` on ogdb-api#311.
+>
 > *Developer note:* The API responses in this vignette are recorded
 > against the development Data API, directly, with a developer key (see
 > `vignettes/recordings.R`). The Gateway is now live (#18): re-recording
@@ -213,6 +229,12 @@ src <- og_api()
 src
 ```
 
+    ## <og_api_source>
+    ## • URL: http://localhost:6433
+    ## • Signed in with: OPENGWAS_DEV_KEY (as opengwasr-dev)
+    ## • Timeout: 3600 s
+    ## • Jobs in flight: at most 4
+
 [`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md)
 takes `url`, `timeout` (seconds to wait for any one call before giving
 up), `max_in_flight` (how many Jobs one call may run at once) and `ld`
@@ -263,8 +285,24 @@ until `allowance_reset`.
 ``` r
 
 og_status(src)
+```
+
+    ## ── OpenGWAS API ──
+    ## ✔ Ready
+    ## • Most Associations one Job returns: 100,000
+    ## • Unread Job results kept for: 1 h
+    ## • Jobs one user may have queued: 100
+
+``` r
+
 og_user(src)
 ```
+
+    ## ── Signed in ──
+    ## • User: opengwasr-dev
+    ## • Tier: gateway
+    ## • Allowance: 1,000
+    ## • Jobs running at once: 10
 
 Both return a list, so scripts can read the fields. You can have up to
 10 Jobs running and up to 100 queued at any time; opengwasr keeps within
@@ -313,6 +351,10 @@ for a Legacy OpenGWAS family it doesn’t hold, the message quotes it and
 og_analyses(src, "ieu-a-2")
 ```
 
+    ## Error in `og_analyses()`:
+    ## ! Identifiers that name no Analysis:
+    ## ✖ ieu-a-2: OpenGWAS batch ieu-a is not held by any Store
+
 Some legacy identifiers now point to a later release of the same
 analysis. For example, `finn-b-I9_CHD` points to FinnGen release 13,
 `OGS-00017:finngen-r13-I9_CHD`. opengwasr answers with the successor,
@@ -323,6 +365,12 @@ served:
 
 og_analyses(src, "finn-b-I9_CHD")[, c("requested_id", "id", "analysis_label")]
 ```
+
+    ## Warning in og_analyses(src, "finn-b-I9_CHD"): `finn-b-I9_CHD` now points to a later release of that analysis, "OGS-00017:finngen-r13-I9_CHD", whose numbers differ from the ones Legacy OpenGWAS served.
+    ## ℹ Ask for "OGS-00017:finngen-r13-I9_CHD" by name to silence this warning.
+
+    ##    requested_id                           id                     analysis_label
+    ## 1 finn-b-I9_CHD OGS-00017:finngen-r13-I9_CHD Major coronary heart disease event
 
 The warning has class `opengwasr_legacy_successor`, and carries the
 identifier you gave in `w$requested_id` and the successor in `w$id`.
@@ -711,26 +759,30 @@ with no effect on either trait. **Rho** is that correlation under the
 null: the traits’ phenotypic correlation times the Analyses’ proportion
 of sample overlap. A GWAS Store with a Dense Layout can carry a **Rho
 Matrix**: Rho for every pair of its Analyses, estimated by opengwasdb
-from their Observed null z-scores. Methods that combine Analyses and
-must allow for sample overlap, such as multivariable MR, can use it
-rather than estimate it again.
+from their Observed null z-scores. That is a Dense Store Release, or the
+Dense Component of a Hybrid one, whose Rho Matrix leaves out its
+Overflow-only Analyses: they have no Observed Associations to estimate
+Rho from. OGS-00033 is Hybrid. Methods that combine Analyses and must
+allow for sample overlap, such as multivariable MR, can use it rather
+than estimate it again.
 
 [`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md)
 returns a GWAS Store’s whole Rho Matrix:
 
 ``` r
 
-rho <- og_rho(src, store = "OGS-00009")
+rho <- og_rho(src, store = "OGS-00033")
 rho[1:3, 1:3]
 ```
 
-``` text
-# illustrative
-                      OGS-00009:ukb-b-10003 OGS-00009:ukb-b-10011 OGS-00009:ukb-b-10023
-OGS-00009:ukb-b-10003            1.00000000            0.01205133           -0.00310442
-OGS-00009:ukb-b-10011            0.01205133            1.00000000            0.21974510
-OGS-00009:ukb-b-10023           -0.00310442            0.21974510            1.00000000
-```
+    ##                        OGS-00033:GCST90002248 OGS-00033:GCST90002291
+    ## OGS-00033:GCST90002248            1.000000000             0.01551056
+    ## OGS-00033:GCST90002291            0.015510559             1.00000000
+    ## OGS-00033:GCST90002297           -0.009506226             0.15258789
+    ##                        OGS-00033:GCST90002297
+    ## OGS-00033:GCST90002248           -0.009506226
+    ## OGS-00033:GCST90002291            0.152587891
+    ## OGS-00033:GCST90002297            1.000000000
 
 - It returns a symmetric matrix, its rows and columns named by Analysis
   `id`, with 1 on the diagonal. A pair with too few shared null variants
@@ -740,10 +792,11 @@ OGS-00009:ukb-b-10023           -0.00310442            0.21974510            1.0
   `n_null`.
 - A GWAS Store without a Rho Matrix is refused, with class
   `opengwasr_rho_unavailable`, a kind of `opengwasr_refusal`. Only a
-  GWAS Store with a Dense Layout carries one, so the message says so;
-  for Analyses in a GWAS Store without one, estimate the null
-  correlation yourself, for example from the intercept of cross-trait LD
-  score regression on their
+  GWAS Store with a Dense Layout (a Dense Store Release, or a Hybrid’s
+  Dense Component) carries one, so the message says so; for Analyses in
+  a GWAS Store without one, or a Hybrid’s Overflow-only Analyses,
+  estimate the null correlation yourself, for example from the intercept
+  of cross-trait LD score regression on their
   [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md)
   Associations.
 - A Local Source gives the same matrix from the same Store Release ([the
@@ -825,6 +878,11 @@ phenotype SD, opengwasr refuses rather than guess:
 
 og_tophits(src, "OGS-00009:ukb-b-19953", clump = FALSE, original_units = TRUE)
 ```
+
+    ## Error in `og_tophits()`:
+    ## ! Can't give this Analysis in original units.
+    ## ✖ `OGS-00009:ukb-b-19953`: it has no recorded phenotype SD (`original_sd`).
+    ## ℹ Use `original_units = FALSE` (the default) for per-SD effects.
 
 That error has class `opengwasr_original_units_unavailable`, a kind of
 `opengwasr_refusal`. Its `ids` field lists the Analyses it refused, and
@@ -994,6 +1052,8 @@ info <- tryCatch(
   }
 )
 ```
+
+    ## Skipping: ieu-a-2
 
 Each condition carries the details as fields, such as `e$ids` here. A
 condition raised from an API error response carries the API’s error code

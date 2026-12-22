@@ -106,7 +106,7 @@ it.</li>
 binary (<code>plink_ready</code>); on a machine without them the chunk
 is shown, not run.</p>
 <p><strong>158 capabilities.</strong> Built: 130 yes, 4 partial, 1
-untested, 23 no. Vignettes: 34 run, 2 partly run, 90 shown but not run,
+untested, 23 no. Vignettes: 50 run, 9 partly run, 67 shown but not run,
 21 in prose only, 11 not shown.</p>
 <div class="section level2">
 <h2 id="sources-and-credentials">Sources and credentials<a class="anchor" aria-label="anchor" href="#sources-and-credentials"></a>
@@ -133,7 +133,7 @@ OPENGWAS_JWT (Bearer, no user header)</td>
 <td align="left">API</td>
 <td align="left">#18 (existing; out of #53’s scope)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">Expired token refused before any request; expiry shown
@@ -164,7 +164,7 @@ opengwasr.timeout / opengwasr.max_in_flight</td>
 <td align="left">API</td>
 <td align="left">epic #1 (existing)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">partly run</td>
 </tr>
 <tr class="even">
 <td align="left">og_api(caller =) names a calling package in the user
@@ -179,14 +179,14 @@ agent</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">og_api(ld = &lt;registry label&gt;)</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="odd">
 <td align="left">og_api(ld = &lt;ancestry code&gt;): that ancestry’s
@@ -194,7 +194,7 @@ default LD resource; several with no default refused</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">og_api() with no <code>ld</code>: each Analysis’s
@@ -202,7 +202,7 @@ Assigned Ancestry chooses its default LD resource</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">partly run</td>
 </tr>
 <tr class="odd">
 <td align="left">An <code>ld</code> the registry doesn’t know is refused
@@ -210,7 +210,7 @@ on first LD use (opengwasr_ld_unmatched)</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">An LD resource the registry lists as not ready is
@@ -226,7 +226,7 @@ URL/key/timeout/caller, other LD resource</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">og_local(gwas): open Store Releases, or a GWAS Store
@@ -346,7 +346,7 @@ near/far reach)</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">og_ld_resource() on a Local Source: its PLINK Reference
@@ -423,7 +423,7 @@ warning; unknown, ambiguous, retired errors)</td>
 <td align="left">API</td>
 <td align="left">epic #1 (existing)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">partly run</td>
 </tr>
 <tr class="even">
 <td align="left">Legacy ids refused, pointing to og_analyses(og_api(),
@@ -656,7 +656,7 @@ Analyses; refused otherwise (opengwasr_original_units_unavailable)</td>
 <td align="left">API</td>
 <td align="left">epic #1 (existing)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">partly run</td>
 </tr>
 <tr class="odd">
 <td align="left">original_units = TRUE</td>
@@ -784,7 +784,7 @@ and Source ld advice)</td>
 <td align="left">API</td>
 <td align="left">#58; #72 (ld_ancestry_unserved)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="odd">
 <td align="left">Clumped top hits are refused when pinned Store Releases
@@ -991,7 +991,7 @@ id, n_null in provenance; no Rho refused
 <td align="left">API</td>
 <td align="left">#62</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">partly run</td>
 </tr>
 <tr class="even">
 <td align="left">og_rho() through ogquery (Dense, Hybrid’s Dense
@@ -1063,7 +1063,7 @@ format_version, default)</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">og_ld_stores() refused
@@ -1079,7 +1079,7 @@ kept, NA for pairs not held, absent variants warned, &gt;500 split</td>
 <td align="left">API</td>
 <td align="left">#58 (supersedes #40)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">partly run</td>
 </tr>
 <tr class="even">
 <td align="left">og_ld_matrix(fill =): the API’s fill for every pair not
@@ -1087,7 +1087,7 @@ held</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="odd">
 <td align="left">og_ld_matrix() via PLINK Reference (named rsid_A1_A2, r
@@ -1117,7 +1117,7 @@ strongest first</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="odd">
 <td align="left">og_ld_proxies() refused on a PLINK Reference / any
@@ -1147,7 +1147,7 @@ or not</td>
 <td align="left">API</td>
 <td align="left">#58</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="odd">
 <td align="left">og_ld_reflookup() refused on a PLINK Reference / any
@@ -1178,7 +1178,7 @@ provenance</td>
 <td align="left">API</td>
 <td align="left">#58; #72 (setting sources)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">partly run</td>
 </tr>
 <tr class="odd">
 <td align="left">og_clump(og_api(), &lt;rows from a Local Source&gt;):
@@ -1562,11 +1562,11 @@ total/truncated, retrieved</td>
 </h2>
 <table style="width:100%;" class="table">
 <colgroup>
-<col width="55%">
+<col width="58%">
 <col width="6%">
-<col width="20%">
+<col width="21%">
 <col width="5%">
-<col width="12%">
+<col width="8%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Capability</th>
@@ -1581,7 +1581,7 @@ total/truncated, retrieved</td>
 <td align="left">API</td>
 <td align="left">epic #1 (existing)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">og_user(): account, allowance, token expiry through the
@@ -1589,7 +1589,7 @@ Gateway</td>
 <td align="left">API</td>
 <td align="left">epic #1 (existing); #18</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="odd">
 <td align="left">og_status() / og_user() refused on a Local Source</td>
@@ -1604,13 +1604,13 @@ Gateway</td>
 <div class="section level2">
 <h2 id="errors-and-conditions">Errors and conditions<a class="anchor" aria-label="anchor" href="#errors-and-conditions"></a>
 </h2>
-<table class="table">
+<table style="width:100%;" class="table">
 <colgroup>
-<col width="64%">
+<col width="67%">
 <col width="8%">
-<col width="12%">
+<col width="13%">
 <col width="4%">
-<col width="10%">
+<col width="6%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Capability</th>
@@ -1626,7 +1626,7 @@ message and fields; key redacted</td>
 <td align="left">API</td>
 <td align="left">epic #1 (existing)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">Every verb refuses a missing or foreign Source
@@ -1634,7 +1634,7 @@ message and fields; key redacted</td>
 <td align="left">API + Local</td>
 <td align="left">epic #1 (existing)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 </tbody>
 </table>

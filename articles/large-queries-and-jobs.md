@@ -36,6 +36,23 @@ too large for the API.
 > [`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md)
 > helper fills them with ogquery’s own derivation when the user asks.
 >
+> **Not recorded yet (#66).** Every API chunk stays `eval = FALSE`.
+> \#55’s read OGS-00011. The development Data API now serves GWAS Store
+> OGS-00011 as the Observed-Only Store Release
+> `OGS-00011-n-20261213T143225Z`, not the Reference-Completed
+> `OGS-00011-completed` these chunks were written against, so their
+> Imputed rows, stored Clumps, rsIDs and pinned release would not show
+> as the text says (#72). \#63’s `variant-subsets` and
+> `variant-subset-statistics` use the Source the setup chunk makes, not
+> OGS-00011, but their recording is too large to ship:
+> OGS-00013:GCST90475090’s HapMap3 subset is 1,212,404 Associations,
+> recorded on 21 December 2026 as 153 MB of Job pages. Every Indexed
+> Variant Subset the development Data API serves is `hm3`, of about 1.2
+> million variants, and a Dense Analysis holds all of them, so no
+> smaller one shows the same thing. Their output blocks are the first
+> rows the development Data API returned on 21 December 2026, still
+> marked `# illustrative` because they are not replayed.
+>
 > *Developer note:* The API responses in this vignette were recorded
 > against the development Data API, directly, with a developer key (see
 > `vignettes/recordings.R`). The Gateway is now live (#18): re-recording
@@ -44,6 +61,7 @@ too large for the API.
 ``` r
 
 library(opengwasr)
+src <- og_api()
 ```
 
 ## Large queries are split automatically
@@ -68,7 +86,6 @@ Analyses:
 
 ``` r
 
-src <- og_api()
 ldl <- og_tophits(src, "OGS-00011:GCST90002412", clump = FALSE, limit = 1100)
 bmi_ids <- c("OGS-00011:GCST90029007", "OGS-00011:GCST90025994")
 outcome <- og_associations(src, ldl$cpra, bmi_ids)
@@ -297,15 +314,15 @@ read quickly. `og_variant_subset(src, analyses, subset)` fetches them:
 ``` r
 
 hm3 <- og_variant_subset(src, "OGS-00013:GCST90475090", subset = "hm3")
-head(hm3[, c("cpra", "rsid", "beta", "se", "association_status")], 3)
+head(hm3[, c("cpra", "rsid", "beta", "se", "pval", "association_status")], 3)
 ```
 
 ``` text
 # illustrative
-          cpra      rsid         beta          se association_status
-1 1:752566:G:A rs3094315           NA 0.009920193           observed
-2 1:779322:A:G rs4040617           NA 0.010311402            imputed
-3 1:785989:T:C rs2980300           NA 0.009877031           observed
+          cpra      rsid beta          se pval association_status
+1 1:817186:G:A rs3094315   NA 0.005496420   NA           observed
+2 1:817341:A:G rs3131972   NA 0.005164224   NA           observed
+3 1:818802:A:G rs3131969   NA 0.005631958   NA           observed
 ```
 
 The API’s subset payload is lean: it sends `z` and `se`, but not `beta`
@@ -317,15 +334,15 @@ leaves values already present untouched and computes nothing else:
 ``` r
 
 hm3 <- og_statistics(hm3)
-head(hm3[, c("cpra", "rsid", "beta", "se", "association_status")], 3)
+head(hm3[, c("cpra", "rsid", "beta", "se", "pval", "association_status")], 3)
 ```
 
 ``` text
 # illustrative
-          cpra      rsid         beta          se association_status
-1 1:752566:G:A rs3094315  0.004503129 0.009920193           observed
-2 1:779322:A:G rs4040617 -0.002140881 0.010311402            imputed
-3 1:785989:T:C rs2980300  0.003866011 0.009877031           observed
+          cpra      rsid         beta          se      pval association_status
+1 1:817186:G:A rs3094315 -0.005158261 0.005496420 0.3479996           observed
+2 1:817341:A:G rs3131972 -0.002950265 0.005164224 0.5678037           observed
+3 1:818802:A:G rs3131969 -0.005147961 0.005631958 0.3606840           observed
 ```
 
 - It returns the same columns as

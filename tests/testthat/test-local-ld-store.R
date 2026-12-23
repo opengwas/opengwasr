@@ -315,6 +315,49 @@ test_that("a Source restored from disk opens its LD Store again, into its own ha
   expect_false(reticulate::py_is_null_xptr(get(key, envir = restored$handles)$store))
 })
 
+test_that("under an ogquery outside the pin, an LD-only Source reports its setup, and its verbs refuse as og_local() does", {
+  skip_if_no_local()
+  src <- ld_only()  # opened under a supported ogquery; the Python then changes under it
+  mock_python(ogquery = list(installed = TRUE, version = "0.20.0", release = TRUE, pip = TRUE))
+  check <- og_local_check(src)
+  expect_s3_class(check, "og_local_check")
+  expect_identical(check$ogquery, "0.20.0")
+  expect_false(check$ogquery_in_range)
+  expect_identical(check$unavailable$need, "ogquery_version")
+  expect_identical(nrow(check$releases), 0L)
+  expect_identical(check$ld$path, src$ld$path)
+  expect_identical(expect_output(print(check)), check)
+  for (verb in list(function() og_ld_reflookup(src, "1:619020:A:G"),
+                    function() og_ld_proxies(src, "1:619020:A:G"),
+                    function() og_ld_matrix(src, c("1:619020:A:G", "1:621022:G:A")),
+                    function() og_clump(src, data.frame(id = bmi, cpra = "1:619020:A:G", z = 9)))) {
+    e <- expect_error(verb(), class = "opengwasr_local_unavailable")
+    expect_false(inherits(e, "opengwasr_argument"))
+    expect_identical(e$need, "ogquery_version")
+  }
+})
+
+test_that("restored under a real Python with ogquery 0.20, an LD-only Source reports its setup", {
+  skip_if_no_local()
+  python20 <- "/data/opengwasdb/work/orchestrate/opengwasr-53/pyenv20/bin/python"
+  source_dir <- testthat::test_path("..", "..")
+  skip_if_not(file.exists(python20), "no Python with ogquery 0.20 on this machine")
+  skip_if_not(file.exists(file.path(source_dir, "DESCRIPTION")), "needs the package source")
+  saved <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(ld_only(), saved)
+  script <- withr::local_tempfile(fileext = ".R")
+  writeLines(c(
+    sprintf("pkgload::load_all(%s, quiet = TRUE)", deparse(normalizePath(source_dir))),
+    sprintf("src <- readRDS(%s)", deparse(saved)),
+    "check <- og_local_check(src)",
+    "e <- tryCatch(og_ld_reflookup(src, '1:619020:A:G'), error = identity)",
+    "cat(check$ogquery, check$unavailable$need, nrow(check$releases), class(e)[[1]], e$need, sep = '\n')"
+  ), script)
+  out <- withr::with_envvar(c(RETICULATE_PYTHON = python20),
+                            system2(file.path(R.home("bin"), "Rscript"), script, stdout = TRUE, stderr = FALSE))
+  expect_identical(out, c("0.20.0", "ogquery_version", "0", "opengwasr_local_unavailable", "ogquery_version"))
+})
+
 test_that("a missing score is sent as None, and refused before anything is read", {
   skip_if_no_local()
   hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, NA))

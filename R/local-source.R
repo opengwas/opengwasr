@@ -425,11 +425,13 @@ og_local_check <- function(path) {
   if (inherits(ogquery, "error")) {
     unavailable <- ogquery
     # Which Store Release each path names needs no Python: only its manifest does.
+    # One row per path: none for an LD-only Source, whose setup is still reported.
     release_path <- vapply(path, function(p) release_dir(p)$release_path, character(1), USE.NAMES = FALSE)
-    rows <- data.frame(path = path, release_path = release_path, store_id = NA_character_,
-                       release_id = NA_character_, format_version = NA_character_,
-                       problem = problem$unavailable,
-                       reason = unavailable_reason[[unavailable$need]], stringsAsFactors = FALSE)
+    n <- length(path)
+    rows <- data.frame(path = path, release_path = release_path, store_id = rep(NA_character_, n),
+                       release_id = rep(NA_character_, n), format_version = rep(NA_character_, n),
+                       problem = rep(problem$unavailable, n),
+                       reason = rep(unavailable_reason[[unavailable$need]], n), stringsAsFactors = FALSE)
     info <- list(python = unavailable$python, chosen_by = unavailable$chosen_by,
                  ogquery = unavailable$found, reads = NA_character_)
     problems <- conditionMessage(unavailable)

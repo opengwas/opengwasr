@@ -38,6 +38,11 @@
             "publication_pmid": null,
             "consortium": "MRC-IEU",
             "first_author": "Ben Elsworth",
+            "completion_observed_maf_floor": 0.0009920839220285416,
+            "completion_n_below_floor_total": 7006298,
+            "observed_maf_floor": null,
+            "n_loci_5e8": 715,
+            "n_unclumped_5e8": 243,
             "outcome_type": "continuous",
             "trait_class": "phenotype",
             "ancestry_category": "EUR",
@@ -48,7 +53,7 @@
     "not_found": [
         "ieu-a-2"
     ],
-    "catalog_version": "97f1fcdd64f82b49",
+    "catalog_version": "cceb39c4088ca423",
     "retired": [
 
     ],

@@ -44,7 +44,7 @@ world <- list(
   status = list(status = status$status, ready = status$ready,
                 execution = list(limits = status$execution$limits))
 )
-jsonlite::write_json(world, "tests/testthat/fixtures/world.json", auto_unbox = TRUE, pretty = TRUE, null = "null")
+write_fixture_json(world, "tests/testthat/fixtures/world.json")
 # Key sets of the live responses: the contract the fake must keep (the OpenAPI response schemas are open objects).
 shapes <- list(
   analysis_row = names(info$analyses[[1]]),
@@ -70,7 +70,7 @@ shapes <- list(
     job_rows("api/variants/chrpos", list(positions = list("16:53767042", "5:75701728"), releases = served("OGS-00011"))),
     names)))
 )
-jsonlite::write_json(shapes, "tests/testthat/fixtures/shapes.json", auto_unbox = TRUE, pretty = TRUE)
+write_fixture_json(shapes, "tests/testthat/fixtures/shapes.json")
 # The OpenAPI snapshot, verbatim. (On 21 Dec 2026 the dev API's, at ogdb-api a2eedc11, was byte for
 # byte the snapshot taken from ogdb-api main b1cd167.)
 writeLines(get("openapi.json", parse = FALSE), "tests/testthat/fixtures/openapi.json")

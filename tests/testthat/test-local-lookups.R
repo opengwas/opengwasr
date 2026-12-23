@@ -118,23 +118,22 @@ test_that("a local Analysis row has every API Source column in its order, then t
   x <- og_analyses(local_source_of(), "contract:a")
   expect_equal(names(x), c(
     "requested_id", "id",
-    # The API Source's, in its order (fixtures/shapes.json `analysis_row`, with `id` first).
+    # The API Source's, in its order (fixtures/shapes.json `analysis_row`, with `id` first), the #616
+    # columns between `first_author` and `outcome_type`.
     "store_id", "analysis_id", "status", "listed", "analysis_label", "source_label", "source_analysis_id",
     "trait_ontology_id", "trait_ontology_label", "trait_ontology_mapping_method", "tissue", "context",
     "trait_chr", "trait_bp", "assigned_ancestry", "ancestry_assignment_method", "source_ancestry_label",
     "sample_size_kind", "sample_size_scope", "sample_size", "n_cases", "n_controls", "stored_effect_scale",
     "original_effect_scale", "original_sd", "original_sd_method", "maf_threshold", "info_score_threshold",
-    "license", "publication_doi", "publication_pmid", "consortium", "first_author", "outcome_type",
+    "license", "publication_doi", "publication_pmid", "consortium", "first_author",
+    "completion_observed_maf_floor", "completion_n_below_floor_total", "observed_maf_floor", "n_loci_5e8",
+    "n_unclumped_5e8", "outcome_type",
     "trait_class", "ancestry_category", "label_from_source", "release_id",
     # analyses.tsv's columns the API Source doesn't return, in the file's order.
     "eaf_scope", "original_sd_dispersion", "completed_against", "completion_median_pearson_r",
-    "completion_n_imputed_total", "completion_n_missing_total", "completion_observed_maf_floor",
-    "completion_n_below_floor_total", "completion_reference_n", "n_missing_se_out_of_range", "eaf_orientation", "eaf_orientation_r",
+    "completion_n_imputed_total", "completion_n_missing_total", "completion_reference_n", "n_missing_se_out_of_range", "eaf_orientation", "eaf_orientation_r",
     "eaf_orientation_n", "effect_consistency", "effect_consistency_reason", "effect_consistency_median_abs_delta",
-    "effect_consistency_median_delta", "effect_consistency_n", "n_hits_5e8", "n_hits_5e6", "n_hits_5e4",
-    "n_loci_5e8", "n_unclumped_5e8",
-    # hybrid_observed's own, after dense_completed's: the Source's rows share one set of columns.
-    "observed_maf_floor"))
+    "effect_consistency_median_delta", "effect_consistency_n", "n_hits_5e8", "n_hits_5e6", "n_hits_5e4"))
 })
 
 test_that("og_analyses(ids = NULL) on a Local Source lists every Analysis of its Store Releases", {

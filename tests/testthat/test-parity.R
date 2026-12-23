@@ -85,8 +85,12 @@
 #    lowercase `chr`, where the two agree; test-local-lookups.R covers the rest on a Local Source.
 #  * og_analyses(). The catalogue's own columns (status, listed, trait_class, ancestry_category,
 #    label_from_source) are NA on a Local Source (#32's ruling): compared only on the shared
-#    columns, and those five asserted NA. A Local Source's further analyses.tsv columns follow
-#    the API's and aren't compared.
+#    columns, and those five asserted NA. The five columns opengwasdb-stores#616 added
+#    (completion_observed_maf_floor, completion_n_below_floor_total, observed_maf_floor, n_loci_5e8,
+#    n_unclumped_5e8) are among the shared ones: the bundled releases' analyses.tsv hold them, so
+#    they are compared, values and types (asserted non-NA below). `n_hits_5e8` and its two siblings
+#    are a Local Source's alone, a known difference: the API sends none. A Local Source's further
+#    analyses.tsv columns follow the API's and aren't compared.
 #  * Indexed Variant Subset `beta` and `pval`. The API's lean column payload sends `z` and `se`
 #    but not these two, so the API Source returns them NA; a Local Source has ogquery's derived
 #    values. Use `og_statistics()` to fill the API answer. The two are left out of this comparison;
@@ -455,7 +459,17 @@ for (query in parity_queries) local({
     if (query$verb == "og_analyses") {
       shared <- setdiff(names(api$value), c(catalogue_only, "sample_size_scope"))  # known difference, ogdb-api#316
       expect_identical(names(here$value)[seq_along(names(api$value))], names(api$value))
-      expect_identical(here$value[shared], api$value[shared])
+      # A double read from the catalogue's 17-digit text can land an ulp or two apart between the two
+      # parsers (R's on macOS reads long literals differently, as in #78), so doubles are compared at a
+      # relative 1e-12 and everything else exactly.
+      doubles <- shared[vapply(api$value[shared], is.double, logical(1))]
+      expect_identical(here$value[setdiff(shared, doubles)], api$value[setdiff(shared, doubles)])
+      expect_equal(here$value[doubles], api$value[doubles], tolerance = 1e-12)
+      # The #616 columns are compared, and the bundled releases give each a value somewhere.
+      new <- c("completion_observed_maf_floor", "completion_n_below_floor_total", "observed_maf_floor",
+               "n_loci_5e8", "n_unclumped_5e8")
+      expect_true(all(new %in% shared))
+      expect_false(any(c("n_hits_5e8", "n_hits_5e6", "n_hits_5e4") %in% names(api$value)))
     } else if (inherits(api$value, "condition") || inherits(here$value, "condition")) {
       expect_identical(condition_differences(here$value, api$value), character())
     } else {

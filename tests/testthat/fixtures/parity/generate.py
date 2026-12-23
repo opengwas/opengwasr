@@ -787,15 +787,17 @@ ENDPOINTS = {
 
 # opengwasdb-stores src/analysis_catalog/columns.py (MANIFEST_COLUMNS): the types of the columns the
 # catalogue reads from a release's analyses.tsv. The others are TEXT.
-INTEGER = {"trait_bp", "sample_size", "n_cases", "n_controls"}
-REAL = {"original_sd", "maf_threshold", "info_score_threshold"}
+INTEGER = {"trait_bp", "sample_size", "n_cases", "n_controls", "completion_n_below_floor_total", "n_loci_5e8",
+           "n_unclumped_5e8"}
+REAL = {"original_sd", "maf_threshold", "info_score_threshold", "completion_observed_maf_floor", "observed_maf_floor"}
 NAN_IS_ABSENT = {"maf_threshold", "info_score_threshold"}
 MANIFEST = ["analysis_label", "source_label", "source_analysis_id", "trait_ontology_id", "trait_ontology_label",
             "trait_ontology_mapping_method", "tissue", "context", "trait_chr", "trait_bp", "assigned_ancestry",
             "ancestry_assignment_method", "source_ancestry_label", "sample_size_kind", "sample_size_scope",
             "sample_size", "n_cases", "n_controls", "stored_effect_scale", "original_effect_scale", "original_sd",
             "original_sd_method", "maf_threshold", "info_score_threshold", "license", "publication_doi",
-            "publication_pmid", "consortium", "first_author"]
+            "publication_pmid", "consortium", "first_author", "completion_observed_maf_floor",
+            "completion_n_below_floor_total", "observed_maf_floor", "n_loci_5e8", "n_unclumped_5e8"]
 
 
 def typed(column_name: str, cell):

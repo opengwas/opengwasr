@@ -29,7 +29,8 @@ vignette_credentials <- function() {
 }
 
 catalogue_columns <- c("id", "store_id", "analysis_id", "analysis_label", "assigned_ancestry",
-                       "sample_size", "outcome_type", "release_id")
+                       "sample_size", "outcome_type", "release_id", "completion_observed_maf_floor",
+                       "completion_n_below_floor_total", "observed_maf_floor", "n_loci_5e8", "n_unclumped_5e8")
 
 # httptest2 passes both requests and responses through the redactor.
 redact_response <- function(response) {
@@ -39,7 +40,8 @@ redact_response <- function(response) {
   body <- jsonlite::fromJSON(httr2::resp_body_string(response), simplifyVector = FALSE)
   if (is.list(body) && all(c("offset", "limit", "analyses") %in% names(body))) {
     body$analyses <- lapply(body$analyses, function(a) a[intersect(names(a), catalogue_columns)])
-    response$body <- charToRaw(as.character(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null")))
+    # 17 significant digits, so a floor replays as the double the API sent (`digits = NA` keeps 15).
+    response$body <- charToRaw(as.character(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null", digits = I(17))))
   }
   if (is.list(body) && all(c("job_id", "poll_after_seconds") %in% names(body))) {
     # The interval the API asked for when it was recorded (seconds, under load) is not part of the

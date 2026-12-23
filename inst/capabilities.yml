@@ -307,12 +307,13 @@
   chunks: [local-source#local-pin]
 
 - area: "Catalogue and metadata"
-  capability: "New analyses.tsv columns typed (completion/observed MAF floors, completion_n_below_floor_total, n_hits_5e8, n_loci_5e8, n_unclumped_5e8)"
+  capability: "New catalogue columns typed, in the Local Source's names and order (completion/observed MAF floors, completion_n_below_floor_total, n_loci_5e8, n_unclumped_5e8); NA where unknown"
   source: "API"
   planned: "#57"
-  implemented: "no"
-  note: "waits opengwasdb-stores#616 (API catalogue doesn't serve them)"
+  implemented: "yes"
+  tests: [test-analyses.R:37, test-parity.R:445, test-contract.R:21]
   chunks: [opengwasr#browsing-the-catalogue]
+  note: "The API sends no n_hits_5e8, n_hits_5e6 or n_hits_5e4: a Local Source's alone (known difference)."
 
 - area: "Catalogue and metadata"
   capability: "New analyses.tsv columns typed"

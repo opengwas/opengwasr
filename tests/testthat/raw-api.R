@@ -21,3 +21,9 @@ raw_api <- function(url, key, path, body = NULL, user = "opengwasr-dev", parse =
   resp <- httr2::req_perform(req)
   if (parse) httr2::resp_body_json(resp) else httr2::resp_body_string(resp)
 }
+
+# A fixture written to `path` at full precision: 17 significant digits, so a double read back is the
+# double the API sent (`digits = NA` keeps only 15). Used by fixtures/record-fixtures.R.
+write_fixture_json <- function(x, path) {
+  jsonlite::write_json(x, path, auto_unbox = TRUE, pretty = TRUE, null = "null", digits = I(17))
+}

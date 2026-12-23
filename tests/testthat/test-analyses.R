@@ -31,6 +31,26 @@ test_api("og_analyses() types each catalogue column by the catalogue, even when 
   expect_type(og_analyses(src, bmi)$sample_size, "integer")
 }, live = FALSE)
 
+# The columns opengwasdb-stores#616 added to the catalogue (dev Data API, catalogue cceb39c4088ca423,
+# 22 Dec 2026), typed as a Local Source types them (test-local-lookups.R). The API sends no
+# `n_hits_5e8`, `n_hits_5e6` or `n_hits_5e4`: a known difference, a Local Source's alone.
+test_api("og_analyses() types the completion, floor and Clump-count columns, NA where unknown", {
+  info <- og_analyses(src, c(bmi, "OGS-00009:ukb-b-19953"))
+  new <- c("completion_observed_maf_floor", "completion_n_below_floor_total", "observed_maf_floor",
+           "n_loci_5e8", "n_unclumped_5e8")
+  expect_identical(match(new, names(info)), 36:40)
+  expect_equal(info$completion_observed_maf_floor, c(NA, 0.000992083922028542), tolerance = 1e-12)
+  expect_identical(info$completion_n_below_floor_total, c(NA, 7006298L))
+  expect_identical(info$observed_maf_floor, c(NA_real_, NA_real_))
+  expect_identical(info$n_loci_5e8, c(NA, 715L))
+  expect_identical(info$n_unclumped_5e8, c(NA, 243L))
+  expect_false(any(c("n_hits_5e8", "n_hits_5e6", "n_hits_5e4") %in% names(info)))
+  # A catalogue page types them the same, whatever the rows hold.
+  expect_identical(vapply(og_analyses(src, releases = "OGS-00009")[new], typeof, ""),
+                   c(completion_observed_maf_floor = "double", completion_n_below_floor_total = "integer",
+                     observed_maf_floor = "double", n_loci_5e8 = "integer", n_unclumped_5e8 = "integer"))
+}, live = FALSE)
+
 test_api("og_analyses() answers one row per identifier given, repeats included", {
   info <- og_analyses(src, c(cad, bmi, cad))
   expect_equal(info$id, c(cad, bmi, cad))
@@ -246,3 +266,15 @@ test_api("an explicit empty `analyses` is an empty catalogue", {
   expect_equal(nrow(catalogue), 0)
   expect_equal(names(catalogue)[1:2], c("requested_id", "id"))
 }, live = FALSE)
+
+# The vignette's recording keeps the catalogue's doubles whole (vignettes/recordings.R writes 17
+# digits): the BMI Analysis's floor is what the live API sent.
+test_that("the recorded catalogue page holds the BMI floor at full precision", {
+  dir <- file.path("..", "..", "vignettes", "recordings-opengwasr", "0", "localhost-6433", "api")
+  skip_if_not(dir.exists(dir), "the vignette recordings are not in the installed package")
+  floors <- unlist(lapply(list.files(dir, "^gwasinfo-.*\\.json$", full.names = TRUE), function(f) {
+    rows <- jsonlite::read_json(f)$analyses
+    lapply(Filter(function(r) identical(r$id, "OGS-00009:ukb-b-19953"), rows), `[[`, "completion_observed_maf_floor")
+  }))
+  expect_true(0.0009920839220285416 %in% floors)
+})

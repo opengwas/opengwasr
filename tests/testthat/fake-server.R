@@ -1972,7 +1972,9 @@ fake_api <- function(world = fake_world()) {
 }
 
 # The JSON text of `body`, whose `analyses` member is `rows` (a list of Analysis rows): byte for byte what
-# `jsonlite::toJSON(body, auto_unbox = TRUE, null = "null", digits = NA)` writes. Serialising a row is the
+# `jsonlite::toJSON(body, auto_unbox = TRUE, null = "null", digits = I(17))` writes (17 significant digits, as
+# the Job rows are, so a floor such as 0.05000000074505806 reaches the client as the same double the API's
+# JSON carries; `digits = NA` keeps 15). Serialising a row is the
 # slow part of answering a catalogue page, and the same rows are served again and again, so each row is
 # serialised once (keyed by its content) and the page is assembled from the pieces. `body` has an
 # `analyses` member, whose value is replaced.
@@ -1981,10 +1983,10 @@ fake_analyses_json <- local({
   function(body, rows) {
     pieces <- vapply(rows, function(row) {
       key <- rlang::hash(row)
-      cache[[key]] %||% (cache[[key]] <- unclass(jsonlite::toJSON(row, auto_unbox = TRUE, null = "null", digits = NA)))
+      cache[[key]] %||% (cache[[key]] <- unclass(jsonlite::toJSON(row, auto_unbox = TRUE, null = "null", digits = I(17))))
     }, "", USE.NAMES = FALSE)
     body["analyses"] <- list("@@analyses@@")
-    text <- unclass(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null", digits = NA))
+    text <- unclass(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null", digits = I(17)))
     sub("\"@@analyses@@\"", paste0("[", paste(pieces, collapse = ","), "]"), text, fixed = TRUE)
   }
 })

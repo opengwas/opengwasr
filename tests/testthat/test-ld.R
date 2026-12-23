@@ -572,15 +572,25 @@ test_that("og_clump(): Unassigned Analyses, and data with no id, are refused bef
   expect_equal(og_provenance(each)$ld_from, "source")
 })
 
-test_that("every r2 in a request body, at any depth, is sent rounded up to 15 digits, never down", {
-  t_far <- 0.03490787269681742  # the dev Data API's AFR t_far: 17 digits, which 15 would round down
-  body <- list(r2 = t_far, clump = list(store = eur, r2 = t_far, kb = 10000), scores = list(t_far))
-  # As api_request() sends it: 15 significant digits.
-  sent <- jsonlite::fromJSON(jsonlite::toJSON(round_up_r2(body), auto_unbox = TRUE, digits = NA))
-  expect_gte(sent$r2, t_far)
-  expect_gte(sent$clump$r2, t_far)
-  expect_identical(signif(sent$clump$r2, 15), sent$clump$r2)
-  expect_equal(sent$scores, signif(t_far, 15))  # only an `r2` is rounded up
+test_that("every number in a request body reads back as the same double, at any depth, and NA is null", {
+  t_far <- 0.03490787269681742  # the dev Data API's AFR t_far: 17 digits, which 15 would round
+  body <- list(r2 = t_far, clump = list(store = eur, r2 = t_far, kb = 10000), scores = list(t_far, NA_real_, 9),
+               threshold = 5e-8, limit = 1000L)
+  sent <- jsonlite::parse_json(api_json(body))
+  expect_identical(sent$r2, t_far)
+  expect_identical(sent$clump$r2, t_far)
+  expect_identical(sent$scores, list(t_far, NULL, 9L))
+  # A number 15 digits hold is written as before, byte for byte (the vignette recordings match bodies).
+  expect_identical(api_json(list(threshold = 5e-8, kb = 10000, r2 = 0.001, limit = 1000L)),
+                   as.character(jsonlite::toJSON(list(threshold = 5e-8, kb = 10000, r2 = 0.001, limit = 1000L),
+                                                 auto_unbox = TRUE, digits = NA)))
+})
+
+test_that("an r2 read back from an answer reaches the API as the same double (the reviewers' case)", {
+  r2 <- 0.60054917069098224  # the bundled LD Store's r2 of 1:619020:A:G with 1:621272:A:G
+  suppressWarnings(og_ld_proxies(with_ld(fake_source(fake), eur_id), snv, r2 = r2, kb = 1000))
+  sent <- ld_bodies("/api/ld/proxies")
+  expect_identical(sent[[length(sent)]]$r2, r2)
 })
 
 test_api("an explicit r2 equal to an LD Store's t_far is sent at or above it, in top hits, clumping and proxies", {

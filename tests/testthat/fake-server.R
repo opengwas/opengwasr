@@ -1886,7 +1886,8 @@ fake_api <- function(world = fake_world()) {
     env <- req$app$locals$bodies
     keys <- ls(env)
     keys <- keys[order(as.integer(sub("^b", "", keys)))]
-    res$send_json(lapply(keys, function(k) get(k, envir = env)), auto_unbox = TRUE, null = "null", digits = NA)
+    # 17 significant digits: a test reads back the very double each body carried.
+    res$send_json(lapply(keys, function(k) get(k, envir = env)), auto_unbox = TRUE, null = "null", digits = I(17))
   })
   # Submissions, completions (a status look that found the Job succeeded), cancellations, in the order they happened.
   app$get("/_fake/events", function(req, res) {

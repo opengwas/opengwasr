@@ -18,32 +18,37 @@ api_request <- function(src, path, query = NULL, body = NULL, timeout = NULL, me
   if (!is.null(method)) req <- httr2::req_method(req, method)
   req <- api_authorise(src, req)
   if (length(query) > 0) req <- httr2::req_url_query(req, !!!query)
-  if (!is.null(body)) {
-    body <- round_up_r2(body)
-    # 15 significant digits (`digits = NA`), not httr2's 22. R on Apple Silicon parses a literal such
-    # as 1e-50 one ulp low, and 22 digits would send that ulp; 15 sends the same bytes everywhere,
-    # which the vignette recordings (matched by body) rely on.
-    req <- httr2::req_body_json(req, body, auto_unbox = TRUE, null = "null", digits = NA)
-  }
+  if (!is.null(body)) req <- httr2::req_body_raw(req, charToRaw(api_json(body)), type = "application/json")
   req
 }
 
-# An `r2` is a threshold an LD Store compares with its `t_far`, so wherever it sits in a body (`r2`
-# of the LD functions, `clump$r2` of top hits) it is rounded up to the 15 digits sent, never down.
-round_up_r2 <- function(x) {
-  if (!is.list(x)) return(x)
-  is_r2 <- if (is.null(names(x))) rep(FALSE, length(x)) else names(x) == "r2"
-  for (i in which(is_r2 | vapply(x, is.list, NA))) {
-    x[i] <- list(if (is_r2[[i]] && is.numeric(x[[i]])) round_up_15(x[[i]]) else round_up_r2(x[[i]]))
-  }
-  x
+# A request body as JSON, every double the same double when the API reads it back (an r2 read from
+# one answer and sent in the next keeps its value: 0.60054917069098224 is never 0.600549170690983),
+# and `NA` (any number that isn't finite) as null. Each double is written in the fewest significant digits that read back as it,
+# 15 to 17: a number 15 digits hold is written as `digits = NA` writes it, byte for byte, which the
+# vignette recordings (matched by body) rely on; and R on Apple Silicon, which parses a literal such
+# as 1e-50 one ulp low, reads back the same low value from "1e-50", so sends the same bytes.
+api_json <- function(body) {
+  as.character(jsonlite::toJSON(api_json_numbers(body), auto_unbox = TRUE, null = "null", json_verbatim = TRUE))
 }
 
-round_up_15 <- function(x) {
-  if (length(x) != 1 || is.na(x) || x == 0) return(x)
-  y <- signif(x, 15)
-  if (y < x) y <- y + 10^(floor(log10(abs(x))) - 14)
-  signif(y, 15)
+api_json_numbers <- function(x) {
+  if (is.list(x)) {
+    if (length(x) == 0) return(x)
+    x[] <- lapply(x, api_json_numbers)
+    return(x)
+  }
+  if (!is.double(x) || (is.object(x) && !inherits(x, "AsIs")) || !is.null(dim(x))) return(x)
+  text <- formatC(x, digits = 15, format = "g")
+  for (d in 16:17) {
+    off <- is.finite(x) & as.numeric(text) != x
+    if (!any(off)) break
+    text[off] <- formatC(x[off], digits = d, format = "g")
+  }
+  text <- trimws(text)
+  text[!is.finite(x)] <- "null"
+  array <- length(x) != 1 || inherits(x, "AsIs")
+  structure(if (array) paste0("[", paste(text, collapse = ","), "]") else text, class = "json")
 }
 
 #' Perform one request, map an error response to its classed condition, and return the response

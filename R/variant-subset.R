@@ -220,7 +220,8 @@ local_subset_rows <- function(src, body, releases, call) {
 local_read_subset <- function(facade, analysis_id, subset, observed_only, src, release, call) {
   tryCatch(
     local_read_associations(facade, "analysis", list(analysis_id, observed_only = observed_only,
-                                                     indexed_subset = subset), call),
+                                                     indexed_subset = subset), call,
+                           store_id = release$store_id),
     ogquery.indexed.IndexedSubsetStaleError = function(e) local_subset_unreadable(e, src, release, call),
     ogquery.indexed.IndexedSubsetError = function(e) {
       held <- as.character(unlist(reticulate::import("ogquery.indexed")$list_indexed_subsets(

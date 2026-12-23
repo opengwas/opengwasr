@@ -321,7 +321,8 @@ bind_frames <- function(frames) {
 local_analyses <- function(src, releases, call = rlang::caller_env()) {
   releases <- local_releases_held(src, releases, call)
   frames <- lapply(releases, function(r) {
-    local_analysis_rows(local_read_analyses(local_facade(src, r$store_id, call)), r$store_id, r$release_id, call)
+    local_analysis_rows(local_reading(local_read_analyses(local_facade(src, r$store_id, call)), call),
+                        r$store_id, r$release_id, call)
   })
   if (length(frames) == 0) return(local_analysis_rows(data.frame(analysis_id = character()), character(), character()))
   bind_frames(frames)

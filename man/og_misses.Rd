@@ -44,7 +44,7 @@ split between them: \code{w$truncated} and the attribute \code{truncated} say th
 }
 \examples{
 \dontrun{
-found <- og_associations(src, c("rs1421085", "16:53767042:C:T"), "OGS-00011:GCST003116")
+found <- og_associations(src, c("rs1421085", "16:53767042:T:C"), "OGS-00011:GCST003116")
 og_misses(found)
 }
 }

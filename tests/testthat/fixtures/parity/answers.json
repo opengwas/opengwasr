@@ -22,7 +22,8 @@
   "0.001": 3.2905267314918945
  }
 },
- "sources": {"three": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}], "three-empty": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}], "three-with-empty": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}], "three-empty-observed": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}], "completed": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_completed"}]},
+ "sources": {"three": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}], "three-empty": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}], "three-with-empty": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}], "three-empty-observed": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}], "completed": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_completed"}], "ld-three": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}], "ld-only": []},
+ "ld": {"sources": ["ld-three", "ld-only"], "stores": [{"store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "status": null, "default": true, "licence": null, "ancestry": "EUR", "ready": true, "panel": "store-reader-contract-EUR", "n": 200, "k": 0, "t_far": 0.10472361809045226, "t_far_by_chromosome": {"1": 0.10472361809045226, "2": 0.10472361809045226, "X": 0.10472361809045226}, "chromosomes": ["1", "2", "X"], "restricted_chromosomes": [], "x_pars_grch38": [[10001, 2781479], [155701383, 156030895]], "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000, "n_variants": 315, "format_version": "0.3.0", "encoding": {"r_dtype": "int16", "r_reserved_code": -32768, "r_scale": 511, "rounding": "half_to_even"}, "reader_version": "0.22.1", "ogld_version": "0.22.1"}]},
  "catalogue": [
   {"id": "contract:a", "store_id": "contract", "analysis_id": "a", "status": "validated", "listed": 1, "analysis_label": "a", "source_label": null, "source_analysis_id": null, "trait_ontology_id": null, "trait_ontology_label": null, "trait_ontology_mapping_method": null, "tissue": null, "context": null, "trait_chr": null, "trait_bp": null, "assigned_ancestry": "EUR", "ancestry_assignment_method": "source_trusted_no_af", "source_ancestry_label": null, "sample_size_kind": null, "sample_size_scope": "analysis_level", "sample_size": 10000, "n_cases": null, "n_controls": null, "stored_effect_scale": "sd", "original_effect_scale": null, "original_sd": null, "original_sd_method": "declared_standardised", "maf_threshold": null, "info_score_threshold": null, "license": null, "publication_doi": null, "publication_pmid": null, "consortium": null, "first_author": null, "completion_observed_maf_floor": 0.05000000074505806, "completion_n_below_floor_total": 0, "observed_maf_floor": null, "n_loci_5e8": 4, "n_unclumped_5e8": 1, "outcome_type": null, "trait_class": "phenotype", "ancestry_category": "EUR", "label_from_source": 0, "release_id": "dense_completed"},
   {"id": "contract:b", "store_id": "contract", "analysis_id": "b", "status": "validated", "listed": 1, "analysis_label": "b", "source_label": null, "source_analysis_id": null, "trait_ontology_id": null, "trait_ontology_label": null, "trait_ontology_mapping_method": null, "tissue": null, "context": null, "trait_chr": null, "trait_bp": null, "assigned_ancestry": "EUR", "ancestry_assignment_method": "source_trusted_no_af", "source_ancestry_label": null, "sample_size_kind": null, "sample_size_scope": "variant_level", "sample_size": 10000, "n_cases": null, "n_controls": null, "stored_effect_scale": "sd", "original_effect_scale": null, "original_sd": null, "original_sd_method": "declared_standardised", "maf_threshold": null, "info_score_threshold": null, "license": null, "publication_doi": null, "publication_pmid": null, "consortium": null, "first_author": null, "completion_observed_maf_floor": 0.05000000074505806, "completion_n_below_floor_total": 0, "observed_maf_floor": null, "n_loci_5e8": 2, "n_unclumped_5e8": 0, "outcome_type": null, "trait_class": "phenotype", "ancestry_category": "EUR", "label_from_source": 0, "release_id": "dense_completed"},
@@ -609,6 +610,109 @@
     {"analysis_id": "a", "n_null": [0, 148, 20], "release_id": "dense_completed", "rho": [1.0, 0.70361328125, 0.60205078125], "store_id": "contract"},
     {"analysis_id": "b", "n_null": [148, 0, 17], "release_id": "dense_completed", "rho": [0.70361328125, 1.0, 0.2305908203125], "store_id": "contract"},
     {"analysis_id": "c", "n_null": [20, 17, 0], "release_id": "dense_completed", "rho": [0.60205078125, 0.2305908203125, 1.0], "store_id": "contract"}
-   ]}
+   ]},
+  {"endpoint": "/api/ld/matrix",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:621022:G:A", "1:619020:A:G", "X:96827:C:T", "X:97828:A:C"]},
+   "metadata": {"store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000, "chosen": "user", "absent": [], "fill": null, "variants": 4},
+   "rows": [
+    {"alt": "A", "chromosome": "1", "cpra": "1:621022:G:A", "position": 621022, "r": [1.0, 0.5538160469667319, null, null], "ref": "G"},
+    {"alt": "G", "chromosome": "1", "cpra": "1:619020:A:G", "position": 619020, "r": [0.5538160469667319, 1.0, null, null], "ref": "A"},
+    {"alt": "T", "chromosome": "X", "cpra": "X:96827:C:T", "position": 96827, "r": [null, null, 1.0, 0.7279843444227005], "ref": "C"},
+    {"alt": "C", "chromosome": "X", "cpra": "X:97828:A:C", "position": 97828, "r": [null, null, 0.7279843444227005, 1.0], "ref": "A"}
+   ]},
+  {"endpoint": "/api/ld/matrix",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G", "1:664065:T:C", "1:660561:T:A", "MT:5005:T:C", "X:96827:C:T"], "fill": 0},
+   "metadata": {"store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000, "chosen": "user", "absent": ["1:660561:T:A", "MT:5005:T:C"], "fill": 0.0, "variants": 3, "chromosomes_not_held": ["MT"]},
+   "rows": [
+    {"alt": "G", "chromosome": "1", "cpra": "1:619020:A:G", "position": 619020, "r": [1.0, 0.033268101761252444, 0.0], "ref": "A"},
+    {"alt": "C", "chromosome": "1", "cpra": "1:664065:T:C", "position": 664065, "r": [0.033268101761252444, 1.0, 0.0], "ref": "T"},
+    {"alt": "T", "chromosome": "X", "cpra": "X:96827:C:T", "position": 96827, "r": [0.0, 0.0, 1.0], "ref": "C"}
+   ]},
+  {"endpoint": "/api/variants/rsid",
+   "body": {"rsids": ["rs10020", "rs10070", "rs10213"], "releases": [{"store_id": "contract", "release_id": "dense_completed"}, {"store_id": "contract-ragged", "release_id": "ragged_completed"}, {"store_id": "contract-hybrid", "release_id": "hybrid_observed"}]},
+   "metadata": {"misses": [], "misses_total": 0, "aliases": [], "aliases_total": 0},
+   "rows": [
+    {"alt": "G", "chromosome": "1", "cpra": "1:619020:A:G", "position": 619020, "ref": "A", "release_id": "dense_completed", "rsid": "rs10020", "store_id": "contract"},
+    {"alt": "C", "chromosome": "1", "cpra": "1:664065:T:C", "position": 664065, "ref": "T", "release_id": "dense_completed", "rsid": "rs10070", "store_id": "contract"},
+    {"alt": "T", "chromosome": "X", "cpra": "X:96827:C:T", "position": 96827, "ref": "C", "release_id": "dense_completed", "rsid": "rs10213", "store_id": "contract"},
+    {"alt": "G", "chromosome": "1", "cpra": "1:619020:A:G", "position": 619020, "ref": "A", "release_id": "ragged_completed", "rsid": "rs10020", "store_id": "contract-ragged"},
+    {"alt": "C", "chromosome": "1", "cpra": "1:664065:T:C", "position": 664065, "ref": "T", "release_id": "ragged_completed", "rsid": "rs10070", "store_id": "contract-ragged"},
+    {"alt": "T", "chromosome": "X", "cpra": "X:96827:C:T", "position": 96827, "ref": "C", "release_id": "ragged_completed", "rsid": "rs10213", "store_id": "contract-ragged"},
+    {"alt": "G", "chromosome": "1", "cpra": "1:619020:A:G", "position": 619020, "ref": "A", "release_id": "hybrid_observed", "rsid": "rs10020", "store_id": "contract-hybrid"},
+    {"alt": "C", "chromosome": "1", "cpra": "1:664065:T:C", "position": 664065, "ref": "T", "release_id": "hybrid_observed", "rsid": "rs10070", "store_id": "contract-hybrid"},
+    {"alt": "T", "chromosome": "X", "cpra": "X:96827:C:T", "position": 96827, "ref": "C", "release_id": "hybrid_observed", "rsid": "rs10213", "store_id": "contract-hybrid"}
+   ]},
+  {"endpoint": "/api/ld/matrix",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G", "1:664065:T:C", "X:96827:C:T"]},
+   "metadata": {"store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000, "chosen": "user", "absent": [], "fill": null, "variants": 3},
+   "rows": [
+    {"alt": "G", "chromosome": "1", "cpra": "1:619020:A:G", "position": 619020, "r": [1.0, 0.033268101761252444, null], "ref": "A"},
+    {"alt": "C", "chromosome": "1", "cpra": "1:664065:T:C", "position": 664065, "r": [0.033268101761252444, 1.0, null], "ref": "T"},
+    {"alt": "T", "chromosome": "X", "cpra": "X:96827:C:T", "position": 96827, "r": [null, null, 1.0], "ref": "C"}
+   ]},
+  {"endpoint": "/api/ld/matrix",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["MT:5005:T:C", "MT:6006:G:T"]},
+   "error": {"status": 422, "body": {"error": "ld_refusal", "message": "LD resource store-reader-contract-EUR holds none of the chromosomes the request names (MT); it holds 1, 2, X", "reason": "chromosome_not_held", "store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000}}},
+  {"endpoint": "/api/ld/matrix",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["Y:20000:A:G", "1:619020:A:G"]},
+   "error": {"status": 422, "body": {"error": "ld_refusal", "message": "Y:20000:A:G lies in a pseudoautosomal region of Y, whose variants are held on X: name it by its X position (PAR1 shares its coordinates; PAR2 is at X 155,701,383-156,030,895)", "reason": "par_variant_on_y", "store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000}}},
+  {"endpoint": "/api/ld/proxies",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G"], "r2": 0.3, "kb": 1000},
+   "metadata": {"store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000, "chosen": "user", "absent": [], "r2": 0.3, "kb": 1000.0, "kb_source": "user", "window_bp": 1000000.0, "variants": 1},
+   "rows": [
+    {"distance": 2252, "proxy": "1:621272:A:G", "query": "1:619020:A:G", "r": 0.7749510763209393, "r2": 0.6005491706909822},
+    {"distance": 1001, "proxy": "1:620021:T:G", "query": "1:619020:A:G", "r": 0.684931506849315, "r2": 0.4691311690748733},
+    {"distance": 5005, "proxy": "1:624025:T:A", "query": "1:619020:A:G", "r": 0.6438356164383562, "r2": 0.4145243009945581},
+    {"distance": 3003, "proxy": "1:622023:C:G", "query": "1:619020:A:G", "r": 0.5851272015655578, "r2": 0.3423738420119409},
+    {"distance": 1001, "proxy": "1:618019:C:A", "query": "1:619020:A:G", "r": 0.5831702544031311, "r2": 0.3400875456206126},
+    {"distance": 10010, "proxy": "1:609010:G:A", "query": "1:619020:A:G", "r": -0.5694716242661448, "r2": 0.32429793084432124},
+    {"distance": 7007, "proxy": "1:626027:C:T", "query": "1:619020:A:G", "r": 0.5636007827788649, "r2": 0.3176458423489493},
+    {"distance": 2002, "proxy": "1:621022:G:A", "query": "1:619020:A:G", "r": 0.5538160469667319, "r2": 0.3067122138778574}
+   ]},
+  {"endpoint": "/api/ld/proxies",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G", "X:96827:C:T", "1:660561:T:A"]},
+   "metadata": {"store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000, "chosen": "user", "absent": ["1:660561:T:A"], "r2": 0.8, "kb": 10000.0, "kb_source": "default", "window_bp": 10000000.0, "variants": 2},
+   "rows": []},
+  {"endpoint": "/api/ld/proxies",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G"], "r2": 0.005, "kb": 1000},
+   "error": {"status": 422, "body": {"error": "ld_refusal", "message": "r2=0.005 is below the t_partner=0.01 store-reader-contract-EUR records, over a window within 3,000,000 bp: its Partner Rows hold only the pairs at or above the Partner Floor, and a row's absence there decides nothing below it. Ask at r2 \u2265 0.01, or read a store derived at a lower Partner Threshold (ld-store \u00a79; partner-rows \u00a78.1)", "reason": "threshold_below_t_partner", "store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000}}},
+  {"endpoint": "/api/ld/proxies",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G"], "r2": 0.3, "kb": 20000},
+   "error": {"status": 422, "body": {"error": "ld_refusal", "message": "a 20,000,000 bp window reaches past 10,000,000 bp, where pairs are Not Measured", "reason": "window_over_far", "store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000}}},
+  {"endpoint": "/api/ld/reflookup",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G", "1:660561:T:A", "MT:5005:T:C", "X:97828:A:C"]},
+   "metadata": {"store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000, "chosen": "user", "absent": ["1:660561:T:A", "MT:5005:T:C"], "variants": 2, "chromosomes_not_held": ["MT"]},
+   "rows": [
+    {"cpra": "1:619020:A:G", "present": true},
+    {"cpra": "1:660561:T:A", "present": false},
+    {"cpra": "MT:5005:T:C", "present": false},
+    {"cpra": "X:97828:A:C", "present": true}
+   ]},
+  {"endpoint": "/api/ld/reflookup",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:AG:GG"]},
+   "error": {"status": 400, "body": {"error": "invalid_query", "message": "'1:619020:AG:GG' is not a normal CPRA: the normal form is '1:619020:A:G'"}}},
+  {"endpoint": "/api/ld/clump",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G", "1:621022:G:A", "MT:5005:T:C", "X:96827:C:T", "1:660561:T:A", "1:664065:T:C", "X:97828:A:C", "MT:6006:G:T"], "scores": [9, 7.5, 7.2001953125, 6.7998046875, 6.599609375, 6.2001953125, 6.099609375, 6]},
+   "metadata": {"store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000, "chosen": "user", "absent": ["MT:5005:T:C", "1:660561:T:A", "MT:6006:G:T"], "r2": 0.10472361809045226, "r2_source": "default", "kb": 8000.0, "kb_source": "default", "window_bp": 8000000.0, "leads": 3, "variants": 5, "chromosomes_not_held": ["MT"], "r2_by_chromosome": {"1": 0.10472361809045226, "X": 0.10472361809045226}},
+   "rows": [
+    {"chromosome": "1", "cpra": "1:619020:A:G", "lead": "1:619020:A:G", "position": 619020, "r": 1.0, "score": 9.0},
+    {"chromosome": "1", "cpra": "1:621022:G:A", "lead": "1:619020:A:G", "position": 621022, "r": 0.5538160469667319, "score": 7.5},
+    {"chromosome": "X", "cpra": "X:96827:C:T", "lead": "X:96827:C:T", "position": 96827, "r": 1.0, "score": 6.7998046875},
+    {"chromosome": "1", "cpra": "1:664065:T:C", "lead": "1:664065:T:C", "position": 664065, "r": 1.0, "score": 6.2001953125},
+    {"chromosome": "X", "cpra": "X:97828:A:C", "lead": "X:96827:C:T", "position": 97828, "r": 0.7279843444227005, "score": 6.099609375}
+   ]},
+  {"endpoint": "/api/ld/clump",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G", "1:621022:G:A", "MT:5005:T:C", "X:96827:C:T", "1:660561:T:A", "1:664065:T:C", "X:97828:A:C", "MT:6006:G:T"], "scores": [9, 7.5, 7.2001953125, 6.7998046875, 6.599609375, 6.2001953125, 6.099609375, 6], "r2": 0.2, "kb": 3000},
+   "metadata": {"store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000, "chosen": "user", "absent": ["MT:5005:T:C", "1:660561:T:A", "MT:6006:G:T"], "r2": 0.2, "r2_source": "user", "kb": 3000.0, "kb_source": "user", "window_bp": 3000000.0, "leads": 3, "variants": 5, "chromosomes_not_held": ["MT"]},
+   "rows": [
+    {"chromosome": "1", "cpra": "1:619020:A:G", "lead": "1:619020:A:G", "position": 619020, "r": 1.0, "score": 9.0},
+    {"chromosome": "1", "cpra": "1:621022:G:A", "lead": "1:619020:A:G", "position": 621022, "r": 0.5538160469667319, "score": 7.5},
+    {"chromosome": "X", "cpra": "X:96827:C:T", "lead": "X:96827:C:T", "position": 96827, "r": 1.0, "score": 6.7998046875},
+    {"chromosome": "1", "cpra": "1:664065:T:C", "lead": "1:664065:T:C", "position": 664065, "r": 1.0, "score": 6.2001953125},
+    {"chromosome": "X", "cpra": "X:97828:A:C", "lead": "X:96827:C:T", "position": 97828, "r": 0.7279843444227005, "score": 6.099609375}
+   ]},
+  {"endpoint": "/api/ld/clump",
+   "body": {"store": "store-reader-contract-EUR", "variants": ["1:619020:A:G", "1:621022:G:A", "MT:5005:T:C", "X:96827:C:T", "1:660561:T:A", "1:664065:T:C", "X:97828:A:C", "MT:6006:G:T"], "scores": [9, 7.5, 7.2001953125, 6.7998046875, 6.599609375, 6.2001953125, 6.099609375, 6], "r2": 0.001, "kb": 10000},
+   "error": {"status": 422, "body": {"error": "ld_refusal", "message": "r2=0.001 is below t_far=0.10472361809045226: beyond 3,000,000 bp the store holds only the Bound r\u00b2 < t_far for unstored pairs, which does not decide r\u0302\u00b2 \u2265 r2", "reason": "threshold_below_t_far", "store": "store-reader-contract-EUR", "ld_id": null, "kind": "ld_store", "ancestry": "EUR", "t_far": 0.10472361809045226, "t_partner": 0.01, "near_bp": 3000000, "far_bp": 10000000}}}
  ]
 }

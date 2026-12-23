@@ -4,8 +4,9 @@ Run from the package root with a Python that has ogquery 0.22:
 
     python -I tests/testthat/fixtures/parity/generate.py
 
-It reads the golden set (queries.json, beside this file) and the example Store Releases bundled in
-inst/stores (opengwasdb's Store Reader contract releases at format 0.4.0), and writes answers.json
+It reads the golden set (queries.json, beside this file), the example Store Releases bundled in
+inst/stores (opengwasdb's Store Reader contract releases at format 0.4.0) and the example LD Store
+bundled in inst/ld (ogquery's contract LD Store, inst/ld/SOURCE), and writes answers.json
 beside this file. test-parity.R serves those answers from the fake Data API
 (`fake_world(parity = ...)` in fake-server.R) and compares them with what a Local Source returns
 for the same calls.
@@ -34,6 +35,18 @@ code where ogquery has no say:
     their Store Release (resolve.py `resolve_rows`, query_operations.py `_provenance`).
   * A number that isn't finite (a missing Association's z, an infinite SE) is written as null, as
     ogdb-api's ndjson.py `finite` writes it (opengwas/ogdb-api#193).
+
+The LD Jobs (`/api/ld/*`) are answered as ogdb-api now answers them on ogquery 0.22, whose
+`ogquery.ld.operations` (ogquery#80) holds the LD request rules the API and a Local Source share
+(`ld_answer` below). The API's own steps around it follow ogdb-api at OGDB_API_COMMIT:
+  * The one LD resource is the bundled LD Store, served as configured by OGDB_LD_STORES
+    (ld_registry.py `_info`): `ld_id` null, `default` true, named by its directory (`store_name`).
+    It is read from a link named after its reference panel, `store-reader-contract-EUR`, the name
+    a Local Source gives it, as the releases are read from relabelled copies.
+  * A request names it by `store` (`chosen` is `user`); the API's load limits (variant counts,
+    main.py `submit_ld`) are left out: no golden request reaches them.
+  * No golden LD Job fails in the worker: the reader's refusal of a key names the store's path,
+    which differs between any two machines (test-parity.R, "Known differences").
 """
 
 from __future__ import annotations
@@ -59,6 +72,9 @@ from ogquery.stats import z_critical
 from ogquery.clumped_top_hits import TopHitClumpOptions
 from ogquery.top_hits import UnstoredThresholdError
 from ogquery.version import __version__ as OGQUERY_VERSION
+import ogquery.ld
+import ogquery.ld.operations as ld_operations
+from ogquery.ld.format.semantics import InputError as LDInputError, Refusal as LDRefusal
 
 # ogdb-api main. The diagnostics (`misses`, `aliases`), the rsID lookup's rows and `float32_values` follow
 # query_operations.py at b1cd167 line by line; the golden answers made under the earlier stamp (a3553ac) did not change
@@ -154,6 +170,8 @@ def open_all() -> dict[str, Release]:
     named = {name: Release(relabelled(name, copies)) for name in LAYOUT}
     for release in named.values():
         RELEASES[(release.store_id, release.release_id)] = release
+    global LD
+    LD = LDResource(copies)
     return named
 
 
@@ -772,6 +790,109 @@ def rho(body):
     return provenance(release, rows), {"analyses": ids, "n_analyses": len(ids), "settings": settings}
 
 
+# LD (/api/ld/*) -----------------------------------------------------------------------------------
+
+LD_STORE = ROOT / "inst" / "ld" / "ld_store"
+# The bundled LD Store's reference panel, the name both Sources give it.
+LD_NAME = "store-reader-contract-EUR"
+
+
+class LDResource:
+    """The one LD resource, as ogdb-api's registry holds it (ld_registry.py `_info`, `LDStoreInfo`)
+    and ld_jobs.py opens it, with its Limits (`ogquery.ld.operations.describe`)."""
+
+    def __init__(self, copies: Path):
+        link = copies / LD_NAME
+        link.symlink_to(LD_STORE, target_is_directory=True)
+        self.store = ogquery.ld.open(str(link))
+        provenance = self.store.provenance
+        self.name = link.name.removesuffix(".store")  # ld_registry.py `store_name`
+        self.limits = ld_operations.describe(self.store, name=self.name)
+        self.provenance = provenance
+        self.kind = "genotype_store" if "filesets" in provenance else "ld_store"
+
+    def facts(self) -> dict:
+        """ld_registry.py `LDStoreInfo.facts`."""
+        p = self.provenance
+        return {"store": self.name, "ld_id": None, "kind": self.kind, "ancestry": str(p["panel"]["ancestry"]),
+                "t_far": float(p["t_far"]), "t_partner": float(p["t_partner"]) if p.get("t_partner") is not None else None,
+                "near_bp": int(p["near_bp"]), "far_bp": int(p["far_bp"])}
+
+    def listing(self) -> dict:
+        """ld_registry.py `LDStoreInfo.as_dict`: its row of GET /api/ld/stores."""
+        p, store = self.provenance, self.store
+        return {"store": self.name, "ld_id": None, "kind": self.kind, "status": None, "default": True, "licence": None,
+                "ancestry": str(p["panel"]["ancestry"]), "ready": True, "panel": str(p["panel"]["id"]),
+                "n": int(p["panel"]["n"]), "k": int(p["adjustment"]["k"]), "t_far": float(p["t_far"]),
+                "t_far_by_chromosome": {str(c): float(store.t_far_of(c)) for c in store.chromosomes},
+                "chromosomes": [str(c) for c in store.chromosomes], "restricted_chromosomes": [],
+                "x_pars_grch38": [[int(a), int(b)] for a, b in
+                                  (p.get("variant_filters", {}).get("ploidy", {}).get("x_pars_grch38") or ())],
+                "t_partner": self.facts()["t_partner"], "near_bp": int(p["near_bp"]), "far_bp": int(p["far_bp"]),
+                "n_variants": int(p["n_variants"]), "format_version": str(p["format_version"]),
+                "encoding": dict(p["encoding"]), "reader_version": OGQUERY_VERSION, "ogld_version": OGQUERY_VERSION}
+
+
+LD: LDResource | None = None
+
+
+def ld_find(body) -> LDResource:
+    """ld_registry.py `LDRegistry.find`: the one resource, by `store` (its name) or `ancestry`."""
+    store, ancestry = body.get("store"), body.get("ancestry")
+    if (store is None) == (ancestry is None):
+        raise invalid_query("name exactly one LD Store, by store or by ancestry")
+    if store is not None and store != LD.name:
+        raise Refusal(404, "ld_store_not_found", f"no LD Store named {store} is served")
+    if ancestry is not None and ancestry != LD.facts()["ancestry"]:
+        raise Refusal(404, "ld_store_not_found", f"no LD Store is served for ancestry {ancestry}")
+    return LD
+
+
+# The row each operation's answer is written as (ld_operations.py `matrix_rows`, `ld_clump`,
+# `ld_proxies`, `ld_reflookup`): its columns, in order, as Python values; NaN null when written.
+LD_ROWS = {"matrix": ("cpra", "chromosome", "position", "ref", "alt", "r"),
+           "clump": ("cpra", "chromosome", "position", "score", "lead", "r"),
+           "proxies": ("query", "proxy", "r", "r2", "distance"),
+           "reflookup": ("cpra", "present")}
+
+
+def ld_answer(endpoint: str, body):
+    """An LD Job, as ogdb-api answers it through ogquery.ld.operations: the request alone checked
+    (`validate`; an InputError is main.py's 400 invalid_query), the resource found, the request
+    judged against its Limits (`resolve`; a Refusal is the 422 ld_refusal of ld_models.py `_refused`,
+    with the resource's facts), then answered in the worker (`answer`), its metadata ld_jobs.py's:
+    the resource's facts, how it was chosen, and the answer's own."""
+    operation = endpoint.rsplit("/", 1)[1]
+    fields = {key: value for key, value in body.items() if key not in ("store", "ancestry")}
+    try:
+        request = ld_operations.validate(operation, fields)
+    except LDInputError as error:
+        raise invalid_query(str(error)) from error
+    resource = ld_find(body)
+    try:
+        resolved = ld_operations.resolve(request, resource.limits)
+    except LDRefusal as refusal:
+        extra = {"reason": refusal.reason.value, **resource.facts()}
+        if refusal.chromosome is not None:  # ld_models.py `chromosome_refusal`
+            extra.update(chromosome=str(refusal.chromosome), t_far=float(resource.limits.t_far_by_chromosome[refusal.chromosome]))
+        raise Refusal(422, "ld_refusal", str(refusal.detail), **extra) from refusal
+    try:
+        answered = ld_operations.answer(resource.store, resolved)
+    except LDRefusal as refusal:
+        raise SystemExit(f"a golden LD Job failed in the worker ({refusal}); none should: see the docstring")
+    columns = answered.columns
+    names = LD_ROWS[operation]
+    rows = []
+    for i in range(len(columns[names[0]])):
+        row = {}
+        for name in names:
+            value = columns[name][i]
+            row[name] = [float(v) for v in value] if name == "r" and operation == "matrix" else plain(value)
+        rows.append(row)
+    chosen = "user" if body.get("store") is not None else "ancestry_default"
+    return rows, {**resource.facts(), "chosen": chosen, **plain(dict(answered.metadata))}
+
+
 ENDPOINTS = {
     "/api/associations": associations,
     "/api/associations/range": associations_range,
@@ -780,6 +901,10 @@ ENDPOINTS = {
     "/api/variants/rsid": variants_rsid,
     "/api/variants/chrpos": variants_chrpos,
     "/api/rho": rho,
+    "/api/ld/matrix": ld_answer,
+    "/api/ld/clump": ld_answer,
+    "/api/ld/proxies": ld_answer,
+    "/api/ld/reflookup": ld_answer,
 }
 
 
@@ -881,7 +1006,8 @@ def answer(endpoint: str, body) -> dict:
         elif endpoint == "/api/variants/subset":
             rows, metadata = subset_identities(body)
         else:
-            rows, metadata = ENDPOINTS[endpoint](body)
+            rows, metadata = (ld_answer(endpoint, body) if endpoint.startswith("/api/ld/")
+                              else ENDPOINTS[endpoint](body))
     except Refusal as refusal:
         out["error"] = {"status": refusal.status, "body": refusal.body}
         return finite(plain(out))
@@ -901,7 +1027,7 @@ def dump(out) -> str:
     """answers.json: the header and sources indented, then one line per catalogue row, and per answer
     its endpoint, body, metadata (or error) and one line per row, so a changed value is a one-line diff."""
     lines = ["{", f' "header": {json.dumps(out["header"], indent=1, ensure_ascii=True, allow_nan=False)},',
-             f' "sources": {compact(out["sources"])},', ' "catalogue": [']
+             f' "sources": {compact(out["sources"])},', f' "ld": {compact(out["ld"])},', ' "catalogue": [']
     lines.append(",\n".join(f"  {compact(row)}" for row in out["catalogue"]))
     lines.append(" ],")
     lines.append(' "answers": [')
@@ -955,7 +1081,9 @@ def main() -> int:
                    if line and not line.startswith("#") and " " in line},
         "z_critical": {format(t, "g"): z_critical(t) for t in (5e-8, 1e-5, 5e-6, 1e-4, 5e-4, 1e-3)},
     }
-    out = {"header": header, "sources": sources, "catalogue": catalogue, "answers": answers}
+    # The source sets whose Sources carry the LD Store, and the API's listing of it (GET /api/ld/stores).
+    ld = {"sources": golden["ld"]["sources"], "stores": [LD.listing()]}
+    out = {"header": header, "sources": sources, "ld": finite(plain(ld)), "catalogue": catalogue, "answers": answers}
     (HERE / "answers.json").write_text(dump(out), encoding="utf-8")
     print(f"wrote {len(answers)} answers and {len(catalogue)} catalogue rows to {HERE / 'answers.json'}")
     return 0

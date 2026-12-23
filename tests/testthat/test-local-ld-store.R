@@ -280,27 +280,54 @@ test_that("a CPRA spelt otherwise is answered as the variant ogquery reads it as
   expect_identical(og_provenance(clumped)$absent, character())
 })
 
+# Descriptors open into `dir` after R's and Python's garbage collection (Linux: /proc).
+open_into <- function(dir) {
+  gc()
+  reticulate::import("gc")$collect()
+  links <- vapply(list.files("/proc/self/fd", full.names = TRUE), function(f) {
+    tryCatch(Sys.readlink(f), error = function(e) "", warning = function(w) "")
+  }, "")
+  sum(startsWith(links[!is.na(links)], normalizePath(dir)))
+}
+
+# A copy of the bundled LD Store under `dir`, as `name`.
+copy_ld_store <- function(dir, name) {
+  path <- file.path(dir, name)
+  dir.create(path)
+  file.copy(list.files(example_ld_store(), full.names = TRUE), path, recursive = TRUE)
+  path
+}
+
 test_that("a discarded Source releases its LD Store: no descriptor into it stays open", {
   skip_if_no_local()
   skip_if_not(dir.exists("/proc/self/fd"), "counts open descriptors through /proc")
   copies <- withr::local_tempdir()
-  open_into <- function() {
-    gc()
-    reticulate::import("gc")$collect()
-    links <- vapply(list.files("/proc/self/fd", full.names = TRUE), function(f) {
-      tryCatch(Sys.readlink(f), error = function(e) "", warning = function(w) "")
-    }, "")
-    sum(startsWith(links[!is.na(links)], normalizePath(copies)))
-  }
   for (i in 1:4) {
-    path <- file.path(copies, paste0("store", i))
-    dir.create(path)
-    file.copy(list.files(example_ld_store(), full.names = TRUE), path, recursive = TRUE)
-    src <- og_local(ld = path)
+    src <- og_local(ld = copy_ld_store(copies, paste0("store", i)))
     og_ld_proxies(src, "1:619020:A:G", r2 = 0.3, kb = 1000)
     rm(src)
   }
-  expect_identical(open_into(), 0L)
+  expect_identical(open_into(copies), 0L)
+})
+
+test_that("a Source made with inherit keeps only the LD Store it uses: a replaced or dropped one is released", {
+  skip_if_no_local()
+  skip_if_not(dir.exists("/proc/self/fd"), "counts open descriptors through /proc")
+  copies <- withr::local_tempdir()
+  src <- og_local(example_releases("dense"), ld = copy_ld_store(copies, "store0"))
+  og_ld_proxies(src, "1:619020:A:G", r2 = 0.3, kb = 1000)
+  one_store <- open_into(copies)
+  expect_gt(one_store, 0L)
+  for (i in 1:4) {
+    src <- og_local(inherit = src, ld = copy_ld_store(copies, paste0("store", i)))
+    og_ld_proxies(src, "1:619020:A:G", r2 = 0.3, kb = 1000)
+  }
+  expect_identical(open_into(copies), one_store)  # store4's only
+  expect_identical(grep("^ld:", ls(src$handles), value = TRUE), paste0("ld:", src$ld$path))
+  src <- og_local(inherit = src, ld = NULL)
+  expect_identical(open_into(copies), 0L)
+  expect_identical(grep("^ld:", ls(src$handles), value = TRUE), character())
+  expect_s3_class(og_tophits(src, "contract:a", clump = FALSE), "data.frame")  # its Store Release kept
 })
 
 test_that("a Source restored from disk opens its LD Store again, into its own handles", {

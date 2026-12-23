@@ -240,11 +240,16 @@ new_local_source <- function(releases, handles, ld, call = rlang::caller_env()) 
                i = "For example `og_local(\"/data/opengwas/OGS-00011\")`, or `og_local(ld = \"/data/ld/OGL-00006\")` for LD only."),
              class = "opengwasr_argument", arg = "gwas", call = call)
   }
+  # The Source's own handles: its Store Releases' and the LD Store it uses, nothing else, so a Source
+  # made with `inherit` and another LD Store, or `ld = NULL`, doesn't keep the old reader open. Those
+  # of an inherited Source are copied, never shared, so each keeps only its own.
+  keep <- ls(handles, all.names = TRUE)
+  used <- if (is_local_ld_store(ld)) local_ld_key(ld$path)
+  keep <- keep[!startsWith(keep, "ld:") | keep %in% used]
+  handles <- list2env(mget(keep, envir = handles), parent = emptyenv())
   opened <- attr(ld, "opened")
   if (!is.null(opened)) {
-    # A newly opened LD Store joins the handles; those of an inherited Source are copied first, so
-    # the Source inherited from keeps only its own.
-    handles <- list2env(as.list(handles, all.names = TRUE), parent = emptyenv())
+    # A newly opened LD Store joins them.
     assign(local_ld_key(ld$path), opened, envir = handles)
     attr(ld, "opened") <- NULL
   }

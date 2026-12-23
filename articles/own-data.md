@@ -129,6 +129,7 @@ The statuses are the Store Reader’s:
 | `off_sequence` | The position is beyond the end of the chromosome |
 | `contig_not_primary` | The chromosome isn’t one of GRCh38’s 25 primary ones |
 | `invalid_allele` | An allele that isn’t made of `A`, `C`, `G` and `T` |
+| `position_missing` | The row has no position (`NA`): the row is kept, with no CPRA, as for any other status. Offline only for now: through the API a table with a missing position is refused before any request (ogdb-api#316) |
 
 **Indels need their REF declared.** The alleles of an indel alone can’t
 say which one is REF: at a repeat, an insertion and a deletion can have

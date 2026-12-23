@@ -77,7 +77,10 @@ your statistics alone: re-sign them with <code><a href="og_flip.html">og_flip()<
 
 <dt id="arg-chr-pos-a-a-">chr, pos, a1, a2<a class="anchor" aria-label="anchor" href="#arg-chr-pos-a-a-"></a></dt>
 <dd><p>The names of the columns holding the chromosome, the 1-based GRCh38
-position (whole numbers), the effect allele and the other allele.</p></dd>
+position (whole numbers; with a Byte Genome (<code>genome</code>), <code>NA</code> keeps its row, with status
+<code>position_missing</code>; through the API, the default, a table with an <code>NA</code> position is refused,
+class <code>opengwasr_argument</code>, until ogdb-api#316), the effect
+allele and the other allele.</p></dd>
 
 
 <dt id="arg-ref">ref<a class="anchor" aria-label="anchor" href="#arg-ref"></a></dt>

@@ -259,6 +259,13 @@ with <code>ref</code>
 <code>G</code> and <code>T</code>
 </td>
 </tr>
+<tr class="even">
+<td><code>position_missing</code></td>
+<td>The row has no position (<code>NA</code>): the row is kept, with no
+CPRA, as for any other status. Offline only for now: through the API a
+table with a missing position is refused before any request
+(ogdb-api#316)</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Indels need their REF declared.</strong> The alleles of an

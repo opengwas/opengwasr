@@ -25,8 +25,8 @@ pull request, and a test keeps it honest.
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
 **158 capabilities.** Built: 130 yes, 4 partial, 1 untested, 23 no.
-Vignettes: 50 run, 9 partly run, 67 shown but not run, 21 in prose only,
-11 not shown.
+Vignettes: 50 run, 9 partly run, 67 shown but not run, 22 in prose only,
+10 not shown.
 
 ## Sources and credentials
 
@@ -49,8 +49,8 @@ Vignettes: 50 run, 9 partly run, 67 shown but not run, 21 in prose only,
 | og_local() refuses two Store Releases of one GWAS Store, and a directory holding several | Local | epic \#2 (existing) | yes | runs † |
 | A pre-0.4.0 Store Release is refused, naming its format version | Local | \#55 | yes | shown, not run |
 | Python found on first use: automatic py_require(), or the user’s RETICULATE_PYTHON / conda / virtualenv | Local | epic \#2 (existing) | yes | shown, not run |
-| ogquery outside \>=0.19,\<0.20 refused before any read | Local | \#55 | yes | prose only |
-| og_local_check(): Python, versions and each Store Release found, raising nothing | Local | epic \#2 (existing) | yes: opens the query facade too (#81), so a release ogquery 0.19 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery’s reason | runs † |
+| ogquery outside \>=0.20,\<0.21 refused before any read | Local | \#55 | yes | prose only |
+| og_local_check(): Python, versions and each Store Release found, raising nothing | Local | epic \#2 (existing) | yes: opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery’s reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e\$file`, from a query or a reopened saved Source; a manifest.json that is not JSON or UTF-8 is the same, naming manifest.json (test-local-source.R:178, :193, :207; \#84); og_rho() and og_analyses() too (local_reading()) | runs † |
 | og_local(gwas, bfile =, plink =): a PLINK Reference as the Local Source’s LD resource | Local | epic \#2 (existing); \#53 story 31 | yes | runs † |
 | og_local(bfile =) with no gwas: an LD-only Local Source, no Python, no credentials | Local | existing (epic \#2) | yes | shown, not run |
 | og_local(ld = \<LD Store path\>), kind read from the manifest | Local | \#59 | no: ogquery#61 is in 0.19 (#81); waits \#59; og_local() has no `ld` argument on main | shown, not run |
@@ -96,7 +96,7 @@ Vignettes: 50 run, 9 partly run, 67 shown but not run, 21 in prose only,
 | Variant Misses and og_misses() | Local | \#56 | yes | runs † |
 | og_misses() on a changed data frame warns stale and returns NULL | API + Local | \#56 | yes | shown, not run |
 | Identity errors as classed errors (opengwasr_identity_malformed, opengwasr_cpra_not_normal, opengwasr_sample_size_missing) | API | \#56 | partial: refused as the API’s generic invalid_query; distinct codes and missing sample size wait ogdb-api#311 | shown, not run |
-| Identity errors as classed errors | Local | \#56 | yes | shown, not run |
+| Identity errors as classed errors | Local | \#56 | yes: the conditions carry what ogquery 0.20 names: `e\$identifier` on identity errors, `e\$ids` (as \<store_id\>:\<analysis_id\>) on opengwasr_sample_size_missing | shown, not run |
 | observed_only = TRUE drops Imputed Associations | API | epic \#1 (existing) | yes | shown, not run |
 | observed_only = TRUE | Local | epic \#2 (existing) | yes | not shown |
 | r2_pred and effective_n on every row, before association_status, NA unless Imputed | API | \#57 | yes: the real API, on ogquery 0.16, states effective_n from the Analysis’s sample_size; ogquery 0.19 uses the completion’s completion_reference_n (a Local Source gives that; the API follows at ogdb-api#316). Also differing until then: at a threshold at the float32 edge 0.16 keeps an Association 0.19 drops (contract:b 1:619020:A:G, 1.2441921024124357e-15), and 0.16 refuses bundle 9’s Hybrid releases that 0.19 reads | shown, not run |
@@ -204,7 +204,7 @@ Vignettes: 50 run, 9 partly run, 67 shown but not run, 21 in prose only,
 | og_cpra(): same answers through the API and offline on one shared table | API + Offline | \#64, \#65 | yes | not shown |
 | og_cpra(): unaligned rows kept with a status and one counted warning (opengwasr_cpra_unaligned); sequence digest in og_provenance() | API + Offline | \#64, \#65 | yes | partly run † |
 | og_cpra() refuses data that already has cpra/ref/alt/effect_is_alt/status (opengwasr_cpra_column_clash) | API + Offline | \#64 | yes | runs † |
-| og_cpra() with a missing position | API + Offline | \#64 | partial: refused (opengwasr_argument) until ogquery#68 accepts it; missing chr/a1/a2 keep their rows with a status offline (test-cpra.R:205) but fail the whole call on the API, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312) | not shown |
+| og_cpra() with a missing position | API + Offline | \#64 | partial: offline (ogquery 0.20; \#84) the row is kept with status position_missing and no CPRA, as missing chr/a1/a2 are (test-cpra.R:208). Through the API a missing position is refused before any request, opengwasr_argument (test-cpra.R:143, :150), because the API runs ogquery 0.16, which has no position_missing (ogdb-api#316); a missing chr/a1/a2 still fails the whole API call, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312) | prose only |
 | og_flip(data, flip, beta, z, eaf, a1, a2): re-sign where flip is TRUE; NA untouched; NULL column skipped | Any data frame | \#64 | yes | partly run † |
 | Aligned table joined to a Store Release’s Associations by cpra | Local | \#64 | yes | runs † |
 | og_byte_genome(fasta, path): a Byte Genome from a GRCh38 FASTA | Offline (Python) | \#70 | no: waits ogquery#62; not exported | shown, not run |

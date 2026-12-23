@@ -65,7 +65,7 @@ be more, with no number.
 
 ``` r
 if (FALSE) { # \dontrun{
-found <- og_associations(src, c("rs1421085", "16:53767042:C:T"), "OGS-00011:GCST003116")
+found <- og_associations(src, c("rs1421085", "16:53767042:T:C"), "OGS-00011:GCST003116")
 og_misses(found)
 } # }
 ```

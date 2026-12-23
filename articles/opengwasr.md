@@ -49,7 +49,7 @@ a different answer.
 > blocked by merged, so no chunk reads an object made in a chunk of a
 > later ticket. \#56’s chunks need ogquery 0.16, which gives every CPRA
 > that names no row a reason (`position_absent`, `cpra_absent`); \#55
-> sets the pin, `>=0.19,<0.20`. On the API Source, Variant Misses and
+> sets the pin, `>=0.20,<0.21`. On the API Source, Variant Misses and
 > rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) are built:
 > ogdb-api#251 is done and the API Source reads them from the Job’s
 > metadata, as a Local Source reads them from the Store Reader
@@ -683,7 +683,8 @@ Error in `og_associations()`:
 The classes are `opengwasr_identity_malformed` (not a CPRA or an rsID,
 or an unsupported chromosome) and `opengwasr_cpra_not_normal` (with the
 CPRA it would be in `e$trimmed`). Both are kinds of
-`opengwasr_identity`, and carry the identifier in `e$identifier`.
+`opengwasr_identity`, and carry the identifier you asked in
+`e$identifier`.
 
 The third identity error is about the data, not your identifiers. Every
 Imputed Association’s `effective_n` is its `r2_pred` times the

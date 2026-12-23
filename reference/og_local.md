@@ -125,10 +125,10 @@ automatic one or one it found itself instead, `og_local()` refuses.
 Otherwise (and with `RETICULATE_PYTHON=managed` or
 `RETICULATE_USE_MANAGED_VENV=true`, which ask for it) reticulate sets
 one up automatically with uv
-(`reticulate::py_require("ogquery>=0.19,<0.20")`), which needs the
+(`reticulate::py_require("ogquery>=0.20,<0.21")`), which needs the
 internet the first time.
 
-opengwasr reads ogquery `>=0.19,<0.20`. An ogquery outside that range,
+opengwasr reads ogquery `>=0.20,<0.21`. An ogquery outside that range,
 or without `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is
 refused before anything is read.
 
@@ -147,7 +147,7 @@ whenever no Python with ogquery can be found. That error carries
 `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"`
 or `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery
 version found, or `NA` for none), `e$required` (the ogquery versions
-opengwasr supports, `">=0.19,<0.20"`), `e$python`, `e$chosen_by` (how
+opengwasr supports, `">=0.20,<0.21"`), `e$python`, `e$chosen_by` (how
 the Python was chosen: `"RETICULATE_PYTHON"`, `"RETICULATE_PYTHON_ENV"`,
 `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
 reticulate found itself), `e$started_by` (for `"chosen_python"`, how the

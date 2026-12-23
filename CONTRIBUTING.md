@@ -55,7 +55,7 @@ disagree.
 
 The Local Source used to port some of the API’s query semantics into R,
 such as top-hit ranking, PheWAS cuts and row order, so that it agreed
-with the API. From ogquery 0.19 those semantics are ogquery’s
+with the API. From ogquery 0.19 on those semantics are ogquery’s
 (ogquery#59): the API and the Local Source both call them, and the R
 port is deleted (#55). Until then it is frozen, and changes only to
 follow an upstream change.

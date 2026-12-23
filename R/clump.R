@@ -276,6 +276,12 @@ clump_contribution <- function(src, clump, info, call, releases = NULL) {
   if (is_plink_reference(resource$ld)) {
     return(plink_clump_contribution(choose_ld_store(src, call = call), clump, info, call))
   }
+  # Clumping top hits with a Local Source's LD Store, stored Clumps or on the fly, is #61's: until
+  # then it is refused, never answered unclumped. og_clump() clumps them with it.
+  if (is_local_ld_store(resource$ld)) {
+    local_unsupported("Clumping top hits with a Local Source's LD Store isn't available yet.",
+                      "Clump them in two steps: `og_clump(src, og_tophits(src, ids, clump = FALSE))`.", call = call)
+  }
   # With no LD resource on an API Source, the API decides per Analysis whether its Store Release's
   # stored Clumps answer. Naming an ancestry here would suppress that path and would refuse an
   # Unassigned Analysis whose stored Clumps could answer. The API also owns the default settings.

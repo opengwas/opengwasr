@@ -117,19 +117,18 @@ ld_resource <- function(src, call = rlang::caller_env(), clumping = FALSE) {
                  "This needs LD, and this Local Source has no LD resource."
                },
                local_ld_forms,
-               i = "Downloaded LD Stores (`ld_store =`) and Genotype Stores (`geno_store =`) can't be read yet.",
                if (clumping) c(i = "Or pass `clump = FALSE` for every top hit, unclumped.")),
              class = "opengwasr_ld_resource_required", refusal = TRUE,
-             forms = c("bfile", "api_two_step"), clump_false = clumping, call = call)
+             forms = c("ld", "bfile", "api_two_step"), clump_false = clumping, call = call)
   }
   list(ld = own, from = from)
 }
 
-# The LD a Local Source can use, as a refusal names them (`forms`: "bfile", "api_two_step";
+# The LD a Local Source can use, as a refusal names them (`forms`: "ld", "bfile", "api_two_step";
 # vignette("local-source"), "Clumping and LD").
 local_ld_forms <- c(
-  i = paste0("Give the Source a PLINK Reference: `og_local(inherit = src, bfile = \"<prefix>\")` keeps its Store Releases, ",
-             "and `plink =` names the PLINK binary if it isn't found."),
+  i = "Give the Source a downloaded LD Store: `og_local(inherit = src, ld = \"<path>\")` keeps its Store Releases.",
+  i = "Or a PLINK Reference: `og_local(inherit = src, bfile = \"<prefix>\")`, and `plink =` names the PLINK binary if it isn't found.",
   i = "Or, for the API's LD Stores, clump in two steps on the API Source: `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`."
 )
 
@@ -189,16 +188,19 @@ choose_ld_store_each <- function(src, ancestry, call = rlang::caller_env()) {
   list(groups = groups, chosen = chosen, of = match(group, groups))
 }
 
-# choose_ld_store() once the LD resource is known (`ld`: a PLINK Reference, an `OGL-` id, registry
-# label or ancestry code, or NULL to match `ancestries`). A Local Source's is always a PLINK
-# Reference (ld_resource() refused one with none), so everything after the first branch is the API
-# Source's.
+# choose_ld_store() once the LD resource is known (`ld`: a PLINK Reference, a Local Source's LD
+# Store, an `OGL-` id, registry label or ancestry code, or NULL to match `ancestries`). A Local
+# Source's is always a PLINK Reference or an LD Store (ld_resource() refused one with none), so
+# everything after the first two branches is the API Source's.
 choose_from <- function(src, ld, ancestries, call) {
   # A PLINK Reference is the user's own choice, read locally: no registry row, and no API call.
   # `store$label` is its path, which is what every result records as the LD used.
   if (is_plink_reference(ld)) {
     return(list(store = list(label = ld$path), choice = "user", plink = ld))
   }
+  # So is a Local Source's LD Store (og_local(ld = )), which its requests don't name: the Source
+  # carries one. `store` is it, as og_ld_resource() gives it (its `label` and `ld_id`, NA).
+  if (is_local_ld_store(ld)) return(list(store = ld, choice = "user"))
   stores <- ld_stores(src, call)
   choices <- function() paste0("\"", sort(unique(stats::na.omit(stores$ancestry))), "\"", collapse = ", ")
   refuse <- function(what, ...) {

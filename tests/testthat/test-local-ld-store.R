@@ -1,9 +1,9 @@
 # A downloaded LD Store on a Local Source (#59, ADR 0006's clarification of 9 December 2026):
 # `og_local(gwas, ld = path)` and `og_local(ld = path)`. Every LD verb is answered by ogquery's LD
-# reader, through the API's own operation (R/local-request.R), with no PLINK and no network. The
-# fixture is ogquery's contract LD Store (inst/ld/SOURCE). Expected values are literals read from
-# ogquery directly (`ogquery.ld.open(path)`, then `matrix()`, `proxies()`, `has()` and `clump()`),
-# never through opengwasr.
+# operations, the Data API's own rules (`ogquery.ld.operations`, ogquery#80; R/local-request.R),
+# with no PLINK and no network. The fixture is ogquery's contract LD Store (inst/ld/SOURCE).
+# Expected values are literals read from ogquery directly (`ogquery.ld.open(path)`, then
+# `ogquery.ld.operations.matrix()`, `proxies()`, `reflookup()` and `clump()`), never through opengwasr.
 
 withr::local_options(opengwasr.progress = FALSE)
 
@@ -11,7 +11,7 @@ fake <- local_fake_api(n_synthetic = 1)
 
 bmi <- "contract:a"
 t_far <- 0.10472361809045226   # the fixture's provenance `t_far`
-label <- "store-reader-contract-EUR"  # its reference panel's name (inst/python/opengwasr_ld.py `describe`)
+label <- "store-reader-contract-EUR"  # its reference panel's name (provenance `panel.id`)
 four <- c("1:621022:G:A", "1:619020:A:G", "X:96827:C:T", "X:97828:A:C")
 
 with_ld <- function() local_source_of("dense", ld = example_ld_store())
@@ -39,7 +39,7 @@ test_that("og_local(ld = ) reads an LD Store's kind and limits from its manifest
 
 test_that("og_ld_matrix() reads r for ALT from the LD Store, with and without Store Releases", {
   skip_if_no_local()
-  # ogquery: matrix(four)$r.
+  # ogquery: operations.matrix(four), its `r`.
   r <- 0.5538160469667319
   rx <- 0.7279843444227005
   expected <- matrix(c(1, r, NA, NA, r, 1, NA, NA, NA, NA, 1, rx, NA, NA, rx, 1), 4, dimnames = list(four, four))
@@ -67,7 +67,7 @@ test_that("og_ld_matrix() reads r for ALT from the LD Store, with and without St
 
 test_that("og_ld_proxies() gives the LD Store's proxies, strongest first, with and without Store Releases", {
   skip_if_no_local()
-  # ogquery: proxies(["1:619020:A:G"], r2 = 0.3, kb = 1000).
+  # ogquery: operations.proxies(["1:619020:A:G"], r2 = 0.3, kb = 1000).
   expected <- data.frame(
     query = "1:619020:A:G",
     proxy = c("1:621272:A:G", "1:620021:T:G", "1:624025:T:A", "1:622023:C:G", "1:618019:C:A", "1:609010:G:A",
@@ -100,7 +100,7 @@ test_that("og_clump() clumps at each chromosome's t_far within 8,000 kb by defau
   skip_if_no_local()
   hits <- og_tophits(with_ld(), bmi, clump = FALSE)
   expect_equal(nrow(hits), 8)
-  # ogquery: clump() of the five held, by |z|, r2 = None (each chromosome's t_far), kb = 8000.
+  # ogquery: operations.clump() of the eight, by |z|, r2 and kb unset (each chromosome's t_far, 8,000 kb).
   leads <- c("1:619020:A:G", "X:96827:C:T", "1:664065:T:C")
   sizes <- c(2L, 2L, 1L)
   data_only <- hits[c("id", "cpra", "z")]
@@ -135,7 +135,8 @@ test_that("a request the LD Store can't answer exactly is refused with the API S
                                "error", "condition"))
   expect_identical(e$api_error, "ld_refusal")
   expect_identical(e$reason, "threshold_below_t_far")
-  # ogquery's own detail is the message, as the API sends it (ld_models.py `_refused`).
+  # ogquery's own detail is the message, as the API sends it (ld_models.py `_refused`), and the
+  # store's facts are fields, as the API's are (ld_registry.py `LDStoreInfo.facts`).
   expect_identical(conditionMessage(e), paste0(
     "r2=0.001 is below t_far=0.10472361809045226: beyond 3,000,000 bp the store holds only the Bound ",
     "r\u00b2 < t_far for unstored pairs, which does not decide r\u0302\u00b2 \u2265 r2"))
@@ -168,19 +169,47 @@ test_that("the API Source refuses the same request with the same classes", {
   expect_identical(setdiff(names(unclass(api)), names(unclass(here))), c("status", "api_message", "api_body"))
 })
 
-test_that("the API's variant caps apply to a local LD request too", {
+test_that("every reason ogquery refuses with is opengwasr_ld_refusal, with the API Source's fields", {
+  skip_if_no_local()
+  # par_variant_on_y (ogquery#80): a variant spelt on Y inside a PAR, whatever the store holds.
+  e <- expect_error(og_ld_matrix(ld_only(), c("Y:20000:A:G", "1:619020:A:G")), class = "opengwasr_ld_refusal")
+  expect_identical(e$reason, "par_variant_on_y")
+  expect_identical(e$api_error, "ld_refusal")
+  expect_identical(e$store, label)
+  expect_match(conditionMessage(e), "^Y:20000:A:G lies in a pseudoautosomal region of Y")
+  # Some chromosomes held and some not: answered for those held, the rest absent.
+  w <- expect_warning(m <- og_ld_matrix(ld_only(), c("1:619020:A:G", "MT:5005:T:C")), class = "opengwasr_ld_absent_variants")
+  expect_identical(w$ids, "MT:5005:T:C")
+  expect_identical(rownames(m), "1:619020:A:G")
+  # The reader's own refusal of a key, met while answering (a CPRA with REF and ALT swapped): as the
+  # API's worker fails the Job (ld_jobs.py `_run`), also opengwasr_job_failed, a `request` error.
+  e <- expect_error(og_ld_matrix(ld_only(), c("1:619020:G:A", "1:621022:G:A")), class = "opengwasr_ld_refusal")
+  expect_s3_class(e, "opengwasr_job_failed")
+  expect_identical(e$reason, "invalid")
+  expect_identical(e[c("job_id", "error_kind", "retryable")], list(job_id = NA_character_, error_kind = "request", retryable = FALSE))
+  expect_match(conditionMessage(e), "^1:619020:G:A spells a CPRA with REF and ALT reversed")
+  # One refused at submission isn't a failed Job.
+  e <- expect_error(og_clump(ld_only(), data.frame(id = bmi, cpra = "1:619020:A:G", z = 9), r2 = 0.001, kb = 10000),
+                    class = "opengwasr_ld_refusal")
+  expect_false(inherits(e, "opengwasr_job_failed"))
+})
+
+test_that("a request ogquery's `validate` refuses is the API's invalid_query", {
   skip_if_no_local()
   src <- ld_only()
-  many <- paste0("1:", 600001 + seq_len(501), ":A:G")
-  e <- expect_error(local_request(src, "api/ld/matrix", list(store = label, variants = as.list(many))),
-                    class = "opengwasr_request_too_large")
-  expect_s3_class(e, "opengwasr_refusal")
-  expect_identical(conditionMessage(e), paste0("matrix takes at most 500 variants; 501 were given; ",
-                                               "download the Store Release and query it locally instead"))
-  # A duplicated or non-CPRA variant is the API's `invalid_query`.
+  # The engine never sends a variant twice; asked directly, the request is refused as the API's 400.
   e <- expect_error(local_request(src, "api/ld/reflookup", list(variants = list("1:619020:A:G", "1:619020:A:G"))),
                     class = "opengwasr_invalid_query")
+  expect_identical(e$api_error, "invalid_query")
   expect_identical(conditionMessage(e), "variants must be distinct CPRAs: 1:619020:A:G is given more than once")
+  # A CPRA not in its normal form, through a verb.
+  e <- expect_error(og_ld_reflookup(src, "1:619020:AG:GG"), class = "opengwasr_invalid_query")
+  expect_identical(conditionMessage(e), "'1:619020:AG:GG' is not a normal CPRA: the normal form is '1:619020:A:G'")
+  # The API's load limits (variant counts) are the API's: ogquery leaves them out, and so does a
+  # Local Source, whose LD verbs split requests as on the API Source.
+  many <- paste0("1:", 600001 + seq_len(501), ":A:G")
+  r <- local_request(src, "api/ld/reflookup", list(variants = as.list(many)))
+  expect_equal(nrow(r$rows), 501)
 })
 
 test_that("og_local() refuses a Genotype Store until #60, a path that is no LD resource, and two kinds at once", {

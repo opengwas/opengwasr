@@ -33,6 +33,7 @@ og_ld_proxies <- function(src, variants, r2 = NULL, kb = NULL) UseMethod("og_ld_
 
 #' @export
 og_ld_proxies.og_api_source <- function(src, variants, r2 = NULL, kb = NULL) {
+  check_local_ld_store(src, "og_ld_proxies")
   # Kept: R argument types. Which r2 and kb the LD resource can answer is the API's to say.
   check_clump_settings(r2, kb)
   ld_query(src, "api/ld/proxies", variants, list(

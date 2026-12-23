@@ -600,14 +600,18 @@ local_unsupported <- function(message, advice, call = rlang::caller_env()) {
   og_abort(c(message, i = advice), class = "opengwasr_local_unsupported", refusal = TRUE, call = call)
 }
 
-# An LD-only Local Source (`og_local(bfile = )`, #43) holds no Store Releases: every verb that reads
-# them refuses it (resolve_releases(), the one place every such verb names its Store Releases, and
-# og_tophits() before its clumping checks), and so does matching CPRAs to a PLINK Reference, which
-# looks their rsIDs up there (`cpras`, those that needed it). Any other Source passes.
+# An LD-only Local Source (`og_local(bfile = )`, #43, or `og_local(ld = )`, #59) holds no Store
+# Releases: every verb that reads them refuses it (resolve_releases(), the one place every such verb
+# names its Store Releases, and og_tophits() before its clumping checks), and so does matching CPRAs
+# to a PLINK Reference, which looks their rsIDs up there (`cpras`, those that needed it), and an
+# rsID given to one over an LD Store, which takes CPRAs only. Any other Source passes.
 check_gwas_source <- function(src, call = rlang::caller_env(), cpras = NULL) {
   if (!inherits(src, "og_local_source") || nrow(src$releases) > 0) return(invisible())
+  # Its LD resource: an LD Store (`og_local(ld = )`, #59) takes CPRAs only, a PLINK Reference rsIDs.
+  ld_store <- is_local_ld_store(src$ld)
+  made <- if (ld_store) "an LD Store (`og_local(ld = )`)" else "a PLINK Reference (`og_local(bfile = )`)"
   what <- if (is.null(cpras)) {
-    "This Local Source holds no Store Releases: it was made with only a PLINK Reference (`og_local(bfile = )`), for LD."
+    paste0("This Local Source holds no Store Releases: it was made with only ", made, ", for LD.")
   } else {
     paste0("This Local Source holds no Store Releases to look up the rsIDs of ",
            big_number(length(cpras)), if (length(cpras) == 1) " CPRA" else " CPRAs",
@@ -615,7 +619,8 @@ check_gwas_source <- function(src, call = rlang::caller_env(), cpras = NULL) {
   }
   # `forms`: the ways round, as the error names them (vignette("ld"), "An LD-only Local Source").
   og_abort(c(what,
-             i = "Give it the Store Releases too: `og_local(gwas = , bfile = )`, or `og_local(inherit = src, gwas = )`.",
+             i = paste0("Give it the Store Releases too: `og_local(gwas = , ", if (ld_store) "ld" else "bfile",
+                        " = )`, or `og_local(inherit = src, gwas = )`."),
              if (!is.null(cpras)) {
                c(i = "Or pass a data frame with an `rsid` column, such as top hits or Associations, or rsIDs.",
                  i = paste0("Or look the rsIDs up on the API first: `og_variants_chrpos(og_api(), positions)` gives each CPRA's ",

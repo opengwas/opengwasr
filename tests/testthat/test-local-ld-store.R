@@ -374,6 +374,14 @@ test_that("a damaged LD Store raises ogquery's raw Python error on its first rea
   expect_match(conditionMessage(e), "a chunk the store lost", fixed = TRUE)
 })
 
+test_that("an LD-only Source over an LD Store takes CPRAs, and refuses an rsID naming its own LD Store", {
+  skip_if_no_local()
+  e <- expect_error(og_ld_reflookup(ld_only(), c("1:619020:A:G", "rs10213")), class = "opengwasr_gwas_store_required")
+  expect_match(conditionMessage(e), "made with only an LD Store (`og_local(ld = )`)", fixed = TRUE)
+  expect_match(conditionMessage(e), "`og_local(gwas = , ld = )`", fixed = TRUE)
+  expect_false(grepl("PLINK", conditionMessage(e), fixed = TRUE))
+})
+
 test_that("a missing score is sent as None, and refused before anything is read", {
   skip_if_no_local()
   hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, NA))

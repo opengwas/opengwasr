@@ -110,7 +110,7 @@
   source: "API"
   planned: "#58"
   implemented: "yes"
-  tests: [test-ld.R:621, test-ld.R:657, test-ld-registry.R:153]
+  tests: [test-ld.R:644, test-ld.R:680, test-ld-registry.R:153]
   chunks: [ld#ld-resource-override, ld#unassigned-ld]
 
 - area: "Sources and credentials"
@@ -184,7 +184,7 @@
   planned: "#59"
   implemented: "yes"
   note: "opened with ogquery's LD reader, its limits ogquery.ld.operations.describe()'s (ogquery 0.22, ogquery#80); a store describe() refuses (not keyed by CPRA, no Partner Rows) is refused as opengwasr_argument, arg ld"
-  tests: [test-local-ld-store.R:20, test-local-ld-store.R:387, test-local-ld-store.R:443]
+  tests: [test-local-ld-store.R:20, test-local-ld-store.R:461, test-local-ld-store.R:509]
   chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-ld-only]
 
 - area: "Sources and credentials"
@@ -192,7 +192,7 @@
   source: "Local"
   planned: "#60"
   implemented: "no"
-  note: "ogquery#60 is in 0.19 (#81); waits #60. Until then og_local(ld = <Genotype Store>) is refused (opengwasr_ld_resource_unavailable, resource genotype_store; test-local-ld-store.R:387)"
+  note: "ogquery#60 is in 0.19 (#81); waits #60. Until then og_local(ld = <Genotype Store>) is refused (opengwasr_ld_resource_unavailable, resource genotype_store; test-local-ld-store.R:461)"
   chunks: [local-source#local-genotype-store]
 
 - area: "Sources and credentials"
@@ -200,7 +200,7 @@
   source: "Local"
   planned: "#59 (replaced the interim `ld_store =` / `geno_store =` refusals with `ld =`)"
   implemented: "yes"
-  tests: [test-local-ld.R:19, test-local-ld-store.R:387]
+  tests: [test-local-ld.R:19, test-local-ld-store.R:461]
   vignette: absent
 
 - area: "Sources and credentials"
@@ -216,7 +216,7 @@
   source: "Local"
   planned: "#59"
   implemented: "yes"
-  tests: [test-local-ld-store.R:409, test-local-ld.R:262]
+  tests: [test-local-ld-store.R:483, test-local-ld.R:262]
   chunks: [local-source#local-ld-inherit]
 
 - area: "Sources and credentials"
@@ -592,7 +592,7 @@
   source: "API"
   planned: "#58"
   implemented: "yes"
-  tests: [test-ld.R:302, test-ld.R:354, test-ld.R:481, test-ld.R:664, test-ld-registry.R:184]
+  tests: [test-ld.R:302, test-ld.R:354, test-ld.R:481, test-ld.R:687, test-ld-registry.R:184]
   chunks: [ld#clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -648,7 +648,7 @@
   source: "Local"
   planned: "#59, #61"
   implemented: "no"
-  note: "#61. #59 gives the Source its LD Store; until #61, og_tophits() refuses to clump with it (opengwasr_local_unsupported, naming og_clump(); test-local-ld-store.R:428), and og_clump() of the unclumped top hits works"
+  note: "#61. #59 gives the Source its LD Store; until #61, og_tophits() refuses to clump with it (opengwasr_local_unsupported, naming og_clump(); test-local-ld-store.R:502), and og_clump() of the unclumped top hits works"
   chunks: [local-source#local-clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -848,8 +848,8 @@
   source: "Local"
   planned: "#59"
   implemented: "yes"
-  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases"
-  tests: [test-local-ld-store.R:40, test-parity.R:508]
+  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases; the matrix is sized on the variants held, so absent ones cost nothing"
+  tests: [test-local-ld-store.R:40, test-local-ld-store.R:411, test-parity.R:508]
   chunks: [local-source#local-ld-verbs, local-source#local-ld-only, local-source#local-ld-inherit]
 
 - area: "LD"
@@ -881,8 +881,8 @@
   source: "Local"
   planned: "#59"
   implemented: "yes"
-  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases"
-  tests: [test-local-ld-store.R:68, test-parity.R:508]
+  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases; r2 left out is the proxies default, 0.8, as on the API Source, not t_far"
+  tests: [test-local-ld-store.R:68, test-local-ld-store.R:432, test-parity.R:508]
   chunks: [local-source#local-ld-verbs]
 
 - area: "LD"
@@ -898,7 +898,7 @@
   source: "API"
   planned: "#58"
   implemented: "yes"
-  tests: [test-ld.R:558, test-ld.R:577, test-ld.R:591]
+  tests: [test-ld.R:558, test-ld.R:577, test-ld.R:614]
   chunks: [ld#ld-reflookup]
 
 - area: "LD"
@@ -964,7 +964,7 @@
   planned: "#59"
   implemented: "yes"
   note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases. Each LD verb on a Local Source is one request (no API Job caps), and its answer is matched to the variants given through the CPRA ogquery reads each as. Known difference: a missing score is null on the API and None locally, refused as invalid_request by the API's body model and as invalid_query by ogquery (ogdb-api#318)"
-  tests: [test-local-ld-store.R:99, test-local-ld-store.R:226, test-local-ld-store.R:263, test-local-ld-store.R:377, test-ld.R:589, test-parity.R:508]
+  tests: [test-local-ld-store.R:99, test-local-ld-store.R:226, test-local-ld-store.R:262, test-local-ld-store.R:442, test-local-ld-store.R:451, test-ld.R:612, test-parity.R:508]
   chunks: [local-source#local-ld-verbs, local-source#local-ld-limits]
 
 - area: "LD"
@@ -1038,7 +1038,7 @@
   planned: "ogquery#83 (https://github.com/opengwas/ogquery/issues/83)"
   implemented: "no"
   note: "known limitation, upstream: such a store opens, and its first read of the damaged chunk raises ogquery's own Python error (ValueError, or a checksum RuntimeError), passed on unclassed. test-local-ld-store.R pins today's behaviour; opengwasr maps the error once ogquery classes it"
-  tests: [test-local-ld-store.R:365]
+  tests: [test-local-ld-store.R:391]
   vignette: absent
 
 - area: "LD limits"
@@ -1262,7 +1262,7 @@
   source: "API + Local"
   planned: "epic #1 (existing)"
   implemented: "yes"
-  tests: [test-plink.R:384, test-local-source.R:710, test-ld.R:736]
+  tests: [test-plink.R:384, test-local-source.R:710, test-ld.R:759]
   chunks: [opengwasr#errors]
 
 - area: "Verification and downstream"

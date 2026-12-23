@@ -11,15 +11,17 @@
 #' resource is a PLINK Reference, or that has none, is refused (class
 #' `opengwasr_local_unsupported`). Variants the LD resource doesn't hold
 #' have no proxies, and give a warning of class `opengwasr_ld_absent_variants`. Left out, `r2` and
-#' `kb` are the LD resource's own: r² 0.8, within 10,000 kb or its far reach (`far_bp`), whichever is
-#' less. Given, they are sent as given, and the API refuses an `r2` and `kb` the LD resource can't
+#' `kb` are the proxies defaults of the Data API and of ogquery, on either Source: r² 0.8 (not the LD
+#' resource's `t_far`, which clumping uses), within 10,000 kb or the LD resource's far reach
+#' (`far_bp`), whichever is less. Given, they are sent as given, and the API refuses an `r2` and `kb` the LD resource can't
 #' answer exactly (`opengwasr_ld_refusal`, with `reason` and the resource's limits). One Job takes at
 #' most 1,000 variants; more are split.
 #'
 #' @inheritParams og_ld_matrix
 #' @param src A Source, from [og_api()] or [og_local()].
-#' @param r2 The smallest r² of a proxy; `NULL` for the LD resource's own, 0.8.
-#' @param kb The window, in kilobases either side of the variant; `NULL` for the LD resource's own.
+#' @param r2 The smallest r² of a proxy; `NULL` for the proxies default, 0.8 (not `t_far`).
+#' @param kb The window, in kilobases either side of the variant; `NULL` for the proxies default,
+#'   10,000 kb or the LD resource's `far_bp`, whichever is less.
 #' @return A data frame with [og_provenance()] attached (`ld`, `ld_choice`, `absent`), one row per
 #'   proxy: `query` (the variant given) and `proxy` (its LD proxy), both CPRAs, as the API names
 #'   them; `r` (signed, for the ALT of both), `r2` and `distance` (base pairs). Ordered by `query`

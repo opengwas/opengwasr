@@ -390,6 +390,8 @@ og_ld_reflookup(with_ld, c("1:619020:A:G", "1:660561:T:A", "rs10213"))
 og_clump(with_ld, og_tophits(with_ld, "contract:a", clump = FALSE))
 ```
 
+Left out, `og_ld_proxies()`'s `r2` is 0.8, the proxies default of the Data API and of ogquery, and its window 10,000 kb or the LD Store's `far_bp`, whichever is less. Clumping's default `r2` is the LD Store's `t_far` instead. This example passes `r2 = 0.3`.
+
 A pair the LD Store doesn't hold is `NA`, as on the API Source ([Missing pairs](ld.html#ld-matrix-fill)): here, pairs on different chromosomes.
 
 With `ld` and no `gwas`, the Source answers LD only. An LD Store is keyed by CPRA, so it takes CPRAs, as they are. An rsID needs Store Releases to look it up, so an LD-only Source refuses one (`opengwasr_gwas_store_required`):

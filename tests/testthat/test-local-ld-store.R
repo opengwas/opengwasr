@@ -429,6 +429,16 @@ test_that("a matrix is sized on the variants held, whatever the number absent", 
   expect_lt(max(one$bytes, two$bytes), 2e7)
 })
 
+test_that("og_ld_proxies()'s r2 left out is the proxies default, 0.8, not the LD Store's t_far", {
+  skip_if_no_local()
+  v <- "1:619020:A:G"
+  omitted <- og_ld_proxies(ld_only(), v, kb = 1000)
+  rows <- function(x) { attr(x, "og_provenance") <- NULL; x }
+  expect_identical(rows(omitted), rows(og_ld_proxies(ld_only(), v, r2 = 0.8, kb = 1000)))
+  at_t_far <- og_ld_proxies(ld_only(), v, r2 = og_ld_resource(ld_only())$t_far, kb = 1000)
+  expect_gt(nrow(at_t_far), nrow(omitted))
+})
+
 test_that("og_clump(r2 = Inf, kb = Inf) is refused, as on the API Source", {
   skip_if_no_local()
   data <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, 8))

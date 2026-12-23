@@ -260,6 +260,26 @@ test_that("on Pan-UKB, one unheld variant among the API's caps of held ones chan
   expect_identical(last[[2]], 10000L)
 })
 
+test_that("a CPRA spelt otherwise is answered as the variant ogquery reads it as, in all four verbs", {
+  skip_if_no_local()
+  # ogquery reads chr1:619020:a:g as 1:619020:A:G and says so for each variant sent; the answer is
+  # matched to the variants given through that, never by comparing spellings.
+  given <- c("chr1:619020:a:g", "1:621022:G:A")
+  r <- og_ld_reflookup(ld_only(), given)
+  expect_identical(r$cpra, given)
+  expect_identical(r$present, c(TRUE, TRUE))
+  m <- og_ld_matrix(ld_only(), given)
+  expect_identical(dimnames(m), list(given, given))
+  expect_identical(unclass(m)[1, 2], 0.5538160469667319)
+  px <- og_ld_proxies(ld_only(), given[[1]], r2 = 0.3, kb = 1000)
+  expect_identical(unique(px$query), given[[1]])
+  expect_equal(nrow(px), 8)
+  clumped <- og_clump(ld_only(), data.frame(id = bmi, cpra = given, z = c(9, 8)))
+  expect_identical(clumped$cpra, given[[1]])
+  expect_identical(clumped$clump_size, 2L)
+  expect_identical(og_provenance(clumped)$absent, character())
+})
+
 test_that("a missing score is sent as None, and refused before anything is read", {
   skip_if_no_local()
   hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, NA))

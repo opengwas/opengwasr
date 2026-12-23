@@ -21,7 +21,9 @@ local_request <- function(src, path, body, call = rlang::caller_env()) {
   answer <- local_reading(endpoint(src, body, releases, call), call)
   rows <- answer$rows
   rownames(rows) <- NULL
-  list(rows = rows, diagnostics = answer$diagnostics, job = list(
+  # `canonical`: an LD answer's CPRA for each variant sent (local_ld_request()), which the LD engine
+  # matches the answer to the variants given by (ld_as_sent()).
+  list(rows = rows, diagnostics = answer$diagnostics, canonical = answer$canonical, job = list(
     # A Local Source runs no Job, so has no Job id: provenance records none (attach_provenance()).
     job_id = NA_character_,
     existing = FALSE,
@@ -256,7 +258,7 @@ local_ld_request <- function(src, operation, body, call, types) {
   if (inherits(answer, "local_ld_refused")) local_ld_refuse(answer, opened, call)
   list(rows = local_ld_rows(answer$columns, types),
        metadata = c(opened$api_facts, list(chosen = "user"), answer$metadata),
-       total = NA_real_, truncated = NA)
+       total = NA_real_, truncated = NA, canonical = answer$canonical)
 }
 
 # An answer's columns (numpy arrays, converted) as a data frame of `types`, in that order: NaN, which

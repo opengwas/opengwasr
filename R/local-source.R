@@ -1327,7 +1327,8 @@ local_ld_open <- function(ogquery, path) {
 # The three stages of an LD operation (`ogquery.ld.operations`), each run apart so a refusal says
 # where it was met, as the Data API's would: `validate` the request alone (`InputError`), `resolve`
 # it against the store's limits (`Refusal`), `answer` it from the store (`Refusal`). Returns the
-# answer's `columns` and `metadata`, converted; or the stage refused and its Python error.
+# answer's `columns` and `metadata`, converted, and `canonical`, the CPRA ogquery reads each variant
+# sent as; or the stage refused and its Python error.
 local_ld_stages <- function(ogquery, opened, operation, fields) {
   ops <- ogquery$ld_operations
   refused <- function(stage) function(e) structure(list(stage = stage, error = e), class = "local_ld_refused")
@@ -1341,7 +1342,8 @@ local_ld_stages <- function(ogquery, opened, operation, fields) {
   if (inherits(resolved, "local_ld_refused")) return(resolved)
   answer <- run("answer", ops$answer(opened$store, resolved))
   if (inherits(answer, "local_ld_refused")) return(answer)
-  list(columns = answer$columns, metadata = answer$metadata)
+  # `canonical`: the CPRA ogquery reads each variant sent as, in the order sent (the Request's).
+  list(columns = answer$columns, metadata = answer$metadata, canonical = as.character(unlist(request$variants)))
 }
 
 # Two conversions done in Python, where they cost one call rather than one per row: an

@@ -24,8 +24,8 @@ pull request, and a test keeps it honest.
 † needs Python with ogquery (`local_ready`) or a PLINK binary
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
-**158 capabilities.** Built: 130 yes, 4 partial, 1 untested, 23 no.
-Vignettes: 50 run, 9 partly run, 67 shown but not run, 22 in prose only,
+**158 capabilities.** Built: 131 yes, 4 partial, 1 untested, 22 no.
+Vignettes: 52 run, 9 partly run, 65 shown but not run, 22 in prose only,
 10 not shown.
 
 ## Sources and credentials
@@ -68,13 +68,13 @@ Vignettes: 50 run, 9 partly run, 67 shown but not run, 22 in prose only,
 |:---|:---|:---|:---|:---|
 | og_analyses(src, ids): Analyses by canonical id, in order, repeats kept | API | epic \#1 (existing) | yes | shown, not run |
 | og_analyses(src, ids) | Local | epic \#2 (existing) | yes | prose only |
-| og_analyses(src): the whole catalogue, page by page | API | epic \#1 (existing) | yes | shown, not run |
+| og_analyses(src): the whole catalogue, page by page | API | epic \#1 (existing) | yes | runs |
 | og_analyses(src): every Analysis of the Store Releases held | Local | epic \#2 (existing) | yes | runs † |
 | Legacy OpenGWAS ids translated (requested_id; successor warning; unknown, ambiguous, retired errors) | API | epic \#1 (existing) | yes | partly run |
 | Legacy ids refused, pointing to og_analyses(og_api(), ids) | Local | epic \#2 (existing) | yes | runs † |
 | Pinning Store Releases (`releases =`); several Releases of one GWAS Store never guessed | API | epic \#1 (existing) | yes | shown, not run |
 | Pinning (`releases =` a GWAS Store id or a pin it holds); a Release not held refused | Local | epic \#2 (existing) | yes | runs † |
-| New analyses.tsv columns typed (completion/observed MAF floors, completion_n_below_floor_total, n_hits_5e8, n_loci_5e8, n_unclumped_5e8) | API | \#57 | no: waits opengwasdb-stores#616 (API catalogue doesn’t serve them) | shown, not run |
+| New catalogue columns typed, in the Local Source’s names and order (completion/observed MAF floors, completion_n_below_floor_total, n_loci_5e8, n_unclumped_5e8); NA where unknown | API | \#57 | yes: The API sends no n_hits_5e8, n_hits_5e6 or n_hits_5e4: a Local Source’s alone (known difference). | runs |
 | New analyses.tsv columns typed | Local | \#57 | yes | runs † |
 | Catalogue’s own columns (status, listed, trait_class, …) NA on a Local Source | Local | \#32 ruling (existing) | yes | not shown |
 

@@ -34,7 +34,7 @@ a different answer.
 > |----|----|
 > | \#55, CPRA rows on both Sources, 0.4.0 only | `sources-local-plink`, `og-api`, `og-api-options`, `og-status`, `analyses-by-id`, `legacy-ids`, `legacy-unknown`, `legacy-successor`, `pinning-releases`, `browsing-the-catalogue`, `variants-by-rsid`, `tophits-unclumped`, `tophits-threshold`, `associations`, `phewas`, `range`, `variants`, `effects-and-p-values`, `effect-scale-original`, `original-units-refused`, `sample-size`, `imputed-associations`, `provenance`, `errors` |
 > | \#56, Variant Misses | `variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` |
-> | \#57, `r2_pred` and `effective_n` | `r2-pred` |
+> | \#57, `r2_pred` and `effective_n` | `r2-pred`, `imputed-associations` |
 > | \#58, `og_api(ld = )` | `sources-api` |
 > | \#59, `og_local(ld = <LD Store>)` | `sources-local` |
 > | \#62, [`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md) | `rho-matrix` |
@@ -60,21 +60,28 @@ a different answer.
 > as a generic `400 invalid_query`, and a missing sample size as null,
 > until ogdb-api#311 gives them codes; its API handling is unchanged.
 >
-> **Recorded (#66).** These API chunks evaluate: `sources-api`,
-> `og-api`, `og-api-options`, `og-status`, `legacy-unknown`,
-> `legacy-successor`, `original-units-refused`, `errors`, `rho-matrix`
-> (on OGS-00033, whose Rho Matrix covers 193 Analyses). Recorded by \#66
-> on 21 December 2026 against the development Data API (ogdb-api
-> `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show
-> real output. The other built API chunks read OGS-00011 and stay
-> `eval = FALSE`. The development Data API now serves GWAS Store
-> OGS-00011 as the Observed-Only Store Release
-> `OGS-00011-n-20261213T143225Z`, not the Reference-Completed
-> `OGS-00011-completed` these chunks were written against, so their
-> Imputed rows, stored Clumps, rsIDs and pinned release would not show
-> as the text says (#72). `browsing-the-catalogue` also waits on \#57’s
-> Analysis columns (opengwasdb-stores#616), `sources-local` on \#59, and
-> `identity-errors` on ogdb-api#311.
+> **\#57.** `browsing-the-catalogue` is \#57’s API half and is on.
+> `imputed-associations` and `r2-pred` stay `eval = FALSE`: they wait
+> for the Data API to serve OGS-00011’s Reference-Completed Store
+> Release (it serves the Observed-Only one today), and \#57 stays open
+> for them.
+>
+> **Recorded (#66, \#57).** These API chunks evaluate: `sources-api`,
+> `browsing-the-catalogue` (#57 recorded it on 22 December 2026, against
+> catalogue `cceb39c4088ca423`, which serves opengwasdb-stores#616’s
+> columns; its output is real), `og-api`, `og-api-options`, `og-status`,
+> `legacy-unknown`, `legacy-successor`, `original-units-refused`,
+> `errors`, `rho-matrix` (on OGS-00033, whose Rho Matrix covers 193
+> Analyses). Recorded by \#66 on 21 December 2026 against the
+> development Data API (ogdb-api `a2eedc11`, catalogue
+> `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The other
+> built API chunks read OGS-00011 and stay `eval = FALSE`. The
+> development Data API now serves GWAS Store OGS-00011 as the
+> Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the
+> Reference-Completed `OGS-00011-completed` these chunks were written
+> against, so their Imputed rows, stored Clumps, rsIDs and pinned
+> release would not show as the text says (#72). `sources-local` on
+> \#59, and `identity-errors` on ogdb-api#311.
 >
 > *Developer note:* The API responses in this vignette are recorded
 > against the development Data API, directly, with a developer key (see
@@ -412,31 +419,39 @@ catalogue <- og_analyses(src, releases = "OGS-00009")
 bmi <- subset(catalogue, grepl("body mass index", analysis_label, ignore.case = TRUE) &
                 assigned_ancestry %in% "EUR" & outcome_type == "continuous")
 head(bmi[, c("id", "analysis_label", "sample_size")], 3)
-bmi[bmi$id == "OGS-00009:ukb-b-19953",
-    c("id", "completion_observed_maf_floor", "completion_n_below_floor_total",
-      "n_hits_5e8", "n_loci_5e8", "n_unclumped_5e8")]
 ```
 
-``` text
-# illustrative
-                     id  analysis_label sample_size
-1 OGS-00009:ukb-b-19953 Body mass index      461460
-2   OGS-00009:ukb-a-248 Body mass index      336107
-3  OGS-00009:ukb-b-2303 Body mass index      454884
-                     id completion_observed_maf_floor completion_n_below_floor_total n_hits_5e8 n_loci_5e8 n_unclumped_5e8
-1 OGS-00009:ukb-b-19953                         0.001                          48213      31652        562              87
+    ##                         id        analysis_label sample_size
+    ## 1345 OGS-00009:ukb-b-19953 Body mass index (BMI)      461460
+    ## 1479  OGS-00009:ukb-b-2303 Body mass index (BMI)      454884
+
+``` r
+
+print(bmi[bmi$id == "OGS-00009:ukb-b-19953",
+          c("id", "completion_observed_maf_floor", "completion_n_below_floor_total",
+            "n_loci_5e8", "n_unclumped_5e8")], digits = 16)
 ```
 
-The catalogue has the same columns on either Source, read from each
-Store Release’s `analyses.tsv`. Besides the identifiers, labels,
-ancestry, sample sizes and effect scale, they include the completion’s
-MAF floor and how many variants fell below it
-(`completion_observed_maf_floor`, `completion_n_below_floor_total`), and
-the counts of the 5e-8 top hits: `n_hits_5e8`, `n_loci_5e8` (their
-Clumps) and `n_unclumped_5e8` (those the LD resource didn’t hold). The
-API Source returns these last columns once its catalogue carries them
-(opengwasdb-stores#616); a Local Source reads them today ([Naming
-Analyses](https://opengwas.github.io/opengwasr/articles/local-source.html#local-names)).
+    ##                         id completion_observed_maf_floor
+    ## 1345 OGS-00009:ukb-b-19953         0.0009920839220285416
+    ##      completion_n_below_floor_total n_loci_5e8 n_unclumped_5e8
+    ## 1345                        7006298        715             243
+
+Both Sources return these five fields, in the same order and of the same
+types. Besides the identifiers, labels, ancestry, sample sizes and
+effect scale, they include the completion’s MAF floor and how many
+variants fell below it (`completion_observed_maf_floor`,
+`completion_n_below_floor_total`), `observed_maf_floor` (an observed
+build’s own floor), and the counts of the 5e-8 top hits: `n_loci_5e8`
+(their Clumps) and `n_unclumped_5e8` (those the LD resource didn’t
+hold). A value the catalogue doesn’t know is `NA`: here
+`observed_maf_floor` is `NA` for every Analysis, and
+`OGS-00011:GCST90029007` has no counts yet. `n_hits_5e8`, `n_hits_5e6`
+and `n_hits_5e4` are Local-only: a Local Source reads them from each
+Store Release’s `analyses.tsv` ([Naming
+Analyses](https://opengwas.github.io/opengwasr/articles/local-source.html#local-names)),
+and the API’s catalogue doesn’t carry them, so don’t select them on an
+API Source.
 
 ## Variants are named by CPRA
 

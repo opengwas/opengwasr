@@ -105,8 +105,8 @@ it.</li>
 <p>† needs Python with ogquery (<code>local_ready</code>) or a PLINK
 binary (<code>plink_ready</code>); on a machine without them the chunk
 is shown, not run.</p>
-<p><strong>158 capabilities.</strong> Built: 130 yes, 4 partial, 1
-untested, 23 no. Vignettes: 50 run, 9 partly run, 67 shown but not run,
+<p><strong>158 capabilities.</strong> Built: 131 yes, 4 partial, 1
+untested, 22 no. Vignettes: 52 run, 9 partly run, 65 shown but not run,
 22 in prose only, 10 not shown.</p>
 <div class="section level2">
 <h2 id="sources-and-credentials">Sources and credentials<a class="anchor" aria-label="anchor" href="#sources-and-credentials"></a>
@@ -378,11 +378,11 @@ near/far reach)</td>
 </h2>
 <table class="table">
 <colgroup>
-<col width="55%">
+<col width="54%">
 <col width="2%">
-<col width="8%">
-<col width="27%">
 <col width="6%">
+<col width="31%">
+<col width="4%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Capability</th>
@@ -413,7 +413,7 @@ page</td>
 <td align="left">API</td>
 <td align="left">epic #1 (existing)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">og_analyses(src): every Analysis of the Store Releases
@@ -456,14 +456,15 @@ pin it holds); a Release not held refused</td>
 <td align="left">runs †</td>
 </tr>
 <tr class="odd">
-<td align="left">New analyses.tsv columns typed (completion/observed MAF
-floors, completion_n_below_floor_total, n_hits_5e8, n_loci_5e8,
-n_unclumped_5e8)</td>
+<td align="left">New catalogue columns typed, in the Local Source’s
+names and order (completion/observed MAF floors,
+completion_n_below_floor_total, n_loci_5e8, n_unclumped_5e8); NA where
+unknown</td>
 <td align="left">API</td>
 <td align="left">#57</td>
-<td align="left">no: waits opengwasdb-stores#616 (API catalogue doesn’t
-serve them)</td>
-<td align="left">shown, not run</td>
+<td align="left">yes: The API sends no n_hits_5e8, n_hits_5e6 or
+n_hits_5e4: a Local Source’s alone (known difference).</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
 <td align="left">New analyses.tsv columns typed</td>

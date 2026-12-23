@@ -382,7 +382,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-12-23 00:27:46 UTC
+    ## • Retrieved: 2026-12-23 00:29:59 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -591,9 +591,9 @@ og_analyses(local)[, c("id", "analysis_label", "assigned_ancestry", "sample_size
     ## 2 contract:b              b               EUR       10000 dense_completed
     ## 3 contract:c              c              <NA>       10000 dense_completed
 
-The rows have the catalogue’s columns, the same on either Source and in
-the same order, read from each Store Release’s `analyses.tsv` with their
-types as opengwasdb defines them ([Browsing the
+The rows have the catalogue’s columns, in the same order, read from each
+Store Release’s `analyses.tsv` with their types as opengwasdb defines
+them ([Browsing the
 catalogue](https://opengwas.github.io/opengwasr/articles/opengwasr.html#browsing-the-catalogue)).
 Among them are the completion’s MAF floor and how many variants fell
 below it (`completion_observed_maf_floor`, a number from 0 to 1, and
@@ -605,8 +605,12 @@ its own build as `observed_maf_floor`, which is typed the same way. The
 two floors, `completion_observed_maf_floor` and `observed_maf_floor`,
 are frequencies (doubles), and `completion_n_below_floor_total` is a
 count (an integer). A blank is `NA` of its column’s type. The API Source
-will return the same columns once its catalogue carries them
-(opengwasdb-stores#616):
+returns the five fields too (`completion_observed_maf_floor`,
+`completion_n_below_floor_total`, `observed_maf_floor`, `n_loci_5e8`,
+`n_unclumped_5e8`; opengwasdb-stores#616), in the same order and types.
+`n_hits_5e8`, `n_hits_5e6` and `n_hits_5e4` are Local-only: the API’s
+catalogue doesn’t carry them. This example selects `n_hits_5e8`, so it
+runs on a Local Source only:
 
 ``` r
 
@@ -1124,7 +1128,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned of 3 matching
-    ## • Retrieved: 2026-12-23 00:27:47 UTC
+    ## • Retrieved: 2026-12-23 00:30:01 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,

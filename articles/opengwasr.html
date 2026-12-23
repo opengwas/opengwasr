@@ -137,7 +137,9 @@ the interface may not.</p>
 <tr class="odd">
 <td>#57, <code>r2_pred</code> and <code>effective_n</code>
 </td>
-<td><code>r2-pred</code></td>
+<td>
+<code>r2-pred</code>, <code>imputed-associations</code>
+</td>
 </tr>
 <tr class="even">
 <td>#58, <code>og_api(ld = )</code>
@@ -181,8 +183,16 @@ a Data API. <code>identity-errors</code> waits on more: the API sends
 every identity refusal as a generic <code>400 invalid_query</code>, and
 a missing sample size as null, until ogdb-api#311 gives them codes; its
 API handling is unchanged.</p>
-<p><strong>Recorded (#66).</strong> These API chunks evaluate:
-<code>sources-api</code>, <code>og-api</code>,
+<p><strong>#57.</strong> <code>browsing-the-catalogue</code> is #57’s
+API half and is on. <code>imputed-associations</code> and
+<code>r2-pred</code> stay <code>eval = FALSE</code>: they wait for the
+Data API to serve OGS-00011’s Reference-Completed Store Release (it
+serves the Observed-Only one today), and #57 stays open for them.</p>
+<p><strong>Recorded (#66, #57).</strong> These API chunks evaluate:
+<code>sources-api</code>, <code>browsing-the-catalogue</code> (#57
+recorded it on 22 December 2026, against catalogue
+<code>cceb39c4088ca423</code>, which serves opengwasdb-stores#616’s
+columns; its output is real), <code>og-api</code>,
 <code>og-api-options</code>, <code>og-status</code>,
 <code>legacy-unknown</code>, <code>legacy-successor</code>,
 <code>original-units-refused</code>, <code>errors</code>,
@@ -196,10 +206,8 @@ Store OGS-00011 as the Observed-Only Store Release
 <code>OGS-00011-n-20261213T143225Z</code>, not the Reference-Completed
 <code>OGS-00011-completed</code> these chunks were written against, so
 their Imputed rows, stored Clumps, rsIDs and pinned release would not
-show as the text says (#72). <code>browsing-the-catalogue</code> also
-waits on #57’s Analysis columns (opengwasdb-stores#616),
-<code>sources-local</code> on #59, and <code>identity-errors</code> on
-ogdb-api#311.</p>
+show as the text says (#72). <code>sources-local</code> on #59, and
+<code>identity-errors</code> on ogdb-api#311.</p>
 <p><em>Developer note:</em> The API responses in this vignette are
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). The Gateway is now live
@@ -474,28 +482,33 @@ GWAS Store, <code>OGS-00009</code>, by pinning it with
 <code class="sourceCode R"><span><span class="va">catalogue</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_analyses.html">og_analyses</a></span><span class="op">(</span><span class="va">src</span>, releases <span class="op">=</span> <span class="st">"OGS-00009"</span><span class="op">)</span></span>
 <span><span class="va">bmi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">catalogue</span>, <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"body mass index"</span>, <span class="va">analysis_label</span>, ignore.case <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">&amp;</span></span>
 <span>                <span class="va">assigned_ancestry</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="st">"EUR"</span> <span class="op">&amp;</span> <span class="va">outcome_type</span> <span class="op">==</span> <span class="st">"continuous"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">bmi</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"analysis_label"</span>, <span class="st">"sample_size"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="va">bmi</span><span class="op">[</span><span class="va">bmi</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="st">"OGS-00009:ukb-b-19953"</span>,</span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"completion_observed_maf_floor"</span>, <span class="st">"completion_n_below_floor_total"</span>,</span>
-<span>      <span class="st">"n_hits_5e8"</span>, <span class="st">"n_loci_5e8"</span>, <span class="st">"n_unclumped_5e8"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
-<pre class="text"><code># illustrative
-                     id  analysis_label sample_size
-1 OGS-00009:ukb-b-19953 Body mass index      461460
-2   OGS-00009:ukb-a-248 Body mass index      336107
-3  OGS-00009:ukb-b-2303 Body mass index      454884
-                     id completion_observed_maf_floor completion_n_below_floor_total n_hits_5e8 n_loci_5e8 n_unclumped_5e8
-1 OGS-00009:ukb-b-19953                         0.001                          48213      31652        562              87</code></pre>
-<p>The catalogue has the same columns on either Source, read from each
-Store Release’s <code>analyses.tsv</code>. Besides the identifiers,
-labels, ancestry, sample sizes and effect scale, they include the
-completion’s MAF floor and how many variants fell below it
-(<code>completion_observed_maf_floor</code>,
-<code>completion_n_below_floor_total</code>), and the counts of the 5e-8
-top hits: <code>n_hits_5e8</code>, <code>n_loci_5e8</code> (their
-Clumps) and <code>n_unclumped_5e8</code> (those the LD resource didn’t
-hold). The API Source returns these last columns once its catalogue
-carries them (opengwasdb-stores#616); a Local Source reads them today
-(<a href="local-source.html#local-names">Naming Analyses</a>).</p>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">bmi</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"analysis_label"</span>, <span class="st">"sample_size"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##                         id        analysis_label sample_size</span></span>
+<span><span class="co">## 1345 OGS-00009:ukb-b-19953 Body mass index (BMI)      461460</span></span>
+<span><span class="co">## 1479  OGS-00009:ukb-b-2303 Body mass index (BMI)      454884</span></span></code></pre>
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">bmi</span><span class="op">[</span><span class="va">bmi</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="st">"OGS-00009:ukb-b-19953"</span>,</span>
+<span>          <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"completion_observed_maf_floor"</span>, <span class="st">"completion_n_below_floor_total"</span>,</span>
+<span>            <span class="st">"n_loci_5e8"</span>, <span class="st">"n_unclumped_5e8"</span><span class="op">)</span><span class="op">]</span>, digits <span class="op">=</span> <span class="fl">16</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##                         id completion_observed_maf_floor</span></span>
+<span><span class="co">## 1345 OGS-00009:ukb-b-19953         0.0009920839220285416</span></span>
+<span><span class="co">##      completion_n_below_floor_total n_loci_5e8 n_unclumped_5e8</span></span>
+<span><span class="co">## 1345                        7006298        715             243</span></span></code></pre>
+<p>Both Sources return these five fields, in the same order and of the
+same types. Besides the identifiers, labels, ancestry, sample sizes and
+effect scale, they include the completion’s MAF floor and how many
+variants fell below it (<code>completion_observed_maf_floor</code>,
+<code>completion_n_below_floor_total</code>),
+<code>observed_maf_floor</code> (an observed build’s own floor), and the
+counts of the 5e-8 top hits: <code>n_loci_5e8</code> (their Clumps) and
+<code>n_unclumped_5e8</code> (those the LD resource didn’t hold). A
+value the catalogue doesn’t know is <code>NA</code>: here
+<code>observed_maf_floor</code> is <code>NA</code> for every Analysis,
+and <code>OGS-00011:GCST90029007</code> has no counts yet.
+<code>n_hits_5e8</code>, <code>n_hits_5e6</code> and
+<code>n_hits_5e4</code> are Local-only: a Local Source reads them from
+each Store Release’s <code>analyses.tsv</code> (<a href="local-source.html#local-names">Naming Analyses</a>), and the API’s
+catalogue doesn’t carry them, so don’t select them on an API Source.</p>
 </div>
 </div>
 <div class="section level2">
@@ -535,7 +548,7 @@ Analyses, Store Releases and LD.</p>
 <p>Every Association also carries an <code>rsid</code> where dbSNP names
 the variant. You can ask for variants by CPRA or by rsID, mixed.
 <code><a href="../reference/og_variants_rsid.html">og_variants_rsid()</a></code> gives the CPRAs an rsID names:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_variants_rsid.html">og_variants_rsid</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"rs1421085"</span>, releases <span class="op">=</span> <span class="st">"OGS-00011"</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
              cpra chromosome position ref alt      rsid  store_id          release_id
@@ -552,7 +565,7 @@ strongest first. It <strong>clumps them by default</strong>, keeping one
 variant per independent signal, from the Store Release’s stored Clumps
 where it can; the <a href="ld.html#clumping">LD operations</a> vignette
 explains how. Here, <code>clump = FALSE</code> shows every top hit:</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST003116"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">top</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"pval"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
@@ -570,7 +583,7 @@ returned per Analysis. When it cuts any off, you get a warning of class
 Store indexes <code>5e-8</code>, <code>5e-6</code> and
 <code>5e-4</code>, and the API refuses anything looser:</li>
 </ul>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST003116"</span>, threshold <span class="op">=</span> <span class="fl">1e-3</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></code></pre></div>
 <p>That error has class <code>opengwasr_unsupported_threshold</code>, a
 kind of <code>opengwasr_refusal</code>, and carries the thresholds the
@@ -583,7 +596,7 @@ GWAS Store indexes, as the API listed them, in
 <p><code><a href="../reference/og_associations.html">og_associations()</a></code> returns the Associations for a set of
 variants in a set of Analyses: for example, the outcome data for your
 instruments. Variants can be CPRAs or rsIDs, mixed.</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">assoc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span></span>
 <span>  <span class="va">src</span>,</span>
 <span>  variants <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rs1421085"</span>, <span class="st">"16:53767042:T:C"</span>, <span class="st">"rs6567160"</span>, <span class="st">"5:75701728:A:AAAAT"</span><span class="op">)</span>,</span>
@@ -658,7 +671,7 @@ CPRAs with ones opengwasr expanded from an rsID, the Data API’s cut
 can’t be split between them: <code>w$truncated</code> and the attribute
 <code>truncated</code> say there may be more, with no number.</p>
 <p>One warning counts the Variant Misses of a call by reason:</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">assoc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53767042:C:T"</span>, <span class="st">"rs1421085"</span>, <span class="st">"rs999999999"</span>, <span class="st">"16:53767042:T:G"</span><span class="op">)</span>,</span>
 <span>                         <span class="st">"OGS-00011:GCST003116"</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
@@ -669,7 +682,7 @@ In `og_associations()`: 3 Variant Misses: 1 `swapped_alleles`, 1 `cpra_absent`, 
 counts, named by reason, in <code>w$counts</code>.
 <code><a href="../reference/og_misses.html">og_misses()</a></code> reads the full list from the result, one row
 per Variant Miss in each Store Release:</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_misses.html">og_misses</a></span><span class="op">(</span><span class="va">assoc</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
        identifier          reason  store_id          release_id
@@ -685,7 +698,7 @@ returned, so read it before you combine data frames.</p>
 <p>An rsID that dbSNP has merged into another is answered through the
 current one, with a message saying so. The row’s <code>rsid</code> is
 the current rsID:</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"rs60847828"</span>, <span class="st">"OGS-00011:GCST003116"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <pre class="text"><code># illustrative
 rs60847828 was merged into rs1421085, and is answered by it.
@@ -698,7 +711,7 @@ gave and the <code>rsid</code> that answered.</p>
 anything is read, and so is a CPRA that isn’t in its normal form: one
 whose alleles share bases the normal form trims. The error names the
 CPRA it would be:</p>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"16:53767041:CT:CC"</span>, <span class="st">"OGS-00011:GCST003116"</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
 Error in `og_associations()`:
@@ -737,7 +750,7 @@ searches every Analysis of every GWAS Store; <code>releases</code>
 narrows the search, and <code>analyses</code> names the Analyses to look
 in. Here, the Associations of <code>rs1421085</code> at p ≤ 1e-50 in one
 GWAS Store:</p>
-<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ph</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_phewas.html">og_phewas</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"rs1421085"</span>, threshold <span class="op">=</span> <span class="fl">1e-50</span>, releases <span class="op">=</span> <span class="st">"OGS-00011"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ph</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"analysis_label"</span>, <span class="st">"cpra"</span>, <span class="st">"beta"</span>, <span class="st">"pval"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <p><code>pval</code> is 0 where it underflows; <code>z</code> stays
@@ -748,7 +761,7 @@ hits.</p>
 chromosome. Positions are on GRCh38, one-based and inclusive. A range
 over 10 Mb, or over more than 10 Analyses, is split into several Jobs
 for you:</p>
-<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">locus</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_range.html">og_range</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST003116"</span>, chromosome <span class="op">=</span> <span class="st">"9"</span>,</span>
 <span>                  start <span class="op">=</span> <span class="fl">22090000</span>, end <span class="op">=</span> <span class="fl">22130000</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">locus</span><span class="op">$</span><span class="va">association_status</span><span class="op">)</span></span></code></pre></div>
@@ -756,7 +769,7 @@ for you:</p>
 translate rsIDs and GRCh38 positions into CPRAs, using the GWAS Stores’
 own variant tables. You get each CPRA once for every GWAS Store that
 holds it:</p>
-<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_variants_rsid.html">og_variants_rsid</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"rs34159589"</span>, releases <span class="op">=</span> <span class="st">"OGS-00011"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_variants_rsid.html">og_variants_chrpos</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"16:53767042"</span>, releases <span class="op">=</span> <span class="st">"OGS-00011"</span><span class="op">)</span></span></code></pre></div>
 <p>Both return <code>cpra</code>, <code>chromosome</code>,
@@ -781,7 +794,7 @@ Associations to estimate Rho from. OGS-00033 is Hybrid. Methods that
 combine Analyses and must allow for sample overlap, such as
 multivariable MR, can use it rather than estimate it again.</p>
 <p><code><a href="../reference/og_rho.html">og_rho()</a></code> returns a GWAS Store’s whole Rho Matrix:</p>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rho</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_rho.html">og_rho</a></span><span class="op">(</span><span class="va">src</span>, store <span class="op">=</span> <span class="st">"OGS-00033"</span><span class="op">)</span></span>
 <span><span class="va">rho</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">##                        OGS-00033:GCST90002248 OGS-00033:GCST90002291</span></span>
@@ -910,7 +923,7 @@ when you ask for <code>original_units = TRUE</code>
 <p><code>z</code> and <code>se</code> are the GWAS Store’s own, and
 <code>beta</code> = <code>z * se</code> and <code>pval</code> are the
 Store Reader’s, so both Sources give the same numbers.</p>
-<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST90029007"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">top</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"z"</span>, <span class="st">"se"</span>, <span class="st">"beta"</span>, <span class="st">"pval"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <p>When |z| is above about 38.5, the p-value is smaller than R can
@@ -933,7 +946,7 @@ from the trait.</p>
 <code>beta</code> and <code>se</code> by the Analysis’s recorded
 phenotype SD (<code>original_sd</code> in <code><a href="../reference/og_analyses.html">og_analyses()</a></code>),
 and <code>effect_scale</code> becomes <code>"original"</code>:</p>
-<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">per_sd</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST90624700"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="va">original</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST90624700"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>                       original_units <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -941,7 +954,7 @@ and <code>effect_scale</code> becomes <code>"original"</code>:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">original</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"effect_scale"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <p>When an Analysis stored per SD isn’t a continuous trait with a
 recorded phenotype SD, opengwasr refuses rather than guess:</p>
-<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00009:ukb-b-19953"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, original_units <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `og_tophits()`:</span></span></span>
 <span><span class="co">## <span style="color: #BBBB00;">!</span> Can't give this Analysis in original units.</span></span>
@@ -970,7 +983,7 @@ holds one, and otherwise the Analysis’s <code>sample_size</code>.
 <code>sample_size_kind</code> says what kind of count the Analysis’s is:
 <code>"total"</code>, <code>"case_control"</code> or
 <code>"variant_level"</code>.</p>
-<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OGS-00011:GCST003116"</span>, <span class="st">"OGS-00027:ENSG00000000419"</span><span class="op">)</span>,</span>
 <span>                  clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="va">out</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">6</span><span class="op">:</span><span class="fl">8</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"n"</span>, <span class="st">"sample_size_kind"</span>, <span class="st">"ncase"</span>, <span class="st">"ncontrol"</span>, <span class="st">"effect_scale"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
@@ -983,7 +996,7 @@ its source reported (Observed), an Imputed Association for most variants
 the source didn’t report. opengwasr includes them by default, and labels
 each Association in <code>association_status</code>. Here are BMI’s
 1,000 strongest top hits looked up in CAD:</p>
-<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmi_top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST90029007"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">outcome</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">bmi_top</span><span class="op">$</span><span class="va">cpra</span>, <span class="st">"OGS-00011:GCST003116"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">outcome</span><span class="op">$</span><span class="va">association_status</span><span class="op">)</span></span>
@@ -1011,7 +1024,7 @@ gives the Analysis’s sample size times <code>r2_pred</code>, as ogquery
 </ul>
 <p>Both are <code>NA</code> on an Observed Association. opengwasr
 applies no filter on either; choose your own threshold:</p>
-<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">imputed</span> <span class="op">&lt;-</span> <span class="va">outcome</span><span class="op">[</span><span class="va">outcome</span><span class="op">$</span><span class="va">association_status</span> <span class="op">==</span> <span class="st">"imputed"</span>, <span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">imputed</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"se"</span>, <span class="st">"n"</span>, <span class="st">"r2_pred"</span>, <span class="st">"effective_n"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">well_predicted</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">outcome</span>, <span class="va">association_status</span> <span class="op">==</span> <span class="st">"observed"</span> <span class="op">|</span> <span class="va">r2_pred</span> <span class="op">&gt;=</span> <span class="fl">0.8</span><span class="op">)</span></span></code></pre></div>
@@ -1041,7 +1054,7 @@ data frames (<code><a href="https://rdrr.io/r/base/cbind.html" class="external-l
 when the rows no longer match, and stops with class
 <code>opengwasr_no_provenance</code> if the operation dropped the
 attribute altogether.</p>
-<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">top</span><span class="op">)</span></span></code></pre></div>
 <p>Record the Store Releases alongside your analysis. They identify
 exactly which data answered.</p>
@@ -1222,7 +1235,7 @@ message), or you interrupted the wait (<a href="large-queries-and-jobs.html">Lar
 </table>
 <p>All of them also have class <code>opengwasr_error</code>. Catch one
 by its class:</p>
-<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">info</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/og_analyses.html">og_analyses</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ukb-b-19953"</span>, <span class="st">"ieu-a-2"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  opengwasr_analysis_not_found <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="op">{</span></span>

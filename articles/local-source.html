@@ -472,7 +472,7 @@ warning the API Source gives (<code>opengwasr_truncated</code>):</p>
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 5 returned of 5 matching (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-23 00:27:46 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-23 00:29:59 UTC</span></span></code></pre>
 <p>A local result’s provenance names the Store Releases read, and no
 Jobs: a Local Source answers at once.</p>
 <p>The other verbs work the same way. The Associations of variants in
@@ -635,10 +635,9 @@ lists every Analysis the Local Source holds, or the ones you name:</p>
 <span><span class="co">## 1 contract:a              a               EUR       10000 dense_completed</span></span>
 <span><span class="co">## 2 contract:b              b               EUR       10000 dense_completed</span></span>
 <span><span class="co">## 3 contract:c              c              &lt;NA&gt;       10000 dense_completed</span></span></code></pre>
-<p>The rows have the catalogue’s columns, the same on either Source and
-in the same order, read from each Store Release’s
-<code>analyses.tsv</code> with their types as opengwasdb defines them
-(<a href="opengwasr.html#browsing-the-catalogue">Browsing the
+<p>The rows have the catalogue’s columns, in the same order, read from
+each Store Release’s <code>analyses.tsv</code> with their types as
+opengwasdb defines them (<a href="opengwasr.html#browsing-the-catalogue">Browsing the
 catalogue</a>). Among them are the completion’s MAF floor and how many
 variants fell below it (<code>completion_observed_maf_floor</code>, a
 number from 0 to 1, and <code>completion_n_below_floor_total</code>, a
@@ -650,9 +649,15 @@ Release of observed Associations records the floor of its own build as
 floors, <code>completion_observed_maf_floor</code> and
 <code>observed_maf_floor</code>, are frequencies (doubles), and
 <code>completion_n_below_floor_total</code> is a count (an integer). A
-blank is <code>NA</code> of its column’s type. The API Source will
-return the same columns once its catalogue carries them
-(opengwasdb-stores#616):</p>
+blank is <code>NA</code> of its column’s type. The API Source returns
+the five fields too (<code>completion_observed_maf_floor</code>,
+<code>completion_n_below_floor_total</code>,
+<code>observed_maf_floor</code>, <code>n_loci_5e8</code>,
+<code>n_unclumped_5e8</code>; opengwasdb-stores#616), in the same order
+and types. <code>n_hits_5e8</code>, <code>n_hits_5e6</code> and
+<code>n_hits_5e4</code> are Local-only: the API’s catalogue doesn’t
+carry them. This example selects <code>n_hits_5e8</code>, so it runs on
+a Local Source only:</p>
 <div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_analyses.html">og_analyses</a></span><span class="op">(</span><span class="va">local</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"completion_observed_maf_floor"</span>, <span class="st">"completion_n_below_floor_total"</span>,</span>
 <span>                           <span class="st">"n_hits_5e8"</span>, <span class="st">"n_loci_5e8"</span>, <span class="st">"n_unclumped_5e8"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
@@ -1087,7 +1092,7 @@ Store Release carries a Rho Matrix and an Indexed Variant Subset named
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 3 returned of 3 matching</span></span>
-<span><span class="co">## • Retrieved: 2026-12-23 00:27:47 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-23 00:30:01 UTC</span></span></code></pre>
 <p><code><a href="../reference/og_provenance.html">og_provenance()</a></code> of the matrix gives the Store Release it
 came from, <code>contract/dense_completed</code>, and
 <code>n_null</code>, how many null variants supported each pair.</p>

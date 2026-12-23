@@ -382,6 +382,27 @@ test_that("an LD-only Source over an LD Store takes CPRAs, and refuses an rsID n
   expect_false(grepl("PLINK", conditionMessage(e), fixed = TRUE))
 })
 
+test_that("a matrix is sized on the variants held, whatever the number absent", {
+  skip_if_no_local()
+  skip_if_not(capabilities("profmem"), "R was built without memory profiling")
+  absent <- paste0("MT:", seq(1, 50000, by = 10), ":A:G")  # 5,000 on a chromosome the store doesn't hold
+  largest <- function(variants) {
+    log <- withr::local_tempfile()
+    utils::Rprofmem(log, threshold = 1e6)
+    m <- tryCatch(suppressWarnings(og_ld_matrix(ld_only(), variants)), finally = utils::Rprofmem(NULL))
+    lines <- if (file.exists(log)) readLines(log) else character()
+    bytes <- suppressWarnings(as.numeric(sub(" :.*", "", lines)))
+    list(m = m, bytes = max(c(0, bytes), na.rm = TRUE))
+  }
+  one <- largest(c("1:619020:A:G", absent))
+  expect_identical(dimnames(one$m), list("1:619020:A:G", "1:619020:A:G"))
+  two <- largest(c(absent, "1:619020:A:G", "1:621022:G:A"))
+  expect_identical(dim(two$m), c(2L, 2L))
+  expect_identical(unclass(two$m)[1, 2], 0.5538160469667319)
+  # A square over every variant asked for would be 5,002^2 doubles, 200 MB; nothing near it is made.
+  expect_lt(max(one$bytes, two$bytes), 2e7)
+})
+
 test_that("og_clump(r2 = Inf, kb = Inf) is refused, as on the API Source", {
   skip_if_no_local()
   data <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, 8))

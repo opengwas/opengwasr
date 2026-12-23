@@ -1,6 +1,6 @@
 """The parity fixtures' expected answers: what the real Data API would return for each golden Job.
 
-Run from the package root with a Python that has ogquery 0.20:
+Run from the package root with a Python that has ogquery 0.22:
 
     python -I tests/testthat/fixtures/parity/generate.py
 

@@ -17,7 +17,7 @@ An \code{og_local_check}: a list with
 errors: \code{"RETICULATE_PYTHON"}, \code{"use_python"}, \code{"automatic"}, ...);
 \item \code{reticulate} and \code{ogquery}, their versions (\code{ogquery} is the one found, even when opengwasr
 doesn't support it);
-\item \code{ogquery_required}, the ogquery versions opengwasr supports (\code{">=0.20,<0.21"}), and
+\item \code{ogquery_required}, the ogquery versions opengwasr supports (\code{">=0.22,<0.23"}), and
 \code{ogquery_in_range}, whether the ogquery found is one of them (\code{NA} when none is found);
 \item \code{reads}, the format series opengwasr reads with that ogquery: \code{"0.4"} (any 0.4.x);
 \item \code{releases}, a data frame with one row per path: \code{path} (as given), \code{release_path} (the

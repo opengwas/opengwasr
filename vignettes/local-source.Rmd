@@ -26,6 +26,8 @@ This vignette follows one journey: set up Python, open your Store Releases, run 
 > | #63, `og_variant_subset()` | `local-variant-subset`, `local-subset-parity` |
 > | Setup, always evaluated | `setup`, `library` |
 >
+> #59's `local-clump-on-the-fly` stays off, pending #61: until then `og_tophits()` refuses to clump on the fly with a Local Source's LD Store (`opengwasr_local_unsupported`, naming `og_clump()`), and its output is illustrative. Clumping with the LD Store works in two steps, `og_tophits(clump = FALSE)` and then `og_clump()`, which `local-ld-verbs` runs.
+>
 > #56's `local-misses` needs ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 set the pin, `>=0.22,<0.23`. It is on, with real output. #56's API chunks (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and `swapped-miss`) stay off until #66 records them against a Data API (the Variant Misses and aliases are built: the API Source reads them from the Job's metadata, ogdb-api#251, done); `identity-errors` also waits for ogdb-api#311.
 >
 > The PLINK chunks read the bundled PLINK Reference, `inst/plink/ref`, matched by rsID. #55 regenerated it (`inst/plink/make-reference.R`) with the top-hit rsIDs of the contract Store Releases, such as `rs10020`, `rs10070` and `rs10213`, each with ALT as its first allele.
@@ -360,7 +362,7 @@ with_ld <- og_local(gwas = file.path(stores, "dense_c"),
 og_ld_resource(with_ld)[c("kind", "path", "t_far", "near_bp", "far_bp")]
 ```
 
-Any request other than the recorded configuration now clumps on the fly with it. Its default `r2` is the LD Store's own `t_far`, and its default window the one the Store Release records:
+Once #61 is built, any request other than the recorded configuration will clump on the fly with it. Its default `r2` will be the LD Store's own `t_far`, and its default window the one the Store Release records. Until then this call is refused (`opengwasr_local_unsupported`), and the output below is illustrative:
 
 ```{r local-clump-on-the-fly, eval = FALSE}
 top <- og_tophits(with_ld, c("contract:a", "contract:c"), r2 = 0.2, kb = 3000)
@@ -374,7 +376,9 @@ og_provenance(top)$clump[, c("id", "ld", "ld_choice", "r2", "kb", "hits", "absen
 2 contract:c store-reader-contract-EUR      user 0.2 3000    1      0     1 computed
 ```
 
-`contract:c`, which the Store Release didn't clump, is clumped on the fly too. The LD Store doesn't cover MT, so `contract:a`'s MT top hits are among the `absent`.
+`contract:c`, which the Store Release didn't clump, will be clumped on the fly too. The LD Store doesn't cover MT, so `contract:a`'s MT top hits are among the `absent`.
+
+Clumping with the LD Store works today in two steps: take the top hits unclumped, `og_tophits(clump = FALSE)`, and clump them with `og_clump()`, as the last line below does. `og_clump()` answers from the LD Store as the Data API does. Its default `r2` is each chromosome's `t_far`, and its default window is 8,000 kb, or the LD Store's far reach (`far_bp`) where that is less. A `kb` beyond `far_bp` is refused, never clipped. Here `far_bp` is 10,000 kb, so the window is 8,000 kb.
 
 The LD verbs answer from the LD Store, with no network calls. `og_ld_matrix()` returns r for ALT, named by CPRA, in the order you gave the variants:
 
@@ -388,7 +392,7 @@ og_clump(with_ld, og_tophits(with_ld, "contract:a", clump = FALSE))
 
 A pair the LD Store doesn't hold is `NA`, as on the API Source ([Missing pairs](ld.html#ld-matrix-fill)): here, pairs on different chromosomes.
 
-With `ld` and no `gwas`, the Source answers LD only. CPRAs need nothing looked up, so it takes them as they are, and rsIDs from a data frame's `rsid` column:
+With `ld` and no `gwas`, the Source answers LD only. An LD Store is keyed by CPRA, so it takes CPRAs, as they are. An rsID needs Store Releases to look it up, so an LD-only Source refuses one (`opengwasr_gwas_store_required`):
 
 ```{r local-ld-only, eval = local_ready}
 ld_src <- og_local(ld = file.path(ld, "ld_store"))

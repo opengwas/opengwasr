@@ -358,6 +358,22 @@ test_that("restored under a real Python with ogquery 0.20, an LD-only Source rep
   expect_identical(out, c("0.20.0", "ogquery_version", "0", "opengwasr_local_unavailable", "ogquery_version"))
 })
 
+# A known limitation, upstream: https://github.com/opengwas/ogquery/issues/83. An LD Store missing a
+# chunk opens, and its first read of that chunk raises ogquery's own Python error, which opengwasr
+# passes on as it is: no opengwasr_* class, no advice to download the store again. When ogquery
+# raises a classed error for a damaged store, this test fails, and the error is mapped to one class.
+test_that("a damaged LD Store raises ogquery's raw Python error on its first read (ogquery#83)", {
+  skip_if_no_local()
+  copy <- file.path(withr::local_tempdir(), "ld_store")
+  dir.create(copy)
+  file.copy(list.files(example_ld_store(), full.names = TRUE), copy, recursive = TRUE)
+  unlink(file.path(copy, "near", "1", "r", "c", "0"))  # a lost Near Band chunk, as a broken download
+  src <- og_local(ld = copy)                            # opens: nothing is read yet
+  e <- expect_error(og_ld_matrix(src, c("1:619020:A:G", "1:621022:G:A")), class = "python.builtin.ValueError")
+  expect_false(inherits(e, "opengwasr_error"))
+  expect_match(conditionMessage(e), "a chunk the store lost", fixed = TRUE)
+})
+
 test_that("a missing score is sent as None, and refused before anything is read", {
   skip_if_no_local()
   hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, NA))

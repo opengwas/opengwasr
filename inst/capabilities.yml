@@ -184,7 +184,7 @@
   planned: "#59"
   implemented: "yes"
   note: "opened with ogquery's LD reader, its limits ogquery.ld.operations.describe()'s (ogquery 0.22, ogquery#80); a store describe() refuses (not keyed by CPRA, no Partner Rows) is refused as opengwasr_argument, arg ld"
-  tests: [test-local-ld-store.R:20, test-local-ld-store.R:215, test-local-ld-store.R:271]
+  tests: [test-local-ld-store.R:20, test-local-ld-store.R:387, test-local-ld-store.R:443]
   chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-ld-only]
 
 - area: "Sources and credentials"
@@ -192,7 +192,7 @@
   source: "Local"
   planned: "#60"
   implemented: "no"
-  note: "ogquery#60 is in 0.19 (#81); waits #60. Until then og_local(ld = <Genotype Store>) is refused (opengwasr_ld_resource_unavailable, resource genotype_store; test-local-ld-store.R:215)"
+  note: "ogquery#60 is in 0.19 (#81); waits #60. Until then og_local(ld = <Genotype Store>) is refused (opengwasr_ld_resource_unavailable, resource genotype_store; test-local-ld-store.R:387)"
   chunks: [local-source#local-genotype-store]
 
 - area: "Sources and credentials"
@@ -200,7 +200,7 @@
   source: "Local"
   planned: "#59 (replaced the interim `ld_store =` / `geno_store =` refusals with `ld =`)"
   implemented: "yes"
-  tests: [test-local-ld.R:19, test-local-ld-store.R:215]
+  tests: [test-local-ld.R:19, test-local-ld-store.R:387]
   vignette: absent
 
 - area: "Sources and credentials"
@@ -216,7 +216,7 @@
   source: "Local"
   planned: "#59"
   implemented: "yes"
-  tests: [test-local-ld-store.R:237, test-local-ld.R:262]
+  tests: [test-local-ld-store.R:409, test-local-ld.R:262]
   chunks: [local-source#local-ld-inherit]
 
 - area: "Sources and credentials"
@@ -648,7 +648,7 @@
   source: "Local"
   planned: "#59, #61"
   implemented: "no"
-  note: "#61. #59 gives the Source its LD Store; until #61, og_tophits() refuses to clump with it (opengwasr_local_unsupported, naming og_clump(); test-local-ld-store.R:256), and og_clump() of the unclumped top hits works"
+  note: "#61. #59 gives the Source its LD Store; until #61, og_tophits() refuses to clump with it (opengwasr_local_unsupported, naming og_clump(); test-local-ld-store.R:428), and og_clump() of the unclumped top hits works"
   chunks: [local-source#local-clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -963,8 +963,8 @@
   source: "Local"
   planned: "#59"
   implemented: "yes"
-  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases"
-  tests: [test-local-ld-store.R:99, test-parity.R:508]
+  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases. Each LD verb on a Local Source is one request (no API Job caps), and its answer is matched to the variants given through the CPRA ogquery reads each as. Known difference: a missing score is null on the API and None locally, refused as invalid_request by the API's body model and as invalid_query by ogquery (ogdb-api#318)"
+  tests: [test-local-ld-store.R:99, test-local-ld-store.R:226, test-local-ld-store.R:263, test-local-ld-store.R:377, test-ld.R:589, test-parity.R:508]
   chunks: [local-source#local-ld-verbs, local-source#local-ld-limits]
 
 - area: "LD"
@@ -1031,6 +1031,15 @@
   note: "every ogquery RefusalReason is opengwasr_ld_refusal with reason and the store's facts (chromosome_not_held and par_variant_on_y included, as the API sends them); validate's InputError is opengwasr_invalid_query; a refusal while answering is also opengwasr_job_failed. Mapped once, local_ld_refuse()"
   tests: [test-local-ld-store.R:128, test-local-ld-store.R:162, test-local-ld-store.R:172, test-local-ld-store.R:197, test-parity.R:508]
   chunks: [local-source#local-ld-limits]
+
+- area: "LD limits"
+  capability: "A damaged local LD Store (a lost or truncated chunk) refused with a classed condition, naming the store and advising a fresh download"
+  source: "Local"
+  planned: "ogquery#83 (https://github.com/opengwas/ogquery/issues/83)"
+  implemented: "no"
+  note: "known limitation, upstream: such a store opens, and its first read of the damaged chunk raises ogquery's own Python error (ValueError, or a checksum RuntimeError), passed on unclassed. test-local-ld-store.R pins today's behaviour; opengwasr maps the error once ogquery classes it"
+  tests: [test-local-ld-store.R:365]
+  vignette: absent
 
 - area: "LD limits"
   capability: "Limit refusals and per-chromosome default r2 on a local Genotype Store"

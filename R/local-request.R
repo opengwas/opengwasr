@@ -251,7 +251,7 @@ local_ld_request <- function(src, operation, body, call, types) {
                i = "This is a bug in opengwasr."),
              class = "opengwasr_internal", operation = operation, call = call)
   }
-  opened <- local_ld_opened(ref, call)
+  opened <- local_ld_opened(src, call)
   # The engine names no LD resource in a Local Source's requests (choose_from()): it has one.
   fields <- body[setdiff(names(body), c("store", "ancestry"))]
   answer <- local_ld_stages(local_ogquery_ld(call), opened, operation, fields)

@@ -280,6 +280,41 @@ test_that("a CPRA spelt otherwise is answered as the variant ogquery reads it as
   expect_identical(og_provenance(clumped)$absent, character())
 })
 
+test_that("a discarded Source releases its LD Store: no descriptor into it stays open", {
+  skip_if_no_local()
+  skip_if_not(dir.exists("/proc/self/fd"), "counts open descriptors through /proc")
+  copies <- withr::local_tempdir()
+  open_into <- function() {
+    gc()
+    reticulate::import("gc")$collect()
+    links <- vapply(list.files("/proc/self/fd", full.names = TRUE), function(f) {
+      tryCatch(Sys.readlink(f), error = function(e) "", warning = function(w) "")
+    }, "")
+    sum(startsWith(links[!is.na(links)], normalizePath(copies)))
+  }
+  for (i in 1:4) {
+    path <- file.path(copies, paste0("store", i))
+    dir.create(path)
+    file.copy(list.files(example_ld_store(), full.names = TRUE), path, recursive = TRUE)
+    src <- og_local(ld = path)
+    og_ld_proxies(src, "1:619020:A:G", r2 = 0.3, kb = 1000)
+    rm(src)
+  }
+  expect_identical(open_into(), 0L)
+})
+
+test_that("a Source restored from disk opens its LD Store again, into its own handles", {
+  skip_if_no_local()
+  src <- ld_only()
+  saved <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(src, saved)
+  restored <- readRDS(saved)
+  key <- paste0("ld:", src$ld$path)
+  expect_true(reticulate::py_is_null_xptr(get(key, envir = restored$handles)$store))
+  expect_identical(og_ld_reflookup(restored, "1:619020:A:G")$present, TRUE)
+  expect_false(reticulate::py_is_null_xptr(get(key, envir = restored$handles)$store))
+})
+
 test_that("a missing score is sent as None, and refused before anything is read", {
   skip_if_no_local()
   hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, NA))

@@ -240,6 +240,14 @@ new_local_source <- function(releases, handles, ld, call = rlang::caller_env()) 
                i = "For example `og_local(\"/data/opengwas/OGS-00011\")`, or `og_local(ld = \"/data/ld/OGL-00006\")` for LD only."),
              class = "opengwasr_argument", arg = "gwas", call = call)
   }
+  opened <- attr(ld, "opened")
+  if (!is.null(opened)) {
+    # A newly opened LD Store joins the handles; those of an inherited Source are copied first, so
+    # the Source inherited from keeps only its own.
+    handles <- list2env(as.list(handles, all.names = TRUE), parent = emptyenv())
+    assign(local_ld_key(ld$path), opened, envir = handles)
+    attr(ld, "opened") <- NULL
+  }
   structure(
     list(releases = releases, handles = handles,
          # A local query waits for nothing: the deadline a call sets (local_query()) is never reached.
@@ -322,28 +330,29 @@ local_ld_store <- function(ld, call = rlang::caller_env()) {
   }
   opened <- tryCatch(local_ld_open(ogquery, path), error = identity)
   if (inherits(opened, "error")) not_ld(python_message(opened))
-  local_ld_keep(path, opened)
-  structure(c(list(path = path, ld_id = NA_character_), opened$facts), class = "og_local_ld_store")
+  # The opened store rides along until new_local_source() keeps it in the Source's handles.
+  structure(c(list(path = path, ld_id = NA_character_), opened$facts), class = "og_local_ld_store",
+            opened = opened)
 }
 
 is_local_ld_store <- function(x) inherits(x, "og_local_ld_store")
 
-# The opened LD Stores of this session, by path: each opened once, by local_ld_store(), and opened
-# again when its handle no longer reaches Python (a Source restored from disk in a new session).
-local_ld_keep <- function(path, opened) {
-  if (is.null(local_state$ld)) local_state$ld <- new.env(parent = emptyenv())
-  assign(path, opened, envir = local_state$ld)
-}
+# A Local Source's LD Store, opened, kept in the Source's handles (as its Store Releases are) under
+# `ld:` and its path, so discarding the Source releases it: the one local_ld_store() opened, or, when
+# that handle no longer reaches Python (a Source restored from disk in a new session), opened again.
+local_ld_key <- function(path) paste0("ld:", path)
 
-local_ld_opened <- function(ref, call = rlang::caller_env()) {
-  opened <- if (!is.null(local_state$ld)) get0(ref$path, envir = local_state$ld, inherits = FALSE)
+local_ld_opened <- function(src, call = rlang::caller_env()) {
+  ref <- src$ld
+  opened <- get0(local_ld_key(ref$path), envir = src$handles, inherits = FALSE)
   if (is.null(opened) || local_is_stale(opened$store)) {
-    opened <- tryCatch(local_ld_open(local_ogquery_ld(call), ref$path), error = identity)
+    ogquery <- local_ogquery_ld(call)
+    opened <- tryCatch(local_ld_open(ogquery, ref$path), error = identity)
     if (inherits(opened, "error")) {
       og_abort(c(paste0("The Source's LD Store at ", ref$path, " can't be read."), x = python_message(opened)),
                class = "opengwasr_argument", arg = "ld", path = ref$path, call = call)
     }
-    local_ld_keep(ref$path, opened)
+    assign(local_ld_key(ref$path), opened, envir = src$handles)
   }
   opened
 }

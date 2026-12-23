@@ -98,8 +98,13 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
     sets = if (by_analysis && !is.null(data$id)) data$id,
     pieces = function(n) list(seq_len(n)),
     body = function(cpras, store, rows) {
-      score <- tapply(abs(data$z[rows]), data$cpra[rows], max)
-      c(list(scores = as.list(unname(score[cpras]))), given_settings(r2, kb))
+      score <- unname(tapply(abs(data$z[rows]), data$cpra[rows], max)[cpras])
+      # A missing score is null (None on a Local Source), never "NA" or NaN: refused before any
+      # read on either Source, as invalid_request by the API's body model and invalid_query by
+      # ogquery's `validate` (ogdb-api#318).
+      scores <- as.list(score)
+      scores[is.na(score)] <- list(NULL)
+      c(list(scores = scores), given_settings(r2, kb))
     },
     local = function(ctx) local_clump(data, ctx, r2, kb),
     assemble = function(results, ctx) {

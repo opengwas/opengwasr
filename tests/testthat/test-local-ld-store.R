@@ -212,6 +212,16 @@ test_that("a request ogquery's `validate` refuses is the API's invalid_query", {
   expect_equal(nrow(r$rows), 501)
 })
 
+test_that("a missing score is sent as None, and refused before anything is read", {
+  skip_if_no_local()
+  hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, NA))
+  # ogquery's `validate` refuses None (a NaN would pass it and be refused later, as `invalid`). The
+  # API refuses the JSON null in its body model instead, as invalid_request (ogdb-api#318;
+  # test-ld.R): a known difference.
+  e <- expect_error(og_clump(ld_only(), hits), class = "opengwasr_invalid_query")
+  expect_identical(conditionMessage(e), "scores: a list of numbers, one per variant")
+})
+
 test_that("og_local() refuses a Genotype Store until #60, a path that is no LD resource, and two kinds at once", {
   skip_if_no_local()
   gwas <- example_releases("dense")

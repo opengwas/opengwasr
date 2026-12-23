@@ -586,6 +586,14 @@ test_that("every number in a request body reads back as the same double, at any 
                                                  auto_unbox = TRUE, digits = NA)))
 })
 
+test_that("a missing score is sent as JSON null, which the API's body model refuses (ogdb-api#318)", {
+  e <- expect_error(og_clump(with_ld(fake_source(fake), eur_id), data.frame(id = cad, cpra = pair, z = c(5, NA)),
+                             by_analysis = FALSE),
+                    class = "opengwasr_invalid_request")
+  sent <- ld_bodies("/api/ld/clump")
+  expect_identical(sent[[length(sent)]]$scores, list(5L, NULL))
+})
+
 test_that("an r2 read back from an answer reaches the API as the same double (the reviewers' case)", {
   r2 <- 0.60054917069098224  # the bundled LD Store's r2 of 1:619020:A:G with 1:621272:A:G
   suppressWarnings(og_ld_proxies(with_ld(fake_source(fake), eur_id), snv, r2 = r2, kb = 1000))

@@ -107,6 +107,11 @@
 #    values. Use `og_statistics()` to fill the API answer. The two are left out of this comparison;
 #    the helper's own test below compares its answer with the Local Source: beta exactly, pval to
 #    a relative 1e-12.
+#  * A missing clump score (ogdb-api#318). og_clump() sends a missing |z| as null on the API Source
+#    and None on a Local Source, so both refuse it before any read, but with different classes: the
+#    API's body model (`scores: list[float]`) refuses null as `400 invalid_request` ("Malformed
+#    request"), and ogquery's `validate` refuses None as `invalid_query`. Left out of the golden
+#    set; test-ld.R and test-local-ld-store.R pin each.
 #  * HTTP. A refusal from the API Source carries what came over HTTP: `status`, `api_message` and
 #    `api_body`. A Local Source has no HTTP, so carries none of them, and carries the reason for a
 #    malformed request in `reason`, which the API gives only as "Malformed request". Permanent: the

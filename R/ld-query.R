@@ -19,10 +19,12 @@ ld_query <- function(src, path, variants, spec) {
     # A PLINK Reference is read on this machine: no Job to run, the same preparation and provenance.
     if (!is.null(prep$plink)) return(ld_query_plink(prep, spec, method))
     sets <- prep$sets
-    # One Job per piece of each set's CPRAs, in the set's LD Store, pieces in set order.
+    # One Job per piece of each set's CPRAs, in the set's LD Store, pieces in set order: split by the
+    # Source's limits, the API's Job caps, none on a Local Source (one request).
+    limits <- job_limits(src)
     pieces <- unlist(lapply(seq_along(sets), function(k) {
       n <- length(sets[[k]]$cpras)
-      lapply(if (n > 0) spec$pieces(n), function(idx) list(set = k, idx = idx))
+      lapply(if (n > 0) spec$pieces(n, limits), function(idx) list(set = k, idx = idx))
     }), recursive = FALSE)
     # Jobs are submitted grouped by LD Store through the association engine's own hook (a `group`
     # over each piece's set: submit_order()), and the results are put back in piece order before

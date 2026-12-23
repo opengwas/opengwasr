@@ -212,6 +212,54 @@ test_that("a request ogquery's `validate` refuses is the API's invalid_query", {
   expect_equal(nrow(r$rows), 501)
 })
 
+# One LD verb's answer on `src` for `variants` in the order given, as compared across orders: the
+# matrix of the held variants in a fixed order, and the rows sorted by variant.
+ld_answers <- function(src, variants, held) {
+  m <- suppressWarnings(og_ld_matrix(src, variants))
+  px <- suppressWarnings(og_ld_proxies(src, variants, r2 = 0.3, kb = 1000))
+  rl <- og_ld_reflookup(src, variants)
+  sorted <- function(x, by) { x <- x[do.call(order, unname(as.list(x[by]))), , drop = FALSE]; rownames(x) <- NULL; x }
+  list(matrix = unclass(m)[held, held], proxies = sorted(px[c("query", "proxy", "r")], c("query", "proxy")),
+       reflookup = sorted(rl[c("cpra", "present")], "cpra"))
+}
+
+test_that("a Local Source answers each LD verb in one request, whatever the API's Job caps", {
+  skip_if_no_local()
+  # Caps of one variant a Job: the API Source would send each variant alone, and MT:5005:T:C, on a
+  # chromosome the LD Store doesn't hold, alone would be refused as chromosome_not_held.
+  withr::local_options(opengwasr.job_limits = list(ld_matrix = 2, ld_proxies = 1, ld_reflookup = 1))
+  held <- c("1:619020:A:G", "1:621022:G:A", "X:96827:C:T")
+  sent <- 0L
+  real <- local_request
+  local_mocked_bindings(local_request = function(...) { sent <<- sent + 1L; real(...) })
+  last <- ld_answers(ld_only(), c(held, "MT:5005:T:C"), held)
+  expect_identical(sent, 3L)  # one request for each verb
+  first <- ld_answers(ld_only(), c("MT:5005:T:C", held), held)
+  expect_identical(first, last)
+  expect_identical(nrow(last$proxies) > 0, TRUE)
+  expect_identical(last$reflookup$present[last$reflookup$cpra == "MT:5005:T:C"], FALSE)
+})
+
+test_that("on Pan-UKB, one unheld variant among the API's caps of held ones changes nothing", {
+  skip_if_no_local()
+  panukb <- "/data/opengwasdb/ld-stores/panukb-EUR-X-k15-cpra-ld-0.3.0-9a85199a/panukb-EUR-X-k15-cpra.store"
+  skip_if_not(dir.exists(panukb), "the Pan-UKB LD Store isn't on this machine")
+  src <- og_local(ld = panukb)
+  # Held CPRAs of chromosome 16, read from the store itself (read only).
+  region <- reticulate::import("ogquery.ld")$open(panukb)$region("16", 53800000L, 1500000L)
+  held <- as.character(region$variants$cpra)
+  proxies_of <- held[seq_len(1000)]   # the API's cap of a proxies Job
+  lookup_of <- held[seq_len(10000)]   # and of a reflookup Job
+  answer <- function(v) {
+    px <- suppressWarnings(og_ld_proxies(src, v, r2 = 0.8, kb = 100))
+    list(nrow(px), sum(og_ld_reflookup(src, c(lookup_of, "MT:5005:T:C"))$present))
+  }
+  last <- answer(c(proxies_of, "MT:5005:T:C"))
+  first <- answer(c("MT:5005:T:C", proxies_of))
+  expect_identical(first, last)
+  expect_identical(last[[2]], 10000L)
+})
+
 test_that("a missing score is sent as None, and refused before anything is read", {
   skip_if_no_local()
   hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, NA))

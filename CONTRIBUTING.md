@@ -127,7 +127,7 @@ Provenance records the method's own arguments as the user gave them, read from i
 
 An LD operation (`og_ld_matrix()`, `og_ld_proxies()`, `og_ld_reflookup()`, `og_clump()`) is a thin spec over the LD engine, `ld_query(src, path, variants, spec)` in `R/ld-query.R`. The LD is the Source's (`ld_resource()`). Its `spec`:
 
-- `pieces(n)`: how `n` CPRAs split into Jobs, a list of index vectors, each one Job;
+- `pieces(n, limits)`: how `n` CPRAs split into Jobs, a list of index vectors, each one Job, under `limits`, the Source's (`job_limits(src)`: the API's Job caps, none on a Local Source, which answers in one request);
 - `body`: its fields, the same in every Job, or `function(cpras, store, rows)` of a piece's CPRAs, its LD Store's row of `og_ld_stores()` and the rows of `variants` in its set (clumping's scores and default `r2`);
 - optionally `sets`, a vector over the rows of a data frame `variants`: the rows of each value are answered on their own, each set in the LD Store of its own Assigned Ancestry (`og_clump()`'s `id`, unless `by_analysis = FALSE`). Without it, every variant is one set, in one LD Store;
 - `assemble(results, ctx)`: its value from the Jobs' `list(rows, job)`, in piece order (pieces in set order), whatever order they were submitted in: Jobs are submitted grouped by LD Store, through the association engine's `submit_order()`;

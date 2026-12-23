@@ -96,7 +96,7 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
   ld_query(src, "api/ld/clump", data, list(
     # Each Analysis's rows a set, or all of them one; each set one Job.
     sets = if (by_analysis && !is.null(data$id)) data$id,
-    pieces = function(n) list(seq_len(n)),
+    pieces = function(n, limits) list(seq_len(n)),
     body = function(cpras, store, rows) {
       score <- unname(tapply(abs(data$z[rows]), data$cpra[rows], max)[cpras])
       # A missing score is null (None on a Local Source), never "NA" or NaN: refused before any

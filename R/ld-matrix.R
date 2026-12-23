@@ -68,7 +68,7 @@ og_ld_matrix.og_api_source <- function(src, variants, fill = NULL) {
   }
   ld_query(src, "api/ld/matrix", variants, list(
     # Every pair is in some piece: pieces of two chunks hold every pair of their union.
-    pieces = function(n) lapply(split_pairs(n, job_limits()$ld_matrix), function(p) union(p$a, p$b)),
+    pieces = function(n, limits) lapply(split_pairs(n, limits$ld_matrix), function(p) union(p$a, p$b)),
     # The API's `fill`, sent only when given, stands for every pair the LD resource doesn't hold.
     body = if (!is.null(fill)) list(fill = fill),
     assemble = ld_matrix_assemble,

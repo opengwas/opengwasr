@@ -39,7 +39,7 @@ og_ld_proxies.og_api_source <- function(src, variants, r2 = NULL, kb = NULL) {
   # Kept: R argument types. Which r2 and kb the LD resource can answer is the API's to say.
   check_clump_settings(r2, kb)
   ld_query(src, "api/ld/proxies", variants, list(
-    pieces = function(n) dim_chunks(split_dim(n, job_limits()$ld_proxies)),
+    pieces = function(n, limits) dim_chunks(split_dim(n, limits$ld_proxies)),
     body = given_settings(r2, kb),
     assemble = ld_proxies_assemble))
 }

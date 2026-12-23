@@ -24,7 +24,14 @@ split_misuse <- function(what) og_abort(c(what, i = "This is a bug in opengwasr.
 
 # What one Job takes (R/jobs.R), unless the option `opengwasr.job_limits` lowers them: a named list
 # such as `list(analyses = 2, variants = 3)`, for tests that would otherwise need 1,001 variants.
-job_limits <- function() {
+# The caps are the API's: given `src`, a Local Source has none (every limit `Inf`), so a query it
+# answers is one request (the LD engine asks so; the association engine still splits by the API's,
+# a follow-up of #59). An LD request split at them could leave a piece on a chromosome the LD Store
+# doesn't hold alone, refused, where the whole request is answered.
+job_limits <- function(src = NULL) {
+  if (inherits(src, "og_local_source")) {
+    return(lapply(job_limits(), function(x) Inf))
+  }
   limits <- list(releases = max_releases_per_job, variants = max_variants_per_job,
                  analyses = max_analyses_per_job, rsids = max_rsids_per_job,
                  positions = max_positions_per_job, range_analyses = max_range_analyses_per_job,

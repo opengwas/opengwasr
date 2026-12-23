@@ -23,7 +23,7 @@ og_ld_reflookup <- function(src, variants) UseMethod("og_ld_reflookup")
 og_ld_reflookup.og_api_source <- function(src, variants) {
   check_local_ld_store(src, "og_ld_reflookup")
   ld_query(src, "api/ld/reflookup", variants, list(
-    pieces = function(n) dim_chunks(split_dim(n, job_limits()$ld_reflookup)),
+    pieces = function(n, limits) dim_chunks(split_dim(n, limits$ld_reflookup)),
     absence_is_answer = TRUE,
     assemble = ld_reflookup_assemble))
 }

@@ -245,9 +245,8 @@ test_that("on Pan-UKB, one unheld variant among the API's caps of held ones chan
   panukb <- "/data/opengwasdb/ld-stores/panukb-EUR-X-k15-cpra-ld-0.3.0-9a85199a/panukb-EUR-X-k15-cpra.store"
   skip_if_not(dir.exists(panukb), "the Pan-UKB LD Store isn't on this machine")
   src <- og_local(ld = panukb)
-  # Held CPRAs of chromosome 16, read from the store itself (read only).
-  region <- reticulate::import("ogquery.ld")$open(panukb)$region("16", 53800000L, 1500000L)
-  held <- as.character(region$variants$cpra)
+  # Held CPRAs of chromosome 16, read from the store's variant table alone (no r is read).
+  held <- as.character(reticulate::import("ogquery.ld")$open(panukb)$variants_in("16", 52300000L, 55300000L)$cpra)
   proxies_of <- held[seq_len(1000)]   # the API's cap of a proxies Job
   lookup_of <- held[seq_len(10000)]   # and of a reflookup Job
   answer <- function(v) {

@@ -168,21 +168,20 @@
 #'   og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)
 #' }
 #' @export
-og_local <- function(gwas = NULL, plink = NULL, bfile = NULL, ld_store = NULL, geno_store = NULL,
-                     inherit = NULL) {
+og_local <- function(gwas = NULL, plink = NULL, bfile = NULL, ld = NULL, inherit = NULL) {
   if (!is.null(inherit)) check_inherit(inherit, "og_local_source", "og_local")
-  # The LD resource first: it needs no Python, so a refusal costs nothing. Inherited unless any LD
-  # argument is given, which replaces it whole; `plink` alone keeps the inherited PLINK Reference's
-  # fileset, and changes the PLINK that reads it.
-  ld_given <- !missing(plink) || !missing(bfile) || !missing(ld_store) || !missing(geno_store)
-  plink_only <- !missing(plink) && missing(bfile) && missing(ld_store) && missing(geno_store)
+  # The LD resource first: a PLINK Reference needs no Python, and two kinds at once are refused
+  # before anything is read. Inherited unless any LD argument is given, which replaces it whole;
+  # `plink` alone keeps the inherited PLINK Reference's fileset, and changes the PLINK that reads it.
+  ld_given <- !missing(plink) || !missing(bfile) || !missing(ld)
+  plink_only <- !missing(plink) && missing(bfile) && missing(ld)
   inherited <- if (!is.null(inherit)) og_ld_resource(inherit)
   ld <- if (!is.null(inherit) && !ld_given) {
     inherited
   } else if (plink_only && is_plink_reference(inherited)) {
-    local_ld_resource(plink, inherited$path, NULL, NULL)
+    local_ld_resource(plink, inherited$path, NULL)
   } else {
-    local_ld_resource(plink, bfile, ld_store, geno_store)
+    local_ld_resource(plink, bfile, ld)
   }
   if (!is.null(inherit) && missing(gwas)) {
     # The inherited Store Releases, as opened: nothing is read again.
@@ -240,6 +239,8 @@ format.og_local_source <- function(x, ...) {
     if (nrow(r)) paste0("\u2022 ", release_names(r$store_id, r$release_id), ": ", r$path),
     if (is.null(ref <- og_ld_resource(x))) {
       "\u2022 LD resource: none"
+    } else if (is_local_ld_store(ref)) {
+      paste0("\u2022 LD resource: LD Store ", ref$path)
     } else {
       c(paste0("\u2022 LD resource: PLINK Reference ", ref$path), plink_binary_line(ref))
     }
@@ -247,26 +248,17 @@ format.og_local_source <- function(x, ...) {
 }
 
 # The LD resource of `og_local()` (ADR 0006): a PLINK Reference from `bfile` (and `plink`), built by
-# plink_reference(), which checks both and names them as `og_local()` does; the kinds that can't be read yet are refused,
-# as is more than one kind (`given`: "plink", "ld_store", "geno_store").
-local_ld_resource <- function(plink, bfile, ld_store, geno_store, call = rlang::caller_env()) {
-  given <- c(plink = !is.null(plink) || !is.null(bfile), ld_store = !is.null(ld_store), geno_store = !is.null(geno_store))
+# plink_reference(), which checks both and names them as `og_local()` does; or a downloaded LD
+# Store from `ld` (local_ld_store()). More than one kind is refused (`given`: "plink", "ld").
+local_ld_resource <- function(plink, bfile, ld, call = rlang::caller_env()) {
+  given <- c(plink = !is.null(plink) || !is.null(bfile), ld = !is.null(ld))
   if (sum(given) > 1) {
-    named <- c(plink = "`plink`/`bfile` (a PLINK Reference)", ld_store = "`ld_store` (an LD Store)",
-               geno_store = "`geno_store` (a Genotype Store)")[given]
+    named <- c(plink = "`plink`/`bfile` (a PLINK Reference)", ld = "`ld` (an LD Store or Genotype Store)")[given]
     og_abort(c(paste0("A Local Source carries one LD resource, but ", paste(named, collapse = " and "), " were given."),
                i = "Give one of them: a Source carries one LD resource, and other LD is another Source."),
              class = c("opengwasr_ld_resource_mixed", "opengwasr_argument"), given = names(given)[given], call = call)
   }
-  instead <- c(i = "Give a PLINK Reference instead: `og_local(gwas, bfile = \"<prefix>\")`, or `og_local(inherit = src, bfile = \"<prefix>\")`.")
-  if (given[["ld_store"]]) {
-    ld_resource_unavailable("Reading a downloaded LD Store isn't available yet.", instead,
-                            resource = "ld_store", local = TRUE, call = call)
-  }
-  if (given[["geno_store"]]) {
-    ld_resource_unavailable("Reading a downloaded Genotype Store isn't available yet.", instead,
-                            resource = "geno_store", local = TRUE, call = call)
-  }
+  if (given[["ld"]]) return(local_ld_store(ld, call))
   if (is.null(bfile)) {
     if (!is.null(plink)) {
       og_abort(c("`plink` is the PLINK binary that reads `bfile`, but no `bfile` was given.",
@@ -277,6 +269,16 @@ local_ld_resource <- function(plink, bfile, ld_store, geno_store, call = rlang::
   }
   plink_reference(bfile, plink, call = call)
 }
+
+# A downloaded LD resource, as `og_local(ld = )` takes it (ADR 0006 and its clarification of 9
+# December 2026). Not read yet: ogquery.ld.operations (ogquery 0.22) answers it (#59).
+local_ld_store <- function(ld, call = rlang::caller_env()) {
+  ld_resource_unavailable("Reading a downloaded LD Store isn't available yet.",
+                          c(i = "Give a PLINK Reference instead: `og_local(gwas, bfile = \"<prefix>\")`."),
+                          resource = "ld_store", local = TRUE, call = call)
+}
+
+is_local_ld_store <- function(x) inherits(x, "og_local_ld_store")
 
 # print() for the Local Source's objects: their format(), one line each.
 print_formatted <- function(x, ...) {

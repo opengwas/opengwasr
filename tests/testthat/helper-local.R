@@ -72,15 +72,20 @@ copy_release <- function(from, env) {
   file.path(dir, basename(example_releases(from)))
 }
 
+# The example LD Store bundled with opengwasr, ogquery's contract LD Store (inst/ld/SOURCE).
+example_ld_store <- function() local_path(system.file("ld", "ld_store", package = "opengwasr", mustWork = TRUE))
+
 # The one way tests make a Local Source: over the named example Store Releases (by default dense,
-# ragged and hyb, three GWAS Stores; or a parity source set, such as c("dense", "ragged", "hyb-c")),
-# with `bfile` as its PLINK Reference if given. Each is opened once per test process and shared by
-# the tests that only read it. Call it after skip_if_no_local().
+# ragged and hyb, three GWAS Stores; or a parity source set, such as c("dense", "ragged", "hyb-c");
+# none, `character()`, for an LD-only one), with `bfile` as its PLINK Reference or `ld` as its LD
+# Store if given. Each is opened once per test process and shared by the tests that only read it.
+# Call it after skip_if_no_local().
 local_source_of <- local({
   opened <- list()
-  function(names = c("dense", "ragged", "hyb"), bfile = NULL) {
-    key <- paste(c(names, bfile), collapse = "+")
-    if (is.null(opened[[key]])) opened[[key]] <<- og_local(example_releases(names), bfile = bfile)
+  function(names = c("dense", "ragged", "hyb"), bfile = NULL, ld = NULL) {
+    key <- paste(c(names, bfile, ld), collapse = "+")
+    gwas <- if (length(names) > 0) example_releases(names)
+    if (is.null(opened[[key]])) opened[[key]] <<- og_local(gwas, bfile = bfile, ld = ld)
     opened[[key]]
   }
 })

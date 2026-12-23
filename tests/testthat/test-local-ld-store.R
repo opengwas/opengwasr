@@ -1,0 +1,252 @@
+# A downloaded LD Store on a Local Source (#59, ADR 0006's clarification of 9 December 2026):
+# `og_local(gwas, ld = path)` and `og_local(ld = path)`. Every LD verb is answered by ogquery's LD
+# reader, through the API's own operation (R/local-request.R), with no PLINK and no network. The
+# fixture is ogquery's contract LD Store (inst/ld/SOURCE). Expected values are literals read from
+# ogquery directly (`ogquery.ld.open(path)`, then `matrix()`, `proxies()`, `has()` and `clump()`),
+# never through opengwasr.
+
+withr::local_options(opengwasr.progress = FALSE)
+
+fake <- local_fake_api(n_synthetic = 1)
+
+bmi <- "contract:a"
+t_far <- 0.10472361809045226   # the fixture's provenance `t_far`
+label <- "store-reader-contract-EUR"  # its reference panel's name (inst/python/opengwasr_ld.py `describe`)
+four <- c("1:621022:G:A", "1:619020:A:G", "X:96827:C:T", "X:97828:A:C")
+
+with_ld <- function() local_source_of("dense", ld = example_ld_store())
+ld_only <- function() local_source_of(character(), ld = example_ld_store())
+
+test_that("og_local(ld = ) reads an LD Store's kind and limits from its manifest", {
+  skip_if_no_local()
+  src <- with_ld()
+  ld <- og_ld_resource(src)
+  expect_identical(ld$kind, "ld_store")
+  expect_identical(ld$path, example_ld_store())
+  expect_identical(ld$label, label)
+  expect_identical(ld$ld_id, NA_character_)
+  expect_identical(ld$ancestry, "EUR")
+  expect_identical(ld$t_far, t_far)
+  expect_identical(ld$t_far_by_chromosome, c(`1` = t_far, `2` = t_far, X = t_far))
+  expect_identical(ld$t_partner, 0.01)
+  expect_identical(ld$near_bp, 3e6)
+  expect_identical(ld$far_bp, 1e7)
+  expect_true(paste0("\u2022 LD resource: LD Store ", example_ld_store()) %in% format(src))
+  # An LD-only Local Source holds no Store Releases.
+  expect_equal(nrow(ld_only()$releases), 0)
+  expect_identical(og_ld_resource(ld_only()), ld)
+})
+
+test_that("og_ld_matrix() reads r for ALT from the LD Store, with and without Store Releases", {
+  skip_if_no_local()
+  # ogquery: matrix(four)$r.
+  r <- 0.5538160469667319
+  rx <- 0.7279843444227005
+  expected <- matrix(c(1, r, NA, NA, r, 1, NA, NA, NA, NA, 1, rx, NA, NA, rx, 1), 4, dimnames = list(four, four))
+  for (src in list(with_ld(), ld_only())) {
+    m <- og_ld_matrix(src, four)
+    expect_s3_class(m, "og_ld_matrix")
+    expect_equal(unclass(m)[, ], expected, tolerance = 1e-15)
+    prov <- og_provenance(m)
+    expect_identical(prov[c("ld", "ld_choice", "ld_from")], list(ld = label, ld_choice = "user", ld_from = "source"))
+  }
+  # A variant the LD Store doesn't hold is left out, with the API's warning.
+  w <- expect_warning(m <- og_ld_matrix(ld_only(), c("1:619020:A:G", "1:660561:T:A", "1:621022:G:A")),
+                      class = "opengwasr_ld_absent_variants")
+  expect_identical(w$ids, "1:660561:T:A")
+  expect_identical(rownames(m), c("1:619020:A:G", "1:621022:G:A"))
+  expect_identical(og_provenance(m)$absent, "1:660561:T:A")
+  # `fill` stands for every pair the LD Store doesn't hold.
+  expect_equal(unclass(og_ld_matrix(ld_only(), four, fill = 0))[1, 3], 0)
+  # rsIDs are looked up in the Source's Store Releases: rs10020 is 1:619020:A:G.
+  expect_equal(unclass(og_ld_matrix(with_ld(), c("rs10020", "1:621022:G:A")))[1, 2], r, tolerance = 1e-15)
+  # An LD-only Local Source has nothing to look an rsID up in.
+  e <- expect_error(og_ld_matrix(ld_only(), c("rs10020", "1:621022:G:A")), class = "opengwasr_gwas_store_required")
+  expect_identical(e$forms, "gwas")
+})
+
+test_that("og_ld_proxies() gives the LD Store's proxies, strongest first, with and without Store Releases", {
+  skip_if_no_local()
+  # ogquery: proxies(["1:619020:A:G"], r2 = 0.3, kb = 1000).
+  expected <- data.frame(
+    query = "1:619020:A:G",
+    proxy = c("1:621272:A:G", "1:620021:T:G", "1:624025:T:A", "1:622023:C:G", "1:618019:C:A", "1:609010:G:A",
+              "1:626027:C:T", "1:621022:G:A"),
+    r = c(0.7749510763209393, 0.684931506849315, 0.6438356164383562, 0.5851272015655578, 0.5831702544031311,
+          -0.5694716242661448, 0.5636007827788649, 0.5538160469667319),
+    r2 = c(0.6005491706909822, 0.4691311690748733, 0.4145243009945581, 0.3423738420119409, 0.3400875456206126,
+           0.32429793084432124, 0.3176458423489493, 0.3067122138778574),
+    distance = c(2252L, 1001L, 5005L, 3003L, 1001L, 10010L, 7007L, 2002L), stringsAsFactors = FALSE)
+  for (src in list(with_ld(), ld_only())) {
+    px <- og_ld_proxies(src, "1:619020:A:G", r2 = 0.3, kb = 1000)
+    attr(px, "og_provenance") <- NULL
+    expect_identical(px, expected)
+  }
+  # By default r2 is 0.8 and the window the LD Store's own reach: none of these reaches 0.8.
+  expect_equal(nrow(og_ld_proxies(ld_only(), "1:619020:A:G")), 0)
+})
+
+test_that("og_ld_reflookup() says which variants the LD Store holds, with and without Store Releases", {
+  skip_if_no_local()
+  r <- og_ld_reflookup(with_ld(), c("1:619020:A:G", "1:660561:T:A", "rs10213"))
+  expect_identical(r$cpra, c("1:619020:A:G", "1:660561:T:A", "X:96827:C:T"))
+  expect_identical(r$rsid, c(NA, NA, "rs10213"))
+  expect_identical(r$present, c(TRUE, FALSE, TRUE))
+  r <- og_ld_reflookup(ld_only(), c("1:619020:A:G", "1:660561:T:A", "MT:5005:T:C"))
+  expect_identical(r$present, c(TRUE, FALSE, FALSE))
+})
+
+test_that("og_clump() clumps at each chromosome's t_far within 8,000 kb by default, with and without Store Releases", {
+  skip_if_no_local()
+  hits <- og_tophits(with_ld(), bmi, clump = FALSE)
+  expect_equal(nrow(hits), 8)
+  # ogquery: clump() of the five held, by |z|, r2 = None (each chromosome's t_far), kb = 8000.
+  leads <- c("1:619020:A:G", "X:96827:C:T", "1:664065:T:C")
+  sizes <- c(2L, 2L, 1L)
+  data_only <- hits[c("id", "cpra", "z")]
+  for (case in list(list(src = with_ld(), data = hits), list(src = ld_only(), data = data_only))) {
+    w <- expect_warning(clumped <- og_clump(case$src, case$data), class = "opengwasr_ld_absent_variants")
+    expect_setequal(w$ids, c("MT:5005:T:C", "1:660561:T:A", "MT:6006:G:T"))
+    expect_identical(clumped$cpra, leads)
+    expect_identical(clumped$clump_size, sizes)
+    expect_identical(clumped$clump_r2, rep(t_far, 3))
+    expect_identical(clumped$clump_kb, rep(8000, 3))
+    expect_identical(unique(clumped$clump_ld), label)
+    expect_identical(unique(clumped$clump_ld_choice), "user")
+    clump <- og_provenance(clumped)$clump
+    expect_identical(clump[c("id", "ld", "r2", "kb", "hits", "absent", "leads", "clumps", "r2_source", "kb_source")],
+                     data.frame(id = bmi, ld = label, r2 = t_far, kb = 8000, hits = 8, absent = 3, leads = 3,
+                                clumps = "computed", r2_source = "default", kb_source = "default"))
+    expect_identical(clump$r2_by_chromosome[[1]], c(`1` = t_far, X = t_far))
+  }
+  # Given r2 and kb are used as given.
+  joint <- suppressWarnings(og_clump(ld_only(), data_only, r2 = 0.2, kb = 3000, by_analysis = FALSE))
+  expect_identical(unique(joint$clump_r2), 0.2)
+  expect_identical(unique(joint$clump_kb), 3000)
+})
+
+test_that("a request the LD Store can't answer exactly is refused with the API Source's classes and fields", {
+  skip_if_no_local()
+  hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, 7.5))
+  e <- expect_error(og_clump(ld_only(), hits, r2 = 0.001, kb = 10000), class = "opengwasr_ld_refusal")
+  # As the API Source raises a 422 `ld_refusal` (R/http.R): the same classes, with the API's fields
+  # but those of HTTP (`status`, `api_message`, `api_body`), which a Local Source has none of.
+  expect_identical(class(e), c("opengwasr_ld_refusal", "opengwasr_refusal", "opengwasr_error", "rlang_error",
+                               "error", "condition"))
+  expect_identical(e$api_error, "ld_refusal")
+  expect_identical(e$reason, "threshold_below_t_far")
+  # ogquery's own detail is the message, as the API sends it (ld_models.py `_refused`).
+  expect_identical(conditionMessage(e), paste0(
+    "r2=0.001 is below t_far=0.10472361809045226: beyond 3,000,000 bp the store holds only the Bound ",
+    "r\u00b2 < t_far for unstored pairs, which does not decide r\u0302\u00b2 \u2265 r2"))
+  expect_identical(e[c("store", "kind", "ancestry", "t_far", "t_partner", "near_bp", "far_bp")],
+                   list(store = label, kind = "ld_store", ancestry = "EUR", t_far = t_far, t_partner = 0.01,
+                        near_bp = 3000000L, far_bp = 10000000L))
+  expect_true("ld_id" %in% names(unclass(e)))
+  expect_null(e$ld_id)
+  # The other reasons.
+  e <- expect_error(og_ld_proxies(ld_only(), "1:619020:A:G", r2 = 0.005, kb = 1000), class = "opengwasr_ld_refusal")
+  expect_identical(e$reason, "threshold_below_t_partner")
+  e <- expect_error(og_ld_proxies(ld_only(), "1:619020:A:G", kb = 20000), class = "opengwasr_ld_refusal")
+  expect_identical(e$reason, "window_over_far")
+  # A request on no chromosome the LD Store holds is refused, naming them, never answered empty.
+  e <- expect_error(og_ld_matrix(ld_only(), c("MT:5005:T:C", "MT:6006:G:T")), class = "opengwasr_ld_refusal")
+  expect_identical(e$reason, "chromosome_not_held")
+  expect_identical(conditionMessage(e),
+                   "LD resource store-reader-contract-EUR holds none of the chromosomes the request names (MT); it holds 1, 2, X")
+  # At its limits, it answers.
+  expect_s3_class(og_ld_proxies(ld_only(), "1:619020:A:G", r2 = t_far, kb = 10000), "data.frame")
+})
+
+test_that("the API Source refuses the same request with the same classes", {
+  skip_if_no_local()
+  hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, 7.5))
+  here <- expect_error(og_clump(ld_only(), hits, r2 = 0.001, kb = 10000), class = "opengwasr_ld_refusal")
+  api <- expect_error(og_ld_proxies(fake_source(fake, ld = "OGL-00001"), "16:53767042:T:C", r2 = 0.001, kb = 10000),
+                      class = "opengwasr_ld_refusal")
+  expect_identical(class(here), class(api))
+  expect_identical(setdiff(names(unclass(api)), names(unclass(here))), c("status", "api_message", "api_body"))
+})
+
+test_that("the API's variant caps apply to a local LD request too", {
+  skip_if_no_local()
+  src <- ld_only()
+  many <- paste0("1:", 600001 + seq_len(501), ":A:G")
+  e <- expect_error(local_request(src, "api/ld/matrix", list(store = label, variants = as.list(many))),
+                    class = "opengwasr_request_too_large")
+  expect_s3_class(e, "opengwasr_refusal")
+  expect_identical(conditionMessage(e), paste0("matrix takes at most 500 variants; 501 were given; ",
+                                               "download the Store Release and query it locally instead"))
+  # A duplicated or non-CPRA variant is the API's `invalid_query`.
+  e <- expect_error(local_request(src, "api/ld/reflookup", list(variants = list("1:619020:A:G", "1:619020:A:G"))),
+                    class = "opengwasr_invalid_query")
+  expect_identical(conditionMessage(e), "variants must be distinct CPRAs: 1:619020:A:G is given more than once")
+})
+
+test_that("og_local() refuses a Genotype Store until #60, a path that is no LD resource, and two kinds at once", {
+  skip_if_no_local()
+  gwas <- example_releases("dense")
+  # A root that names itself a Genotype Store (ogquery's `open_kind`): refused before it is read.
+  geno <- withr::local_tempdir()
+  writeLines('{"attributes":{"genotype_store":{}},"node_type":"group","zarr_format":3}', file.path(geno, "zarr.json"))
+  e <- expect_error(og_local(gwas, ld = geno), class = "opengwasr_ld_resource_unavailable")
+  expect_s3_class(e, "opengwasr_local_unsupported")
+  expect_s3_class(e, "opengwasr_refusal")
+  expect_identical(e$resource, "genotype_store")
+  # Not an LD resource at all.
+  e <- expect_error(og_local(gwas, ld = withr::local_tempdir()), class = "opengwasr_argument")
+  expect_identical(e$arg, "ld")
+  e <- expect_error(og_local(gwas, ld = file.path(tempdir(), "nothing-here")), class = "opengwasr_argument")
+  expect_identical(e$arg, "ld")
+  e <- expect_error(og_local(gwas, ld = c("a", "b")), class = "opengwasr_argument")
+  expect_identical(e$arg, "ld")
+  # An LD Store and a PLINK Reference at once: refused before anything is read.
+  e <- expect_error(og_local(gwas, bfile = plink_fixture(), ld = example_ld_store()), class = "opengwasr_ld_resource_mixed")
+  expect_identical(e$given, c("plink", "ld"))
+})
+
+test_that("og_local(inherit = , ld = ) keeps the Store Releases and replaces the LD resource whole", {
+  skip_if_no_local()
+  bare <- local_source_of("dense")
+  local_ld <- og_local(inherit = bare, ld = example_ld_store())
+  expect_identical(local_ld$releases, bare$releases)
+  expect_identical(og_ld_resource(local_ld)$kind, "ld_store")
+  expect_null(og_ld_resource(bare))
+  expect_equal(dim(og_ld_matrix(local_ld, c("1:619020:A:G", "1:621022:G:A"))), c(2, 2))
+  # Inherited when no LD argument is given; dropped with `ld = NULL`; and `gwas = NULL` keeps it.
+  expect_identical(og_ld_resource(og_local(inherit = local_ld)), og_ld_resource(local_ld))
+  expect_null(og_ld_resource(og_local(inherit = local_ld, ld = NULL)))
+  only <- og_local(inherit = local_ld, gwas = NULL)
+  expect_equal(nrow(only$releases), 0)
+  expect_identical(og_ld_resource(only), og_ld_resource(local_ld))
+  # A PLINK Reference replaces it whole.
+  local_mocked_bindings(find_plink = function(...) list(bin = "/stand-in/plink", version = "1.90b6.21"))
+  expect_s3_class(og_ld_resource(og_local(inherit = local_ld, bfile = plink_fixture())), "og_plink_reference")
+})
+
+test_that("clumping top hits on the fly with a local LD Store waits on #61, and names og_clump()", {
+  skip_if_no_local()
+  e <- expect_error(og_tophits(with_ld(), bmi), class = "opengwasr_local_unsupported")
+  expect_match(conditionMessage(e), "og_clump(src, og_tophits(src, ids, clump = FALSE))", fixed = TRUE)
+  expect_equal(nrow(og_tophits(with_ld(), bmi, clump = FALSE)), 8)
+})
+
+test_that("og_ld_proxies() and og_ld_reflookup() refuse a PLINK Reference, which can't answer them", {
+  local_mocked_bindings(find_plink = function(...) list(bin = "/stand-in/plink", version = "1.90b6.21"),
+                        local_ogquery = function(...) stop("Python was asked for"))
+  plink_only <- og_local(bfile = plink_fixture())
+  expect_error(og_ld_proxies(plink_only, "rs10020"), class = "opengwasr_local_unsupported")
+  expect_error(og_ld_reflookup(plink_only, "rs10020"), class = "opengwasr_local_unsupported")
+})
+
+test_that("og_local_check() reports a Local Source's LD Store", {
+  skip_if_no_local()
+  check <- og_local_check(with_ld())
+  expect_identical(check$ld, og_ld_resource(with_ld()))
+  expect_true(paste0("LD Store: ", example_ld_store()) %in% format(check))
+  only <- og_local_check(ld_only())
+  expect_identical(only$ld, og_ld_resource(ld_only()))
+  expect_equal(nrow(only$releases), 0)
+  expect_false(is.na(only$ogquery))
+  expect_true(paste0("LD Store: ", example_ld_store()) %in% format(only))
+})

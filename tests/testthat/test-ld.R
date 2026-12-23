@@ -586,6 +586,29 @@ test_that("every number in a request body reads back as the same double, at any 
                                                  auto_unbox = TRUE, digits = NA)))
 })
 
+test_that("JSON numbers have a period whatever OutDec says, and NA is null without a warning", {
+  withr::local_options(OutDec = ",")
+  expect_no_warning(sent <- api_json(list(r2 = 0.8, threshold = 4.5e-8, scores = c(1.5, NA))))
+  expect_identical(sent, '{"r2":0.8,"threshold":4.5e-08,"scores":[1.5,null]}')
+  src <- with_ld(fake_source(fake), eur_id)
+  expect_no_error(og_ld_proxies(src, snv, r2 = 0.8))
+  expect_identical(utils::tail(ld_bodies("/api/ld/proxies"), 1)[[1]]$r2, 0.8)
+  top <- og_tophits(fake_source(fake), cad, threshold = 4.5e-8, clump = FALSE)
+  expect_s3_class(top, "data.frame")
+  expect_gt(nrow(top), 0)
+})
+
+test_that("Inf, -Inf and NaN are sent as main sent them, and the API refuses r2 = Inf, kb = Inf", {
+  # As `jsonlite::toJSON(digits = NA)` wrote them before d67b76f: strings the API's body model refuses.
+  expect_identical(api_json(list(r2 = Inf, kb = -Inf, x = NaN, y = c(1, Inf))),
+                   '{"r2":"Inf","kb":"-Inf","x":"NaN","y":[1,"Inf"]}')
+  src <- with_ld(fake_source(fake), eur_id)
+  expect_error(og_clump(src, data.frame(id = cad, cpra = pair, z = c(5, 4)), r2 = Inf, kb = Inf),
+               class = "opengwasr_invalid_request")
+  sent <- utils::tail(ld_bodies("/api/ld/clump"), 1)[[1]]
+  expect_identical(sent[c("r2", "kb")], list(r2 = "Inf", kb = "Inf"))
+})
+
 test_that("a missing score is sent as JSON null, which the API's body model refuses (ogdb-api#318)", {
   e <- expect_error(og_clump(with_ld(fake_source(fake), eur_id), data.frame(id = cad, cpra = pair, z = c(5, NA)),
                              by_analysis = FALSE),

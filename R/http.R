@@ -23,11 +23,13 @@ api_request <- function(src, path, query = NULL, body = NULL, timeout = NULL, me
 }
 
 # A request body as JSON, every double the same double when the API reads it back (an r2 read from
-# one answer and sent in the next keeps its value: 0.60054917069098224 is never 0.600549170690983),
-# and `NA` (any number that isn't finite) as null. Each double is written in the fewest significant digits that read back as it,
-# 15 to 17: a number 15 digits hold is written as `digits = NA` writes it, byte for byte, which the
-# vignette recordings (matched by body) rely on; and R on Apple Silicon, which parses a literal such
-# as 1e-50 one ulp low, reads back the same low value from "1e-50", so sends the same bytes.
+# one answer and sent in the next keeps its value: 0.60054917069098224 is never 0.600549170690983).
+# Each finite double is written in the fewest significant digits that read back as it, 15 to 17,
+# by C's `%g`, so with a period whatever `options(OutDec)` says: a number 15 digits hold is written
+# as `digits = NA` writes it, byte for byte, which the vignette recordings (matched by body) rely
+# on; and R on Apple Silicon, which parses a literal such as 1e-50 one ulp low, reads back the same
+# low value from "1e-50", so sends the same bytes. `NA` is null. Inf, -Inf and NaN are the strings
+# `jsonlite::toJSON(digits = NA)` wrote before, which the API's body model refuses.
 api_json <- function(body) {
   as.character(jsonlite::toJSON(api_json_numbers(body), auto_unbox = TRUE, null = "null", json_verbatim = TRUE))
 }
@@ -39,14 +41,18 @@ api_json_numbers <- function(x) {
     return(x)
   }
   if (!is.double(x) || (is.object(x) && !inherits(x, "AsIs")) || !is.null(dim(x))) return(x)
-  text <- formatC(x, digits = 15, format = "g")
+  finite <- is.finite(x)
+  text <- rep("null", length(x))
+  text[finite] <- sprintf("%.15g", x[finite])
   for (d in 16:17) {
-    off <- is.finite(x) & as.numeric(text) != x
+    off <- finite & text != "null"
+    off[off] <- as.numeric(text[off]) != x[off]
     if (!any(off)) break
-    text[off] <- formatC(x[off], digits = d, format = "g")
+    text[off] <- sprintf(paste0("%.", d, "g"), x[off])
   }
-  text <- trimws(text)
-  text[!is.finite(x)] <- "null"
+  text[is.nan(x)] <- '"NaN"'
+  text[x %in% Inf] <- '"Inf"'
+  text[x %in% -Inf] <- '"-Inf"'
   array <- length(x) != 1 || inherits(x, "AsIs")
   structure(if (array) paste0("[", paste(text, collapse = ","), "]") else text, class = "json")
 }

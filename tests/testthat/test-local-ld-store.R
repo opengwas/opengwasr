@@ -382,6 +382,15 @@ test_that("an LD-only Source over an LD Store takes CPRAs, and refuses an rsID n
   expect_false(grepl("PLINK", conditionMessage(e), fixed = TRUE))
 })
 
+test_that("og_clump(r2 = Inf, kb = Inf) is refused, as on the API Source", {
+  skip_if_no_local()
+  data <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, 8))
+  # ogquery's `resolve` refuses it (reason `invalid`); the API's body model refuses the "Inf" strings
+  # as invalid_request (test-ld.R), as it did before.
+  e <- expect_error(og_clump(ld_only(), data, r2 = Inf, kb = Inf), class = "opengwasr_ld_refusal")
+  expect_identical(e$reason, "invalid")
+})
+
 test_that("a missing score is sent as None, and refused before anything is read", {
   skip_if_no_local()
   hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, NA))

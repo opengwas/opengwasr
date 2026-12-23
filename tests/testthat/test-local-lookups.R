@@ -434,7 +434,7 @@ test_that("og_submit() and the og_job_* functions refuse a Local Source", {
   expect_error(og_job_cancel(src, "abc"), class = "opengwasr_local_unsupported")
 })
 
-test_that("LD operations that read LD Stores refuse a Local Source; the others need its LD resource", {
+test_that("LD operations that read LD Stores refuse a Local Source with none; the others need its LD resource", {
   src <- unopened_source()
   for (call in list(quote(og_ld_stores(src)), quote(og_ld_proxies(src, "rs5000")), quote(og_ld_reflookup(src, "rs5000")))) {
     e <- expect_error(eval(call), class = "opengwasr_local_unsupported")

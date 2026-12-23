@@ -244,11 +244,15 @@ test_that("the LD queries stay thin: each is a spec over the LD engine", {
   ns <- asNamespace("opengwasr")
   users <- Filter(function(n) is.function(ns[[n]]) && "ld_query" %in% all.names(body(ns[[n]])),
                   ls(ns, all.names = TRUE))
-  # A Local Source's og_ld_matrix() and og_clump() are the API Source's methods (#34).
+  # A Local Source's LD verbs are the API Source's methods (#34; og_ld_proxies() and
+  # og_ld_reflookup(), #59).
   expect_setequal(users, c("og_ld_matrix.og_api_source", "og_ld_proxies.og_api_source", "og_clump.og_api_source",
-                         "og_ld_reflookup.og_api_source", "og_ld_matrix.og_local_source", "og_clump.og_local_source"))
+                         "og_ld_reflookup.og_api_source", "og_ld_matrix.og_local_source", "og_clump.og_local_source",
+                         "og_ld_proxies.og_local_source", "og_ld_reflookup.og_local_source"))
   expect_identical(ns$og_ld_matrix.og_local_source, ns$og_ld_matrix.og_api_source)
   expect_identical(ns$og_clump.og_local_source, ns$og_clump.og_api_source)
+  expect_identical(ns$og_ld_proxies.og_local_source, ns$og_ld_proxies.og_api_source)
+  expect_identical(ns$og_ld_reflookup.og_local_source, ns$og_ld_reflookup.og_api_source)
   # Neither runs a Job, or looks anything up, on its own.
   for (m in users) {
     called <- all.names(body(ns[[m]]))

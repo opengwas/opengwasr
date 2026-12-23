@@ -3,7 +3,7 @@
 #' `og_ld_reflookup()` says whether each of `variants` is held by an LD resource, so you can check
 #' instruments before clumping or building an LD matrix. See `vignette("ld")`.
 #'
-#' `variants` and the LD resource are as for [og_ld_proxies()]; a Local Source is refused. An rsID stands for every CPRA it names, one row each; an rsID no GWAS Store holds has
+#' `variants` and the LD resource are as for [og_ld_proxies()], on a Local Source too. An rsID stands for every CPRA it names, one row each; an rsID no GWAS Store holds has
 #' one row with `cpra` `NA` and `present` `FALSE`. A variant the LD resource doesn't hold is a row, not
 #' a warning. One Job takes at most 10,000 variants; more are split.
 #'

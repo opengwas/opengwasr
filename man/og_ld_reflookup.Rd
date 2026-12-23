@@ -7,7 +7,7 @@
 og_ld_reflookup(src, variants)
 }
 \arguments{
-\item{src}{A Source, from \code{\link[=og_api]{og_api()}}.}
+\item{src}{A Source, from \code{\link[=og_api]{og_api()}} or \code{\link[=og_local]{og_local()}}.}
 
 \item{variants}{CPRAs and rsIDs, or a data frame of Associations.}
 }
@@ -21,7 +21,7 @@ without an \code{rsid} column) and \code{present}.
 instruments before clumping or building an LD matrix. See \code{vignette("ld")}.
 }
 \details{
-\code{variants} and the LD resource are as for \code{\link[=og_ld_proxies]{og_ld_proxies()}}; a Local Source is refused. An rsID stands for every CPRA it names, one row each; an rsID no GWAS Store holds has
+\code{variants} and the LD resource are as for \code{\link[=og_ld_proxies]{og_ld_proxies()}}, on a Local Source too. An rsID stands for every CPRA it names, one row each; an rsID no GWAS Store holds has
 one row with \code{cpra} \code{NA} and \code{present} \code{FALSE}. A variant the LD resource doesn't hold is a row, not
 a warning. One Job takes at most 10,000 variants; more are split.
 }

@@ -112,7 +112,7 @@ str(og_ld_resource(src_eur))
 og_ld_resource(og_api())
 ```
 
-On a Local Source, `path` stands in place of `ld` and `ld_id` ([With an LD Store](local-source.html#local-ld-store)).
+On a Local Source, `path` stands in place of `ld`, and `ld_id` is `NA`: a downloaded LD resource has no registry id. Its `label` is its reference panel's name ([With an LD Store](local-source.html#local-ld-store)).
 
 ### A different LD for one call is a different Source {#ld-inherit}
 

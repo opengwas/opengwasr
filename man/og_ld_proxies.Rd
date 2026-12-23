@@ -7,7 +7,7 @@
 og_ld_proxies(src, variants, r2 = NULL, kb = NULL)
 }
 \arguments{
-\item{src}{A Source, from \code{\link[=og_api]{og_api()}}.}
+\item{src}{A Source, from \code{\link[=og_api]{og_api()}} or \code{\link[=og_local]{og_local()}}.}
 
 \item{variants}{CPRAs and rsIDs, or a data frame of Associations.}
 
@@ -30,7 +30,9 @@ about LD itself. It never substitutes one variant's Associations for another's (
 \details{
 \code{variants} are as for \code{\link[=og_ld_matrix]{og_ld_matrix()}}, and the LD resource is chosen the same way: the Source's
 \code{ld} (\code{og_api(ld = )}), else the default of the Assigned Ancestry of the Associations' Analyses.
-A Local Source is refused: it reads no LD resources yet. Variants the LD resource doesn't hold
+A Local Source answers from its LD Store (\code{og_local(ld = )}), by the same rules; one whose LD
+resource is a PLINK Reference, or that has none, is refused (class
+\code{opengwasr_local_unsupported}). Variants the LD resource doesn't hold
 have no proxies, and give a warning of class \code{opengwasr_ld_absent_variants}. Left out, \code{r2} and
 \code{kb} are the LD resource's own: r² 0.8, within 10,000 kb or its far reach (\code{far_bp}), whichever is
 less. Given, they are sent as given, and the API refuses an \code{r2} and \code{kb} the LD resource can't

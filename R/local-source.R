@@ -50,9 +50,9 @@
 #' starts a lower choice, its automatic one or one it found itself instead, `og_local()` refuses.
 #' Otherwise (and with `RETICULATE_PYTHON=managed` or `RETICULATE_USE_MANAGED_VENV=true`, which ask
 #' for it) reticulate sets one up automatically with uv
-#' (`reticulate::py_require("ogquery>=0.20,<0.21")`), which needs the internet the first time.
+#' (`reticulate::py_require("ogquery>=0.22,<0.23")`), which needs the internet the first time.
 #'
-#' opengwasr reads ogquery `>=0.20,<0.21`. An ogquery outside that range, or without
+#' opengwasr reads ogquery `>=0.22,<0.23`. An ogquery outside that range, or without
 #' `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.
 #'
 #' One gap: a `use_virtualenv()`, `use_condaenv()` or `use_python()` call can't be seen before
@@ -66,7 +66,7 @@
 #' with `opengwasr_local_unavailable`, as it does whenever no Python with ogquery can be found.
 #' That error carries `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"` or
 #' `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery version found, or `NA` for
-#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.20,<0.21"`),
+#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.22,<0.23"`),
 #' `e$python`, `e$chosen_by` (how the Python was chosen: `"RETICULATE_PYTHON"`,
 #' `"RETICULATE_PYTHON_ENV"`, `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
 #' reticulate found itself), `e$started_by` (for `"chosen_python"`, how the Python reticulate
@@ -78,14 +78,33 @@
 #'
 #' @section LD resource:
 #' A Local Source carries the LD resource that answers LD for it (ADR 0006; see
-#' `vignette("local-source")`, "Clumping and LD"), and the LD is chosen there and nowhere else. Today
-#' that is a **PLINK Reference**: `bfile` names a PLINK binary fileset (`.bed`, `.bim`, `.fam`) on
+#' `vignette("local-source")`, "Clumping and LD"), and the LD is chosen there and nowhere else: at
+#' most one, never chosen by ancestry.
+#'
+#' **An LD Store.** `ld` names a downloaded LD Store's directory, and its root says what it is. It is
+#' read with ogquery's LD reader, and every LD verb ([og_ld_matrix()], [og_ld_proxies()],
+#' [og_ld_reflookup()], [og_clump()]) is answered by ogquery's LD operations, which are the Data API's
+#' own (`ogquery.ld.operations`), with no PLINK and no network: the same defaults (`r2`, the LD
+#' Store's `t_far`, each chromosome's own, for clumping; 0.8 for proxies; the window, 8,000 kb for
+#' clumping and 10,000 kb for proxies, or the LD Store's far reach where that is less), and the same
+#' refusals, with the API Source's classes and fields (`opengwasr_ld_refusal`, with `e$reason` and the
+#' LD Store's limits; `opengwasr_invalid_query`). [og_ld_resource()] gives its `path`, `label` (its
+#' reference panel's name, which results record as the LD used), `kind` (`"ld_store"`), `ancestry`,
+#' `t_far`, `t_far_by_chromosome`, `t_partner`, `near_bp` and `far_bp`, and `ld_id` `NA`. A
+#' directory that isn't an LD Store ogquery's LD operations read (one not keyed by CPRA, for
+#' example) is refused (class `opengwasr_argument`, `e$arg` `"ld"`), and so is a Genotype Store, until
+#' opengwasr reads one (classes `opengwasr_ld_resource_unavailable` and `opengwasr_local_unsupported`,
+#' with `e$resource` `"genotype_store"`). [og_tophits()] doesn't clump with an LD Store yet (class
+#' `opengwasr_local_unsupported`): clump in two steps, `og_clump(src, og_tophits(src, ids, clump =
+#' FALSE))`.
+#'
+#' **A PLINK Reference.** `bfile` names a PLINK binary fileset (`.bed`, `.bim`, `.fam`) on
 #' your machine, and `plink` the PLINK binary that reads it. `og_local()` checks the fileset (class
 #' `opengwasr_plink_reference_missing`, with `e$files`) and finds PLINK. [og_tophits()] then clumps on
 #' the fly with it (`r2` and `kb` are required: a PLINK Reference has no recorded defaults, class
 #' `opengwasr_plink_settings_required`), and [og_clump()] and [og_ld_matrix()] read it. Without an LD
 #' resource, anything that needs LD is refused (class `opengwasr_ld_resource_required`), naming the
-#' LD resources in `e$forms` (`"bfile"` and `"api_two_step"`: the API's LD Stores, by clumping on an
+#' LD resources in `e$forms` (`"ld"`, `"bfile"` and `"api_two_step"`: the API's LD Stores, by clumping on an
 #' API Source you name, `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`) and, when
 #' clumping, `clump = FALSE` (`e$clump_false`): a Local Source never calls the API itself.
 #'
@@ -103,8 +122,10 @@
 #' found or `NA`, `supported`, and `suggest`, a supported `"plink"` or `"plink2"` on your `PATH`, or
 #' `NULL`).
 #'
-#' **An LD-only Local Source.** `og_local(bfile = )` with no `gwas` holds no Store Releases and
-#' needs no Python. It answers [og_clump()] and [og_ld_matrix()] for data you already have, such as
+#' **An LD-only Local Source.** `og_local(ld = )` with no `gwas` holds no Store Releases, and
+#' answers the LD verbs for CPRAs you already have; rsIDs need a GWAS Store to look them up in
+#' (class `opengwasr_gwas_store_required`). `og_local(bfile = )` with no `gwas` holds no Store
+#' Releases and needs no Python. It answers [og_clump()] and [og_ld_matrix()] for data you already have, such as
 #' top hits from the API Source, when PLINK can match the variants by rsID: a data frame with an
 #' `rsid` column, or rsIDs. CPRAs would need a GWAS Store to look up their rsIDs, so they are refused
 #' (class `opengwasr_gwas_store_required`, with the CPRAs in `e$cpras`), naming the ways round in
@@ -113,18 +134,17 @@
 #' positions)`). Every verb that reads Associations or Analyses refuses it with the same class, and
 #' `e$forms` `"gwas"`.
 #'
-#' `ld_store` (a downloaded LD Store) and `geno_store` (a Genotype Store) are refused until
-#' opengwasr can read them (classes `opengwasr_ld_resource_unavailable` and
-#' `opengwasr_local_unsupported`, with `e$resource`). Giving more than one kind of LD resource is
-#' refused (class `opengwasr_ld_resource_mixed`, with `e$given`), and so is `plink` without `bfile`.
-#' An error about `bfile` or `plink` names it in `e$arg`.
+#' Giving more than one kind of LD resource (`ld` with `bfile` or `plink`) is refused (class
+#' `opengwasr_ld_resource_mixed`, with `e$given`, `"plink"` and `"ld"`), and so is `plink` without
+#' `bfile`. An error about `ld`, `bfile` or `plink` names it in `e$arg`.
 #'
 #' @section Inheriting:
 #' `og_local(inherit = src, ...)` builds a Local Source like `src`: every argument given replaces the
 #' inherited one, and the rest come from `src`. Without `gwas`, its Store Releases are `src`'s, not
-#' opened again. Giving any of `plink`, `bfile`, `ld_store` and `geno_store` replaces `src`'s LD
-#' resource whole, never mixed with it: `og_local(inherit = src, bfile = ref)` gives `src`'s Store
-#' Releases a PLINK Reference, and `og_local(inherit = src, bfile = NULL)` drops it. The one exception
+#' opened again. Giving any of `plink`, `bfile` and `ld` replaces `src`'s LD resource whole, never
+#' mixed with it: `og_local(inherit = src, ld = path)` gives `src`'s Store Releases an LD Store,
+#' `og_local(inherit = src, bfile = ref)` a PLINK Reference, and `og_local(inherit = src, ld = NULL)`
+#' or `bfile = NULL` drops it. The one exception
 #' is `plink` alone: `og_local(inherit = src, plink = "plink2")` keeps `src`'s PLINK Reference's
 #' fileset and changes the PLINK that reads it (`plink = NULL` finds one again). `og_local(inherit =
 #' src, gwas = NULL)` drops the Store Releases and keeps the LD resource: an LD-only Local Source. What is given is
@@ -133,7 +153,7 @@
 #'
 #' @param gwas The directory of each GWAS Store, or of each Store Release: a character vector,
 #'   one element per GWAS Store. `NULL` (the default) for none: an LD-only Local Source, which needs
-#'   `bfile`. A Local Source with neither Store Releases nor an LD resource is refused (class
+#'   `ld` or `bfile`. A Local Source with neither Store Releases nor an LD resource is refused (class
 #'   `opengwasr_argument`).
 #' @param plink The PLINK 1.9 or 2 binary, for `bfile`: its path, or a command on your `PATH`, such
 #'   as `"plink2"` (as in a shell, a name without a path separator is a command). `NULL` takes the
@@ -146,13 +166,13 @@
 #'   adjusting for population structure (principal components), unlike OpenGWAS LD Stores and
 #'   Genotype Stores, so it may be less accurate. opengwasr warns of this once per PLINK Reference in
 #'   a session (class `opengwasr_plink_unadjusted`).
-#' @param ld_store A downloaded LD Store. Not available yet.
-#' @param geno_store A downloaded Genotype Store. Not available yet.
+#' @param ld A downloaded LD Store: its directory. Its root says what it is; a Genotype Store is
+#'   refused until opengwasr reads one.
 #' @param inherit A Local Source to build this one like, as described under "Inheriting".
 #' @return An `og_local_source`. Its `releases` is a data frame with one row per Store Release:
 #'   `store_id`, `release_id`, `format_version` and `path` (the Store Release's own directory), with no
 #'   rows for an LD-only Local Source. Its LD resource is read with [og_ld_resource()]: an
-#'   `og_plink_reference`, or `NULL`.
+#'   `og_local_ld_store`, an `og_plink_reference`, or `NULL`.
 #' @seealso [og_local_check()], [og_api()].
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
@@ -168,21 +188,20 @@
 #'   og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)
 #' }
 #' @export
-og_local <- function(gwas = NULL, plink = NULL, bfile = NULL, ld_store = NULL, geno_store = NULL,
-                     inherit = NULL) {
+og_local <- function(gwas = NULL, plink = NULL, bfile = NULL, ld = NULL, inherit = NULL) {
   if (!is.null(inherit)) check_inherit(inherit, "og_local_source", "og_local")
-  # The LD resource first: it needs no Python, so a refusal costs nothing. Inherited unless any LD
-  # argument is given, which replaces it whole; `plink` alone keeps the inherited PLINK Reference's
-  # fileset, and changes the PLINK that reads it.
-  ld_given <- !missing(plink) || !missing(bfile) || !missing(ld_store) || !missing(geno_store)
-  plink_only <- !missing(plink) && missing(bfile) && missing(ld_store) && missing(geno_store)
+  # The LD resource first: a PLINK Reference needs no Python, and two kinds at once are refused
+  # before anything is read. Inherited unless any LD argument is given, which replaces it whole;
+  # `plink` alone keeps the inherited PLINK Reference's fileset, and changes the PLINK that reads it.
+  ld_given <- !missing(plink) || !missing(bfile) || !missing(ld)
+  plink_only <- !missing(plink) && missing(bfile) && missing(ld)
   inherited <- if (!is.null(inherit)) og_ld_resource(inherit)
   ld <- if (!is.null(inherit) && !ld_given) {
     inherited
   } else if (plink_only && is_plink_reference(inherited)) {
-    local_ld_resource(plink, inherited$path, NULL, NULL)
+    local_ld_resource(plink, inherited$path, NULL)
   } else {
-    local_ld_resource(plink, bfile, ld_store, geno_store)
+    local_ld_resource(plink, bfile, ld)
   }
   if (!is.null(inherit) && missing(gwas)) {
     # The inherited Store Releases, as opened: nothing is read again.
@@ -217,9 +236,22 @@ og_local <- function(gwas = NULL, plink = NULL, bfile = NULL, ld_store = NULL, g
 # neither would answer nothing, and is refused.
 new_local_source <- function(releases, handles, ld, call = rlang::caller_env()) {
   if (nrow(releases) == 0 && is.null(ld)) {
-    og_abort(c("A Local Source needs Store Releases (`gwas`), a PLINK Reference (`bfile`), or both.",
-               i = "For example `og_local(\"/data/opengwas/OGS-00011\")`, or `og_local(bfile = \"/data/ld/1kg/EUR\")` for LD only."),
+    og_abort(c("A Local Source needs Store Releases (`gwas`), an LD resource (`ld` or `bfile`), or both.",
+               i = "For example `og_local(\"/data/opengwas/OGS-00011\")`, or `og_local(ld = \"/data/ld/OGL-00006\")` for LD only."),
              class = "opengwasr_argument", arg = "gwas", call = call)
+  }
+  # The Source's own handles: its Store Releases' and the LD Store it uses, nothing else, so a Source
+  # made with `inherit` and another LD Store, or `ld = NULL`, doesn't keep the old reader open. Those
+  # of an inherited Source are copied, never shared, so each keeps only its own.
+  keep <- ls(handles, all.names = TRUE)
+  used <- if (is_local_ld_store(ld)) local_ld_key(ld$path)
+  keep <- keep[!startsWith(keep, "ld:") | keep %in% used]
+  handles <- list2env(mget(keep, envir = handles), parent = emptyenv())
+  opened <- attr(ld, "opened")
+  if (!is.null(opened)) {
+    # A newly opened LD Store joins them.
+    assign(local_ld_key(ld$path), opened, envir = handles)
+    attr(ld, "opened") <- NULL
   }
   structure(
     list(releases = releases, handles = handles,
@@ -240,6 +272,8 @@ format.og_local_source <- function(x, ...) {
     if (nrow(r)) paste0("\u2022 ", release_names(r$store_id, r$release_id), ": ", r$path),
     if (is.null(ref <- og_ld_resource(x))) {
       "\u2022 LD resource: none"
+    } else if (is_local_ld_store(ref)) {
+      paste0("\u2022 LD resource: LD Store ", ref$path)
     } else {
       c(paste0("\u2022 LD resource: PLINK Reference ", ref$path), plink_binary_line(ref))
     }
@@ -247,26 +281,17 @@ format.og_local_source <- function(x, ...) {
 }
 
 # The LD resource of `og_local()` (ADR 0006): a PLINK Reference from `bfile` (and `plink`), built by
-# plink_reference(), which checks both and names them as `og_local()` does; the kinds that can't be read yet are refused,
-# as is more than one kind (`given`: "plink", "ld_store", "geno_store").
-local_ld_resource <- function(plink, bfile, ld_store, geno_store, call = rlang::caller_env()) {
-  given <- c(plink = !is.null(plink) || !is.null(bfile), ld_store = !is.null(ld_store), geno_store = !is.null(geno_store))
+# plink_reference(), which checks both and names them as `og_local()` does; or a downloaded LD
+# Store from `ld` (local_ld_store()). More than one kind is refused (`given`: "plink", "ld").
+local_ld_resource <- function(plink, bfile, ld, call = rlang::caller_env()) {
+  given <- c(plink = !is.null(plink) || !is.null(bfile), ld = !is.null(ld))
   if (sum(given) > 1) {
-    named <- c(plink = "`plink`/`bfile` (a PLINK Reference)", ld_store = "`ld_store` (an LD Store)",
-               geno_store = "`geno_store` (a Genotype Store)")[given]
+    named <- c(plink = "`plink`/`bfile` (a PLINK Reference)", ld = "`ld` (an LD Store or Genotype Store)")[given]
     og_abort(c(paste0("A Local Source carries one LD resource, but ", paste(named, collapse = " and "), " were given."),
                i = "Give one of them: a Source carries one LD resource, and other LD is another Source."),
              class = c("opengwasr_ld_resource_mixed", "opengwasr_argument"), given = names(given)[given], call = call)
   }
-  instead <- c(i = "Give a PLINK Reference instead: `og_local(gwas, bfile = \"<prefix>\")`, or `og_local(inherit = src, bfile = \"<prefix>\")`.")
-  if (given[["ld_store"]]) {
-    ld_resource_unavailable("Reading a downloaded LD Store isn't available yet.", instead,
-                            resource = "ld_store", local = TRUE, call = call)
-  }
-  if (given[["geno_store"]]) {
-    ld_resource_unavailable("Reading a downloaded Genotype Store isn't available yet.", instead,
-                            resource = "geno_store", local = TRUE, call = call)
-  }
+  if (given[["ld"]]) return(local_ld_store(ld, call))
   if (is.null(bfile)) {
     if (!is.null(plink)) {
       og_abort(c("`plink` is the PLINK binary that reads `bfile`, but no `bfile` was given.",
@@ -276,6 +301,65 @@ local_ld_resource <- function(plink, bfile, ld_store, geno_store, call = rlang::
     return(NULL)
   }
   plink_reference(bfile, plink, call = call)
+}
+
+# A downloaded LD resource, as `og_local(ld = )` takes it (ADR 0006 and its clarification of 9
+# December 2026): a path, whose kind its root says (ogquery's `open_kind`). A Genotype Store is
+# refused until opengwasr reads one (#60). An LD Store is opened with ogquery's LD reader, and the
+# limits its requests are judged by are ogquery's (`ogquery.ld.operations.describe`), which refuses a
+# store the LD operations don't read (one not keyed by CPRA, r for ALT). It is carried as the API
+# lists an LD resource (og_ld_resource()): those limits, its ancestry, and its `label`, the name a
+# result records as the LD used and a refusal names it by, which is its reference panel's, as the LD
+# resource a Store Release records is. A local resource has no registry id (`ld_id` NA).
+local_ld_store <- function(ld, call = rlang::caller_env()) {
+  # Kept: an R argument's type, and whether the path exists, which needs no Python.
+  if (!is.character(ld) || length(ld) != 1 || is.na(ld) || !nzchar(ld)) {
+    og_abort("`ld` must be one path: the directory of a downloaded LD Store.", class = "opengwasr_argument",
+             arg = "ld", call = call)
+  }
+  path <- normalise_path(ld)
+  not_ld <- function(why) {
+    og_abort(c(paste0("There is no LD Store opengwasr can read at ", ld, "."), x = why,
+               i = "`ld` names the directory of a downloaded LD Store."),
+             class = "opengwasr_argument", arg = "ld", path = ld, call = call)
+  }
+  if (!dir.exists(path)) not_ld("No such directory.")
+  ogquery <- local_ogquery_ld(call)
+  kind <- tryCatch(local_ld_kind(ogquery, path), error = identity)
+  if (inherits(kind, "error")) not_ld(python_message(kind))
+  if (identical(kind, "genotype_store")) {
+    ld_resource_unavailable(
+      paste0("Reading a downloaded Genotype Store isn't available yet: ", ld, " is one."),
+      c(i = "Give an LD Store as `ld`, or a PLINK Reference as `bfile`; or clump on the API Source, `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`."),
+      resource = "genotype_store", local = TRUE, call = call)
+  }
+  opened <- tryCatch(local_ld_open(ogquery, path), error = identity)
+  if (inherits(opened, "error")) not_ld(python_message(opened))
+  # The opened store rides along until new_local_source() keeps it in the Source's handles.
+  structure(c(list(path = path, ld_id = NA_character_), opened$facts), class = "og_local_ld_store",
+            opened = opened)
+}
+
+is_local_ld_store <- function(x) inherits(x, "og_local_ld_store")
+
+# A Local Source's LD Store, opened, kept in the Source's handles (as its Store Releases are) under
+# `ld:` and its path, so discarding the Source releases it: the one local_ld_store() opened, or, when
+# that handle no longer reaches Python (a Source restored from disk in a new session), opened again.
+local_ld_key <- function(path) paste0("ld:", path)
+
+local_ld_opened <- function(src, call = rlang::caller_env()) {
+  ref <- src$ld
+  opened <- get0(local_ld_key(ref$path), envir = src$handles, inherits = FALSE)
+  if (is.null(opened) || local_is_stale(opened$store)) {
+    ogquery <- local_ogquery_ld(call)
+    opened <- tryCatch(local_ld_open(ogquery, ref$path), error = identity)
+    if (inherits(opened, "error")) {
+      og_abort(c(paste0("The Source's LD Store at ", ref$path, " can't be read."), x = python_message(opened)),
+               class = "opengwasr_argument", arg = "ld", path = ref$path, call = call)
+    }
+    assign(local_ld_key(ref$path), opened, envir = src$handles)
+  }
+  opened
 }
 
 # print() for the Local Source's objects: their format(), one line each.
@@ -306,7 +390,7 @@ print.og_local_source <- print_formatted
 #'     errors: `"RETICULATE_PYTHON"`, `"use_python"`, `"automatic"`, ...);
 #'   * `reticulate` and `ogquery`, their versions (`ogquery` is the one found, even when opengwasr
 #'     doesn't support it);
-#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.20,<0.21"`), and
+#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.22,<0.23"`), and
 #'     `ogquery_in_range`, whether the ogquery found is one of them (`NA` when none is found);
 #'   * `reads`, the format series opengwasr reads with that ogquery: `"0.4"` (any 0.4.x);
 #'   * `releases`, a data frame with one row per path: `path` (as given), `release_path` (the
@@ -319,12 +403,14 @@ print.og_local_source <- print_formatted
 #'   * `unavailable`, the `opengwasr_local_unavailable` condition [og_local()] would raise, or
 #'     `NULL`;
 #'   * `problems`, all of that as sentences, for printing;
-#'   * `ld`, the Local Source's PLINK Reference (as [og_ld_resource()] gives it), or `NULL` (paths
-#'     given, or none).
+#'   * `ld`, the Local Source's LD resource, an LD Store or a PLINK Reference (as [og_ld_resource()]
+#'     gives it), or `NULL` (paths given, or none).
 #'
-#'   Missing values are `NA`. An LD-only Local Source (`og_local(bfile = )`) has no Store Releases,
-#'   so no Python is looked for: `releases` has no rows, `python`, `ogquery` and `reads` are `NA`, and
-#'   it reports its PLINK Reference (its fileset, and the PLINK binary and version).
+#'   Missing values are `NA`. An LD-only Local Source with a PLINK Reference (`og_local(bfile = )`)
+#'   has no Store Releases, so no Python is looked for: `releases` has no rows, `python`, `ogquery`
+#'   and `reads` are `NA`, and it reports its PLINK Reference (its fileset, and the PLINK binary and
+#'   version). One with an LD Store (`og_local(ld = )`) reads it through ogquery, so its Python and
+#'   ogquery are reported, with no rows in `releases`.
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
 #' og_local_check(file.path(stores, c("dense_c", "ragged_c")))
@@ -333,8 +419,9 @@ og_local_check <- function(path) {
   ld <- NULL
   if (inherits(path, "og_local_source")) {
     ld <- og_ld_resource(path)
-    # An LD-only Local Source holds no Store Releases, so there is no Python to report.
-    if (nrow(path$releases) == 0) return(ld_only_check(ld))
+    # An LD-only Local Source with a PLINK Reference holds no Store Releases and needs no Python, so
+    # there is none to report; one with an LD Store reads it through ogquery, which is reported.
+    if (nrow(path$releases) == 0 && !is_local_ld_store(ld)) return(ld_only_check(ld))
     path <- path$releases$path
   } else {
     path <- check_release_paths(path, exist = FALSE, arg = "path")
@@ -343,11 +430,13 @@ og_local_check <- function(path) {
   if (inherits(ogquery, "error")) {
     unavailable <- ogquery
     # Which Store Release each path names needs no Python: only its manifest does.
+    # One row per path: none for an LD-only Source, whose setup is still reported.
     release_path <- vapply(path, function(p) release_dir(p)$release_path, character(1), USE.NAMES = FALSE)
-    rows <- data.frame(path = path, release_path = release_path, store_id = NA_character_,
-                       release_id = NA_character_, format_version = NA_character_,
-                       problem = problem$unavailable,
-                       reason = unavailable_reason[[unavailable$need]], stringsAsFactors = FALSE)
+    n <- length(path)
+    rows <- data.frame(path = path, release_path = release_path, store_id = rep(NA_character_, n),
+                       release_id = rep(NA_character_, n), format_version = rep(NA_character_, n),
+                       problem = rep(problem$unavailable, n),
+                       reason = rep(unavailable_reason[[unavailable$need]], n), stringsAsFactors = FALSE)
     info <- list(python = unavailable$python, chosen_by = unavailable$chosen_by,
                  ogquery = unavailable$found, reads = NA_character_)
     problems <- conditionMessage(unavailable)
@@ -390,9 +479,10 @@ ld_only_check <- function(ld) {
   )
 }
 
-# The lines of a PLINK Reference in og_local_check()'s report.
-plink_check_lines <- function(ld) {
+# The lines of the LD resource in og_local_check()'s report.
+ld_check_lines <- function(ld) {
   if (is.null(ld)) return(character())
+  if (is_local_ld_store(ld)) return(paste0("LD Store: ", ld$path))
   c(paste0("PLINK Reference: ", ld$path), plink_binary_line(ld))
 }
 
@@ -400,8 +490,8 @@ plink_check_lines <- function(ld) {
 format.og_local_check <- function(x, ...) {
   r <- x$releases
   # An LD-only Local Source: no Store Releases, and no Python to need.
-  if (nrow(r) == 0 && !is.null(x$ld)) {
-    return(c("<og_local_check>", "LD only: a PLINK Reference, which needs no Python.", "", plink_check_lines(x$ld)))
+  if (nrow(r) == 0 && is_plink_reference(x$ld)) {
+    return(c("<og_local_check>", "LD only: a PLINK Reference, which needs no Python.", "", ld_check_lines(x$ld)))
   }
   # Each Store Release on two lines, its path and then what was found there: paths are long.
   found <- vapply(seq_len(nrow(r)), function(i) {
@@ -428,9 +518,8 @@ format.og_local_check <- function(x, ...) {
     paste0("reticulate: ", na_as(x$reticulate, "not installed")),
     paste0("ogquery:    ", ogquery, if (!all(is.na(x$reads))) paste0(", reads format ", series_text(x$reads))),
     "",
-    "Store Releases:",
-    lines,
-    if (!is.null(x$ld)) c("", plink_check_lines(x$ld)),
+    if (length(lines)) c("Store Releases:", lines) else "Store Releases: none (LD only)",
+    if (!is.null(x$ld)) c("", ld_check_lines(x$ld)),
     if (length(x$problems)) c("", paste0("! ", x$problems))
   )
 }
@@ -516,14 +605,18 @@ local_unsupported <- function(message, advice, call = rlang::caller_env()) {
   og_abort(c(message, i = advice), class = "opengwasr_local_unsupported", refusal = TRUE, call = call)
 }
 
-# An LD-only Local Source (`og_local(bfile = )`, #43) holds no Store Releases: every verb that reads
-# them refuses it (resolve_releases(), the one place every such verb names its Store Releases, and
-# og_tophits() before its clumping checks), and so does matching CPRAs to a PLINK Reference, which
-# looks their rsIDs up there (`cpras`, those that needed it). Any other Source passes.
+# An LD-only Local Source (`og_local(bfile = )`, #43, or `og_local(ld = )`, #59) holds no Store
+# Releases: every verb that reads them refuses it (resolve_releases(), the one place every such verb
+# names its Store Releases, and og_tophits() before its clumping checks), and so does matching CPRAs
+# to a PLINK Reference, which looks their rsIDs up there (`cpras`, those that needed it), and an
+# rsID given to one over an LD Store, which takes CPRAs only. Any other Source passes.
 check_gwas_source <- function(src, call = rlang::caller_env(), cpras = NULL) {
   if (!inherits(src, "og_local_source") || nrow(src$releases) > 0) return(invisible())
+  # Its LD resource: an LD Store (`og_local(ld = )`, #59) takes CPRAs only, a PLINK Reference rsIDs.
+  ld_store <- is_local_ld_store(src$ld)
+  made <- if (ld_store) "an LD Store (`og_local(ld = )`)" else "a PLINK Reference (`og_local(bfile = )`)"
   what <- if (is.null(cpras)) {
-    "This Local Source holds no Store Releases: it was made with only a PLINK Reference (`og_local(bfile = )`), for LD."
+    paste0("This Local Source holds no Store Releases: it was made with only ", made, ", for LD.")
   } else {
     paste0("This Local Source holds no Store Releases to look up the rsIDs of ",
            big_number(length(cpras)), if (length(cpras) == 1) " CPRA" else " CPRAs",
@@ -531,7 +624,8 @@ check_gwas_source <- function(src, call = rlang::caller_env(), cpras = NULL) {
   }
   # `forms`: the ways round, as the error names them (vignette("ld"), "An LD-only Local Source").
   og_abort(c(what,
-             i = "Give it the Store Releases too: `og_local(gwas = , bfile = )`, or `og_local(inherit = src, gwas = )`.",
+             i = paste0("Give it the Store Releases too: `og_local(gwas = , ", if (ld_store) "ld" else "bfile",
+                        " = )`, or `og_local(inherit = src, gwas = )`."),
              if (!is.null(cpras)) {
                c(i = "Or pass a data frame with an `rsid` column, such as top hits or Associations, or rsIDs.",
                  i = paste0("Or look the rsIDs up on the API first: `og_variants_chrpos(og_api(), positions)` gives each CPRA's ",
@@ -571,17 +665,24 @@ og_ld_stores.og_local_source <- function(src) {
   local_unsupported("A Local Source holds no LD Stores.", ld_stores_on_api)
 }
 
-#' @export
-og_ld_proxies.og_local_source <- function(src, variants, r2 = 0.8, kb = 10000) {
-  local_unsupported("`og_ld_proxies()` reads LD Stores only, and a Local Source can't read one yet, nor a PLINK Reference for this.",
-                    ld_stores_on_api)
+# og_ld_proxies() and og_ld_reflookup() read an LD Store: a Local Source's own (og_local(ld = )), as
+# the API Source reads one of the API's. A PLINK Reference can't answer them, and with no LD resource
+# there is nothing to read, so either is refused, naming the LD Store and the API Source.
+check_local_ld_store <- function(src, verb, call = rlang::caller_env()) {
+  if (!inherits(src, "og_local_source") || is_local_ld_store(src$ld)) return(invisible())
+  had <- if (is_plink_reference(src$ld)) "its LD resource is a PLINK Reference, which can't answer it" else "it has no LD resource"
+  local_unsupported(paste0("`", verb, "()` reads an LD Store, and this Local Source has none: ", had, "."),
+                    paste0("Give it a downloaded LD Store, `og_local(inherit = src, ld = \"<path>\")`; or use the API Source, ",
+                           "`og_api()`, as `src`: it reads the API's LD Stores."), call = call)
 }
 
+# The same methods as the API Source's (R/ld-proxies.R, R/ld-reflookup.R), which check the LD
+# resource first. The engine reads the call from the frame UseMethod() dispatched to.
 #' @export
-og_ld_reflookup.og_local_source <- function(src, variants) {
-  local_unsupported("`og_ld_reflookup()` reads LD Stores only, and a Local Source can't read one yet, nor a PLINK Reference for this.",
-                    ld_stores_on_api)
-}
+og_ld_proxies.og_local_source <- og_ld_proxies.og_api_source
+
+#' @export
+og_ld_reflookup.og_local_source <- og_ld_reflookup.og_api_source
 
 # Paths, before any Python ------------------------------------------------------------------------
 
@@ -881,18 +982,19 @@ refuse_duplicate_store <- function(rows, store_id, call = rlang::caller_env()) {
 # can't be swapped once it has.
 local_state <- new.env(parent = emptyenv())
 
-# The ogquery releases opengwasr reads, as one pip requirement: the 0.20 series, which reads 0.4.0
-# Store Releases with the top-hit and PheWAS semantics the Data API shares (ogquery#59) and gives
-# every CPRA that names no row a reason (ogquery#65), up to, not including, 0.21. ogquery 0.0.0, an
+# The ogquery releases opengwasr reads, as one pip requirement: the 0.22 series, which reads 0.4.0
+# Store Releases with the top-hit and PheWAS semantics the Data API shares (ogquery#59), gives
+# every CPRA that names no row a reason (ogquery#65), and answers the LD operations as the Data API
+# does (`ogquery.ld.operations`, ogquery#80), up to, not including, 0.23. ogquery 0.0.0, an
 # early placeholder on PyPI, has no `ogquery.release`. Everything that names the range uses these: py_require(), the version
 # check, the install advice, og_local_check(); and, as text, DESCRIPTION, the CI workflows and
 # vignette("local-source"), which say it once each.
-ogquery_range <- c(lower = "0.20", upper = "0.21")
+ogquery_range <- c(lower = "0.22", upper = "0.23")
 ogquery_required <- paste0(">=", ogquery_range[["lower"]], ",<", ogquery_range[["upper"]])
 ogquery_requirement <- paste0("ogquery", ogquery_required)
 
 # Whether an ogquery version is in ogquery_range. Only its release numbers are compared, so a
-# pre-release or development build counts as its release: "0.21.0rc1" is outside, "0.20.1.dev2" in.
+# pre-release or development build counts as its release: "0.23.0rc1" is outside, "0.22.1.dev2" in.
 # No version (NA or NULL), or one that doesn't start with a number, is outside.
 ogquery_in_range <- function(version) {
   if (!length(version) || is.na(version)) return(FALSE)
@@ -1204,6 +1306,65 @@ local_import_ogquery <- function() {
        by_variant = reticulate::import("ogquery.by_variant"), ordering = reticulate::import("ogquery.ordering"),
        align = reticulate::import("ogquery.align"), genome = reticulate::import("ogquery.genome"),
        columns = reticulate::py_run_string(local_python_columns, local = TRUE))
+}
+
+# ogquery's LD read path (ADR 0003; ogquery ADR 0002), imported on a Local Source's first LD Store,
+# after ogquery is found and checked (local_ogquery()): `ld` opens an LD Store, `ld_kind` reads what
+# a root says it is (`open_kind`), and `ld_operations` answers the LD operations as the Data API does
+# (ogquery#80).
+local_ogquery_ld <- function(call = rlang::caller_env()) {
+  ogquery <- local_ogquery(call)
+  if (is.null(local_state$ogquery_ld)) {
+    local_state$ogquery_ld <- c(ogquery, list(ld = reticulate::import("ogquery.ld"),
+                                              ld_kind = reticulate::import("ogquery.ld.query.kind"),
+                                              ld_operations = reticulate::import("ogquery.ld.operations")))
+  }
+  local_state$ogquery_ld
+}
+
+# The kind a root says it is, read before it is opened (no cache), so a kind opengwasr can't read yet
+# is refused without the extra its reader needs: "ld_store" or "genotype_store".
+local_ld_kind <- function(ogquery, path) as.character(ogquery$ld_kind$open_kind(path, cache_bytes = 0L)$kind)
+
+# An LD Store opened (`store`), the `Limits` its requests are judged by (`limits`, ogquery's
+# `describe`, named by its label), and its facts as R values: `facts`, as og_ld_resource() gives
+# them, and `api_facts`, as the API's LD results and refusals carry them (ld_registry.py
+# `LDStoreInfo.facts`: `store` its label, `ld_id` null, the distances whole numbers).
+local_ld_open <- function(ogquery, path) {
+  store <- ogquery$ld$open(path)
+  panel <- store$provenance$panel
+  limits <- ogquery$ld_operations$describe(store, name = as.character(panel$id))
+  by <- limits$t_far_by_chromosome
+  t_far_by_chromosome <- if (length(by)) vapply(by, as.numeric, 0) else stats::setNames(numeric(), character())
+  facts <- list(label = limits$name, kind = "ld_store", ancestry = as.character(panel$ancestry),
+                t_far = limits$t_far, t_far_by_chromosome = t_far_by_chromosome, t_partner = limits$t_partner,
+                near_bp = as.numeric(limits$near_bp), far_bp = as.numeric(limits$far_bp))
+  api_facts <- list(store = limits$name, ld_id = NULL, kind = "ld_store", ancestry = facts$ancestry,
+                    t_far = limits$t_far, t_partner = limits$t_partner, near_bp = as.integer(limits$near_bp),
+                    far_bp = as.integer(limits$far_bp))
+  list(store = store, limits = limits, facts = facts, api_facts = api_facts)
+}
+
+# The three stages of an LD operation (`ogquery.ld.operations`), each run apart so a refusal says
+# where it was met, as the Data API's would: `validate` the request alone (`InputError`), `resolve`
+# it against the store's limits (`Refusal`), `answer` it from the store (`Refusal`). Returns the
+# answer's `columns` and `metadata`, converted, and `canonical`, the CPRA ogquery reads each variant
+# sent as; or the stage refused and its Python error.
+local_ld_stages <- function(ogquery, opened, operation, fields) {
+  ops <- ogquery$ld_operations
+  refused <- function(stage) function(e) structure(list(stage = stage, error = e), class = "local_ld_refused")
+  run <- function(stage, expr) {
+    tryCatch(expr, ogquery.ld.format.semantics.InputError = refused(stage),
+             ogquery.ld.format.semantics.Refusal = refused(stage))
+  }
+  request <- run("validate", ops$validate(operation, fields))
+  if (inherits(request, "local_ld_refused")) return(request)
+  resolved <- run("resolve", ops$resolve(request, opened$limits))
+  if (inherits(resolved, "local_ld_refused")) return(resolved)
+  answer <- run("answer", ops$answer(opened$store, resolved))
+  if (inherits(answer, "local_ld_refused")) return(answer)
+  # `canonical`: the CPRA ogquery reads each variant sent as, in the order sent (the Request's).
+  list(columns = answer$columns, metadata = answer$metadata, canonical = as.character(unlist(request$variants)))
 }
 
 # Two conversions done in Python, where they cost one call rather than one per row: an

@@ -21,7 +21,9 @@ local_request <- function(src, path, body, call = rlang::caller_env()) {
   answer <- local_reading(endpoint(src, body, releases, call), call)
   rows <- answer$rows
   rownames(rows) <- NULL
-  list(rows = rows, diagnostics = answer$diagnostics, job = list(
+  # `canonical`: an LD answer's CPRA for each variant sent (local_ld_request()), which the LD engine
+  # matches the answer to the variants given by (ld_as_sent()).
+  list(rows = rows, diagnostics = answer$diagnostics, canonical = answer$canonical, job = list(
     # A Local Source runs no Job, so has no Job id: provenance records none (attach_provenance()).
     job_id = NA_character_,
     existing = FALSE,
@@ -206,8 +208,111 @@ local_endpoints <- list(
     list(rows = rows, total = total, truncated = total > nrow(rows), diagnostics = diagnostics$all(),
          metadata = list(variant = body$variant, threshold = threshold, observed_only = body$observed_only,
                          total = total, returned = nrow(rows), truncated = total > nrow(rows)))
+  },
+  # The LD operations (#59), answered from the Source's LD Store by ogquery.ld.operations
+  # (ogquery#80), the Data API's own rules for them: local_ld_request(). `api/ld/region` isn't here:
+  # no verb sends it. Each shapes ogquery's columns as the API's rows (ogdb-api b1cd167
+  # ld_operations.py), NA where the API writes null.
+  #
+  # ld_operations.py:67 `ld_matrix`: `cpra`, `chromosome`, `position`, `ref`, `alt`, and `r`, each
+  # variant's r with every other, NA where the store holds no pair and no `fill` was given.
+  "api/ld/matrix" = function(src, body, releases, call) {
+    local_ld_request(src, "matrix", body, call, c(cpra = "character", chromosome = "character",
+                                                  position = "integer", ref = "character", alt = "character",
+                                                  r = "matrix"))
+  },
+  # ld_operations.py:102 `ld_clump`: each variant the store holds, its `lead`, and its r with it.
+  "api/ld/clump" = function(src, body, releases, call) {
+    local_ld_request(src, "clump", body, call, c(cpra = "character", chromosome = "character",
+                                                 position = "integer", score = "numeric", lead = "character",
+                                                 r = "numeric"))
+  },
+  # ld_operations.py:136 `ld_proxies`: `query`, `proxy`, `r`, `r2`, `distance`.
+  "api/ld/proxies" = function(src, body, releases, call) {
+    local_ld_request(src, "proxies", body, call, c(query = "character", proxy = "character", r = "numeric",
+                                                   r2 = "numeric", distance = "integer"))
+  },
+  # ld_operations.py:150 `ld_reflookup`: each variant, and whether the store holds it.
+  "api/ld/reflookup" = function(src, body, releases, call) {
+    local_ld_request(src, "reflookup", body, call, c(cpra = "character", present = "logical"))
   }
 )
+
+# One LD request on the Source's LD Store, answered by ogquery's LD operation (`operation`) in its
+# three stages (local_ld_stages()). Its rows are the answer's columns as `types` name them (a data
+# frame of the API's fields, in its order); its metadata the API's Job's (ld_jobs.py:219-220): the
+# store's facts, how it was chosen (`user`: a Local Source carries its one LD resource), and the
+# answer's own. An LD Job reports no `total`: its rows are never cut off. A request ogquery refuses
+# is refused as the API Source refuses it (local_ld_refuse()).
+local_ld_request <- function(src, operation, body, call, types) {
+  ref <- src$ld
+  if (!is_local_ld_store(ref)) {
+    og_abort(c(paste0("A Local Source can't answer an LD ", operation, " without an LD Store."),
+               i = "This is a bug in opengwasr."),
+             class = "opengwasr_internal", operation = operation, call = call)
+  }
+  opened <- local_ld_opened(src, call)
+  # The engine names no LD resource in a Local Source's requests (choose_from()): it has one.
+  fields <- body[setdiff(names(body), c("store", "ancestry"))]
+  answer <- local_ld_stages(local_ogquery_ld(call), opened, operation, fields)
+  if (inherits(answer, "local_ld_refused")) local_ld_refuse(answer, opened, call)
+  list(rows = local_ld_rows(answer$columns, types),
+       metadata = c(opened$api_facts, list(chosen = "user"), answer$metadata),
+       total = NA_real_, truncated = NA, canonical = answer$canonical)
+}
+
+# An answer's columns (numpy arrays, converted) as a data frame of `types`, in that order: NaN, which
+# the API writes as null, is NA; `r` of a matrix stays a rows x rows matrix (ld_matrix_assemble()).
+local_ld_rows <- function(columns, types) {
+  as_type <- list(character = as.character, integer = as.integer, numeric = as.numeric, logical = as.logical)
+  na_for_nan <- function(x) { x[is.nan(x)] <- NA_real_; x }
+  cols <- lapply(names(types), function(name) {
+    x <- columns[[name]]
+    if (types[[name]] == "matrix") return(NULL)
+    x <- as_type[[types[[name]]]](as.vector(x))
+    if (is.double(x)) na_for_nan(x) else x
+  })
+  out <- data.frame(stats::setNames(cols[types != "matrix"], names(types)[types != "matrix"]), stringsAsFactors = FALSE)
+  for (name in names(types)[types == "matrix"]) {
+    m <- na_for_nan(columns[[name]])
+    out[[name]] <- matrix(as.numeric(m), nrow = nrow(out))
+  }
+  out
+}
+
+# ogquery's refusal of an LD request, raised as the API Source raises the API's for the same reason:
+# the one place an LD operation's refusal is mapped (ogdb-api b1cd167 main.py `submit_ld`, ld_jobs.py
+# `_run`; R/http.R api_body_abort(), R/jobs.R job_ended()). Every field of the API's error body is
+# a field of the condition, less what only HTTP has (`status`, `api_message`, `api_body`).
+#   * `validate`'s `InputError`: the API's 400 `invalid_query`, its message ogquery's.
+#   * `resolve`'s `Refusal`: the API's 422 `ld_refusal` (ld_models.py `_refused`), with `reason`
+#     (ogquery's `RefusalReason`: every reason, `chromosome_not_held` and `par_variant_on_y`
+#     included, is `opengwasr_ld_refusal`, as the API sends each), ogquery's detail as the message,
+#     and the store's facts; for a chromosome read from its own sample mask, also `chromosome` and
+#     its own `t_far` (ld_models.py `chromosome_refusal`).
+#   * `answer`'s `Refusal` (the reader's refusal of a key, a swapped CPRA): a failed Job's, as the
+#     API's worker fails it (ld_jobs.py `_run`, `refusal_detail`): the same, and also
+#     `opengwasr_job_failed`, with the Job's fields (no `job_id`: a Local Source runs none; a
+#     `request` error, which running again doesn't help).
+local_ld_refuse <- function(refused, opened, call) {
+  e <- refused$error
+  if (inherits(e, "ogquery.ld.format.semantics.InputError")) {
+    og_abort(as.character(e$args[[1]]), class = api_error_class("invalid_query", 400L), api_error = "invalid_query",
+             call = call)
+  }
+  own <- c(list(reason = as.character(e$reason)), opened$api_facts)
+  if (!is.null(e$chromosome)) {
+    # As the API's dict has them: `chromosome` added, `t_far` the chromosome's own, in its place.
+    own$chromosome <- as.character(e$chromosome)
+    own$t_far <- unname(opened$facts$t_far_by_chromosome[[own$chromosome]])
+  }
+  failed <- identical(refused$stage, "answer")
+  rlang::exec(og_abort, as.character(e$detail),
+              class = c(api_error_class("ld_refusal", 422L), if (failed) "opengwasr_job_failed"),
+              !!!own, api_error = "ld_refusal",
+              !!!if (failed) list(job_id = NA_character_, error_kind = "request", retryable = FALSE),
+              call = call)
+}
 
 # Chromosomes as ogquery spells them (`ogquery.identity.normalise_chromosome()`, which owns contig
 # spelling): `chr` dropped in any case, aliases such as `23` for X. One ogquery refuses, a number no

@@ -19,10 +19,12 @@ ld_query <- function(src, path, variants, spec) {
     # A PLINK Reference is read on this machine: no Job to run, the same preparation and provenance.
     if (!is.null(prep$plink)) return(ld_query_plink(prep, spec, method))
     sets <- prep$sets
-    # One Job per piece of each set's CPRAs, in the set's LD Store, pieces in set order.
+    # One Job per piece of each set's CPRAs, in the set's LD Store, pieces in set order: split by the
+    # Source's limits, the API's Job caps, none on a Local Source (one request).
+    limits <- job_limits(src)
     pieces <- unlist(lapply(seq_along(sets), function(k) {
       n <- length(sets[[k]]$cpras)
-      lapply(if (n > 0) spec$pieces(n), function(idx) list(set = k, idx = idx))
+      lapply(if (n > 0) spec$pieces(n, limits), function(idx) list(set = k, idx = idx))
     }), recursive = FALSE)
     # Jobs are submitted grouped by LD Store through the association engine's own hook (a `group`
     # over each piece's set: submit_order()), and the results are put back in piece order before
@@ -38,6 +40,7 @@ ld_query <- function(src, path, variants, spec) {
     })
     list(requests = requests, releases = NULL, finish = function(results) {
       results[submitted] <- results
+      results <- Map(function(r, p) ld_as_sent(r, sets[[p$set]]$cpras[p$idx]), results, pieces)
       # The LD Store says which of the variants it doesn't hold, in each Job; a variant it doesn't
       # hold is absent whichever Job asked.
       absent_of <- function(rs) unique(unlist(lapply(rs, function(r) r$job$metadata$absent)))
@@ -67,6 +70,25 @@ ld_query <- function(src, path, variants, spec) {
                           if (!is.null(spec$provenance)) spec$provenance(results, ctx)))
     })
   })
+}
+
+# One Job's answer in the spelling of the CPRAs it was sent (`sent`). A Local Source's LD Store names
+# each variant by the CPRA ogquery reads it as (`chr1:619020:a:g` is `1:619020:A:G`), and reports
+# that CPRA for each variant sent, in order (`canonical`): the answer's variants (`cpra`, `lead`,
+# `query`, and the absent) are put back through that mapping, so every assembler matches them to the
+# variants given, never by comparing spellings. An API Source's Job reports none: it is as it came.
+ld_as_sent <- function(result, sent) {
+  canonical <- result$canonical
+  if (is.null(canonical) || identical(canonical, sent)) return(result)
+  back <- function(x) {
+    at <- match(x, canonical)
+    x[!is.na(at)] <- sent[at[!is.na(at)]]
+    x
+  }
+  for (name in intersect(c("cpra", "lead", "query"), names(result$rows))) result$rows[[name]] <- back(result$rows[[name]])
+  absent <- result$job$metadata$absent
+  if (length(absent) > 0) result$job$metadata$absent <- back(as.character(unlist(absent)))
+  result
 }
 
 # The LD Store (or LD Stores) used, for provenance: each with how it was chosen, `ld[i]` with

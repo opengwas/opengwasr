@@ -1,6 +1,7 @@
 # Clumping and LD on a Local Source (#34, #43, ADR 0006): the Source carries its LD resource,
 # `og_local(gwas, plink, bfile)`, and every LD verb uses it; other LD is another Source,
-# `og_local(inherit = src, bfile = )`. `og_local(bfile = )` alone is an LD-only Local Source.
+# `og_local(inherit = src, bfile = )`. `og_local(bfile = )` alone is an LD-only Local Source. A
+# downloaded LD Store (`og_local(ld = )`) is test-local-ld-store.R's.
 # Local tests skip without Python and ogquery, PLINK ones without a PLINK binary. Expected values come
 # from the bundled fileset's genotypes, decoded in plain R (helper-plink.R), never from PLINK.
 
@@ -15,23 +16,16 @@ clump_cols <- c("clump_ld", "clump_ld_choice", "clump_r2", "clump_kb", "clump_si
 dense_plink <- function() local_source_of("dense", bfile = plink_fixture())
 dense_bare <- function() local_source_of("dense")
 
-test_that("og_local() refuses the LD resources it can't read yet, a mixture of them, and `plink` alone, before any Python", {
+test_that("og_local() refuses an `ld` that is no directory, a mixture of LD resources, and `plink` alone, before any Python", {
   gwas <- example_releases("dense")
-  e <- expect_error(og_local(gwas, ld_store = "/data/ld/EUR"), class = "opengwasr_local_unsupported")
-  expect_s3_class(e, "opengwasr_ld_resource_unavailable")
-  expect_s3_class(e, "opengwasr_refusal")
-  expect_equal(e$resource, "ld_store")
-  e <- expect_error(og_local(gwas, geno_store = "/data/geno/EUR"), class = "opengwasr_local_unsupported")
-  expect_s3_class(e, "opengwasr_ld_resource_unavailable")
-  expect_equal(e$resource, "geno_store")
+  e <- expect_error(og_local(gwas, ld = "/data/ld/EUR"), class = "opengwasr_argument")
+  expect_equal(e$arg, "ld")
   # Two kinds at once, whichever: refused as an argument error, never one chosen over the other.
-  e <- expect_error(og_local(gwas, bfile = plink_fixture(), ld_store = "/data/ld/EUR"), class = "opengwasr_ld_resource_mixed")
-  expect_equal(e$given, c("plink", "ld_store"))
-  e <- expect_error(og_local(gwas, plink = "/usr/bin/plink", geno_store = "/g"), class = "opengwasr_ld_resource_mixed")
-  expect_equal(e$given, c("plink", "geno_store"))
-  e <- expect_error(og_local(gwas, ld_store = "/l", geno_store = "/g"), class = "opengwasr_ld_resource_mixed")
+  e <- expect_error(og_local(gwas, bfile = plink_fixture(), ld = "/data/ld/EUR"), class = "opengwasr_ld_resource_mixed")
+  expect_equal(e$given, c("plink", "ld"))
+  e <- expect_error(og_local(gwas, plink = "/usr/bin/plink", ld = "/g"), class = "opengwasr_ld_resource_mixed")
   expect_s3_class(e, "opengwasr_argument")
-  expect_equal(e$given, c("ld_store", "geno_store"))
+  expect_equal(e$given, c("plink", "ld"))
   e <- expect_error(og_local(gwas, plink = "/usr/bin/plink"), class = "opengwasr_argument")
   expect_equal(e$arg, "bfile")
   # The fileset and PLINK are checked, naming the argument the user gave.
@@ -68,9 +62,10 @@ test_that("a Local Source with no LD resource refuses clumping, naming the LD fo
   local <- dense_bare()
   e <- expect_error(og_tophits(local, bmi), class = "opengwasr_ld_resource_required")
   expect_s3_class(e, "opengwasr_refusal")
-  # It names the LD forms (a PLINK Reference on the Source, the API's LD Stores in two steps) and
-  # `clump = FALSE`.
-  expect_equal(e$forms, c("bfile", "api_two_step"))
+  # It names the LD forms (an LD Store or a PLINK Reference on the Source, the API's LD Stores in
+  # two steps) and `clump = FALSE`.
+  expect_equal(e$forms, c("ld", "bfile", "api_two_step"))
+  expect_match(conditionMessage(e), "og_local(inherit = src, ld = ", fixed = TRUE)
   expect_match(conditionMessage(e), "og_local(inherit = src, bfile = ", fixed = TRUE)
   expect_true(e$clump_false)
   top <- og_tophits(local, bmi, clump = FALSE)
@@ -79,13 +74,9 @@ test_that("a Local Source with no LD resource refuses clumping, naming the LD fo
   # The other LD verbs refuse it the same way, without the clumping advice.
   e <- expect_error(og_ld_matrix(local, c("rs5000", "rs10020")), class = "opengwasr_ld_resource_required")
   expect_false(e$clump_false)
-  expect_equal(e$forms, c("bfile", "api_two_step"))
+  expect_equal(e$forms, c("ld", "bfile", "api_two_step"))
   expect_error(og_clump(local, top, r2 = 0.001, kb = 10000), class = "opengwasr_ld_resource_required")
-  # A downloaded LD Store can't be read yet, given to a new Source or inherited into one.
-  e <- expect_error(og_local(inherit = local, ld_store = "/data/ld/EUR"), class = "opengwasr_local_unsupported")
-  expect_s3_class(e, "opengwasr_ld_resource_unavailable")
-  expect_equal(e$resource, "ld_store")
-  # LD Stores only: refused on any Local Source.
+  # They read an LD Store: refused on a Local Source with none (test-local-ld-store.R reads one).
   expect_error(og_ld_proxies(local, "rs5000"), class = "opengwasr_local_unsupported")
   expect_error(og_ld_reflookup(local, "rs5000"), class = "opengwasr_local_unsupported")
 })
@@ -212,7 +203,7 @@ test_that("og_clump() and og_ld_matrix() on a Local Source read its PLINK Refere
   e <- expect_message(m2 <- og_ld_matrix(src, c("rs10020", "MT:5005:T:C", "rs0")), class = "opengwasr_plink_unmatched")
   expect_equal(e$count, 2)
   expect_equal(rownames(m2), "rs10020_G_A")
-  # LD Stores only: a Local Source, whose LD is a PLINK Reference, is refused.
+  # They read an LD Store: a Local Source whose LD is a PLINK Reference is refused.
   expect_error(og_ld_proxies(src, "rs5000"), class = "opengwasr_local_unsupported")
   expect_error(og_ld_reflookup(src, "rs5000"), class = "opengwasr_local_unsupported")
 })
@@ -273,12 +264,11 @@ test_that("an LD group given to og_local(inherit = ) replaces the inherited one,
   # PLINK never runs here, so it is stood in for: this runs wherever Python does.
   local_mocked_bindings(find_plink = function(...) list(bin = "/stand-in/plink", version = "1.90b6.21"))
   src <- og_local(example_releases("dense"), bfile = plink_fixture())
-  # Mixed would be `opengwasr_ld_resource_mixed`: this is refused as unavailable instead.
-  e <- expect_error(og_local(inherit = src, ld_store = "/data/ld/EUR"), class = "opengwasr_ld_resource_unavailable")
+  # Mixed would be `opengwasr_ld_resource_mixed`: `ld` replaces the PLINK Reference instead, and is
+  # checked as given (test-local-ld-store.R replaces it with the bundled LD Store).
+  e <- expect_error(og_local(inherit = src, ld = "/data/ld/EUR"), class = "opengwasr_argument")
   expect_false(inherits(e, "opengwasr_ld_resource_mixed"))
-  expect_equal(e$resource, "ld_store")
-  e <- expect_error(og_local(inherit = src, geno_store = "/data/geno/EUR"), class = "opengwasr_ld_resource_unavailable")
-  expect_false(inherits(e, "opengwasr_ld_resource_mixed"))
+  expect_equal(e$arg, "ld")
   # The constructor's checks apply to what is given.
   e <- expect_error(og_local(inherit = src, bfile = file.path(tempdir(), "nothing")), class = "opengwasr_plink_reference_missing")
   expect_equal(e$arg, "bfile")
@@ -396,8 +386,8 @@ test_that("og_local(inherit = src, plink = ) keeps src's bfile and changes the P
   both <- og_ld_resource(og_local(inherit = src, plink = two, bfile = file.path(other, "ref")))
   expect_equal(both$path, file.path(normalise_path(other), "ref"))
   # Any other LD argument still replaces the LD resource whole.
-  expect_error(og_local(inherit = src, plink = two, ld_store = "/l"), class = "opengwasr_ld_resource_mixed")
-  expect_error(og_local(inherit = src, ld_store = "/l"), class = "opengwasr_ld_resource_unavailable")
+  expect_error(og_local(inherit = src, plink = two, ld = "/l"), class = "opengwasr_ld_resource_mixed")
+  expect_error(og_local(inherit = src, ld = "/l"), class = "opengwasr_argument")
   expect_null(og_ld_resource(og_local(inherit = src, bfile = NULL)))
   # With no PLINK Reference to keep, `plink` alone is refused as before.
   bare <- held_with(NULL)

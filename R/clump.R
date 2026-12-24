@@ -96,10 +96,15 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
   ld_query(src, "api/ld/clump", data, list(
     # Each Analysis's rows a set, or all of them one; each set one Job.
     sets = if (by_analysis && !is.null(data$id)) data$id,
-    pieces = function(n) list(seq_len(n)),
+    pieces = function(n, limits) list(seq_len(n)),
     body = function(cpras, store, rows) {
-      score <- tapply(abs(data$z[rows]), data$cpra[rows], max)
-      c(list(scores = as.list(unname(score[cpras]))), given_settings(r2, kb))
+      score <- unname(tapply(abs(data$z[rows]), data$cpra[rows], max)[cpras])
+      # A missing score is null (None on a Local Source), never "NA" or NaN: refused before any
+      # read on either Source, as invalid_request by the API's body model and invalid_query by
+      # ogquery's `validate` (ogdb-api#318).
+      scores <- as.list(score)
+      scores[is.na(score)] <- list(NULL)
+      c(list(scores = scores), given_settings(r2, kb))
     },
     local = function(ctx) local_clump(data, ctx, r2, kb),
     assemble = function(results, ctx) {
@@ -275,6 +280,12 @@ clump_contribution <- function(src, clump, info, call, releases = NULL) {
   resource <- ld_resource(src, call, clumping = TRUE)
   if (is_plink_reference(resource$ld)) {
     return(plink_clump_contribution(choose_ld_store(src, call = call), clump, info, call))
+  }
+  # Clumping top hits with a Local Source's LD Store, stored Clumps or on the fly, is #61's: until
+  # then it is refused, never answered unclumped. og_clump() clumps them with it.
+  if (is_local_ld_store(resource$ld)) {
+    local_unsupported("Clumping top hits with a Local Source's LD Store isn't available yet.",
+                      "Clump them in two steps: `og_clump(src, og_tophits(src, ids, clump = FALSE))`.", call = call)
   }
   # With no LD resource on an API Source, the API decides per Analysis whether its Store Release's
   # stored Clumps answer. Naming an ancestry here would suppress that path and would refuse an

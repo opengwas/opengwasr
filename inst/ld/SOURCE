@@ -1,0 +1,23 @@
+# Example LD Store: ogquery's contract LD Store at format 0.4.0 of its contract world, the LD of
+# the panel `store-reader-contract-EUR` (200 people, EUR) on chromosomes 1, 2 and X, 315 variants
+# keyed by CPRA (LD Store format 0.3.0, r signed for ALT). It is the LD of the example Store
+# Releases in inst/stores: their top hits are among its variants, except those on MT (it holds no
+# MT) and the multi-allelic 1:660561:T:A.
+#
+# Copied from the tag below with
+#   git -C <ogquery> archive v0.20.0 tests/contract/0.4.0/ld/ld_store
+# byte for byte but for one change, so that every path in the package tarball is under 100 bytes,
+# which R CMD check asks of a portable package: the optional CPRA companion index
+# (variants/cpra_mmap/<64-character generation>/, ogquery ADR 0098, a memory-mapped lookup that
+# only makes finding a key faster) is left out, and so is the root zarr.json attribute that names it
+# (`"cpra_mmap":{"generation":"493ac5cb...a296d7"}`, removed from the JSON text, nothing else
+# touched). Without it ogquery looks keys up in variants/cpra_index, and every answer is the same:
+# has(), matrix(), proxies() and clump() over all 315 variants were compared with and without it.
+repository https://github.com/opengwas/ogquery.git
+tag v0.20.0
+commit 93d4f14e31ecfd3aac31fca232d2e7363d21250e
+path tests/contract/0.4.0/ld/ld_store
+tree 71ba49e16e79af236f9b084648c09e0cf913d3c8
+#
+# Here          There (upstream)
+# ld_store/     tests/contract/0.4.0/ld/ld_store/  (without variants/cpra_mmap/)

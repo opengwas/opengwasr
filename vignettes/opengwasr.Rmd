@@ -11,7 +11,7 @@ opengwasr gives you OpenGWAS data in R: Analysis metadata, top hits, Association
 
 You never handle the API's Jobs, polling, paging or variant encodings yourself. Each call waits for its answer and returns a plain `data.frame`. When a query can't be answered exactly as you asked, opengwasr stops with an error that says why. It never quietly gives you a different answer.
 
-> **Status.** This is the tutorial for epic #53: CPRA, 0.4.0 Store Releases and the new LD resources. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`recordings`, `library`, `end-recordings`); they set up replay and load the package. The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket: #55's `sources-local-plink` is on, and #55's API chunks wait for #66. The Analyses and numbers shown may change when they are recorded; the interface may not.
+> **Status.** This is the tutorial for epic #53: CPRA, 0.4.0 Store Releases and the new LD resources. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`recordings`, `library`, `end-recordings`); they set up replay and load the package. The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket: #55's `sources-local-plink` and #59's `sources-local` are on, and #55's API chunks wait for #66. The Analyses and numbers shown may change when they are recorded; the interface may not.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -25,11 +25,11 @@ You never handle the API's Jobs, polling, paging or variant encodings yourself. 
 >
 > #62's `rho-matrix` calls the API, so it stays off until #66 records it; the same `og_rho()` runs on a Local Source in `local-source.Rmd` (`local-rho`, on).
 >
-> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks need ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 sets the pin, `>=0.20,<0.21`. On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) are built: ogdb-api#251 is done and the API Source reads them from the Job's metadata, as a Local Source reads them from the Store Reader (`local-misses` of [Querying downloaded Store Releases](local-source.html#local-misses)). These chunks stay off only until #66 records them against a Data API. `identity-errors` waits on more: the API sends every identity refusal as a generic `400 invalid_query`, and a missing sample size as null, until ogdb-api#311 gives them codes; its API handling is unchanged.
+> Each ticket's chunks run with only that ticket and the tickets it is blocked by merged, so no chunk reads an object made in a chunk of a later ticket. #56's chunks need ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 sets the pin, `>=0.22,<0.23`. On the API Source, Variant Misses and rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) are built: ogdb-api#251 is done and the API Source reads them from the Job's metadata, as a Local Source reads them from the Store Reader (`local-misses` of [Querying downloaded Store Releases](local-source.html#local-misses)). These chunks stay off only until #66 records them against a Data API. `identity-errors` waits on more: the API sends every identity refusal as a generic `400 invalid_query`, and a missing sample size as null, until ogdb-api#311 gives them codes; its API handling is unchanged.
 >
 > **#57.** `browsing-the-catalogue` is #57's API half and is on. `imputed-associations` and `r2-pred` stay `eval = FALSE`: they wait for the Data API to serve OGS-00011's Reference-Completed Store Release (it serves the Observed-Only one today), and #57 stays open for them.
 >
-> **Recorded (#66, #57).** These API chunks evaluate: `sources-api`, `browsing-the-catalogue` (#57 recorded it on 22 December 2026, against catalogue `cceb39c4088ca423`, which serves opengwasdb-stores#616's columns; its output is real), `og-api`, `og-api-options`, `og-status`, `legacy-unknown`, `legacy-successor`, `original-units-refused`, `errors`, `rho-matrix` (on OGS-00033, whose Rho Matrix covers 193 Analyses). Recorded by #66 on 21 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The other built API chunks read OGS-00011 and stay `eval = FALSE`. The development Data API now serves GWAS Store OGS-00011 as the Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the Reference-Completed `OGS-00011-completed` these chunks were written against, so their Imputed rows, stored Clumps, rsIDs and pinned release would not show as the text says (#72). `sources-local` on #59, and `identity-errors` on ogdb-api#311.
+> **Recorded (#66, #57).** These API chunks evaluate: `sources-api`, `browsing-the-catalogue` (#57 recorded it on 22 December 2026, against catalogue `cceb39c4088ca423`, which serves opengwasdb-stores#616's columns; its output is real), `og-api`, `og-api-options`, `og-status`, `legacy-unknown`, `legacy-successor`, `original-units-refused`, `errors`, `rho-matrix` (on OGS-00033, whose Rho Matrix covers 193 Analyses). Recorded by #66 on 21 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The other built API chunks read OGS-00011 and stay `eval = FALSE`. The development Data API now serves GWAS Store OGS-00011 as the Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the Reference-Completed `OGS-00011-completed` these chunks were written against, so their Imputed rows, stored Clumps, rsIDs and pinned release would not show as the text says (#72). `identity-errors` waits on ogdb-api#311.
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
@@ -71,17 +71,12 @@ src_ogl <- og_api(ld = "OGL-00006")      # LD: one LD resource, by its id
 
 With Store Releases you have downloaded, such as `og_local(gwas = "/data/opengwas/OGS-00011", ld = "/data/ld/OGL-00006")`. Here, the small example Store Release and LD Store that come with opengwasr:
 
-```{r sources-local, eval = FALSE}
+```{r sources-local, eval = local_ready}
 stores <- system.file("stores", package = "opengwasr")
 ld <- system.file("ld", package = "opengwasr")
 local <- og_local(gwas = file.path(stores, "dense_c"),
                   ld = file.path(ld, "ld_store"))
 og_ld_resource(local)$kind
-```
-
-```text
-# illustrative
-[1] "ld_store"
 ```
 
 Your own PLINK Reference works as before, matched to your Associations by rsID:

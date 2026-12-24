@@ -26,9 +26,20 @@
 # Known differences ------------------------------------------------------------------------------
 # What the two Sources, or the real API and the fake, still do differently, each left out of the
 # golden set or asserted below:
-#  * Stored Clumps on a Local Source (#61) wait on the Local LD Store (#59), so
-#    tophits-stored-clumps is API-only: its generated answer is ogquery's stored-Clumps read and is
-#    checked against the API Source, with no Local Source comparison yet.
+#  * Stored Clumps on a Local Source are #61's: a Local Source's top hits aren't clumped with an LD
+#    Store until then (refused, naming og_clump()), so tophits-stored-clumps and
+#    tophits-stored-clumps-kb are API-only: their generated answer is ogquery's stored-Clumps read
+#    and is checked against the API Source, with no Local Source comparison yet.
+#  * The LD resource's name. The LD golden queries (the source sets in `ld`) read the bundled LD
+#    Store on both Sources: the API's, served as configured by OGDB_LD_STORES, is named by its
+#    directory (ld_registry.py `store_name`), a Local Source's by its reference panel. The generator
+#    reads it from a link named after the panel, so the two agree; a real deployment names its
+#    directory as it likes, and `ld` in provenance follows it.
+#  * An LD Job the reader refuses in the worker (a CPRA with REF and ALT swapped, `reason`
+#    `invalid`): ogquery's message names the store's path, which differs between any two
+#    machines, so there is no golden query for it; test-local-ld-store.R asserts a Local Source's
+#    classes and fields for it (those of the API Source's failed Job), and test-ld-*.R the API
+#    Source's.
 #  * Clumps computed on the fly (a non-default `r2`/`kb` that the recorded Clumps don't match, an Analysis
 #    no stored Clumps cover) and a Store Release recorded at 10,000 kb have no golden query (#61). The
 #    generator follows ogquery, which clumps only with an open LD Store, and the bundled releases hold none and
@@ -96,6 +107,11 @@
 #    values. Use `og_statistics()` to fill the API answer. The two are left out of this comparison;
 #    the helper's own test below compares its answer with the Local Source: beta exactly, pval to
 #    a relative 1e-12.
+#  * A missing clump score (ogdb-api#318). og_clump() sends a missing |z| as null on the API Source
+#    and None on a Local Source, so both refuse it before any read, but with different classes: the
+#    API's body model (`scores: list[float]`) refuses null as `400 invalid_request` ("Malformed
+#    request"), and ogquery's `validate` refuses None as `invalid_query`. Left out of the golden
+#    set; test-ld.R and test-local-ld-store.R pin each.
 #  * HTTP. A refusal from the API Source carries what came over HTTP: `status`, `api_message` and
 #    `api_body`. A Local Source has no HTTP, so carries none of them, and carries the reason for a
 #    malformed request in `reason`, which the API gives only as "Malformed request". Permanent: the
@@ -105,7 +121,10 @@ fake_three <- local_fake_api(n_synthetic = 0, parity = "three")
 fake_completed <- local_fake_api(n_synthetic = 0, parity = "completed")
 # The three hybrid-subset queries with an empty Analysis each get their own fake: the fake
 # reattaches a repeated request to its Job (`existing`), and they share the identities request.
+# The LD golden queries' fakes list the bundled LD Store as the API's one LD resource.
 parity_fakes <- list(three = fake_three, completed = fake_completed,
+                     "ld-three" = local_fake_api(n_synthetic = 0, parity = "ld-three"),
+                     "ld-only" = local_fake_api(n_synthetic = 0, parity = "ld-only"),
                      "three-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
                      "three-with-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
                      "three-empty-observed" = local_fake_api(n_synthetic = 0, parity = "three"))
@@ -121,6 +140,10 @@ parity_queries <- local({
 })
 parity_answers <- jsonlite::read_json(file.path(parity_dir, "answers.json"), simplifyVector = FALSE)
 names(parity_queries) <- vapply(parity_queries, `[[`, "", "name")
+# The source sets whose Sources carry the bundled LD Store: on the API Source, named by its label,
+# the one the parity fakes list; on a Local Source, `og_local(ld = )`.
+parity_ld_sets <- unlist(parity_answers$ld$sources)
+parity_ld_label <- parity_answers$ld$stores[[1]]$store
 
 # The columns og_analyses() gives that only the catalogue makes (NA on a Local Source).
 catalogue_only <- c("status", "listed", "trait_class", "ancestry_category", "label_from_source")
@@ -132,8 +155,11 @@ catalogue_only <- c("status", "listed", "trait_class", "ancestry_category", "lab
 parity_run <- function(query, src) {
   warnings <- list()
   messages <- list()
+  args <- query$args
+  # og_clump()'s Associations, a JSON object of columns, as a data frame.
+  if (!is.null(args$data)) args$data <- as.data.frame(args$data, stringsAsFactors = FALSE)
   value <- withCallingHandlers(
-    tryCatch(do.call(query$verb, c(list(src), query$args)), error = function(e) e),
+    tryCatch(do.call(query$verb, c(list(src), args)), error = function(e) e),
     warning = function(w) {
       # A Variant Miss warning's counts ride with it.
       warnings[[length(warnings) + 1]] <<- list(class = class(w), message = conditionMessage(w), counts = w$counts)
@@ -153,7 +179,8 @@ parity_run <- function(query, src) {
 api_runs <- new.env()
 api_run <- function(query) {
   if (is.null(api_runs[[query$name]])) {
-    api_runs[[query$name]] <- parity_run(query, fake_source(parity_fakes[[query$source]]))
+    ld <- if (query$source %in% parity_ld_sets) parity_ld_label
+    api_runs[[query$name]] <- parity_run(query, fake_source(parity_fakes[[query$source]], ld = ld))
   }
   api_runs[[query$name]]
 }
@@ -163,7 +190,8 @@ parity_sources <- jsonlite::read_json(file.path(parity_dir, "queries.json"), sim
 local_runs <- new.env()
 local_run <- function(query) {
   if (is.null(local_runs[[query$name]])) {
-    local_runs[[query$name]] <- parity_run(query, local_source_of(parity_sources[[query$source]]))
+    ld <- if (query$source %in% parity_ld_sets) example_ld_store()
+    local_runs[[query$name]] <- parity_run(query, local_source_of(as.character(unlist(parity_sources[[query$source]])), ld = ld))
   }
   local_runs[[query$name]]
 }
@@ -294,6 +322,7 @@ generated_differences <- function(result, query, answers = parity_answers) {
   }
   if (inherits(value, "condition")) return(paste("expected rows, got", class(value)[[1]], conditionMessage(value)))
   if (query$verb == "og_rho") return(rho_differences(value, answer))
+  if (query$verb %in% ld_verbs) return(ld_differences(value, query, answer))
   lookup <- query$verb %in% c("og_variants_rsid", "og_variants_chrpos")
   fields <- if (lookup) {
     c("store_id", "release_id", "cpra", "chromosome", "position", "ref", "alt", "rsid")
@@ -331,6 +360,46 @@ generated_differences <- function(result, query, answers = parity_answers) {
     if (!identical(prov$total, as.numeric(answer$metadata$total))) found <- c(found, paste("total", prov$total))
     if (!identical(prov$truncated, answer$metadata$truncated)) found <- c(found, paste("truncated", prov$truncated))
   }
+  found
+}
+
+# The LD verbs, whose rows are the LD operations' (ld_operations.py), not Associations.
+ld_verbs <- c("og_ld_matrix", "og_ld_proxies", "og_ld_reflookup", "og_clump")
+
+# How an LD result differs from the generated rows, as messages: og_ld_matrix()'s variants and r
+# (null as NA), og_ld_proxies()' and og_ld_reflookup()'s rows as they are, og_clump()'s index rows
+# (the Associations whose variant leads a clump, in their order, with the clump's size, r² and window);
+# and the variants provenance names absent.
+ld_differences <- function(value, query, answer) {
+  rows <- answer$rows
+  field <- function(name, type) vapply(rows, function(r) if (is.null(r[[name]])) NA else r[[name]], type)
+  found <- character()
+  if (query$verb == "og_ld_matrix") {
+    cpras <- field("cpra", "")
+    expected <- matrix(unlist(lapply(rows, function(r) vapply(r$r, function(v) if (is.null(v)) NA_real_ else v, 0))),
+                       nrow = length(rows), byrow = TRUE)
+    asked <- if (all(grepl(":", query$args$variants))) rownames(value) else cpras
+    at <- match(asked, cpras)
+    if (anyNA(at) || length(at) != length(cpras)) return(paste("variants", paste(rownames(value), collapse = ", ")))
+    if (!identical(matrix(as.vector(value), nrow(value)), expected[at, at, drop = FALSE])) found <- "r"
+  } else if (query$verb == "og_ld_proxies") {
+    expected <- data.frame(query = field("query", ""), proxy = field("proxy", ""), r = field("r", 0), r2 = field("r2", 0),
+                           distance = as.integer(field("distance", 0)), stringsAsFactors = FALSE)
+    got <- as.data.frame(value)[names(expected)]
+    attr(got, "og_provenance") <- NULL
+    if (!identical(got, expected)) found <- "rows"
+  } else if (query$verb == "og_ld_reflookup") {
+    if (!identical(value$cpra, field("cpra", "")) || !identical(value$present, field("present", NA))) found <- "rows"
+  } else {
+    data <- as.data.frame(query$args$data, stringsAsFactors = FALSE)
+    leads <- table(field("lead", ""))
+    index <- data$cpra[data$cpra %in% names(leads)]
+    if (!identical(value$cpra, index)) found <- c(found, paste("index variants", paste(value$cpra, collapse = ", ")))
+    else if (!identical(value$clump_size, as.integer(leads[index]))) found <- c(found, "clump_size")
+    if (!is.null(answer$metadata$r2) && !all(value$clump_r2 == answer$metadata$r2)) found <- c(found, "clump_r2")
+    if (!all(value$clump_kb == answer$metadata$kb)) found <- c(found, "clump_kb")
+  }
+  if (!setequal(og_provenance(value)$absent, unlist(answer$metadata$absent))) found <- c(found, "absent")
   found
 }
 
@@ -376,12 +445,13 @@ expect_generated_analyses <- function(result, query) {
 test_that("the golden set covers every verb, with refusals, truncation and pins", {
   verbs <- table(vapply(parity_queries, `[[`, "", "verb"))
   expect_setequal(names(verbs), c("og_analyses", "og_variants_rsid", "og_variants_chrpos", "og_associations",
-                                  "og_tophits", "og_phewas", "og_range", "og_rho", "og_variant_subset"))
+                                  "og_tophits", "og_phewas", "og_range", "og_rho", "og_variant_subset",
+                                  "og_ld_matrix", "og_ld_proxies", "og_ld_reflookup", "og_clump"))
   # Every request of every query has a generated answer.
   keys <- vapply(parity_answers$answers, function(a) server_env$parity_key(a$endpoint, a$body), "")
   for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)
   # The header names what the answers were made from.
-  expect_identical(parity_answers$header$ogquery, "0.20.0")
+  expect_identical(parity_answers$header$ogquery, "0.22.1")
   expect_identical(parity_answers$header$ogdb_api_commit, "b1cd167")
   expect_identical(parity_answers$header$bundle$commit, "b46d1105")
   expect_identical(parity_answers$header$bundle$format_version, "0.4.0")
@@ -423,7 +493,7 @@ test_that("stored-Clumps parity includes the clump columns and per-Analysis prov
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("a Local Source gives the real API's answer: ", query$name), {
-    skip_if(isTRUE(query$api_only), "#61's Local stored-Clumps half waits on #59")
+    skip_if(isTRUE(query$api_only), "#61: a Local Source's top hits aren't clumped with an LD Store yet")
     skip_if_no_local()
     result <- local_run(query)
     if (query$verb == "og_analyses") {
@@ -443,7 +513,7 @@ spelling_queries <- c("associations-chr-spelling", "phewas-chr-spelling")
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("the API Source and a Local Source return the same: ", query$name), {
-    skip_if(isTRUE(query$api_only), "#61's Local stored-Clumps half waits on #59")
+    skip_if(isTRUE(query$api_only), "#61: a Local Source's top hits aren't clumped with an LD Store yet")
     skip_if_no_local()
     api <- api_run(query)
     here <- local_run(query)
@@ -555,6 +625,24 @@ test_that("one changed value in the generated answers fails the parity compariso
   expect_identical(generated_differences(changed, query),
                    "`z` of contract dense_completed a MT:5005:T:C: 7, expected 7.2001953125")
   expect_false(identical(comparable(changed$value), comparable(api_run(query)$value)))
+})
+
+test_that("one changed LD value in the generated answers fails the LD comparison", {
+  query <- parity_queries[["ld-matrix"]]
+  # r of 1:621022:G:A with 1:619020:A:G becomes 0.5.
+  mutate <- function(answers) {
+    key <- server_env$parity_key(query$requests[[1]]$endpoint, query$requests[[1]]$body)
+    for (i in seq_along(answers$answers)) {
+      if (identical(server_env$parity_key(answers$answers[[i]]$endpoint, answers$answers[[i]]$body), key)) {
+        answers$answers[[i]]$rows[[1]]$r[[2]] <- 0.5
+      }
+    }
+    answers
+  }
+  mutated <- local_fake_api(n_synthetic = 0, parity = "ld-only", parity_edit = mutate, env = environment())
+  changed <- parity_run(query, fake_source(mutated, ld = parity_ld_label))
+  expect_identical(generated_differences(changed, query, mutate(parity_answers)), character())
+  expect_identical(generated_differences(changed, query), "r")
 })
 
 # The fake's own Job routes follow the real API ---------------------------------------------------

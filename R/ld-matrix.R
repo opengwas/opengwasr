@@ -68,7 +68,7 @@ og_ld_matrix.og_api_source <- function(src, variants, fill = NULL) {
   }
   ld_query(src, "api/ld/matrix", variants, list(
     # Every pair is in some piece: pieces of two chunks hold every pair of their union.
-    pieces = function(n) lapply(split_pairs(n, job_limits()$ld_matrix), function(p) union(p$a, p$b)),
+    pieces = function(n, limits) lapply(split_pairs(n, limits$ld_matrix), function(p) union(p$a, p$b)),
     # The API's `fill`, sent only when given, stands for every pair the LD resource doesn't hold.
     body = if (!is.null(fill)) list(fill = fill),
     assemble = ld_matrix_assemble,
@@ -89,7 +89,9 @@ og_ld_matrix.og_local_source <- og_ld_matrix.og_api_source
 # each of the rows' variants in the same order (null, where the LD resource holds no r and no `fill`
 # was given, is NA).
 ld_matrix_assemble <- function(results, ctx) {
-  cpras <- ctx$cpras
+  # Sized on the variants held: the absent are dropped before the square is made, so thousands of
+  # them cost nothing (a Local Source sends every variant in one request).
+  cpras <- ctx$cpras[!ctx$cpras %in% ctx$absent]
   m <- matrix(NA_real_, length(cpras), length(cpras), dimnames = list(cpras, cpras))
   for (res in results) {
     rows <- res$rows
@@ -101,8 +103,6 @@ ld_matrix_assemble <- function(results, ctx) {
     }
     m[at, at] <- r
   }
-  present <- !cpras %in% ctx$absent
-  m <- m[present, present, drop = FALSE]
   structure(m, class = c("og_ld_matrix", "matrix", "array"))
 }
 

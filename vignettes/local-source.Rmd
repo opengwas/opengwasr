@@ -11,7 +11,7 @@ A **Local Source** answers your queries from **Store Releases** you have downloa
 
 This vignette follows one journey: set up Python, open your Store Releases, run your script against them, clump what you fetched, and give the Source LD of its own.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on (as `eval = local_ready`, or `eval = plink_ready` for the PLINK chunks); until then its output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. #55's, #56's, #57's and #63's chunks are on, with real output, except those named below that stay off. The setup chunks always run (`setup`, `library`). The examples read opengwasdb's 0.4.0 contract bundle: its six Store Releases, of one GWAS Store, `contract`, with Analyses `a`, `b` and `c`, which #55 bundles with the package; and its Byte Genome, LD Store and Genotype Store, which the tickets that read them bundle.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on (as `eval = local_ready`, or `eval = plink_ready` for the PLINK chunks); until then its output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. #55's, #56's, #57's, #59's and #63's chunks are on, with real output, except those named below that stay off. The setup chunks always run (`setup`, `library`). The examples read opengwasdb's 0.4.0 contract bundle: its six Store Releases, of one GWAS Store, `contract`, with Analyses `a`, `b` and `c`, which #55 bundles with the package; and its Byte Genome, LD Store and Genotype Store, which the tickets that read them bundle.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -26,7 +26,9 @@ This vignette follows one journey: set up Python, open your Store Releases, run 
 > | #63, `og_variant_subset()` | `local-variant-subset`, `local-subset-parity` |
 > | Setup, always evaluated | `setup`, `library` |
 >
-> #56's `local-misses` needs ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 set the pin, `>=0.20,<0.21`. It is on, with real output. #56's API chunks (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and `swapped-miss`) stay off until #66 records them against a Data API (the Variant Misses and aliases are built: the API Source reads them from the Job's metadata, ogdb-api#251, done); `identity-errors` also waits for ogdb-api#311.
+> #59's `local-clump-on-the-fly` stays off, pending #61: until then `og_tophits()` refuses to clump on the fly with a Local Source's LD Store (`opengwasr_local_unsupported`, naming `og_clump()`), and its output is illustrative. Clumping with the LD Store works in two steps, `og_tophits(clump = FALSE)` and then `og_clump()`, which `local-ld-verbs` runs.
+>
+> #56's `local-misses` needs ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 set the pin, `>=0.22,<0.23`. It is on, with real output. #56's API chunks (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and `swapped-miss`) stay off until #66 records them against a Data API (the Variant Misses and aliases are built: the API Source reads them from the Job's metadata, ogdb-api#251, done); `identity-errors` also waits for ogdb-api#311.
 >
 > The PLINK chunks read the bundled PLINK Reference, `inst/plink/ref`, matched by rsID. #55 regenerated it (`inst/plink/make-reference.R`) with the top-hit rsIDs of the contract Store Releases, such as `rs10020`, `rs10070` and `rs10213`, each with ALT as its first allele.
 >
@@ -72,7 +74,7 @@ opengwasr looks for Python in this order, and your choice always wins over the a
 2. **An environment you name to reticulate**: a conda environment or virtualenv (`reticulate::use_condaenv()`, `reticulate::use_virtualenv()`, or `RETICULATE_PYTHON_ENV`), an activated virtualenv (`VIRTUAL_ENV`), or a Python reticulate has already started in this R session.
 3. **Automatic setup.** Otherwise reticulate makes an environment with ogquery in it, using uv.
 
-opengwasr reads **ogquery 0.20** (`"ogquery>=0.20,<0.21"`, as pip writes it), and every install below asks for that range. Any other ogquery is refused before anything is read (class `opengwasr_local_unavailable`, with `e$need` `"ogquery_version"` and the version found in `e$found`).
+opengwasr reads **ogquery 0.22** (`"ogquery>=0.22,<0.23"`, as pip writes it), and every install below asks for that range. Any other ogquery is refused before anything is read (class `opengwasr_local_unavailable`, with `e$need` `"ogquery_version"` and the version found in `e$found`).
 
 If the Python you chose doesn't have a supported ogquery, opengwasr stops and says how to install one there. It never swaps your Python for the automatic one.
 
@@ -87,7 +89,7 @@ Compute nodes often have no internet, so prepare the environment on a login node
 ```{bash local-python-hpc-shell, eval = FALSE}
 module load python/3.12
 python3 -m venv /home/me/venvs/ogquery
-/home/me/venvs/ogquery/bin/pip install "ogquery>=0.20,<0.21"
+/home/me/venvs/ogquery/bin/pip install "ogquery>=0.22,<0.23"
 ```
 
 Then, in your `.Renviron`, with an absolute path, because R doesn't expand `~` there:
@@ -101,7 +103,7 @@ If you use conda, make the environment on the login node instead:
 ```{bash local-python-conda-shell, eval = FALSE}
 conda create -n ogquery python=3.13
 conda activate ogquery
-pip install "ogquery>=0.20,<0.21"
+pip install "ogquery>=0.22,<0.23"
 ```
 
 Then either set `RETICULATE_PYTHON` to that environment's `python` in `.Renviron`, as above, or name the environment in R before the first `og_local()` call:
@@ -129,7 +131,7 @@ Without Python, or without ogquery in it, a Local Source stops with an error of 
 # illustrative
 Error in `og_local()`:
 ! The Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), can't import ogquery.
-ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.20,<0.21"`, then restart R.
+ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.22,<0.23"`, then restart R.
 ```
 
 ## Opening Store Releases {#local-open}
@@ -353,14 +355,14 @@ The error has class `opengwasr_ld_resource_required`, a kind of `opengwasr_refus
 
 Give the Source a downloaded LD Store as `ld`. opengwasr comes with a small one, from the same contract bundle, covering chromosomes 1, 2 and X:
 
-```{r local-ld-store, eval = FALSE}
+```{r local-ld-store, eval = local_ready}
 ld <- system.file("ld", package = "opengwasr")
 with_ld <- og_local(gwas = file.path(stores, "dense_c"),
                     ld = file.path(ld, "ld_store"))
 og_ld_resource(with_ld)[c("kind", "path", "t_far", "near_bp", "far_bp")]
 ```
 
-Any request other than the recorded configuration now clumps on the fly with it. Its default `r2` is the LD Store's own `t_far`, and its default window the one the Store Release records:
+Once #61 is built, any request other than the recorded configuration will clump on the fly with it. Its default `r2` will be the LD Store's own `t_far`, and its default window the one the Store Release records. Until then this call is refused (`opengwasr_local_unsupported`), and the output below is illustrative:
 
 ```{r local-clump-on-the-fly, eval = FALSE}
 top <- og_tophits(with_ld, c("contract:a", "contract:c"), r2 = 0.2, kb = 3000)
@@ -374,11 +376,13 @@ og_provenance(top)$clump[, c("id", "ld", "ld_choice", "r2", "kb", "hits", "absen
 2 contract:c store-reader-contract-EUR      user 0.2 3000    1      0     1 computed
 ```
 
-`contract:c`, which the Store Release didn't clump, is clumped on the fly too. The LD Store doesn't cover MT, so `contract:a`'s MT top hits are among the `absent`.
+`contract:c`, which the Store Release didn't clump, will be clumped on the fly too. The LD Store doesn't cover MT, so `contract:a`'s MT top hits are among the `absent`.
+
+Clumping with the LD Store works today in two steps: take the top hits unclumped, `og_tophits(clump = FALSE)`, and clump them with `og_clump()`, as the last line below does. `og_clump()` answers from the LD Store as the Data API does. Its default `r2` is each chromosome's `t_far`, and its default window is 8,000 kb, or the LD Store's far reach (`far_bp`) where that is less. A `kb` beyond `far_bp` is refused, never clipped. Here `far_bp` is 10,000 kb, so the window is 8,000 kb.
 
 The LD verbs answer from the LD Store, with no network calls. `og_ld_matrix()` returns r for ALT, named by CPRA, in the order you gave the variants:
 
-```{r local-ld-verbs, eval = FALSE}
+```{r local-ld-verbs, eval = local_ready}
 m <- og_ld_matrix(with_ld, c("1:621022:G:A", "1:619020:A:G", "X:96827:C:T", "X:97828:A:C"))
 round(m, 3)
 og_ld_proxies(with_ld, "1:619020:A:G", r2 = 0.3, kb = 1000)
@@ -386,20 +390,13 @@ og_ld_reflookup(with_ld, c("1:619020:A:G", "1:660561:T:A", "rs10213"))
 og_clump(with_ld, og_tophits(with_ld, "contract:a", clump = FALSE))
 ```
 
-```text
-# illustrative
-             1:621022:G:A 1:619020:A:G X:96827:C:T X:97828:A:C
-1:621022:G:A        1.000        0.554          NA          NA
-1:619020:A:G        0.554        1.000          NA          NA
-X:96827:C:T            NA           NA       1.000       0.728
-X:97828:A:C            NA           NA       0.728       1.000
-```
+Left out, `og_ld_proxies()`'s `r2` is 0.8, the proxies default of the Data API and of ogquery, and its window 10,000 kb or the LD Store's `far_bp`, whichever is less. Clumping's default `r2` is the LD Store's `t_far` instead. This example passes `r2 = 0.3`.
 
 A pair the LD Store doesn't hold is `NA`, as on the API Source ([Missing pairs](ld.html#ld-matrix-fill)): here, pairs on different chromosomes.
 
-With `ld` and no `gwas`, the Source answers LD only. CPRAs need nothing looked up, so it takes them as they are, and rsIDs from a data frame's `rsid` column:
+With `ld` and no `gwas`, the Source answers LD only. An LD Store is keyed by CPRA, so it takes CPRAs, as they are. An rsID needs Store Releases to look it up, so an LD-only Source refuses one (`opengwasr_gwas_store_required`):
 
-```{r local-ld-only, eval = FALSE}
+```{r local-ld-only, eval = local_ready}
 ld_src <- og_local(ld = file.path(ld, "ld_store"))
 og_ld_matrix(ld_src, c("1:619020:A:G", "1:621022:G:A"))
 ```
@@ -408,27 +405,19 @@ og_ld_matrix(ld_src, c("1:619020:A:G", "1:621022:G:A"))
 
 An LD Store holds every pair's r only within its near reach (`near_bp`). From there to its far reach (`far_bp`), it holds r only for pairs whose r² reaches its Far Threshold, `t_far`. A request it can't answer exactly is refused, with the same class, reason and limits as on the API Source, never answered approximately:
 
-```{r local-ld-limits, eval = FALSE, error = TRUE}
+```{r local-ld-limits, eval = local_ready, error = TRUE}
 hits <- og_tophits(with_ld, "contract:a", clump = FALSE)
 og_clump(with_ld, hits, r2 = 0.001, kb = 10000)
 ```
 
-```text
-# illustrative
-Error in `og_clump()`:
-! r2 = 0.001 within 10,000 kb is more than the LD Store at .../opengwasr/ld/ld_store can answer exactly.
-ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.1047237; within 3,000 kb, only where r² is at least t_partner = 0.01.
-ℹ Ask for r2 of at least 0.1047237 within 10,000 kb, or of at least 0.01 within 3,000 kb.
-```
-
-The error has class `opengwasr_ld_refusal`, a kind of `opengwasr_refusal`. `e$reason` is the Store Reader's: `"threshold_below_t_far"` here; `"threshold_below_t_partner"`, `"window_over_far"` and `"region_over_far"` are the others. The limits are fields: `e$t_far`, `e$t_partner`, `e$near_bp` and `e$far_bp`. `e$t_far` is the LD Store's full value, 0.10472361809045226; the message rounds it up, so the `r2` it suggests is answered.
+The error has class `opengwasr_ld_refusal`, a kind of `opengwasr_refusal`, and its message is the Store Reader's own, as the API sends it: the Local Source and the Data API judge a request by the same rules, in ogquery. `e$reason` is the Store Reader's: `"threshold_below_t_far"` here; `"threshold_below_t_partner"`, `"window_over_far"`, `"chromosome_not_held"` (none of the variants is on a chromosome the LD Store holds) and `"par_variant_on_y"` (a variant named on Y in a pseudoautosomal region, held on X) are the others. The LD Store's limits are fields: `e$t_far`, `e$t_partner`, `e$near_bp` and `e$far_bp`, with `e$store`, `e$kind` and `e$ancestry`. `e$t_far` is the LD Store's full value, 0.10472361809045226.
 
 ### With a Genotype Store {#local-genotype-store}
 
 A Genotype Store holds genotypes, and its LD is computed when you ask for it, adjusted for population structure as an LD Store's is. Reading one needs ogquery's `genotype` extra. When reticulate manages your Python (the automatic setup), opengwasr asks for it the first time you use a Genotype Store, and never before. When you manage your own Python, install it there:
 
 ```{bash local-genotype-extra-shell, eval = FALSE}
-/home/me/venvs/ogquery/bin/pip install "ogquery[genotype]>=0.20,<0.21"
+/home/me/venvs/ogquery/bin/pip install "ogquery[genotype]>=0.22,<0.23"
 ```
 
 Without it, a Genotype Store is refused, with the command:
@@ -437,7 +426,7 @@ Without it, a Genotype Store is refused, with the command:
 # illustrative
 Error in `og_local()`:
 ! Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), doesn't have.
-ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.20,<0.21"`, then restart R.
+ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.22,<0.23"`, then restart R.
 ```
 
 That error has class `opengwasr_local_unavailable`, with `e$need` `"genotype_extra"`.
@@ -531,7 +520,7 @@ The matrix is named `<rsid>_<allele>_<allele>`, with the PLINK Reference's allel
 
 Other LD is another Source. `og_local(inherit = )` makes one like the Source you have: it keeps its Store Releases, and the LD you give replaces its LD resource as a whole. Here `local`, which has no LD resource, gets the LD Store:
 
-```{r local-ld-inherit, eval = FALSE}
+```{r local-ld-inherit, eval = local_ready}
 local_ld <- og_local(inherit = local, ld = file.path(ld, "ld_store"))
 og_ld_matrix(local_ld, c("1:619020:A:G", "1:621022:G:A"))
 ```

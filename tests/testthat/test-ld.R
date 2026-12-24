@@ -244,11 +244,15 @@ test_that("the LD queries stay thin: each is a spec over the LD engine", {
   ns <- asNamespace("opengwasr")
   users <- Filter(function(n) is.function(ns[[n]]) && "ld_query" %in% all.names(body(ns[[n]])),
                   ls(ns, all.names = TRUE))
-  # A Local Source's og_ld_matrix() and og_clump() are the API Source's methods (#34).
+  # A Local Source's LD verbs are the API Source's methods (#34; og_ld_proxies() and
+  # og_ld_reflookup(), #59).
   expect_setequal(users, c("og_ld_matrix.og_api_source", "og_ld_proxies.og_api_source", "og_clump.og_api_source",
-                         "og_ld_reflookup.og_api_source", "og_ld_matrix.og_local_source", "og_clump.og_local_source"))
+                         "og_ld_reflookup.og_api_source", "og_ld_matrix.og_local_source", "og_clump.og_local_source",
+                         "og_ld_proxies.og_local_source", "og_ld_reflookup.og_local_source"))
   expect_identical(ns$og_ld_matrix.og_local_source, ns$og_ld_matrix.og_api_source)
   expect_identical(ns$og_clump.og_local_source, ns$og_clump.og_api_source)
+  expect_identical(ns$og_ld_proxies.og_local_source, ns$og_ld_proxies.og_api_source)
+  expect_identical(ns$og_ld_reflookup.og_local_source, ns$og_ld_reflookup.og_api_source)
   # Neither runs a Job, or looks anything up, on its own.
   for (m in users) {
     called <- all.names(body(ns[[m]]))
@@ -568,15 +572,56 @@ test_that("og_clump(): Unassigned Analyses, and data with no id, are refused bef
   expect_equal(og_provenance(each)$ld_from, "source")
 })
 
-test_that("every r2 in a request body, at any depth, is sent rounded up to 15 digits, never down", {
-  t_far <- 0.03490787269681742  # the dev Data API's AFR t_far: 17 digits, which 15 would round down
-  body <- list(r2 = t_far, clump = list(store = eur, r2 = t_far, kb = 10000), scores = list(t_far))
-  # As api_request() sends it: 15 significant digits.
-  sent <- jsonlite::fromJSON(jsonlite::toJSON(round_up_r2(body), auto_unbox = TRUE, digits = NA))
-  expect_gte(sent$r2, t_far)
-  expect_gte(sent$clump$r2, t_far)
-  expect_identical(signif(sent$clump$r2, 15), sent$clump$r2)
-  expect_equal(sent$scores, signif(t_far, 15))  # only an `r2` is rounded up
+test_that("every number in a request body reads back as the same double, at any depth, and NA is null", {
+  t_far <- 0.03490787269681742  # the dev Data API's AFR t_far: 17 digits, which 15 would round
+  body <- list(r2 = t_far, clump = list(store = eur, r2 = t_far, kb = 10000), scores = list(t_far, NA_real_, 9),
+               threshold = 5e-8, limit = 1000L)
+  sent <- jsonlite::parse_json(api_json(body))
+  expect_identical(sent$r2, t_far)
+  expect_identical(sent$clump$r2, t_far)
+  expect_identical(sent$scores, list(t_far, NULL, 9L))
+  # A number 15 digits hold is written as before, byte for byte (the vignette recordings match bodies).
+  expect_identical(api_json(list(threshold = 5e-8, kb = 10000, r2 = 0.001, limit = 1000L)),
+                   as.character(jsonlite::toJSON(list(threshold = 5e-8, kb = 10000, r2 = 0.001, limit = 1000L),
+                                                 auto_unbox = TRUE, digits = NA)))
+})
+
+test_that("JSON numbers have a period whatever OutDec says, and NA is null without a warning", {
+  withr::local_options(OutDec = ",")
+  expect_no_warning(sent <- api_json(list(r2 = 0.8, threshold = 4.5e-8, scores = c(1.5, NA))))
+  expect_identical(sent, '{"r2":0.8,"threshold":4.5e-08,"scores":[1.5,null]}')
+  src <- with_ld(fake_source(fake), eur_id)
+  expect_no_error(og_ld_proxies(src, snv, r2 = 0.8))
+  expect_identical(utils::tail(ld_bodies("/api/ld/proxies"), 1)[[1]]$r2, 0.8)
+  top <- og_tophits(fake_source(fake), cad, threshold = 4.5e-8, clump = FALSE)
+  expect_s3_class(top, "data.frame")
+  expect_gt(nrow(top), 0)
+})
+
+test_that("Inf, -Inf and NaN are sent as main sent them, and the API refuses r2 = Inf, kb = Inf", {
+  # As `jsonlite::toJSON(digits = NA)` wrote them before d67b76f: strings the API's body model refuses.
+  expect_identical(api_json(list(r2 = Inf, kb = -Inf, x = NaN, y = c(1, Inf))),
+                   '{"r2":"Inf","kb":"-Inf","x":"NaN","y":[1,"Inf"]}')
+  src <- with_ld(fake_source(fake), eur_id)
+  expect_error(og_clump(src, data.frame(id = cad, cpra = pair, z = c(5, 4)), r2 = Inf, kb = Inf),
+               class = "opengwasr_invalid_request")
+  sent <- utils::tail(ld_bodies("/api/ld/clump"), 1)[[1]]
+  expect_identical(sent[c("r2", "kb")], list(r2 = "Inf", kb = "Inf"))
+})
+
+test_that("a missing score is sent as JSON null, which the API's body model refuses (ogdb-api#318)", {
+  e <- expect_error(og_clump(with_ld(fake_source(fake), eur_id), data.frame(id = cad, cpra = pair, z = c(5, NA)),
+                             by_analysis = FALSE),
+                    class = "opengwasr_invalid_request")
+  sent <- ld_bodies("/api/ld/clump")
+  expect_identical(sent[[length(sent)]]$scores, list(5L, NULL))
+})
+
+test_that("an r2 read back from an answer reaches the API as the same double (the reviewers' case)", {
+  r2 <- 0.60054917069098224  # the bundled LD Store's r2 of 1:619020:A:G with 1:621272:A:G
+  suppressWarnings(og_ld_proxies(with_ld(fake_source(fake), eur_id), snv, r2 = r2, kb = 1000))
+  sent <- ld_bodies("/api/ld/proxies")
+  expect_identical(sent[[length(sent)]]$r2, r2)
 })
 
 test_api("an explicit r2 equal to an LD Store's t_far is sent at or above it, in top hits, clumping and proxies", {

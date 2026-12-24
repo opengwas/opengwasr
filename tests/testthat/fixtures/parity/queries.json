@@ -4,8 +4,11 @@
   "three-empty": ["dense","ragged","hyb"],
   "three-with-empty": ["dense","ragged","hyb"],
   "three-empty-observed": ["dense","ragged","hyb"],
-  "completed": ["dense","ragged","hyb-c"]
+  "completed": ["dense","ragged","hyb-c"],
+  "ld-three": ["dense","ragged","hyb"],
+  "ld-only": []
  },
+ "ld": {"sources": ["ld-three","ld-only"]},
  "queries": [
   {"name": "analyses-catalogue", "source": "three", "verb": "og_analyses",
    "args": {},
@@ -215,6 +218,77 @@
    "args": {"store":"contract"},
    "requests": [
     {"endpoint":"/api/rho","body":{"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "ld-matrix", "source": "ld-only", "verb": "og_ld_matrix",
+   "args": {"variants":["1:621022:G:A","1:619020:A:G","X:96827:C:T","X:97828:A:C"]},
+   "requests": [
+    {"endpoint":"/api/ld/matrix","body":{"store":"store-reader-contract-EUR","variants":["1:621022:G:A","1:619020:A:G","X:96827:C:T","X:97828:A:C"]}}
+   ]},
+  {"name": "ld-matrix-absent-fill", "source": "ld-three", "verb": "og_ld_matrix",
+   "args": {"variants":["1:619020:A:G","1:664065:T:C","1:660561:T:A","MT:5005:T:C","X:96827:C:T"],"fill":0},
+   "requests": [
+    {"endpoint":"/api/ld/matrix","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:664065:T:C","1:660561:T:A","MT:5005:T:C","X:96827:C:T"],"fill":0}}
+   ]},
+  {"name": "ld-matrix-rsids", "source": "ld-three", "verb": "og_ld_matrix",
+   "args": {"variants":["rs10020","rs10070","rs10213"]},
+   "requests": [
+    {"endpoint":"/api/variants/rsid","body":{"rsids":["rs10020","rs10070","rs10213"],"releases":[{"store_id":"contract","release_id":"dense_completed"},{"store_id":"contract-ragged","release_id":"ragged_completed"},{"store_id":"contract-hybrid","release_id":"hybrid_observed"}]}},
+    {"endpoint":"/api/ld/matrix","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:664065:T:C","X:96827:C:T"]}}
+   ]},
+  {"name": "ld-matrix-chromosome-not-held", "source": "ld-only", "verb": "og_ld_matrix",
+   "args": {"variants":["MT:5005:T:C","MT:6006:G:T"]},
+   "requests": [
+    {"endpoint":"/api/ld/matrix","body":{"store":"store-reader-contract-EUR","variants":["MT:5005:T:C","MT:6006:G:T"]}}
+   ]},
+  {"name": "ld-matrix-par-y", "source": "ld-only", "verb": "og_ld_matrix",
+   "args": {"variants":["Y:20000:A:G","1:619020:A:G"]},
+   "requests": [
+    {"endpoint":"/api/ld/matrix","body":{"store":"store-reader-contract-EUR","variants":["Y:20000:A:G","1:619020:A:G"]}}
+   ]},
+  {"name": "ld-proxies", "source": "ld-only", "verb": "og_ld_proxies",
+   "args": {"variants":"1:619020:A:G","r2":0.3,"kb":1000},
+   "requests": [
+    {"endpoint":"/api/ld/proxies","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G"],"r2":0.3,"kb":1000}}
+   ]},
+  {"name": "ld-proxies-defaults", "source": "ld-three", "verb": "og_ld_proxies",
+   "args": {"variants":["1:619020:A:G","X:96827:C:T","1:660561:T:A"]},
+   "requests": [
+    {"endpoint":"/api/ld/proxies","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","X:96827:C:T","1:660561:T:A"]}}
+   ]},
+  {"name": "ld-proxies-below-t-partner", "source": "ld-only", "verb": "og_ld_proxies",
+   "args": {"variants":"1:619020:A:G","r2":0.005,"kb":1000},
+   "requests": [
+    {"endpoint":"/api/ld/proxies","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G"],"r2":0.005,"kb":1000}}
+   ]},
+  {"name": "ld-proxies-window-over-far", "source": "ld-only", "verb": "og_ld_proxies",
+   "args": {"variants":"1:619020:A:G","r2":0.3,"kb":20000},
+   "requests": [
+    {"endpoint":"/api/ld/proxies","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G"],"r2":0.3,"kb":20000}}
+   ]},
+  {"name": "ld-reflookup", "source": "ld-only", "verb": "og_ld_reflookup",
+   "args": {"variants":["1:619020:A:G","1:660561:T:A","MT:5005:T:C","X:97828:A:C"]},
+   "requests": [
+    {"endpoint":"/api/ld/reflookup","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:660561:T:A","MT:5005:T:C","X:97828:A:C"]}}
+   ]},
+  {"name": "ld-reflookup-not-normal", "source": "ld-only", "verb": "og_ld_reflookup",
+   "args": {"variants":["1:619020:AG:GG"]},
+   "requests": [
+    {"endpoint":"/api/ld/reflookup","body":{"store":"store-reader-contract-EUR","variants":["1:619020:AG:GG"]}}
+   ]},
+  {"name": "ld-clump", "source": "ld-three", "verb": "og_clump",
+   "args": {"data":{"id":["contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a"],"cpra":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"z":[9,-7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6]}},
+   "requests": [
+    {"endpoint":"/api/ld/clump","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"scores":[9,7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6]}}
+   ]},
+  {"name": "ld-clump-settings", "source": "ld-only", "verb": "og_clump",
+   "args": {"data":{"id":["contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a"],"cpra":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"z":[9,-7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6]},"r2":0.2,"kb":3000,"by_analysis":false},
+   "requests": [
+    {"endpoint":"/api/ld/clump","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"scores":[9,7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6],"r2":0.2,"kb":3000}}
+   ]},
+  {"name": "ld-clump-below-t-far", "source": "ld-only", "verb": "og_clump",
+   "args": {"data":{"id":["contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a"],"cpra":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"z":[9,-7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6]},"r2":0.001,"kb":10000},
+   "requests": [
+    {"endpoint":"/api/ld/clump","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"scores":[9,7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6],"r2":0.001,"kb":10000}}
    ]}
  ]
 }

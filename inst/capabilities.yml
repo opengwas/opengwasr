@@ -110,7 +110,7 @@
   source: "API"
   planned: "#58"
   implemented: "yes"
-  tests: [test-ld.R:621, test-ld.R:657, test-ld-registry.R:153]
+  tests: [test-ld.R:644, test-ld.R:680, test-ld-registry.R:153]
   chunks: [ld#ld-resource-override, ld#unassigned-ld]
 
 - area: "Sources and credentials"
@@ -146,7 +146,7 @@
   chunks: [local-source#local-python-hpc-shell, local-source#local-python-conda]
 
 - area: "Sources and credentials"
-  capability: "ogquery outside >=0.20,<0.21 refused before any read"
+  capability: "ogquery outside >=0.22,<0.23 refused before any read"
   source: "Local"
   planned: "#55"
   implemented: "yes"
@@ -159,7 +159,7 @@
   planned: "epic #2 (existing)"
   implemented: "yes"
   note: "opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery's reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e$file`, from a query or a reopened saved Source; a manifest.json that is not JSON or UTF-8 is the same, naming manifest.json (test-local-source.R:178, :193, :207; #84); og_rho() and og_analyses() too (local_reading())"
-  tests: [test-local-source.R:151, test-local-source.R:178, test-local-source.R:623-703, test-local-ld.R:408, test-local-ld.R:427]
+  tests: [test-local-source.R:151, test-local-source.R:178, test-local-source.R:623-703, test-local-ld.R:398, test-local-ld.R:417]
   chunks: [local-source#local-check]
 
 - area: "Sources and credentials"
@@ -167,7 +167,7 @@
   source: "Local"
   planned: "epic #2 (existing); #53 story 31"
   implemented: "yes"
-  tests: [test-plink.R:14, test-plink.R:37, test-plink-versions.R:9-216, test-local-ld.R:51]
+  tests: [test-plink.R:14, test-plink.R:37, test-plink-versions.R:9-216, test-local-ld.R:45]
   chunks: [opengwasr#sources-local-plink, local-source#local-clumping-plink]
 
 - area: "Sources and credentials"
@@ -175,15 +175,16 @@
   source: "Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-plink.R:343, test-plink.R:365, test-local-ld.R:325, test-local-ld.R:363]
+  tests: [test-plink.R:343, test-plink.R:365, test-local-ld.R:315, test-local-ld.R:353]
   chunks: [ld#plink-reference, ld#plink-ld-only]
 
 - area: "Sources and credentials"
   capability: "og_local(ld = <LD Store path>), kind read from the manifest"
   source: "Local"
   planned: "#59"
-  implemented: "no"
-  note: "ogquery#61 is in 0.19 (#81); waits #59; og_local() has no `ld` argument on main"
+  implemented: "yes"
+  note: "opened with ogquery's LD reader, its limits ogquery.ld.operations.describe()'s (ogquery 0.22, ogquery#80); a store describe() refuses (not keyed by CPRA, no Partner Rows) is refused as opengwasr_argument, arg ld"
+  tests: [test-local-ld-store.R:20, test-local-ld-store.R:461, test-local-ld-store.R:509]
   chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-ld-only]
 
 - area: "Sources and credentials"
@@ -191,15 +192,15 @@
   source: "Local"
   planned: "#60"
   implemented: "no"
-  note: "ogquery#60 is in 0.19 (#81); waits #60, which waits #59"
+  note: "ogquery#60 is in 0.19 (#81); waits #60. Until then og_local(ld = <Genotype Store>) is refused (opengwasr_ld_resource_unavailable, resource genotype_store; test-local-ld-store.R:461)"
   chunks: [local-source#local-genotype-store]
 
 - area: "Sources and credentials"
-  capability: "Interim: og_local(ld_store =) / (geno_store =) refused (opengwasr_ld_resource_unavailable); two LD kinds refused (opengwasr_ld_resource_mixed)"
+  capability: "Two LD kinds at once (`ld` with `bfile` or `plink`) refused (opengwasr_ld_resource_mixed); an `ld` that is no LD resource refused (opengwasr_argument)"
   source: "Local"
-  planned: "#53 replaces both with `ld =` (#59, #60)"
+  planned: "#59 (replaced the interim `ld_store =` / `geno_store =` refusals with `ld =`)"
   implemented: "yes"
-  tests: [test-local-ld.R:18, test-local-ld.R:66]
+  tests: [test-local-ld.R:19, test-local-ld-store.R:461]
   vignette: absent
 
 - area: "Sources and credentials"
@@ -207,15 +208,15 @@
   source: "Local"
   planned: "epic #2 (existing); #53 story 34"
   implemented: "yes"
-  tests: [test-local-ld.R:241-377]
+  tests: [test-local-ld.R:232-367]
   chunks: [local-source#local-ld-inherit]
 
 - area: "Sources and credentials"
   capability: "og_local(inherit = src, ld = <path>)"
   source: "Local"
   planned: "#59"
-  implemented: "no"
-  note: "ogquery#61 is in 0.19 (#81); waits #59"
+  implemented: "yes"
+  tests: [test-local-ld-store.R:483, test-local-ld.R:262]
   chunks: [local-source#local-ld-inherit]
 
 - area: "Sources and credentials"
@@ -231,15 +232,16 @@
   source: "Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-local-ld.R:314, test-plink-versions.R:167]
+  tests: [test-local-ld.R:304, test-plink-versions.R:167]
   chunks: [ld#plink-reference]
 
 - area: "Sources and credentials"
   capability: "og_ld_resource() on a Local LD Store / Genotype Store (kind, path, t_far, t_far_by_chromosome)"
   source: "Local"
   planned: "#59, #60"
-  implemented: "no"
-  note: "ogquery#60 and #61 are in 0.19 (#81)"
+  implemented: "partial"
+  note: "an LD Store (#59): path, label, kind, ancestry, t_far, t_far_by_chromosome, t_partner, near_bp, far_bp, ld_id NA. A Genotype Store waits #60"
+  tests: [test-local-ld-store.R:20]
   chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-genotype-store]
 
 - area: "Catalogue and metadata"
@@ -536,11 +538,12 @@
   vignette: prose
 
 - area: "Associations and identity"
-  capability: "Same rows from both Sources: the parity golden set (39 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho, subsets)"
+  capability: "Same rows from both Sources: the parity golden set (54 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho, subsets, and the LD verbs on an LD Store)"
   source: "API + Local"
-  planned: "epic #2 (existing); #55; stored Clumps #61"
+  planned: "epic #2 (existing); #55; LD #59; stored Clumps #61"
   implemented: "partial"
-  note: "stored-Clumps parity is API-only until #61's Local half (#59); other LD operations aren't in the golden set"
+  note: "stored-Clumps parity is API-only until #61's Local half (a Local Source's top hits aren't clumped with an LD Store yet); the LD verbs' 14 golden queries (#59) answer through ogquery.ld.operations, as ogdb-api would, and compare both Sources"
+  tests: [test-parity.R:455, test-parity.R:488, test-parity.R:508, test-parity.R:625]
   chunks: [local-source#local-rho-parity, local-source#local-subset-parity]
 
 - area: "Associations and identity"
@@ -589,7 +592,7 @@
   source: "API"
   planned: "#58"
   implemented: "yes"
-  tests: [test-ld.R:302, test-ld.R:354, test-ld.R:481, test-ld.R:664, test-ld-registry.R:184]
+  tests: [test-ld.R:302, test-ld.R:354, test-ld.R:481, test-ld.R:687, test-ld-registry.R:184]
   chunks: [ld#clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -629,7 +632,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  tests: [test-local-ld.R:93, test-local-ld.R:132, test-local-ld.R:157]
+  tests: [test-local-ld.R:84, test-local-ld.R:123, test-local-ld.R:148]
   chunks: [local-source#local-clumping-plink]
 
 - area: "Top hits and clumping"
@@ -637,7 +640,7 @@
   source: "Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-local-ld.R:98-100]
+  tests: [test-local-ld.R:89-91]
   chunks: [local-source#local-plink-settings]
 
 - area: "Top hits and clumping"
@@ -645,7 +648,7 @@
   source: "Local"
   planned: "#59, #61"
   implemented: "no"
-  note: "ogquery#61 is in 0.19 (#81); waits #59, then #61"
+  note: "#61. #59 gives the Source its LD Store; until #61, og_tophits() refuses to clump with it (opengwasr_local_unsupported, naming og_clump(); test-local-ld-store.R:502), and og_clump() of the unclumped top hits works"
   chunks: [local-source#local-clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -685,7 +688,7 @@
   source: "Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-local-ld.R:93, test-plink.R:111]
+  tests: [test-local-ld.R:84, test-plink.R:111]
   chunks: [ld#plink-api]
 
 - area: "PheWAS, range and variant lookups"
@@ -837,15 +840,16 @@
   source: "Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-local-ld.R:179, test-local-ld.R:220, test-plink.R:58, test-plink.R:85, test-plink.R:230]
+  tests: [test-local-ld.R:170, test-local-ld.R:211, test-plink.R:58, test-plink.R:85, test-plink.R:230]
   chunks: [local-source#local-ld-matrix-plink]
 
 - area: "LD"
   capability: "og_ld_matrix() via a local LD Store"
   source: "Local"
   planned: "#59"
-  implemented: "no"
-  note: "ogquery#61 is in 0.19 (#81); waits #59"
+  implemented: "yes"
+  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases; the matrix is sized on the variants held, so absent ones cost nothing"
+  tests: [test-local-ld-store.R:40, test-local-ld-store.R:411, test-parity.R:508]
   chunks: [local-source#local-ld-verbs, local-source#local-ld-only, local-source#local-ld-inherit]
 
 - area: "LD"
@@ -865,19 +869,20 @@
   chunks: [ld#ld-proxies]
 
 - area: "LD"
-  capability: "og_ld_proxies() refused on a PLINK Reference / any Local Source today"
+  capability: "og_ld_proxies() refused on a PLINK Reference / a Local Source with no LD Store"
   source: "Local"
   planned: "not planned for PLINK"
   implemented: "yes"
-  tests: [test-plink.R:287, test-local-ld.R:66]
+  tests: [test-plink.R:287, test-local-ld.R:60]
   vignette: prose
 
 - area: "LD"
   capability: "og_ld_proxies() via a local LD Store"
   source: "Local"
   planned: "#59"
-  implemented: "no"
-  note: "ogquery#61 is in 0.19 (#81); waits #59"
+  implemented: "yes"
+  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases; r2 left out is the proxies default, 0.8, as on the API Source, not t_far"
+  tests: [test-local-ld-store.R:68, test-local-ld-store.R:432, test-parity.R:508]
   chunks: [local-source#local-ld-verbs]
 
 - area: "LD"
@@ -893,11 +898,11 @@
   source: "API"
   planned: "#58"
   implemented: "yes"
-  tests: [test-ld.R:558, test-ld.R:577, test-ld.R:591]
+  tests: [test-ld.R:558, test-ld.R:577, test-ld.R:614]
   chunks: [ld#ld-reflookup]
 
 - area: "LD"
-  capability: "og_ld_reflookup() refused on a PLINK Reference / any Local Source today"
+  capability: "og_ld_reflookup() refused on a PLINK Reference / a Local Source with no LD Store"
   source: "Local"
   planned: "not planned for PLINK"
   implemented: "yes"
@@ -908,8 +913,9 @@
   capability: "og_ld_reflookup() via a local LD Store"
   source: "Local"
   planned: "#59"
-  implemented: "no"
-  note: "ogquery#61 is in 0.19 (#81); waits #59"
+  implemented: "yes"
+  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases"
+  tests: [test-local-ld-store.R:89, test-parity.R:508]
   chunks: [local-source#local-ld-verbs]
 
 - area: "LD"
@@ -941,7 +947,7 @@
   source: "Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-plink.R:111, test-plink.R:143, test-plink.R:153, test-plink.R:307, test-local-ld.R:179]
+  tests: [test-plink.R:111, test-plink.R:143, test-plink.R:153, test-plink.R:307, test-local-ld.R:170]
   chunks: [local-source#local-og-clump]
 
 - area: "LD"
@@ -949,15 +955,16 @@
   source: "API + Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-plink.R:257, test-plink.R:277, test-plink.R:324, test-local-ld.R:132]
+  tests: [test-plink.R:257, test-plink.R:277, test-plink.R:324, test-local-ld.R:123]
   chunks: [ld#plink-reference, ld#plink-api]
 
 - area: "LD"
   capability: "og_clump() via a local LD Store"
   source: "Local"
   planned: "#59"
-  implemented: "no"
-  note: "ogquery#61 is in 0.19 (#81); waits #59"
+  implemented: "yes"
+  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases. Each LD verb on a Local Source is one request (no API Job caps), and its answer is matched to the variants given through the CPRA ogquery reads each as. Known difference: a missing score is null on the API and None locally, refused as invalid_request by the API's body model and as invalid_query by ogquery (ogdb-api#318)"
+  tests: [test-local-ld-store.R:99, test-local-ld-store.R:226, test-local-ld-store.R:262, test-local-ld-store.R:442, test-local-ld-store.R:451, test-ld.R:612, test-parity.R:508]
   chunks: [local-source#local-ld-verbs, local-source#local-ld-limits]
 
 - area: "LD"
@@ -997,7 +1004,7 @@
   source: "Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-local-ld.R:66, test-local-lookups.R:438]
+  tests: [test-local-ld.R:60, test-local-lookups.R:438]
   vignette: prose
 
 - area: "LD limits"
@@ -1020,9 +1027,19 @@
   capability: "Limit refusals on a local LD Store, same classes as the API"
   source: "Local"
   planned: "#59"
-  implemented: "no"
-  note: "ogquery#61 is in 0.19 (#81); waits #59"
+  implemented: "yes"
+  note: "every ogquery RefusalReason is opengwasr_ld_refusal with reason and the store's facts (chromosome_not_held and par_variant_on_y included, as the API sends them); validate's InputError is opengwasr_invalid_query; a refusal while answering is also opengwasr_job_failed. Mapped once, local_ld_refuse()"
+  tests: [test-local-ld-store.R:128, test-local-ld-store.R:162, test-local-ld-store.R:172, test-local-ld-store.R:197, test-parity.R:508]
   chunks: [local-source#local-ld-limits]
+
+- area: "LD limits"
+  capability: "A damaged local LD Store (a lost or truncated chunk) refused with a classed condition, naming the store and advising a fresh download"
+  source: "Local"
+  planned: "ogquery#83 (https://github.com/opengwas/ogquery/issues/83)"
+  implemented: "no"
+  note: "known limitation, upstream: such a store opens, and its first read of the damaged chunk raises ogquery's own Python error (ValueError, or a checksum RuntimeError), passed on unclassed. test-local-ld-store.R pins today's behaviour; opengwasr maps the error once ogquery classes it"
+  tests: [test-local-ld-store.R:391]
+  vignette: absent
 
 - area: "LD limits"
   capability: "Limit refusals and per-chromosome default r2 on a local Genotype Store"
@@ -1245,7 +1262,7 @@
   source: "API + Local"
   planned: "epic #1 (existing)"
   implemented: "yes"
-  tests: [test-plink.R:384, test-local-source.R:710, test-ld.R:736]
+  tests: [test-plink.R:384, test-local-source.R:710, test-ld.R:759]
   chunks: [opengwasr#errors]
 
 - area: "Verification and downstream"

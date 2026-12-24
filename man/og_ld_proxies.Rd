@@ -7,13 +7,14 @@
 og_ld_proxies(src, variants, r2 = NULL, kb = NULL)
 }
 \arguments{
-\item{src}{A Source, from \code{\link[=og_api]{og_api()}}.}
+\item{src}{A Source, from \code{\link[=og_api]{og_api()}} or \code{\link[=og_local]{og_local()}}.}
 
 \item{variants}{CPRAs and rsIDs, or a data frame of Associations.}
 
-\item{r2}{The smallest r² of a proxy; \code{NULL} for the LD resource's own, 0.8.}
+\item{r2}{The smallest r² of a proxy; \code{NULL} for the proxies default, 0.8 (not \code{t_far}).}
 
-\item{kb}{The window, in kilobases either side of the variant; \code{NULL} for the LD resource's own.}
+\item{kb}{The window, in kilobases either side of the variant; \code{NULL} for the proxies default,
+10,000 kb or the LD resource's \code{far_bp}, whichever is less.}
 }
 \value{
 A data frame with \code{\link[=og_provenance]{og_provenance()}} attached (\code{ld}, \code{ld_choice}, \code{absent}), one row per
@@ -30,10 +31,13 @@ about LD itself. It never substitutes one variant's Associations for another's (
 \details{
 \code{variants} are as for \code{\link[=og_ld_matrix]{og_ld_matrix()}}, and the LD resource is chosen the same way: the Source's
 \code{ld} (\code{og_api(ld = )}), else the default of the Assigned Ancestry of the Associations' Analyses.
-A Local Source is refused: it reads no LD resources yet. Variants the LD resource doesn't hold
+A Local Source answers from its LD Store (\code{og_local(ld = )}), by the same rules; one whose LD
+resource is a PLINK Reference, or that has none, is refused (class
+\code{opengwasr_local_unsupported}). Variants the LD resource doesn't hold
 have no proxies, and give a warning of class \code{opengwasr_ld_absent_variants}. Left out, \code{r2} and
-\code{kb} are the LD resource's own: r² 0.8, within 10,000 kb or its far reach (\code{far_bp}), whichever is
-less. Given, they are sent as given, and the API refuses an \code{r2} and \code{kb} the LD resource can't
+\code{kb} are the proxies defaults of the Data API and of ogquery, on either Source: r² 0.8 (not the LD
+resource's \code{t_far}, which clumping uses), within 10,000 kb or the LD resource's far reach
+(\code{far_bp}), whichever is less. Given, they are sent as given, and the API refuses an \code{r2} and \code{kb} the LD resource can't
 answer exactly (\code{opengwasr_ld_refusal}, with \code{reason} and the resource's limits). One Job takes at
 most 1,000 variants; more are split.
 }

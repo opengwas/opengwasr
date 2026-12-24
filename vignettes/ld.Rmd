@@ -112,7 +112,7 @@ str(og_ld_resource(src_eur))
 og_ld_resource(og_api())
 ```
 
-On a Local Source, `path` stands in place of `ld` and `ld_id` ([With an LD Store](local-source.html#local-ld-store)).
+On a Local Source, `path` stands in place of `ld`, and `ld_id` is `NA`: a downloaded LD resource has no registry id. Its `label` is its reference panel's name ([With an LD Store](local-source.html#local-ld-store)).
 
 ### A different LD for one call is a different Source {#ld-inherit}
 
@@ -230,7 +230,7 @@ In the second matrix every `NA` of the first is 0, the pairs on chromosome 7 bel
 
 ## LD proxies {#ld-proxies}
 
-`og_ld_proxies()` finds the variants in LD with each variant you give: every variant within `kb` kilobases whose r² with it is at least `r2` (left out, the LD resource's own: r² 0.8, within 10,000 kb or its `far_bp`, whichever is less). Strongest first:
+`og_ld_proxies()` finds the variants in LD with each variant you give: every variant within `kb` kilobases whose r² with it is at least `r2` (left out, the Data API's proxies default: r² 0.8, within 10,000 kb or the LD resource's `far_bp`, whichever is less; not `t_far`, which clumping uses). Strongest first:
 
 ```{r ld-proxies}
 px <- og_ld_proxies(src_eur, "16:53767042:T:C")

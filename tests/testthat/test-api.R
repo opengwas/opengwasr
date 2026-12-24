@@ -406,18 +406,18 @@ test_api("an unknown Store Release surfaces with the API's message, as opengwasr
   expect_equal(e$status, 404L)
 })
 
-test_that("JSON bodies are the same text whatever the last ulp of a number", {
+test_that("JSON bodies write each number as typed, and as the very double it is", {
   src <- fake_source(fake)
-  body_text <- function(x) {
-    req <- api_request(src, "api/x", body = list(threshold = x))
-    # httr2 serialises the stored data with the stored parameters (`digits`, `auto_unbox`, `null`).
-    as.character(do.call(jsonlite::toJSON, c(list(req$body$data), req$body$params)))
+  body_text <- function(x) rawToChar(api_request(src, "api/x", body = list(threshold = x))$body$data)
+  # A literal is written as it was typed, so the vignette recordings (matched by body) match on any
+  # machine: where R parses 1e-50 one ulp low (Apple Silicon), it reads "1e-50" back the same low.
+  expect_identical(body_text(1e-50), '{"threshold":1e-50}')
+  expect_identical(body_text(0.001), '{"threshold":0.001}')
+  expect_identical(body_text(5e-8), '{"threshold":5e-08}')
+  # Any other double is written in the digits that read back as it: never moved by an ulp.
+  for (x in c(1e-50 * (1 - 2^-52), 0.001 * (1 + 2^-52), 0.60054917069098224, 1 / 3)) {
+    expect_identical(jsonlite::parse_json(body_text(x))$threshold, x)
   }
-  low <- 1e-50 * (1 - 2^-52)
-  expect_false(identical(low, 1e-50))
-  expect_identical(body_text(low), body_text(1e-50))
-  expect_match(body_text(1e-50), "1e-50", fixed = TRUE)
-  expect_identical(body_text(0.001 * (1 + 2^-52)), body_text(0.001))
 })
 
 test_that("a Source's caller is added to the user agent of every request it builds", {

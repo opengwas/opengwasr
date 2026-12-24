@@ -3,7 +3,7 @@
 #' `og_ld_reflookup()` says whether each of `variants` is held by an LD resource, so you can check
 #' instruments before clumping or building an LD matrix. See `vignette("ld")`.
 #'
-#' `variants` and the LD resource are as for [og_ld_proxies()]; a Local Source is refused. An rsID stands for every CPRA it names, one row each; an rsID no GWAS Store holds has
+#' `variants` and the LD resource are as for [og_ld_proxies()], on a Local Source too. An rsID stands for every CPRA it names, one row each; an rsID no GWAS Store holds has
 #' one row with `cpra` `NA` and `present` `FALSE`. A variant the LD resource doesn't hold is a row, not
 #' a warning. One Job takes at most 10,000 variants; more are split.
 #'
@@ -21,8 +21,9 @@ og_ld_reflookup <- function(src, variants) UseMethod("og_ld_reflookup")
 
 #' @export
 og_ld_reflookup.og_api_source <- function(src, variants) {
+  check_local_ld_store(src, "og_ld_reflookup")
   ld_query(src, "api/ld/reflookup", variants, list(
-    pieces = function(n) dim_chunks(split_dim(n, job_limits()$ld_reflookup)),
+    pieces = function(n, limits) dim_chunks(split_dim(n, limits$ld_reflookup)),
     absence_is_answer = TRUE,
     assemble = ld_reflookup_assemble))
 }

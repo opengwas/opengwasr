@@ -688,8 +688,8 @@ test_that("the fake cuts at |z| >= z_critical(threshold), as the API and the Top
     cpras_of(plain_job("api/tophits", list(analyses = list(plain_cad), threshold = threshold, limit = 1000L,
                                            observed_only = FALSE, releases = plain_releases)))
   }
-  expect_true("9:22115503:A:G" %in% top(2.2e-8))
-  expect_false("9:22115503:A:G" %in% top(2.1e-8))
+  expect_true("9:22115503:C:G" %in% top(2.2e-8))
+  expect_false("9:22115503:C:G" %in% top(2.1e-8))
 })
 
 test_that("the fake refuses a top-hits threshold looser than every tier, as the API does", {

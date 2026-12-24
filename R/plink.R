@@ -359,14 +359,14 @@ ld_prepare_plink <- function(src, variants, kinds, chosen, deadline, call) {
   row_rsid <- NULL
   if (is.data.frame(variants)) {
     own <- if (is.character(variants$rsid)) variants$rsid else lookup(kinds$cpras)[match(variants$cpra, kinds$cpras)]
-    matched <- plink_match(own, bim)
+    matched <- plink_match(own, bim, variants$cpra, call)
     row_rsid <- ifelse(matched$present, matched$rsid, NA_character_)
     first <- !duplicated(paste(variants$cpra, matched$rsid, sep = "\r"))
     map <- data.frame(cpra = variants$cpra[first], rsid = matched$rsid[first], stringsAsFactors = FALSE)
     present <- matched$present[first]
   } else {
     rsid <- c(if (length(kinds$cpras) > 0) lookup(kinds$cpras), kinds$rsids)
-    matched <- plink_match(rsid, bim)
+    matched <- plink_match(rsid, bim, c(kinds$cpras, rep(NA_character_, length(kinds$rsids))), call)
     map <- data.frame(cpra = c(kinds$cpras, rep(NA_character_, length(kinds$rsids))), rsid = matched$rsid,
                       stringsAsFactors = FALSE)
     present <- matched$present
@@ -377,11 +377,43 @@ ld_prepare_plink <- function(src, variants, kinds, chosen, deadline, call) {
        plink = list(ref = ref, map = map, present = present, row_rsid = row_rsid))
 }
 
-# The one rule for matching rsIDs to a PLINK Reference (`bim`, plink_bim()): `rsid` as the reference
-# names them (lower case; "." is none), and whether it holds each.
-plink_match <- function(rsid, bim) {
+# The one rule for matching variants to a PLINK Reference (`bim`, plink_bim()): `rsid` as the reference
+# names them (lower case; "." is none), and whether it holds each. With `cpra` (one a row, NA for none),
+# a row also needs its CPRA's REF and ALT to be the marker's A1 and A2, in either orientation (identity,
+# not strand, so a palindromic marker matches either way); else it is absent, as one whose rsID the
+# reference doesn't hold. A row with no CPRA alleles to compare keeps the rsID match alone. Vectorised
+# over the `.bim`, and only the markers of the rows' rsIDs get allele keys. PLINK extracts by rsID and
+# can't pick one of several markers sharing it, so an rsID of a present row that is on more than one
+# marker is refused (`opengwasr_plink_duplicate_rsid`), before PLINK runs.
+plink_match <- function(rsid, bim, cpra = NULL, call = rlang::caller_env()) {
   rsid <- rsid_or_na(tolower(as.character(rsid)))
-  list(rsid = rsid, present = !is.na(rsid) & rsid %in% bim$rsid)
+  present <- !is.na(rsid) & rsid %in% bim$rsid
+  if (!any(present)) return(list(rsid = rsid, present = present))
+  marker <- bim[bim$rsid %in% unique(rsid[present]), , drop = FALSE]
+  if (!is.null(cpra)) {
+    shape <- "^[^:]*:[^:]*:([^:]+):([^:]+)$"
+    cpra <- as.character(cpra)
+    has <- present & !is.na(cpra) & grepl(shape, cpra)
+    if (any(has)) {
+      ref <- toupper(sub(shape, "\\1", cpra[has]))
+      alt <- toupper(sub(shape, "\\2", cpra[has]))
+      a1 <- toupper(marker$a1)
+      a2 <- toupper(marker$a2)
+      held <- c(paste(marker$rsid, a1, a2, sep = "\r"), paste(marker$rsid, a2, a1, sep = "\r"))
+      present[has] <- paste(rsid[has], ref, alt, sep = "\r") %in% held
+    }
+  }
+  twice <- unique(marker$rsid[duplicated(marker$rsid)])
+  twice <- twice[twice %in% rsid[present]]
+  if (length(twice) > 0) {
+    og_abort(c(paste0(length(twice), if (length(twice) == 1) " rsID is" else " rsIDs are",
+                      " on more than one marker of the PLINK Reference, and PLINK extracts by rsID: ",
+                      paste(utils::head(twice, 5), collapse = ", "), if (length(twice) > 5) ", ...", "."),
+               i = paste0("Keep the rsID on the intended marker, and rename or remove the competing markers (for example ",
+                          "PLINK 2's `--rm-dup`, or an `--exclude` list), then try again.")),
+             class = "opengwasr_plink_duplicate_rsid", rsids = twice, call = call)
+  }
+  list(rsid = rsid, present = present)
 }
 
 # The rsID of each CPRA, from the Source's GWAS Stores' variant tables (one lookup by position, in the sole
@@ -440,7 +472,7 @@ plink_clump_contribution <- function(chosen, clump, info, call) {
                         advice = "Raise the threshold's strictness, or clump on the API Source, whose LD Stores clump every top hit.")
     },
     finish = function(rows, results, pieces, call) {
-      matched <- plink_match(rows$rsid, plink_bim(ref))
+      matched <- plink_match(rows$rsid, plink_bim(ref), rows$cpra, call)
       in_ref <- matched$present
       keep <- rep(FALSE, nrow(rows))
       size <- rep(1L, nrow(rows))

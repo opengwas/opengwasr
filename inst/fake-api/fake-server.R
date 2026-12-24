@@ -1,7 +1,8 @@
-# The fake Data API's server side. Self-contained (base R, jsonlite, rlang, webfakes), because webfakes
-# runs the app in a separate R process, which loads this file itself. helper-fake-api.R sources it
-# into the test session too, so tests can use `fake_world()`, `schema_problems()` and friends.
-# `fixture_dir` must be set before sourcing.
+# The fake Data API's server side, installed with opengwasr (system.file("fake-api", package =
+# "opengwasr")) and started by og_fake_api(). Self-contained (base R, jsonlite, rlang, webfakes),
+# because webfakes runs the app in a separate R process, which loads this file itself. Tests source
+# it into the test session too, so they can use `fake_world()`, `schema_problems()` and friends.
+# `fixture_dir` (the data beside this file) must be set before sourcing.
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
@@ -87,7 +88,7 @@ fake_token <- "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLXVzZXIiLCJl
 
 # The world the fake serves: real Analysis rows recorded from the dev Data API
 # (fixtures/world.json) plus hand-written scenarios the dev catalogue can't produce today.
-fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity) {
+fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity, parity_dir = NULL) {
   world <- read_fixture("world.json")
   template <- world$analyses[[1]]
   # Synthetic rows carry only the keys the tests read, so a 1,001-row catalogue is cheap to serve.
@@ -259,7 +260,7 @@ fake_world <- function(n_synthetic = 1001, parity = NULL, parity_edit = identity
                      clump_candidate_cap = 400000L, overlap_release = FALSE)
   world$key <- fake_key
   world$ld_stores <- fake_ld_stores()
-  if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit)
+  if (!is.null(parity)) world <- fake_parity_world(world, parity, parity_edit, parity_dir)
   world
 }
 
@@ -281,8 +282,9 @@ fake_float32_double <- function(x) {
 # own rows. `edit` changes the answers first (test-parity.R's mutation test). A set whose Sources
 # carry the bundled LD Store (`ld$sources`) lists it alone as the API's LD resources (`ld$stores`),
 # and its LD Jobs are answered from answers.json as the others are.
-fake_parity_world <- function(world, set, edit = identity) {
-  answers <- edit(read_fixture(file.path("parity", "answers.json")))
+fake_parity_world <- function(world, set, edit = identity, dir = NULL) {
+  if (is.null(dir)) stop("The parity world needs `parity_dir`, the directory holding answers.json.")
+  answers <- edit(jsonlite::read_json(file.path(dir, "answers.json"), simplifyVector = FALSE))
   releases <- answers$sources[[set]]
   if (is.null(releases)) stop("No parity source set `", set, "` in answers.json.")
   held <- vapply(releases, function(r) paste0(r$store_id, "/", r$release_id), "")
@@ -509,7 +511,7 @@ fake_tophits <- function() {
       cad("9:22098575:A:G", "rs4977574", 16, 0.0125, -57),
       cad("9:22123767:A:C", "rs10738610", 10, 0.02, -23, "imputed"),
       cad("9:22106226:A:G", "rs10757275", -8, 0.05, -15),
-      cad("9:22115503:A:G", "rs1333049", 5.6, 0.05, -7.5)
+      cad("9:22115503:C:G", "rs1333049", 5.6, 0.05, -7.5)
     ),
     "OGS-00011:GCST90029007" = list(
       bmi("16:53767042:A:C", "rs1558902", -40, 0.001, -350),

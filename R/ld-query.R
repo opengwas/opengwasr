@@ -15,7 +15,7 @@ ld_query <- function(src, path, variants, spec) {
   method <- parent.frame()
   fn <- sys.function(sys.parent())
   engine_query(src, method, fn, function(deadline) {
-    prep <- ld_prepare(src, variants, deadline, method, spec$sets)
+    prep <- ld_prepare(src, variants, deadline, method, spec$sets, rsid_rows = isTRUE(spec$rsid_rows))
     # A PLINK Reference is read on this machine: no Job to run, the same preparation and provenance.
     if (!is.null(prep$plink)) return(ld_query_plink(prep, spec, method))
     sets <- prep$sets
@@ -33,7 +33,7 @@ ld_query <- function(src, path, variants, spec) {
     requests <- lapply(pieces[submitted], function(p) {
       set <- sets[[p$set]]
       cpras <- set$cpras[p$idx]
-      own <- if (is.function(spec$body)) spec$body(cpras, set$store, set$rows) else spec$body
+      own <- if (is.function(spec$body)) spec$body(cpras, set$store, set$rows, prep$row_cpra) else spec$body
       # The LD resource as the API's `store` or `ancestry` (choose_from()), then the CPRAs in its
       # `variants` (ogdb-api#244 renamed `alids`): its LD resources are keyed by CPRA.
       list(path = path, body = c(set$request, list(variants = as.list(cpras)), own))
@@ -60,7 +60,7 @@ ld_query <- function(src, path, variants, spec) {
         }
       }
       ctx <- list(cpras = prep$cpras, absent = absent, variants = variants, rsid_map = prep$rsid_map,
-                  unresolved = prep$unresolved, sets = sets)
+                  unresolved = prep$unresolved, row_cpra = prep$row_cpra, sets = sets)
       value <- spec$assemble(results, ctx)
       ld_jobs <- lapply(results, function(r) { r$job$releases <- character(); r$job })
       # The LD Store is `ld`, not a Store Release.
@@ -104,13 +104,19 @@ ld_store_pairs <- function(stores, choices) {
 # chosen before any Job runs, so a refusal costs none. The LD is the Source's LD resource
 # (ld_resource()): only with none is the Assigned Ancestry matched. `sets` has one set of every
 # variant unless `by` splits a data frame's rows.
-ld_prepare <- function(src, variants, deadline, call, by = NULL) {
+#
+# `rsid_rows` (og_clump()'s) lets a data frame with an `rsid` column and no `cpra` stand for its
+# rsIDs' CPRAs: they are resolved like any rsID (an rsID naming several CPRAs is refused, as a row
+# can't be clumped as two variants), and `sets[[k]]$cpras` are those of the set's rows.
+ld_prepare <- function(src, variants, deadline, call, by = NULL, rsid_rows = FALSE) {
   resource <- ld_resource(src, call)
+  by_rsid <- FALSE
   if (is.data.frame(variants)) {
-    if (!is.character(variants$cpra)) {  # Kept: an R argument's shape
+    by_rsid <- rsid_rows && !is.character(variants[["cpra"]]) && is.character(variants[["rsid"]])
+    if (!is.character(variants[["cpra"]]) && !by_rsid) {  # Kept: an R argument's shape
       og_abort("A data frame of `variants` needs a `cpra` column.", class = "opengwasr_argument", call = call)
     }
-    kinds <- classify_variants(variants$cpra, "variants$cpra", call)
+    kinds <- if (by_rsid) classify_variants(variants[["rsid"]], "variants$rsid", call) else classify_variants(variants[["cpra"]], "variants$cpra", call)
     ancestries <- if (resource$from == "ancestry" && "id" %in% names(variants)) associations_ancestries(src, variants, call)
   } else {
     kinds <- classify_variants(variants, call = call)
@@ -127,12 +133,35 @@ ld_prepare <- function(src, variants, deadline, call, by = NULL) {
                                deadline, call)
   # In the order asked, each rsID's CPRAs where the rsID was (`ordered`), not CPRAs first (`cpras`).
   cpras <- resolved$ordered
+  map <- resolved$map
+  row_cpra <- if (by_rsid) {
+    # Rows of an rsID naming several CPRAs are left out, with a warning; the rest go on.
+    map <- drop_ambiguous_rsids(map, variants[["rsid"]], call)
+    map$cpra[match(tolower(variants[["rsid"]]), map$rsid)]
+  } else if (is.data.frame(variants)) variants[["cpra"]]
   for (k in seq_along(sets)) {
     rows <- sets[[k]]$rows
-    sets[[k]]$cpras <- if (is.null(rows)) cpras else cpras[cpras %in% variants$cpra[rows]]
+    sets[[k]]$cpras <- if (is.null(rows)) cpras else cpras[cpras %in% row_cpra[rows]]
   }
   list(cpras = cpras, from = chosen$from, unresolved = resolved$unresolved, jobs = resolved$jobs,
-       rsid_map = resolved$map, sets = sets)
+       rsid_map = map, row_cpra = row_cpra, sets = sets)
+}
+
+# A row of data names one variant: an rsID that names several CPRAs in the Store Releases (a
+# multiallelic site) can't be clumped as one, and opengwasr never picks one (ADR 0004: no guessing,
+# and the Data API has no frequency to choose by). Its rows are left out, with one warning for the
+# call; `map` (resolve_variants()'s) is returned without them, so no row stands for any of its CPRAs.
+drop_ambiguous_rsids <- function(map, rsid, call) {
+  many <- unique(map$rsid[duplicated(map$rsid)])
+  many <- many[many %in% tolower(rsid)]
+  if (length(many) == 0) return(map)
+  n <- length(many)
+  og_warn(c(paste0(n, if (n == 1) " rsID names" else " rsIDs name",
+                   " more than one CPRA in the Store Releases, so ", if (n == 1) "its rows were" else "their rows were",
+                   " left out of the clumping: ", paste(utils::head(many, 3), collapse = ", "), if (n > 3) paste0(" and ", n - 3, " more"), "."),
+            i = "Give a `cpra` column to keep them; `og_cpra()` converts your own data (`vignette(\"own-data\")`)."),
+          class = "opengwasr_clump_rsid_ambiguous", rsids = many, count = n, call = call)
+  map[!map$rsid %in% many, , drop = FALSE]
 }
 
 # The sets an LD query answers, each `list(id, rows, chosen, store, choice)`: one set of every

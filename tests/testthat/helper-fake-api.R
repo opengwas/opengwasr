@@ -1,35 +1,29 @@
-# A fake OpenGWAS Data API (webfakes), for unit tests. Later tickets extend it: add routes to
-# `fake_api()` and rows or scenarios to `fake_world()` in fake-server.R. Routes read their data from
-# the world, so an extension is additive.
+# The fake Data API (webfakes), for unit tests. Its server code and data are installed with the
+# package (inst/fake-api) and started by og_fake_api(), so opengwasr's tests and downstream packages'
+# use one copy. To extend it add routes to `fake_api()` and rows or scenarios to `fake_world()` in
+# inst/fake-api/fake-server.R; routes read their data from the world, so an extension is additive.
 #
 # Start it once per test file (`fake <- local_fake_api()` at the top), not once per test.
 # Requests are checked against the OpenAPI snapshot (see helper-contract.R) and answered the way
 # the real API answers, including its error bodies.
 
-fixture_dir <- testthat::test_path("fixtures")
 fixture_file <- function(...) file.path(fixture_dir, ...)
-server_file <- testthat::test_path("fake-server.R")
 
-# fake-server.R is sourced twice: into this session (for `fake_world()`, `schema_problems()`, ...)
-# and into `server_env`, whose parent is the global environment. webfakes serialises the app's
-# handlers into a subprocess, and an environment chain through the package namespace can't be
-# loaded there; a plain environment can.
-source(server_file, local = TRUE)
-server_env <- new.env(parent = globalenv())
-server_env$fixture_dir <- normalizePath(fixture_dir)
-sys.source(normalizePath(server_file), server_env)
+# The server code, sourced into this session (`fake_world()`, `schema_problems()`, ...) and, as
+# `server_env`, the environment og_fake_api() uses.
+server_env <- fake_server_env()
+list2env(as.list(server_env, all.names = TRUE), environment())
+fixture_dir <- testthat::test_path("fixtures")
 
-# Start the fake once and stop it when `env` finishes (the test file, by default). `...` go to
-# `fake_world()`. Two modes, one definition of the fake (`fake_api()` in fake-server.R):
+# One definition of the fake, with the parity answers this repository keeps in tests/. Two modes:
 #  * In-process (the default): the app is built in this session and requests made by httr2 to the
 #    fake's URL are answered by the app's own handlers, with no socket and no second process
-#    (`fake_dispatch()` below).
-#  * `socket = TRUE`: the same app served by webfakes in a second R process, for the tests that are
-#    about the transport (timeouts, connection failures, interrupts). See CONTRIBUTING.md.
-# Either way the result has `$url()`, the base URL a Source or `raw_api()` talks to.
+#    (`fake_dispatch()` below). This is opengwasr's own suite's speed-up. It reads httr2's mock
+#    hook and webfakes' internals, so it is not part of the shipped starter.
+#  * `socket = TRUE`: og_fake_api(), the shipped starter, over a socket from a second R process.
 local_fake_api <- function(..., socket = FALSE, env = testthat::teardown_env()) {
-  app <- server_env$fake_api(server_env$fake_world(...))
-  if (isTRUE(socket)) return(webfakes::local_app_process(app, .local_envir = env))
+  if (isTRUE(socket)) return(og_fake_api(..., parity_dir = fixture_file("parity"), env = env))
+  app <- server_env$fake_api(server_env$fake_world(..., parity_dir = fixture_file("parity")))
   fake_in_process(app, env)
 }
 
@@ -47,7 +41,7 @@ fake_in_process <- function(app, env) {
     }
     fake_dispatch(app, req)
   }, env = env)
-  list(url = function() paste0("http://", host, "/"), app = app)
+  list(url = function() paste0("http://", host, "/"), app = app, key = fake_key)
 }
 
 # Run one httr2 request through `app`'s routes the way webfakes' server does (the loop of its
@@ -144,3 +138,6 @@ fake_set <- function(fake, setting, value, default, env = parent.frame()) {
 raw_api_post <- function(url, path) {
   httr2::req_perform(httr2::req_method(httr2::request(paste0(url, path)), "POST"))
 }
+
+# A data file the fake ships (the align tables, for instance).
+fake_data <- function(name) file.path(server_env$fixture_dir, name)

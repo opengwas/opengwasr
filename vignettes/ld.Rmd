@@ -15,6 +15,7 @@ Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.htm
 >
 > | Ticket | Chunks |
 > |---|---|
+> | #96, `og_clump()` with rsID and p-value | `og-clump-rsid-plink`, `og-clump-rsid-ld-store`, `og-clump-rsid-refused` |
 > | #55, CPRA rows | `plink-reference`, `plink-api`, `plink-ld-only`, `plink-cpra-rsids` |
 > | #58, `og_api(ld = )` and the API's LD verbs | `listing-ld-stores`, `ld-stores-t-far`, `ld-resource-api`, `ld-unknown`, `og-ld-resource`, `ld-resource-override`, `ld-store-matching`, `unassigned`, `unassigned-ld`, `ld-matrices`, `ld-matrices-matched`, `ld-matrix-fill`, `ld-proxies`, `ld-reflookup`, `refusals`, `refusals-catch`, `og-clump` |
 > | #61, stored Clumps | `default-clumping`, `stored-clumps`, `clump-on-the-fly`, `clumping-provenance` |
@@ -372,7 +373,7 @@ cad_strict <- tryCatch(
 
 `og_clump()` clumps a data frame of Associations you already have, such as top hits fetched unclumped from another Source. It takes `r2` and `kb` exactly as `og_tophits()` does, and uses the Source's LD resource. It always clumps on the fly: the rows are yours, not a Store Release's top hits.
 
-It always needs `cpra` and `z`. The `id` column, naming each row's Analysis, is needed only to tell the Analyses apart: any data frame a query function returned has one. Without it, the rows are one set, whatever `by_analysis` says, and with no Analysis there is no Assigned Ancestry to match, so the Source needs an LD resource, such as `og_clump(src_eur, data)`. With it:
+It needs a variant column, `cpra` or `rsid` (or both), and a score column, `z` or `pval` (or both): see [Clumping with an rsID and a p-value](#og-clump-rsid), as ieugwasr's `ld_clump()` took them. The `id` column, naming each row's Analysis, is needed only to tell the Analyses apart: any data frame a query function returned has one. Without it, the rows are one set, whatever `by_analysis` says, and with no Analysis there is no Assigned Ancestry to match, so the Source needs an LD resource, such as `og_clump(src_eur, data)`. With it:
 
 - **Each Analysis is clumped on its own** (`by_analysis = TRUE`, the default), as `og_tophits()` does.
 - **Each Analysis gets its own LD resource**: with none on the API Source, its Assigned Ancestry's default.
@@ -385,6 +386,65 @@ bmi <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 10000)
 ldl <- og_tophits(src, "OGS-00011:GCST90002412", clump = FALSE, limit = 10000)
 joint <- og_clump(src, rbind(bmi, ldl), by_analysis = FALSE)
 table(joint$id)
+```
+
+### Clumping with an rsID and a p-value {#og-clump-rsid}
+
+Data from another tool often has an `rsid` column and a `pval`, and no `cpra`: `og_clump()` takes it as it is, as ieugwasr's `ld_clump()` did. The variants are ranked by `|z|` where `z` is given, else by `-log10(pval)` (`z` wins when both are: `-log10(p)` loses precision for p below about 1e-308). A `pval` outside (0, 1], or missing, is refused, naming the rows (class `opengwasr_argument`). Data with neither `rsid` nor `cpra`, or neither `z` nor `pval`, is refused, naming the columns that would do.
+
+On a **PLINK Reference** the rsIDs go to PLINK as they are, as ieugwasr's `ld_clump_local()` sent them: no CPRA and no Store Release is needed, so an LD-only Local Source (`og_local(bfile = )`) will do:
+
+```{r og-clump-rsid-plink, eval = FALSE}
+mine <- data.frame(rsid = c("rs10020", "rs10213", "rs5000", "rs10070"),
+                   pval = c(2.26e-19, 1.05e-11, 4.12e-11, 5.64e-10))
+ref <- og_local(bfile = file.path(system.file("plink", package = "opengwasr"), "ref"))
+og_clump(ref, mine, r2 = 0.001, kb = 10000)
+```
+
+```text
+# illustrative
+  rsid     pval clump_ld clump_ld_choice clump_r2 clump_kb clump_size
+1 rs10020 2.26e-19  .../plink/ref  user  0.001  10000  2
+```
+
+On an **LD Store**, a Local Source's or the API's, the rsIDs are resolved to CPRAs first, as `og_ld_matrix()` resolves them, so the Source needs Store Releases to look them up in (`og_local(gwas = , ld = )`, or the API Source). The CPRAs are then clumped with the scores, and the rows come back as you gave them: no `cpra` column is added.
+
+```{r og-clump-rsid-ld-store, eval = FALSE}
+stores <- system.file("stores", package = "opengwasr")
+ld <- system.file("ld", package = "opengwasr")
+with_ld <- og_local(gwas = file.path(stores, "dense_c"), ld = file.path(ld, "ld_store"))
+og_clump(with_ld, mine[mine$rsid != "rs5000", ])
+```
+
+```text
+# illustrative
+     rsid     pval              clump_ld clump_ld_choice clump_r2 clump_kb clump_size
+1 rs10020 2.26e-19 store-reader-contract-EUR            user  0.1047     8000          2
+2 rs10213 1.05e-11 store-reader-contract-EUR            user  0.1047     8000          2
+3 rs10070 5.64e-10 store-reader-contract-EUR            user  0.1047     8000          1
+```
+
+Three things can go wrong, each with its own class:
+
+- **An rsID naming more than one CPRA** in the Store Release, such as a multiallelic site, can't be clumped from the rsID alone: opengwasr never picks one. It is refused with class `opengwasr_clump_rsid_ambiguous` and the rsIDs in `e$rsids`. Add a `cpra` column to say which.
+- **A repeated `rsid`** (without a `cpra`) keeps its strongest row, with a message of class `opengwasr_clump_duplicates` and the number of rows dropped in `count`. When `by_analysis` is `TRUE`, repeats are counted within each `id`.
+- **An LD-only Local Source with an LD Store** has no Store Release to resolve an rsID in, so it is refused with class `opengwasr_gwas_store_required`.
+
+```{r og-clump-rsid-refused, eval = FALSE, error = TRUE}
+og_clump(with_ld, mine)
+dup <- rbind(mine[mine$rsid != "rs5000", ], mine[1, ])
+invisible(og_clump(with_ld, dup))
+og_clump(og_local(ld = file.path(ld, "ld_store")), mine[1:2, ])
+```
+
+```text
+# illustrative
+Error in `og_clump()`:
+! 1 rsID names more than one CPRA in the Store Releases: rs5000.
+i Give a `cpra` column to say which.
+ℹ 1 row of a repeated rsID was dropped, keeping the strongest of each: 1 of 4 rows.
+Error in `og_clump()`:
+! An LD-only Local Source has no Store Release to resolve rsIDs in.
 ```
 
 ### Clumping provenance {#clumping-provenance}

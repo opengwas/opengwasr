@@ -381,19 +381,15 @@ clump_contribution <- function(src, clump, info, call, releases = NULL) {
   # With no LD resource, the API decides per Analysis whether its Store Release's stored Clumps
   # answer, and so does ogquery on a Local Source (R/local-clump.R). Naming an ancestry here would
   # suppress that path and would refuse an Unassigned Analysis whose stored Clumps could answer. The
-  # API (ogquery) also owns the default settings. A Local Source refuses the Analyses its stored
-  # Clumps don't answer, all of them once every Job has run, as the API refuses them at submission.
-  if (resource$from == "ancestry") {
-    contribution <- api_clump_contribution(clump, info, resource)
-    if (inherits(src, "og_local_source")) {
-      finish <- contribution$finish
-      contribution$finish <- function(rows, results, pieces, call) {
-        local_refuse_unclumped(results, call)
-        finish(rows, results, pieces, call)
-      }
-    }
-    return(contribution)
+  # API (ogquery) also owns the default settings.
+  # A Local Source's LD Store: ogquery decides the same per Analysis, stored Clumps made with it or
+  # clumping on the fly in it, the user's choice. A Local Source judges and plans the whole request
+  # now, before any Job runs, as the API judges it at submission (local_clump_plan()).
+  if (inherits(src, "og_local_source") && (resource$from == "ancestry" || is_local_ld_store(resource$ld))) {
+    return(api_clump_contribution(clump, info, resource, choice = if (resource$from == "ancestry") "matched" else "user",
+                                  planned = local_clump_plan(src, clump, info, call)))
   }
+  if (resource$from == "ancestry") return(api_clump_contribution(clump, info, resource))
   ancestry <- stats::setNames(as.character(info$assigned_ancestry), info$id)
   # One LD Store per ancestry when matching, else one for all ("source").
   each <- tryCatch(choose_ld_store_each(src, ancestry, call),
@@ -454,42 +450,52 @@ clump_contribution <- function(src, clump, info, call, releases = NULL) {
   )
 }
 
-# The API Source with no LD resource: `clump` carries only settings the user gave (an empty JSON
-# object by default). Jobs stay one per Analysis to respect the API's candidate-hit cap; the API
-# matches stored Clumps and LD resources and reports each in metadata.clump.analyses.
-api_clump_contribution <- function(clump, info, resource) {
+# The API Source with no LD resource, and a Local Source with none or with its LD Store: `clump`
+# carries only settings the user gave (an empty JSON object by default). The API (ogquery, on a
+# Local Source) matches stored Clumps and LD resources and reports each in metadata.clump.analyses.
+# `choice` is how an Analysis clumped on the fly had its LD resource chosen: matched to its
+# ancestry, or the Source's own (`"user"`). `planned`, on a Local Source, gives each Job's part of
+# the request's plans (local_clump_plan()); its Jobs report each Analysis's `metadata.clump` apart
+# (`clump_each`), as the API's Jobs of one Analysis each do.
+api_clump_contribution <- function(clump, info, resource, choice = "matched", planned = NULL) {
   list(
     along = "scope",
     # The API caps candidate hits, not returned leads. With no catalogue hit-count bound available,
     # only one Analysis per Job is always within that cap when the individual request is answerable.
-    analyses_per_job = 1L,
+    # A Local Source has no such cap: ogquery reads a request's stored Clumps together.
+    analyses_per_job = if (is.null(planned)) 1L,
     truncated = function(ids) truncated_message(analyses_who(ids), clump$limit, "index variants", clump$threshold),
     body = function(chunk) {
       settings <- given_settings(clump$r2, clump$kb)
       if (length(settings) == 0) settings <- structure(list(), names = character())
-      list(clump = settings)
+      c(list(clump = settings), if (!is.null(planned)) list(local_clump = planned(info[chunk, , drop = FALSE])))
     },
     finish = function(rows, results, pieces, call) {
-      records <- unlist(lapply(results, function(r) {
-        metadata <- r$job$metadata$clump
-        lapply(names(metadata$analyses), function(id) {
-          at <- match(id, info$id)
-          list(id = id, report = metadata$analyses[[id]], metadata = metadata,
-               store_id = info$store_id[[at]], held_release = info$release_id[[at]])
-        })
-      }), recursive = FALSE)
-      records <- unname(stats::setNames(records, vapply(records, `[[`, "", "id"))[info$id])
-      summary <- api_clump_summary(records, clump)
+      # Each Analysis's `metadata.clump`: its Job's on the API, its own on a Local Source.
+      each <- if (is.null(planned)) {
+        unlist(lapply(results, function(r) {
+          metadata <- r$job$metadata$clump
+          stats::setNames(rep(list(metadata), length(metadata$analyses)), names(metadata$analyses))
+        }), recursive = FALSE)
+      } else {
+        unlist(lapply(results, function(r) r$job$metadata$clump_each), recursive = FALSE)
+      }
+      records <- lapply(info$id, function(id) {
+        at <- match(id, info$id)
+        list(id = id, report = each[[id]]$analyses[[id]], metadata = each[[id]],
+             store_id = info$store_id[[at]], held_release = info$release_id[[at]])
+      })
+      summary <- api_clump_summary(records, clump, choices = choice)
       warn_clump_absent(summary, call)
       by <- clump_record_index(records, rows$id)
       used <- lapply(records[by], function(record) clump_used(record$report))
       r2 <- vapply(seq_len(nrow(rows)), function(i) used_r2(used[[i]], rows$chromosome[[i]]), 0)
       kb <- vapply(used, `[[`, 0, "kb")
       source <- rows$clump_source %||% vapply(records[by], function(record) record$report$source, "")
-      choice <- ifelse(source == "stored", "recorded", "matched")
+      choice <- ifelse(source == "stored", "recorded", choice)
       ld <- vapply(records[by], function(record) record$report$label %||% NA_character_, "")
       size <- rows$clump_size %||% integer()
-      details <- clump_job_metadata(results)
+      details <- if (is.null(planned)) clump_job_metadata(results) else lapply(unname(each[info$id]), clump_details)
       list(value = clump_columns(rows, ld, choice, r2, kb, size),
            provenance = list(clump = summary, clump_metadata = details, ld_from = resource$from))
     }
@@ -531,11 +537,11 @@ api_clump_summary <- function(records, clump, choices = NULL) {
 }
 
 # Job-wide clumping metadata, beside (not repeated into) the per-Analysis provenance table.
-clump_job_metadata <- function(results) {
-  lapply(results, function(r) {
-    metadata <- r$job$metadata$clump
-    metadata[intersect(c("source", "kb_source", "kb_capped", "configurations", "stored"), names(metadata))]
-  })
+clump_job_metadata <- function(results) lapply(results, function(r) clump_details(r$job$metadata$clump))
+
+# What `clump_metadata` keeps of a `metadata.clump`.
+clump_details <- function(metadata) {
+  metadata[intersect(c("source", "kb_source", "kb_capped", "configurations", "stored"), names(metadata))]
 }
 
 # The r² and window, as given or used; NA: the LD resource's own (each chromosome's `t_far`, its

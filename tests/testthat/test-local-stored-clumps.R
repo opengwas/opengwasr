@@ -1,9 +1,9 @@
 # Clumped top hits on a Local Source (#61; ADR 0006, clarification of 9 December 2026): stored Clumps
 # read with no LD resource, clumping on the fly with the Source's LD Store, and the refusal of an
 # Analysis neither answers. Expected values are literals read from ogquery directly
-# (`open_release(path).query().top_hits(analysis_id = , clump = True, clump_options = )`, its
-# `clump_status`, `n_in_clump`, `source` and `ld_store`), never through opengwasr; the API Source's
-# answers to the same calls are compared in test-parity.R.
+# (`ogquery.clumped.answer(open_release(path).query(), [...], ...)`, its leads, `clump_size`,
+# `clump_source` and `reports`), never through opengwasr; the API Source's answers to the same calls
+# are compared in test-parity.R.
 
 withr::local_options(opengwasr.progress = FALSE)
 
@@ -152,9 +152,105 @@ test_that("a stricter threshold reads the stored Clumps' tier, and `limit` caps 
   top <- suppressWarnings(og_tophits(dense(), "contract:a", threshold = 1e-10))
   expect_identical(og_provenance(top)$clump$clumps, "stored")
   expect_true(all(abs(top$z) >= 6.46))
+  # The recorded window, given, with a stricter threshold, is still the stored Clumps' answer:
+  # ogquery's three stored leads at 1e-10 (`ogquery.clumped.answer(query, ["a"], threshold=1e-10,
+  # kb=8000)`). ogdb-api b1cd167, on ogquery 0.16, defers to LD here; ogdb-api#320 adopts ogquery's.
+  w <- expect_warning(top <- og_tophits(dense(), "contract:a", threshold = 1e-10, kb = 8000), class = "opengwasr_clump_absent")
+  expect_identical(w$counts, data.frame(id = "contract:a", absent = 1, ambiguous = 0))
+  expect_identical(top$cpra, c("1:619020:A:G", "MT:5005:T:C", "X:96827:C:T"))
+  expect_identical(og_provenance(top)$clump$clumps, "stored")
+  expect_identical(unique(top$clump_kb), 8000)
   muffle <- function(w) invokeRestart("muffleWarning")
   expect_warning(withCallingHandlers(top <- og_tophits(dense(), "contract:a", limit = 2), opengwasr_clump_absent = muffle),
                  class = "opengwasr_truncated")
   expect_identical(top$cpra, c("1:619020:A:G", "MT:5005:T:C"))
   expect_true(og_provenance(top)$truncated)
+})
+
+test_that("each Analysis has its own clump_metadata entry, as on the API Source, from one read", {
+  skip_if_no_local()
+  top <- suppressWarnings(og_tophits(dense(), c("contract:a", "contract:b")))
+  meta <- og_provenance(top)$clump_metadata
+  expect_length(meta, 2)
+  # ogquery's per-Analysis reports (`ogquery.clumped.answer(query, [id]).metadata()["stored"]`).
+  stored <- lapply(meta, function(m) unlist(m$stored[["contract/dense_completed"]][c("hits", "leads", "absent")]))
+  expect_identical(stored, list(c(hits = 8L, leads = 4L, absent = 1L), c(hits = 2L, leads = 2L, absent = 0L)))
+  expect_identical(vapply(meta, `[[`, "", "source"), c("stored", "stored"))
+})
+
+test_that("a threshold looser than every stored tier is the API's unsupported_threshold, with or without LD", {
+  skip_if_no_local()
+  e <- expect_error(og_tophits(dense(), "contract:a", threshold = 1e-3), class = "opengwasr_unsupported_threshold")
+  expect_identical(e$indexed_thresholds, list(5e-8, 5e-6, 5e-4))
+  expect_error(og_tophits(with_ld(), "contract:a", threshold = 1e-3), class = "opengwasr_unsupported_threshold")
+})
+
+test_that("the no-LD refusal names every Analysis of the request, however it is split", {
+  skip_if_no_local()
+  # One Analysis a Job: the refusal still names all three, before any read.
+  withr::local_options(opengwasr.job_limits = list(analyses = 1))
+  e <- expect_error(og_tophits(dense(), c("contract:a", "contract:b", "contract:c"), kb = 3000),
+                    class = "opengwasr_ld_ancestry_unserved")
+  expect_identical(vapply(e$analyses, `[[`, "", "analysis"), c("contract:a", "contract:b", "contract:c"))
+})
+
+# A spy on ogquery's Top-Hit reads: each array slice a tier reads (`TopHitTier._read`), as
+# `<tier path>/<array> <rows>`, while `code` runs. Hit data is read only there; tier metadata is not.
+tier_reads <- function(code) {
+  spy <- reticulate::py_run_string("
+import ogquery.top_hits as th
+seen = []
+if not hasattr(th.TopHitTier, '_spied'):
+    th.TopHitTier._spied = th.TopHitTier._read
+    def _read(self, name, bounds, dtype):
+        import ogquery.top_hits as th
+        th.TopHitTier._seen.append(f'{self.group.store_path}/{name} {bounds}')
+        return th.TopHitTier._spied(self, name, bounds, dtype)
+    th.TopHitTier._read = _read
+th.TopHitTier._seen = seen
+", local = TRUE)
+  on.exit(reticulate::py_run_string("
+import ogquery.top_hits as th
+th.TopHitTier._read = th.TopHitTier._spied
+del th.TopHitTier._spied
+th.TopHitTier._seen = []
+"))
+  force(code)
+  as.character(unlist(spy$seen))
+}
+
+test_that("judging the threshold reads no hit data, and clumping reads each candidate array once", {
+  skip_if_no_local()
+  # A valid threshold off the Clumps' tier, with no LD: refused before any hit is read.
+  src <- dense()
+  reads <- tier_reads(expect_error(og_tophits(src, c("contract:a", "contract:b"), threshold = 5e-4),
+                                   class = "opengwasr_ld_ancestry_unserved"))
+  expect_identical(reads, character())
+  # Clumping on the fly: ogquery's read of the two Analyses' candidates, each slice of each array of
+  # the 5e-4 tier read once (the threshold was judged without reading one).
+  src <- with_ld()
+  reads <- tier_reads(suppressWarnings(og_tophits(src, c("contract:a", "contract:b"), threshold = 5e-4)))
+  expect_gt(length(reads), 0)
+  expect_true(all(grepl("p_5e_04", reads)))
+  expect_identical(anyDuplicated(reads), 0L)
+})
+
+test_that("a threshold outside (0, 1) is an invalid request when clumping, as when not", {
+  skip_if_no_local()
+  for (threshold in c(1, 0, 2)) {
+    expect_error(og_tophits(dense(), "contract:a", threshold = threshold), class = "opengwasr_invalid_request")
+    expect_error(og_tophits(with_ld(), "contract:a", threshold = threshold), class = "opengwasr_invalid_request")
+    expect_error(og_tophits(dense(), "contract:a", threshold = threshold, clump = FALSE),
+                 class = "opengwasr_invalid_request")
+  }
+})
+
+test_that("a Ragged release scans at a threshold looser than its tiers; a Hybrid's Dense Component can't", {
+  skip_if_no_local()
+  top <- suppressWarnings(og_tophits(local_source_of("ragged", ld = example_ld_store()), "contract-ragged:a",
+                                     threshold = 1e-3))
+  expect_gt(nrow(top), 0)
+  expect_identical(unique(og_provenance(top)$clump$clumps), "computed")
+  expect_error(og_tophits(local_source_of("hyb", ld = example_ld_store()), "contract-hybrid:a", threshold = 1e-3),
+               class = "opengwasr_unsupported_threshold")
 })

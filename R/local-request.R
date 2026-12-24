@@ -369,10 +369,10 @@ local_release_rows <- function(src, releases, call, read, empty = api_associatio
 # and `analysis_id`, in the order requested, each once, as the API finds them (releases.py
 # `local_analysis_ids`): an Analysis named `<store_id>:<analysis_id>` counts only for its own GWAS
 # Store, a bare `analysis_id` for any that holds it. NULL when none are requested (every Analysis).
-# `held` is the release's Analyses, `analysis_index` and `analysis_id`, when already read.
-analyses_held_here <- function(facade, requested, store_id, held = local_read_analysis_ids(facade)) {
+analyses_held_here <- function(facade, requested, store_id) {
   if (is.null(requested)) return(NULL)
   requested <- as.character(unlist(requested))
+  held <- local_read_analysis_ids(facade)
   prefix <- paste0(store_id, ":")
   bare <- ifelse(startsWith(requested, prefix) & substring(requested, nchar(prefix) + 1) %in% held$analysis_id,
                  substring(requested, nchar(prefix) + 1), requested)

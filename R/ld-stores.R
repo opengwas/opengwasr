@@ -105,7 +105,7 @@ is_source <- function(x) inherits(x, c("og_api_source", "og_local_source"))
 #' resource (choose_ld_store()), and for clumped top hits that each Store Release's stored Clumps
 #' answer where they record a resource for that ancestry. A Local Source with none is refused: it
 #' never reads the API's LD. `clumping` (og_tophits(clump = TRUE)): it isn't, since its stored
-#' Clumps need none; an Analysis they don't answer is refused once read (local_refuse_unclumped()).
+#' Clumps need none; an Analysis they don't answer is refused before any read (local_refuse_unclumped()).
 #' The LD engine, clumping and choose_ld_store() call it.
 #' @return `list(ld, from)`.
 #' @noRd

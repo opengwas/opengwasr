@@ -15,8 +15,10 @@ This is a second implementation of the Data API's semantics. Its shape is ogdb-a
 OGDB_API_COMMIT (ogdb-api main: ogdb_api/query_operations.py, planner.py,
 ordering.py, top_hits.py, releases.py, resolve.py, schemas.py, jobs.py, main.py), with each step
 citing the code it follows; its meaning is ogquery's: each Store Release is read through ogquery's
-public API, whose `top_hits()` and `phewas()` make the threshold cuts and the ranking. It never
-calls opengwasr, so agreement between the two means something.
+public API, whose `top_hits()` and `phewas()` make the threshold cuts and the ranking, and whose
+`ogquery.clumped` (ogquery#84) answers clumped top hits as ogdb-api does: ogdb-api and a Local Source
+call it, and its parity table holds it to ogdb-api's answers. It never calls opengwasr, so
+agreement between the two means something.
 
 The requests it answers (each golden query's `requests` in queries.json) were recorded once from
 the requests opengwasr's API Source makes for the query, then reviewed by hand; this answers them
@@ -52,8 +54,8 @@ The LD Jobs (`/api/ld/*`) are answered as ogdb-api now answers them on ogquery 0
 from __future__ import annotations
 
 import atexit
-from collections import Counter
 import csv
+import dataclasses
 import hashlib
 import json
 import math
@@ -69,12 +71,12 @@ from ogquery.cpra_query import is_rsid, parse_cpra
 from ogquery.identity import VariantNormalisationError, chromosome_sort_key, normalise_chromosome
 from ogquery.release import open_release
 from ogquery.stats import z_critical
-from ogquery.clumped_top_hits import TopHitClumpOptions
+from ogquery import clumped
 from ogquery.top_hits import UnstoredThresholdError
 from ogquery.version import __version__ as OGQUERY_VERSION
 import ogquery.ld
 import ogquery.ld.operations as ld_operations
-from ogquery.ld.format.semantics import InputError as LDInputError, Refusal as LDRefusal
+from ogquery.ld.format.semantics import InputError as LDInputError, Refusal as LDRefusal, RefusalReason
 
 # ogdb-api main. The diagnostics (`misses`, `aliases`), the rsID lookup's rows and `float32_values` follow
 # query_operations.py at b1cd167 line by line; the golden answers made under the earlier stamp (a3553ac) did not change
@@ -389,292 +391,86 @@ def associations_range(body):
     return federated(selection, read), {}
 
 
-# Clumped top hits (stored_clumps.py, ld_clump.py, query_operations.py `_clumped_top_hits`,
-# operations.py:449-461, main.py `clump_plan`) ---------------------------------------------------------
-
-CONFIGURATION_KEYS = ("configuration", "threshold", "score", "ties", "kb", "join", "opengwasdb", "created_at")
-RESOURCE_KEYS = ("name", "kind", "format_version", "samples_sha256", "provenance_sha256", "k", "r2", "t_far",
-                 "t_partner", "near_bp", "far_bp", "reference_assembly", "n")
-COUNTS = ("hits", "leads", "absent", "imputed", "ambiguous", "not_clumped")
-
-
-def stored_facts(release: Release) -> dict | None:
-    """stored_clumps.py `read_facts`: the release's recorded 5e-8 Clumps configuration, a Hybrid's from both
-    components (`_components`); None where it has none."""
-    handle = release.handle
-    if str(getattr(handle.manifest, "primary_layout", "")).lower().endswith("hybrid"):
-        components = [("dense", handle.dense_component()), ("overflow", handle)]
-    else:
-        components = [("store", handle)]
-    if not handle.manifest.clumps:
-        return None
-    configurations = []
-    for name, component in components:
-        tier = component.top_hit_tiers().tier(5e-8)
-        if tier is None or not tier.clumps_declared:
-            return None
-        stored = tier.clumps(-1, expect_space=tier.index_space)
-        if stored is None:
-            return None
-        configurations.append((name, dict(stored.attribute)))
-    _, attribute = configurations[0]
-    facts = {key: attribute.get(key) for key in CONFIGURATION_KEYS}
-    facts["ld_stores"] = {ancestry: {key: entry.get(key) for key in RESOURCE_KEYS}
-                          for ancestry, entry in sorted((attribute.get("ld_stores") or {}).items())}
-    for key in ("ld_stores_y", "ld_stores_mt"):
-        if attribute.get(key):
-            facts[key] = {ancestry: {k: entry.get(k) for k in RESOURCE_KEYS}
-                          for ancestry, entry in sorted(attribute[key].items())}
-    if isinstance(attribute.get("unassigned_as"), str) and attribute["unassigned_as"]:
-        facts["unassigned_as"] = attribute["unassigned_as"]
-    facts["components"] = [name for name, _ in configurations]
-    return facts
-
-
-def recorded_configurations(facts, ancestry: str) -> dict:
-    """stored_clumps.py `recorded_configurations`."""
-    ancestry = ancestry or facts.get("unassigned_as") or ""
-    entry = (facts.get("ld_stores") or {}).get(ancestry)
-    if entry is None:
-        return {}
-    found = {"": entry}
-    for chrom, key in (("Y", "ld_stores_y"), ("MT", "ld_stores_mt")):
-        if (facts.get(key) or {}).get(ancestry):
-            found[chrom] = facts[key][ancestry]
-    return found
-
-
-def answers(facts, r2, kb, threshold: float, ancestry: str, named) -> bool:
-    """stored_clumps.py `answers`: whether the stored Clumps answer one Analysis, as ogquery decides it. The
-    named resource's identity is ld_registry.py `_clump_identity`'s: the SHA-256 of its canonical provenance
-    JSON (an LD Store reads no Y or MT from its own mask)."""
-    from ogquery.top_hits import selects_clumps_tier
-
-    if not facts or not selects_clumps_tier(float(threshold)) \
-            or not math.isclose(5e-8, float(facts.get("threshold") or 0), rel_tol=1e-12):
-        return False
-    recorded = recorded_configurations(facts, ancestry)
-    if not recorded:
-        return False
-    if kb is not None and (facts.get("kb") is None or float(kb) != float(facts["kb"])):
-        return False
-    if named is None:
-        return r2 is None or all(entry.get("r2") is not None and float(r2) == float(entry["r2"])
-                                 for entry in recorded.values())
-    p = named.provenance
-    digest = hashlib.sha256(json.dumps(p, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
-                                       allow_nan=False).encode("utf-8")).hexdigest()
-    requested = {"": (str(p["panel"]["id"]), named.kind, str(p["format_version"]), p["panel"].get("samples_sha256"),
-                      digest, float(p["t_far"]) if r2 is None else float(r2))}
-    return requested == {chrom: (entry.get("name"), entry.get("kind"), entry.get("format_version"),
-                                 entry.get("samples_sha256"), entry.get("provenance_sha256"), float(entry.get("r2") or 0.0))
-                         for chrom, entry in recorded.items()}
-
-
-def stored_resource(facts, ancestry: str) -> dict:
-    """stored_clumps.py `served_resource` and `settings_of`, as main.py:966-967 joins them: the served resource of
-    that ancestry with the recorded provenance or samples digest (the bundled LD Store shares the recorded
-    panel's samples), else the recorded name; the recorded r2, Y and MT r2 where they differ, and window."""
-    entry = recorded_configurations(facts, ancestry).get("")
-    label, ld_id = entry.get("name"), None
-    if LD is not None and LD.facts()["ancestry"] == (ancestry or facts.get("unassigned_as") or "") and (
-            entry.get("samples_sha256") is not None
-            and LD.provenance["panel"].get("samples_sha256") == entry["samples_sha256"]):
-        label = LD.name
-    recorded = recorded_configurations(facts, ancestry)
-    r2 = float(entry["r2"]) if entry.get("r2") is not None else None
-    return {"ld_id": ld_id, "label": label, "r2": r2,
-            "r2_by_chromosome": {chrom: float(e["r2"]) for chrom, e in recorded.items()
-                                 if chrom and e.get("r2") is not None and float(e["r2"]) != r2},
-            "kb": None if facts.get("kb") is None else float(facts["kb"])}
-
-
-def stored_provenance(facts) -> dict:
-    """stored_clumps.py `provenance`."""
-    found = {key: facts.get(key) for key in (*CONFIGURATION_KEYS, "components", "ld_stores")}
-    return found | {key: facts[key] for key in ("ld_stores_y", "ld_stores_mt") if key in facts}
-
-
-def clumped_leads(release: Release, clumped, limit: int, source: str):
-    """stored_clumps.py `clumped_leads`, using ogquery's own markers.
-
-    Only leads are resolved. `clump_size` counts each lead's members and itself; absent, ambiguous,
-    imputed and not_clumped are separate markers. No clumping or LD is computed here.
-    """
-    found = clumped.associations
-    status = np.asarray(clumped.clump_status, dtype=object)
-    lead = np.asarray(clumped.lead_variant_index)
-    analysis = np.asarray(found.analysis_index)
-    variant = np.asarray(found.variant_index)
-    is_lead = status == "lead"
-    joined = lead >= 0
-    sizes = Counter(zip(analysis[joined].tolist(), lead[joined].tolist(), strict=True))
-    at = np.flatnonzero(is_lead)
-    origins = {str(value) for value in np.asarray(clumped.source)}
-    source = "computed" if "computed" in origins else ("stored" if origins else source)
-    rows = resolve(release, found.take(at))
-    for i, row in zip(at, rows, strict=True):
-        row["clump_size"] = sizes[(int(analysis[i]), int(variant[i]))]
-        row["clump_source"] = source
-    rows.sort(key=lambda row: (-strength_of_row(row), *genome_key(row)))
-    marked = Counter(str(value) for value in status[~joined])
-    tally = {"hits": len(status), "leads": len(rows), "truncated": len(rows) > limit,
-             "source": source, "absent": marked.get("absent", 0), "imputed": marked.get("imputed", 0),
-             "ambiguous": marked.get("ambiguous", 0),
-             "not_clumped": sum(count for name, count in marked.items()
-                                if name not in {"absent", "imputed", "ambiguous"})}
-    configurations = {(c.name, c.kind, c.format_version, c.samples_sha256, float(c.r2), float(c.kb)): {
-        "name": c.name, "kind": c.kind, "format_version": c.format_version, "samples_sha256": c.samples_sha256,
-        "r2": float(c.r2), "kb": float(c.kb)} for c in clumped.ld_store if c is not None}
-    return rows[:limit], tally, list(configurations.values())
-
-
-def analysis_report(tally, resource: dict) -> dict:
-    """stored_clumps.py `analysis_report`."""
-    return {**{name: int(tally[name]) for name in COUNTS}, "source": str(tally["source"]),
-            "r2": resource.get("r2"), "r2_by_chromosome": dict(resource.get("r2_by_chromosome") or {}),
-            "kb": resource.get("kb"), "ld_id": resource.get("ld_id"), "label": resource.get("label")}
-
-
-def merge_stored(computed: list, clump: dict, stored: dict | None):
-    """ld_clump.py `merge_stored`."""
-    stored = stored or {"rows": [], "releases": {}}
-    rows = list(computed) + list(stored["rows"])
-    rows.sort(key=lambda row: (*source_key(row), -strength_of_row(row), *genome_key(row)))
-    releases = stored.get("releases") or {}
-    analyses = dict(stored.get("analyses") or {})
-    analyses.update(clump.pop("analyses", None) or {})
-    sources = {report["source"] for report in analyses.values()}
-    if len(sources) == 1:
-        source = next(iter(sources))
-    elif sources:
-        source = "mixed"
-    else:
-        source = "stored" if not computed and not clump.get("hits") else ("mixed" if releases else "computed")
-    truncated = bool(clump.pop("truncated", False)) or any(bool(item.get("truncated")) for item in releases.values())
-    clump = {**clump, **{key: int(clump.get(key) or 0) + sum(int(item.get(key) or 0) for item in releases.values())
-                         for key in COUNTS}}
-    return rows, {"total": len(rows), "truncated": truncated,
-                  "clump": {"source": source, **clump, "analyses": dict(sorted(analyses.items())), "stored": {
-                      key: {k: v for k, v in item.items() if k != "truncated"} for key, item in releases.items()}}}
-
-
-def default_window_kb(far_bp: int, wanted: float) -> float:
-    """ld_registry.py `default_window_kb`."""
-    if float(wanted) * 1000 <= far_bp:
-        return float(wanted)
-    kb = far_bp / 1000
-    while kb * 1000 > far_bp:
-        kb = math.nextafter(kb, 0.0)
-    return kb
-
+# Clumped top hits (main.py `clump_plan`, query_operations.py `_clumped_top_hits`, ld_clump.py
+# `clump_releases` and `merge_stored`) -------------------------------------------------------------
 
 def clumped_tophits(body):
-    """A clumped top-hits Job, as ogdb-api answers it: `clump_plan` (main.py:900-1060) decides, for each
-    Analysis, whether its release's stored Clumps answer (`answers`, ogquery's rule, #292) and judges the LD
-    resource the rest are clumped in; the data stage reads the stored ones with ogquery's `top_hits(clump=True)`
-    (query_operations.py `_clumped_top_hits`); the LD stage clumps the rest with the named resource
-    (ld_clump.py `clump_releases`); and the two are merged (`merge_stored`; operations.py:449-461 when no LD job
-    runs). ogquery decides what the Clumps are, exactly as it does for a Local Source.
+    """A clumped top-hits Job, as ogdb-api answers it, through `ogquery.clumped` (ogquery#84), which
+    ogdb-api and a Local Source share and whose parity table holds it to ogdb-api b1cd167's answers.
+    For each Store Release, `plan` decides which Analyses its stored Clumps answer and which are
+    clumped on the fly in the resource the request names, judging that resource's limits; every
+    release is planned before any is read, as `clump_plan` judges a request at submission. `read`
+    reads them, and `metadata` reports each release. The API's own steps around it are here: an
+    Analysis with nothing to clump it in is refused as main.py:994-1000 refuses it
+    (`ld_ancestry_unserved`), a limit refusal as ld_models.py `_refused` (`ld_refusal`, with the
+    resource's facts); the rows are resolved and stamped (`_provenance`) and sorted as `merge_stored`
+    sorts them; `metadata.clump` keys `stored` and `kb_capped` by Store Release and each Analysis by
+    its catalogue id, with its `ld_id` (null: the bundled LD Store has none).
 
-    Modelled: the resource named by `store` (the bundled LD Store), or none, where every Analysis must be
-    answered from stored Clumps at 5e-8 or a stricter threshold that leaves its rows whole. Not modelled, and so
+    Modelled: the resource named by `store` (the bundled LD Store), or none. Not modelled, and so
     refused here: an Analysis clumped on the fly in its ancestry's default, which no golden query asks.
     """
-    from ogquery.clumped_top_hits import ClumpUnavailable
-    from ogquery.ld.format.semantics import judge_partner_request
-    from ogquery.top_hits import CLUMPS_KB, selects_clumps_tier
-
     threshold, limit = body["threshold"], body["limit"]
     analyses = body.get("analyses")
     selection = select(body)
     validate_analysis_membership(selection, analyses)
     clump = body["clump"]
-    r2 = None if clump.get("r2") is None else float(clump["r2"])
-    kb = None if clump.get("kb") is None else float(clump["kb"])
     named = ld_find(clump) if clump.get("store") is not None or clump.get("ancestry") is not None else None
-    stored_rows, by_release, reports, computed = [], {}, {}, []
+    resource = None if named is None else clumped.describe(named.store, name=named.name)
+    planned, unserved = [], {}
     for release in selection:
-        facts = stored_facts(release)
+        ids = local_analysis_ids(release, analyses)
+        if not ids:
+            continue
+        try:
+            plan = clumped.plan(clumped.ancestries(release.query, ids), clumped.recorded(release.query),
+                                threshold=threshold, limit=limit, observed_only=body["observed_only"],
+                                r2=clump.get("r2"), kb=clump.get("kb"), ld=resource)
+        except LDInputError as error:
+            raise invalid_query(str(error)) from error
+        except LDRefusal as refusal:
+            if refusal.reason == RefusalReason.LD_RESOURCE_REQUIRED:
+                unserved.update({f"{release.store_id}:{one}": ancestry for one, ancestry in refusal.analyses.items()})
+                continue
+            raise Refusal(422, "ld_refusal", str(refusal.detail), reason=refusal.reason.value,
+                          **named.facts()) from refusal
+        planned.append((release, plan))
+    if unserved:
+        shown = ", ".join(f"{one} ({ancestry or 'Unassigned'})" for one, ancestry in unserved.items())
+        raise Refusal(422, "ld_ancestry_unserved",
+                      f"{len(unserved)} analysis(es) need clumping on the fly but are Unassigned or of an ancestry "
+                      f"with no served LD resource: {shown}. LD never falls back to another ancestry: name a "
+                      "`store` or `ancestry` in `clump`, or leave `clump` out",
+                      analyses=[{"analysis": one, "ancestry": ancestry or "Unassigned"}
+                                for one, ancestry in unserved.items()])
+    rows, parts = [], []
+    for release, plan in planned:
+        found = clumped.read(release.query, plan, ld_store=None if named is None else named.store)
+        parts.append((release, found))
+        leads = resolve(release, found.leads)
+        for row, size, source in zip(leads, found.clump_size.tolist(), found.clump_source.tolist(), strict=True):
+            row["clump_size"] = int(size)
+            row["clump_source"] = str(source)
+        rows.extend(provenance(release, leads))
+    rows.sort(key=lambda row: (*source_key(row), -strength_of_row(row), *genome_key(row)))
+    reports = {f"{release.store_id}:{key}": report for release, found in parts for key, report in found.reports.items()}
+    plans = [found.plan for _, found in parts]
+    recorded = next((plan.recorded for plan in plans if plan.recorded is not None), None)
+    report = plain(clumped.metadata(dataclasses.replace(plans[0], recorded=recorded), reports))
+    report["stored"], capped = {}, {}
+    for release, found in parts:
+        own = plain(found.metadata())
         key = f"{release.store_id}/{release.release_id}"
-        counts: dict[str, int] = {}
-        pending = []
-        for analysis_id in local_analysis_ids(release, analyses):
-            row = next(r for r in release.analyses.values() if r["analysis_id"] == analysis_id)
-            assigned = str(row.get("assigned_ancestry") or "").strip()
-            if not answers(facts, r2, kb, threshold, assigned, named):
-                pending.append(analysis_id)
-                continue
-            try:  # query_operations.py:466-470: no LD Store, so the stored Clumps or ClumpUnavailable
-                clumped = release.query.top_hits(analysis_id=analysis_id, threshold=threshold,
-                                                 observed_only=body["observed_only"], clump=True)
-            except ClumpUnavailable:
-                pending.append(analysis_id)
-                continue
-            leads, tally, _ = clumped_leads(release, clumped, limit, "stored")
-            stored_rows.extend(provenance(release, leads))
-            for name in (*COUNTS, "truncated"):
-                counts[name] = counts.get(name, 0) + int(tally[name])
-            ancestry = assigned or (facts or {}).get("unassigned_as") or ""
-            reports[f"{release.store_id}:{analysis_id}"] = analysis_report(tally, stored_resource(facts, ancestry))
-        if counts:
-            by_release[key] = {"configuration": stored_provenance(facts), **counts}
-        if pending:
-            computed.append((release, facts, pending))
-    stored = {"rows": stored_rows, "releases": by_release, "analyses": reports}
-    metadata = {"threshold": threshold, "observed_only": body["observed_only"]}
-    if not computed:
-        rows, extra = merge_stored([], {"r2": None, "kb": None, "ld_stores": {}, "configurations": []}, stored)
-        return rows, {**metadata, **extra}
-    if named is None:
-        raise SystemExit("a golden query needs clumping on the fly in an ancestry's default LD resource; "
-                         "the generator models only a named one (see clumped_tophits)")
-    info = named.facts()
-    ancestry = info["ancestry"]
-    capped, windows = {}, {}
-    for release, facts, _ in computed:  # main.py:1023-1053: each release's window, judged
-        follows = (facts or {}).get("kb") is not None and selects_clumps_tier(float(threshold))
-        wanted = kb if kb is not None else (float(facts["kb"]) if follows else float(CLUMPS_KB))
-        release_key = f"{release.store_id}/{release.release_id}"
-        windows[release_key] = wanted
-        reach = wanted if kb is not None else default_window_kb(info["far_bp"], wanted)
-        decision = judge_partner_request(r2=info["t_far"] if r2 is None else r2, kb=reach, t_far=info["t_far"],
-                                         near_bp=info["near_bp"], far_bp=info["far_bp"],
-                                         t_partner=info["t_partner"], store=info["store"])
-        if decision.refusal is not None:  # ld_models.py `_refused`
-            raise Refusal(422, "ld_refusal", decision.detail, reason=decision.refusal.value, **info)
-        if reach < wanted:
-            capped.setdefault(release_key, {})[ancestry] = reach
-    out, counts = [], dict.fromkeys(COUNTS, 0)
-    truncated = False
-    configurations, analyses_reports = {}, {}
-    for release, facts, pending in computed:  # ld_clump.py `clump_releases`
-        release_key = f"{release.store_id}/{release.release_id}"
-        release_kb = capped.get(release_key, {})
-        for analysis_id in pending:
-            options = TopHitClumpOptions(ld_store=named.store, r2=r2, kb=release_kb.get(ancestry, kb))
-            clumped = release.query.top_hits(analysis_id=analysis_id, threshold=threshold,
-                                             observed_only=body["observed_only"], clump=True, clump_options=options)
-            leads, tally, used = clumped_leads(release, clumped, limit, "computed")
-            truncated = truncated or bool(tally["truncated"])
-            for name in COUNTS:
-                counts[name] += int(tally[name])
-            for entry in used:
-                configurations[json.dumps(entry, sort_keys=True)] = entry
-            out.extend(provenance(release, leads))
-            planned = release_kb.get(ancestry, kb if kb is not None else windows.get(release_key))
-            by_chromosome = {} if r2 is not None else {
-                chrom: float(named.store.t_far_of(chrom)) for chrom in sorted(str(c) for c in named.store.chromosomes)
-                if float(named.store.t_far_of(chrom)) != float(info["t_far"])}
-            resource = {"r2": float(info["t_far"] if r2 is None else r2), "r2_by_chromosome": by_chromosome,
-                        "kb": float(used[0]["kb"] if used else planned), "ld_id": None, "label": info["store"]}
-            analyses_reports[f"{release.store_id}:{analysis_id}"] = analysis_report(tally, resource)
-    clump_metadata = {"r2": r2, "kb": kb, "kb_source": "user" if kb is not None else "default", **counts,
-                      "kb_capped": capped, "ld_stores": {ancestry: info["store"]},
-                      "configurations": [configurations[k] for k in sorted(configurations)],
-                      "analyses": analyses_reports}
-    rows, extra = merge_stored(out, {**clump_metadata, "truncated": truncated}, stored)
-    return rows, {**metadata, **extra}
+        if own["stored"]:
+            report["stored"][key] = own["stored"]
+        if own.get("kb_capped"):
+            capped[key] = own["kb_capped"]
+    if "kb_capped" in report:
+        report["kb_capped"] = capped
+    report["analyses"] = {key: {**one, "ld_id": None} for key, one in sorted(report["analyses"].items())}
+    truncated = any(found.truncated for _, found in parts)
+    return rows, {"threshold": threshold, "observed_only": body["observed_only"], "total": len(rows),
+                  "truncated": truncated, "clump": report}
 
 
 def tophits(body):

@@ -576,19 +576,6 @@ local_facade <- function(src, store_id, call = rlang::caller_env()) {
   facade
 }
 
-# A Store Release's Analyses (local_read_analyses()), read once per facade: a clumped top-hits
-# query is one Job per Analysis, and each would otherwise read the whole analyses.tsv again.
-local_release_analyses <- function(src, store_id, call = rlang::caller_env()) {
-  facade <- local_facade(src, store_id, call)
-  key <- paste0("analyses:", local_release_path(src, store_id, call))
-  kept <- get0(key, envir = src$handles, inherits = FALSE)
-  if (is.null(kept) || !identical(kept$facade, facade)) {
-    kept <- list(facade = facade, table = local_read_analyses(facade))
-    assign(key, kept, envir = src$handles)
-  }
-  kept$table
-}
-
 # The variants at each `chromosome[i]:position[i]`, in variant-index order, each once. A chromosome
 # ogquery can't normalise, one no CPRA spells, such as "27" or "NA", is refused, naming each, as the
 # API fails the Job.

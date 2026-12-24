@@ -24,11 +24,11 @@
 #'
 #' The LD is the Source's LD resource (`og_api(ld = )`, `og_local(ld = )`, `og_local(bfile = )`), and
 #' nothing else: for other LD, pass another Source, such as `og_api(inherit = src, ld = "EUR")`. A
-#' Local Source answers as the API does, through the same Store Reader: its stored Clumps where they
+#' Local Source answers as the API does, through the same Store Reader (`ogquery.clumped`): its stored Clumps where they
 #' answer (with no LD resource, or with the recorded one), and with its LD Store on the fly otherwise.
 #' With none, the Analyses its stored Clumps don't answer (one the Store Release didn't clump, or a
-#' request other than the recorded `r2` and `kb`) are refused, all of them once read, with the API
-#' Source's class, `opengwasr_ld_ancestry_unserved` (and `opengwasr_ld_resource_required`), naming
+#' request other than the recorded `r2` and `kb`) are refused before anything is read, all of them
+#' together, with the API Source's class, `opengwasr_ld_ancestry_unserved` (and `opengwasr_ld_resource_required`), naming
 #' them in `analyses` and offering `clump = FALSE`. An LD-only Local Source (`og_local(bfile = )`
 #' with no `gwas`) holds no Associations, so it is refused (`opengwasr_gwas_store_required`).
 #'

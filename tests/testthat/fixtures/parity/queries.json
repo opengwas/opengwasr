@@ -4,6 +4,7 @@
   "three-empty": ["dense","ragged","hyb"],
   "three-with-empty": ["dense","ragged","hyb"],
   "three-empty-observed": ["dense","ragged","hyb"],
+  "three-clumps": ["dense","ragged","hyb"],
   "completed": ["dense","ragged","hyb-c"],
   "ld-three": ["dense","ragged","hyb"],
   "ld-only": []
@@ -75,6 +76,17 @@
    "args": {"analyses":["contract:a"],"kb":8000,"clump":true},
    "requests": [
     {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":1000,"clump":{"kb":8000},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "tophits-stored-clumps-two", "source": "three-clumps", "verb": "og_tophits",
+   "args": {"analyses":["contract:a","contract:b"],"clump":true},
+   "requests": [
+    {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":1000,"clump":{},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}},
+    {"endpoint":"/api/tophits","body":{"analyses":["contract:b"],"threshold":5e-08,"limit":1000,"clump":{},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "tophits-stored-clumps-strict-kb", "source": "three", "verb": "og_tophits",
+   "args": {"analyses":["contract:a"],"threshold":1e-10,"kb":8000,"clump":true},
+   "requests": [
+    {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":1e-10,"limit":1000,"clump":{"kb":8000},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
   {"name": "tophits-on-the-fly-settings", "source": "ld-three", "verb": "og_tophits",
    "args": {"analyses":["contract:a"],"r2":0.2,"kb":3000,"clump":true},

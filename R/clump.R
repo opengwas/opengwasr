@@ -20,8 +20,27 @@
 #' ids)`. `by_analysis = FALSE` clumps all the rows as one set, such as the instruments of several
 #' exposures together, so that their index variants compete.
 #'
-#' Variants are ranked by |z|; a variant listed several times in a set is ranked by its largest |z|,
-#' and every Association of an index variant in that set is returned. Starting from the strongest,
+#' `data` needs `rsid` or `cpra` (or both), and `z` or `pval` (or both), as ieugwasr's `ld_clump()`
+#' took `rsid` and `pval`. Variants are ranked by |z|, or, without `z`, by -log10(`pval`), the Data
+#' API's documented alternative score; `z` wins when both are given. A `pval` outside (0, 1], or
+#' missing, is refused, with class `opengwasr_argument`, naming the rows (`rows`); so is `data` with no
+#' variant column or no score column, naming the columns that would do. A variant listed several
+#' times in a set is ranked by its largest score, and every Association of an index variant in that
+#' set is returned. Rows with an `rsid` and no `cpra` are one row to a variant instead: a repeated
+#' `rsid` keeps its strongest row (of each Analysis, with `by_analysis`), with a message of class
+#' `opengwasr_clump_duplicates` (`count`, `total`).
+#'
+#' On an LD Store, the rsIDs of rows with no `cpra` are resolved to CPRAs as [og_ld_matrix()]
+#' resolves them, in the Source's Store Releases, so the Source needs some (an LD-only Local Source
+#' refuses, with class `opengwasr_gwas_store_required`); an rsID no Store Release holds is left out,
+#' with the absent. The rows of an rsID that names more than one CPRA (a multi-allelic site) are left
+#' out, with one warning of class `opengwasr_clump_rsid_ambiguous` (`rsids`, `count`): give each row
+#' its `cpra` to keep them, converted from your own data with [og_cpra()]. The
+#' rows come back as given, with no `cpra` column added. On a PLINK Reference, rows with only an
+#' `rsid` go to PLINK by rsID, with no Store Release needed; with only `pval`, PLINK is given the
+#' p-values themselves, and breaks ties as it does for any file.
+#'
+#' Starting from the strongest,
 #' each index variant absorbs every weaker variant within `kb` kilobases whose r² with it is above
 #' `r2` (the rule `plink --clump` uses). Variants the LD Store doesn't hold can't be clumped: they
 #' are left out, with a warning of class `opengwasr_ld_absent_variants` (one for each LD Store).
@@ -49,8 +68,8 @@
 #' `count`, `total`: the distinct CPRA and rsID pairs). A CPRA row matched by rsID must also have the
 #' marker's alleles (its REF and ALT are the marker's A1 and A2, in either order), or it is left out the same
 #' way; a row with only an rsID matches by rsID alone. An rsID on more than one marker of the reference is
-#' refused (class `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids`): PLINK extracts by rsID, so keep
-#' the rsID on the intended marker, and rename or remove the competing markers (for example PLINK 2's `--rm-dup`, or an `--exclude` list). An
+#' left out of the clumping, with a warning (class `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids` and
+#' their `count`): PLINK extracts by rsID, so keep the rsID on the intended marker, and rename or remove the competing markers (for example PLINK 2's `--rm-dup`, or an `--exclude` list). An
 #' LD-only Local Source (`og_local(bfile = )` with no `gwas`) has nothing to look a CPRA up in, so
 #' `data` without an `rsid` column is refused (class `opengwasr_gwas_store_required`, with the CPRAs
 #' in `cpras`, and the ways round in `forms`: see [og_local()]). A Local Source with no LD resource
@@ -58,8 +77,8 @@
 #' `ld`, and `clump_ld` is the same path.
 #'
 #' @param src A Source, from [og_api()] or [og_local()], which carries the LD resource.
-#' @param data A data frame of Associations, with `cpra` and `z`, and `id`: the Analysis of each row,
-#'   by which the rows are clumped and the LD Store is matched to the Analysis's Assigned Ancestry.
+#' @param data A data frame of Associations, with `rsid` or `cpra`, and `z` or `pval`, and `id`: the
+#'   Analysis of each row, by which the rows are clumped and the LD Store is matched to the Analysis's Assigned Ancestry.
 #' @param r2 The r² above which a variant joins an index variant's clump; `NULL` for the LD
 #'   resource's own, each chromosome's `t_far`. Required with a PLINK Reference.
 #' @param kb The window, in kilobases; `NULL` for the LD resource's own, 8,000 kb or its far reach,
@@ -90,19 +109,24 @@ og_clump <- function(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE) UseMet
 og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE) {
   check_clump_settings(r2, kb)
   check_plink_settings(ld_resource(src)$ld, r2, kb)
-  # Kept: an R argument's type (the scores sent are |z|).
-  if (!is.data.frame(data) || !is.numeric(data$z)) {
-    og_abort("`data` must be a data frame of Associations, with `cpra` and `z` columns.", class = "opengwasr_argument")
-  }
+  # Kept: an R argument's type (the scores sent are |z|, or -log10 p).
   if (!rlang::is_bool(by_analysis)) {
     og_abort("`by_analysis` must be `TRUE` or `FALSE`.", class = "opengwasr_argument")
   }
+  input <- clump_input(data, by_analysis)
+  data <- input$data
+  score <- input$score
+  pval <- input$pval  # the p-values PLINK ranks by, where there is no `z`; else NULL
+  # The row's CPRA: its own, else (rsID only) the one its rsID resolves to, from the rsID lookup.
+  cpra_of <- function(map) data[["cpra"]] %||% map$cpra[match(tolower(data[["rsid"]]), map$rsid)]
   ld_query(src, "api/ld/clump", data, list(
     # Each Analysis's rows a set, or all of them one; each set one Job.
-    sets = if (by_analysis && !is.null(data$id)) data$id,
+    sets = if (by_analysis && !is.null(data[["id"]])) data[["id"]],
+    # A data frame with an `rsid` and no `cpra` stands for its rsIDs' CPRAs.
+    rsid_rows = TRUE,
     pieces = function(n, limits) list(seq_len(n)),
-    body = function(cpras, store, rows) {
-      score <- unname(tapply(abs(data$z[rows]), data$cpra[rows], max)[cpras])
+    body = function(cpras, store, rows, map) {
+      score <- unname(tapply(score[rows], cpra_of(map)[rows], max)[cpras])
       # A missing score is null (None on a Local Source), never "NA" or NaN: refused before any
       # read on either Source, as invalid_request by the API's body model and invalid_query by
       # ogquery's `validate` (ogdb-api#318).
@@ -110,10 +134,11 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
       scores[is.na(score)] <- list(NULL)
       c(list(scores = scores), given_settings(r2, kb))
     },
-    local = function(ctx) local_clump(data, ctx, r2, kb),
+    local = function(ctx) local_clump(data, score, pval, ctx, r2, kb),
     assemble = function(results, ctx) {
       # Each set's index variants: its rows of them, kept in `data`'s order, with the r² and window
       # its Job says it used (one Job per set).
+      cpra <- cpra_of(ctx$rsid_map)
       keep <- rep(FALSE, nrow(data))
       size <- rep(NA_integer_, nrow(data))
       set_of <- rep(NA_integer_, nrow(data))
@@ -122,12 +147,12 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
       for (k in seq_along(ctx$sets)) {
         set <- ctx$sets[[k]]
         leads <- table(result_rows(set$results)$lead)
-        mine <- set$rows[data$cpra[set$rows] %in% names(leads)]
+        mine <- set$rows[cpra[set$rows] %in% names(leads)]
         used <- clump_used(set_metadata(set))
         keep[mine] <- TRUE
-        size[mine] <- as.integer(leads[data$cpra[mine]])
+        size[mine] <- as.integer(leads[cpra[mine]])
         set_of[mine] <- k
-        row_r2[mine] <- used_r2(used, cpra_parts(data$cpra[mine])$chromosome)
+        row_r2[mine] <- used_r2(used, cpra_parts(cpra[mine])$chromosome)
         row_kb[mine] <- used$kb
       }
       sets <- ctx$sets[set_of[keep]]
@@ -149,6 +174,68 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
     }))
 }
 
+# What og_clump() takes in (ieugwasr's `ld_clump()` took `rsid` and `pval`): a data frame with
+# `rsid` or `cpra` (or both) and `z` or `pval` (or both), and optionally `id`. Returns `data` as it
+# will be clumped and `score`, one a row: |z| where `z` is given (it wins over `pval`: -log10 p
+# loses precision below about 1e-308), else -log10(pval), the API's documented alternative score
+# (ogdb-api ld_models.py "scores"). A frame with an `rsid` and no `cpra` has its repeated rsIDs cut
+# to the strongest row of each (of each Analysis, when clumped by Analysis), with a message.
+clump_input <- function(data, by_analysis, call = rlang::caller_env()) {
+  if (!is.data.frame(data)) {
+    og_abort("`data` must be a data frame of Associations, with `rsid` or `cpra`, and `z` or `pval`, columns.",
+             class = "opengwasr_argument", call = call)
+  }
+  has_cpra <- is.character(data[["cpra"]])
+  has_rsid <- is.character(data[["rsid"]])
+  use_z <- is.numeric(data[["z"]])
+  use_p <- !use_z && is.numeric(data[["pval"]])
+  if (!has_cpra && !has_rsid) {
+    og_abort(c("`data` has no variants to clump: it needs a `cpra` or an `rsid` column.",
+               i = "`cpra` (`chromosome:position:REF:ALT`) works with every LD resource; `rsid` alone works with a PLINK Reference, or an LD Store whose Source has Store Releases."),
+             class = "opengwasr_argument", call = call)
+  }
+  if (!use_z && !use_p) {
+    og_abort(c("`data` has no scores to rank its variants by: it needs a `z` or a `pval` column.",
+               i = "`z` ranks by |z|; `pval` by -log10(pval)."),
+             class = "opengwasr_argument", call = call)
+  }
+  if (!has_cpra) {
+    bad <- which(is.na(data[["rsid"]]) | !is_rsid(data[["rsid"]]))
+    if (length(bad) > 0) {
+      og_abort(c(paste0("`data$rsid` must hold rsIDs, such as `rs123`: rows ", some_ids(bad, 10), " do not."),
+                 i = "Add a `cpra` column to clump variants that have no rsID."),
+               class = "opengwasr_argument", rows = bad, call = call)
+    }
+  }
+  if (use_p) {
+    bad <- which(is.na(data[["pval"]]) | !(data[["pval"]] > 0 & data[["pval"]] <= 1))
+    if (length(bad) > 0) {
+      og_abort(c(paste0("`data$pval` must be in (0, 1]: rows ", some_ids(bad, 10), " are not."),
+                 i = "Rows with a missing or zero p-value can't be scored; give `z`, or remove them."),
+               class = "opengwasr_argument", rows = bad, call = call)
+    }
+  }
+  score <- if (use_z) abs(data[["z"]]) else -log10(data[["pval"]])
+  pval <- if (use_p) data[["pval"]]
+  if (!has_cpra) {
+    group <- if (by_analysis && !is.null(data[["id"]])) as.character(data[["id"]]) else rep("", nrow(data))
+    key <- paste(group, tolower(data[["rsid"]]), sep = "\r")
+    # The strongest row of each rsID, the first among equals; a missing score is the weakest.
+    ranked <- order(-ifelse(is.na(score), -Inf, score), seq_along(score))
+    keep <- sort(ranked[!duplicated(key[ranked])])
+    if (length(keep) < nrow(data)) {
+      dropped <- nrow(data) - length(keep)
+      rlang::inform(c(i = paste0(big_number(dropped), if (dropped == 1) " row" else " rows", " of ",
+                                 big_number(nrow(data)), " repeated an rsID, so only the strongest row of each was clumped.")),
+                    class = "opengwasr_clump_duplicates", count = dropped, total = nrow(data))
+      data <- data[keep, , drop = FALSE]
+      score <- score[keep]
+      if (use_p) pval <- pval[keep]
+    }
+  }
+  list(data = data, score = score, pval = pval)
+}
+
 # A Local Source clumps with its PLINK Reference, its rsIDs looked up in its own Store Releases (an
 # LD-only one has none to look in). The same method: the engine reads the call from the frame
 # UseMethod() dispatched to.
@@ -158,7 +245,7 @@ og_clump.og_local_source <- og_clump.og_api_source
 # `og_clump()` over a PLINK Reference: each set's variants (each Analysis's, or all as one) matched by
 # rsID, scored by their largest |z| in the set, and clumped by PLINK, one run per set; the rows of
 # `data` of each set's index variants, as for an LD Store, with the same columns.
-local_clump <- function(data, ctx, r2, kb) {
+local_clump <- function(data, score, pval, ctx, r2, kb) {
   rsid <- ctx$row_rsid  # each row's, as ld_prepare_plink() matched it; NA: not in the reference
   keep <- rep(FALSE, nrow(data))
   size <- rep(NA_integer_, nrow(data))
@@ -167,14 +254,16 @@ local_clump <- function(data, ctx, r2, kb) {
   for (k in seq_along(ctx$sets)) {
     set <- ctx$sets[[k]]
     at <- set$rows[!is.na(rsid[set$rows])]
-    clumped <- plink_clump(ctx$plink, rsid[at], data$z[at], r2, kb, ctx$call)
+    clumped <- plink_clump(ctx$plink, rsid[at], score[at], r2, kb, ctx$call, p = pval[at])
     lead <- rsid[at] %in% clumped$leads
     keep[at[lead]] <- TRUE
     size[at[lead]] <- clumped$size[lead]
     set_of[at[lead]] <- k
-    cpras <- unique(data$cpra[set$rows])
-    summary[[k]] <- clump_summary(set$id, set$store$label, set$choice, r2, kb, length(cpras),
-                                  sum(!cpras %in% data$cpra[at]), length(clumped$leads))
+    # The variants asked of the set: by CPRA, else (rsID only) by rsID.
+    key <- data[["cpra"]] %||% tolower(data[["rsid"]])
+    asked <- unique(key[set$rows])
+    summary[[k]] <- clump_summary(set$id, set$store$label, set$choice, r2, kb, length(asked),
+                                  sum(!asked %in% key[at]), length(clumped$leads))
   }
   list(value = clump_rows(data, keep, vapply(ctx$sets[set_of[keep]], function(s) s$store$label, ""),
                           vapply(ctx$sets[set_of[keep]], `[[`, "", "choice"), r2, kb, size[keep]),

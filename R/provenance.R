@@ -113,7 +113,8 @@ attach_provenance <- function(x, query, args, jobs, ...) {
 # describes from other rows.
 provenance_fingerprint <- function(x) {
   if (is.matrix(x)) return(rlang::hash(list(dim(x), dimnames(x))))  # an LD matrix: named by CPRA
-  rlang::hash(list(nrow(x), x$id, x$cpra))
+  # Without a `cpra` (og_clump() of rsID-only rows), the rsID names the variant.
+  rlang::hash(list(nrow(x), x[["id"]], x[["cpra"]] %||% x[["rsid"]]))
 }
 
 # "og_tophits(threshold = 5e-08, limit = 3)" from a function name and arguments (named or not),

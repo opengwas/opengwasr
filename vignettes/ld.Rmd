@@ -11,11 +11,11 @@ Linkage disequilibrium (LD) is how strongly two variants are inherited together,
 
 Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.html#cpra)), and the sign of r is for ALT.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`credentials`, `setup`, `end-recordings`). The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221, and the LD Resource Registry, ogdb-api#253): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket. The `OGL-` ids, labels, thresholds and numbers shown may change when they are recorded; the interface may not.
+> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`credentials`, `setup`, `end-recordings`). The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221, and the LD Resource Registry, ogdb-api#253): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket (#96's three evaluate where Python with ogquery, or PLINK, is set up: `local_ready`, `plink_ready`). The `OGL-` ids, labels, thresholds and numbers shown may change when they are recorded; the interface may not.
 >
 > | Ticket | Chunks |
 > |---|---|
-> | #96, `og_clump()` with rsID and p-value | `og-clump-rsid-plink`, `og-clump-rsid-ld-store`, `og-clump-rsid-refused` |
+> | #96, `og_clump()` with rsID and p-value | `og-clump-rsid-data`, `og-clump-rsid-plink`, `og-clump-rsid-ld-store`, `og-clump-rsid-refused` and `og-clump-cpra` |
 > | #55, CPRA rows | `plink-reference`, `plink-api`, `plink-ld-only`, `plink-cpra-rsids` |
 > | #58, `og_api(ld = )` and the API's LD verbs | `listing-ld-stores`, `ld-stores-t-far`, `ld-resource-api`, `ld-unknown`, `og-ld-resource`, `ld-resource-override`, `ld-store-matching`, `unassigned`, `unassigned-ld`, `ld-matrices`, `ld-matrices-matched`, `ld-matrix-fill`, `ld-proxies`, `ld-reflookup`, `refusals`, `refusals-catch`, `og-clump` |
 > | #61, stored Clumps | `default-clumping`, `stored-clumps`, `clump-on-the-fly`, `clumping-provenance` |
@@ -34,6 +34,9 @@ source("recordings.R")
 start_recordings("recordings-ld")
 # The PLINK Reference chunks run only where PLINK 1.9 or 2 is found, as in local-source.Rmd: a ticket
 # that turns one on gives it `eval = plink_ready`.
+local_ready <- nzchar(Sys.getenv("RETICULATE_PYTHON")) &&
+  requireNamespace("reticulate", quietly = TRUE) &&
+  reticulate::py_module_available("ogquery")
 plink_ready <- !inherits(
   tryCatch(opengwasr::og_local(bfile = file.path(system.file("plink", package = "opengwasr"), "ref")),
            error = identity),
@@ -394,58 +397,56 @@ Data from another tool often has an `rsid` column and a `pval`, and no `cpra`: `
 
 On a **PLINK Reference** the rsIDs go to PLINK as they are, as ieugwasr's `ld_clump_local()` sent them: no CPRA and no Store Release is needed, so an LD-only Local Source (`og_local(bfile = )`) will do:
 
-```{r og-clump-rsid-plink, eval = FALSE}
+```{r og-clump-rsid-data}
 mine <- data.frame(rsid = c("rs10020", "rs10213", "rs5000", "rs10070"),
                    pval = c(2.26e-19, 1.05e-11, 4.12e-11, 5.64e-10))
+```
+
+```{r og-clump-rsid-plink, eval = plink_ready}
 ref <- og_local(bfile = file.path(system.file("plink", package = "opengwasr"), "ref"))
 og_clump(ref, mine, r2 = 0.001, kb = 10000)
 ```
 
-```text
-# illustrative
-  rsid     pval clump_ld clump_ld_choice clump_r2 clump_kb clump_size
-1 rs10020 2.26e-19  .../plink/ref  user  0.001  10000  2
-```
 
 On an **LD Store**, a Local Source's or the API's, the rsIDs are resolved to CPRAs first, as `og_ld_matrix()` resolves them, so the Source needs Store Releases to look them up in (`og_local(gwas = , ld = )`, or the API Source). The CPRAs are then clumped with the scores, and the rows come back as you gave them: no `cpra` column is added.
 
-```{r og-clump-rsid-ld-store, eval = FALSE}
+```{r og-clump-rsid-ld-store, eval = local_ready}
 stores <- system.file("stores", package = "opengwasr")
 ld <- system.file("ld", package = "opengwasr")
 with_ld <- og_local(gwas = file.path(stores, "dense_c"), ld = file.path(ld, "ld_store"))
 og_clump(with_ld, mine[mine$rsid != "rs5000", ])
 ```
 
-```text
-# illustrative
-     rsid     pval              clump_ld clump_ld_choice clump_r2 clump_kb clump_size
-1 rs10020 2.26e-19 store-reader-contract-EUR            user  0.1047     8000          2
-2 rs10213 1.05e-11 store-reader-contract-EUR            user  0.1047     8000          2
-3 rs10070 5.64e-10 store-reader-contract-EUR            user  0.1047     8000          1
-```
 
 Three things can go wrong, each with its own class:
 
-- **An rsID naming more than one CPRA** in the Store Release, such as a multiallelic site, can't be clumped from the rsID alone: opengwasr never picks one. It is refused with class `opengwasr_clump_rsid_ambiguous` and the rsIDs in `e$rsids`. Add a `cpra` column to say which.
+- **An rsID naming more than one CPRA** in the Store Release, such as a multi-allelic site, can't be clumped from the rsID alone: opengwasr never picks one. Its rows are left out of the clumping, with one warning of class `opengwasr_clump_rsid_ambiguous` (the rsIDs in `rsids`, their number in `count`), and the rest of the call goes on. A `cpra` column keeps them ([below](#og-clump-cpra)).
 - **A repeated `rsid`** (without a `cpra`) keeps its strongest row, with a message of class `opengwasr_clump_duplicates` and the number of rows dropped in `count`. When `by_analysis` is `TRUE`, repeats are counted within each `id`.
 - **An LD-only Local Source with an LD Store** has no Store Release to resolve an rsID in, so it is refused with class `opengwasr_gwas_store_required`.
 
-```{r og-clump-rsid-refused, eval = FALSE, error = TRUE}
-og_clump(with_ld, mine)
+```{r og-clump-rsid-refused, eval = local_ready, error = TRUE}
+og_clump(with_ld, mine)  # rs5000 is multi-allelic: its row is left out, with a warning
 dup <- rbind(mine[mine$rsid != "rs5000", ], mine[1, ])
 invisible(og_clump(with_ld, dup))
 og_clump(og_local(ld = file.path(ld, "ld_store")), mine[1:2, ])
 ```
 
-```text
-# illustrative
-Error in `og_clump()`:
-! 1 rsID names more than one CPRA in the Store Releases: rs5000.
-i Give a `cpra` column to say which.
-ℹ 1 row of a repeated rsID was dropped, keeping the strongest of each: 1 of 4 rows.
-Error in `og_clump()`:
-! An LD-only Local Source has no Store Release to resolve rsIDs in.
+
+#### Giving each row its CPRA {#og-clump-cpra}
+
+With rsIDs only, a multi-allelic rsID such as `rs5000` can't be clumped on an LD Store and is left out with the warning above. Giving each row its CPRA avoids that: the `cpra` says which variant the row is, so it is kept. If your GWAS has chromosome, position and alleles, `og_cpra()` finds each row's CPRA against GRCh38 ([Aligning your own data](own-data.html#cpra-api)); results from opengwasr already carry `cpra`.
+
+```{r og-clump-cpra, eval = local_ready}
+genome <- system.file("genome", "grch38.bytes", package = "opengwasr")
+my_gwas <- data.frame(chr = "1", pos = c(619020, 621022, 664065, 660561),
+                      a1 = c("G", "a", "T", "T"), a2 = c("A", "g", "C", "A"),
+                      pval = c(2.3e-19, 6.4e-14, 5.6e-10, 4.1e-11))
+aligned <- og_cpra(my_gwas, genome = genome)      # adds `cpra`, among other columns
+aligned$rsid <- c("rs10020", NA, "rs10070", "rs5000")
+og_clump(with_ld, aligned)[, c("rsid", "cpra", "pval", "clump_size")]
 ```
+
+The `cpra` names each variant, so `rs5000`, which names two CPRAs, is not dropped as ambiguous, and the row with no rsID is clumped too (it joins `rs10020`'s clump, as `clump_size` 2 says). A CPRA the LD Store doesn't hold is left out as usual: here `1:660561:T:A`, with a warning of class `opengwasr_ld_absent_variants`.
 
 ### Clumping provenance {#clumping-provenance}
 
@@ -500,7 +501,7 @@ m_local <- og_ld_matrix(ld_src, c("rs4977574", "rs2891168", "rs1333049", "rs1421
 round(m_local, 3)
 ```
 
-- **Variants are matched by rsID,** because PLINK References are usually on GRCh37 while CPRAs are on GRCh38. Variants without an rsID match are left out, and the message says how many. A CPRA matched by rsID must also have the marker's alleles (its REF and ALT are the marker's A1 and A2, in either order), or it is left out the same way; a variant given as an rsID matches by rsID alone. An rsID on more than one marker of the reference is refused (class `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids`), because PLINK extracts by rsID: keep the rsID on the intended marker, and rename or remove the competing markers (for example PLINK 2's `--rm-dup`, or an `--exclude` list). An LD matrix from a PLINK Reference is named `<rsid>_<allele>_<allele>` with the PLINK Reference's alleles, as ieugwasr named it, and the sign of r refers to the first allele in each name.
+- **Variants are matched by rsID,** because PLINK References are usually on GRCh37 while CPRAs are on GRCh38. Variants without an rsID match are left out, and the message says how many. A CPRA matched by rsID must also have the marker's alleles (its REF and ALT are the marker's A1 and A2, in either order), or it is left out the same way; a variant given as an rsID matches by rsID alone. The rows of an rsID on more than one marker of the reference are left out, with a warning (class `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids` and their `count`), because PLINK extracts by rsID: keep the rsID on the intended marker, and rename or remove the competing markers (for example PLINK 2's `--rm-dup`, or an `--exclude` list). An LD matrix from a PLINK Reference is named `<rsid>_<allele>_<allele>` with the PLINK Reference's alleles, as ieugwasr named it, and the sign of r refers to the first allele in each name.
 - **Its LD isn't adjusted for principal components,** unlike an LD Store's or a Genotype Store's, so it may be less accurate. opengwasr warns of this once per PLINK Reference in a session (class `opengwasr_plink_unadjusted`).
 - **`r2` and `kb` are required.** A PLINK Reference has no recorded defaults, so opengwasr won't choose for you, and stored Clumps aren't read through it.
 - **PLINK itself** is PLINK 1.9, or PLINK 2 from build 2.0.0-a.6.0 on. `og_local(bfile = , plink = )` takes its path, or a command on your `PATH`; without `plink`, opengwasr looks in the genetics.binaRies package, then for `plink`, then `plink2`, on your `PATH`. If none is supported, the error (class `opengwasr_plink_not_found`) lists what it skipped. A PLINK you name that isn't supported is refused (class `opengwasr_plink_unsupported`).

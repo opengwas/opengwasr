@@ -270,14 +270,17 @@ plink_ld_matrix <- function(ref, rsids, call = rlang::caller_env()) {
 # variant within `kb` whose r² with it is above `r2`. PLINK ranks by p-value, so it is given each
 # variant's rank / (n + 1) (the strongest the smallest, ties in order of first appearance): in (0,
 # 1), so `--clump-p1 1 --clump-p2 1` keep every variant, and unlike a p-value from |z| it never
-# underflows. Returns `leads`, the index variants' rsIDs in order of first appearance, and `size`,
+# underflows. `p`, the rows' own p-values, is given instead where the data has no `z`. Returns `leads`, the index variants' rsIDs in order of first appearance, and `size`,
 # for each row, the size of its rsID's clump (itself included) if it leads, else NA.
-plink_clump <- function(ref, rsid, z, r2, kb, call = rlang::caller_env()) {
+plink_clump <- function(ref, rsid, z, r2, kb, call = rlang::caller_env(), p = NULL) {
   rsids <- unique(rsid)
   n <- length(rsids)
   if (n <= 1) return(list(leads = rsids, size = rep(1L, length(rsid))))
   score <- as.numeric(tapply(abs(z), factor(rsid, levels = rsids), max))
-  p <- rank(-score, ties.method = "first", na.last = TRUE) / (n + 1)
+  # With `p` (og_clump()'s `pval`, and no `z`), PLINK is given the p-values themselves, the smallest
+  # of an rsID's rows, and breaks ties as it does for any file: equal evidence gets no rank of ours.
+  p <- if (is.null(p)) rank(-score, ties.method = "first", na.last = TRUE) / (n + 1) else
+    as.numeric(tapply(p, factor(rsid, levels = rsids), min))
   dialect <- plink_dialect(ref)
   # The scores' header names the ID column "SNP", which PLINK 2's --clump also looks for.
   clumped <- plink_run(ref, list(scores = c("SNP P", sprintf("%s %.15g", rsids, p))),
@@ -358,11 +361,13 @@ ld_prepare_plink <- function(src, variants, kinds, chosen, deadline, call) {
   bim <- plink_bim(ref)
   row_rsid <- NULL
   if (is.data.frame(variants)) {
-    own <- if (is.character(variants$rsid)) variants$rsid else lookup(kinds$cpras)[match(variants$cpra, kinds$cpras)]
-    matched <- plink_match(own, bim, variants$cpra, call)
+    # A row with only an rsID (og_clump()'s rsid + pval) has no CPRA: it matches by rsID alone.
+    cpra <- variants[["cpra"]] %||% rep(NA_character_, nrow(variants))
+    own <- if (is.character(variants[["rsid"]])) variants[["rsid"]] else lookup(kinds$cpras)[match(cpra, kinds$cpras)]
+    matched <- plink_match(own, bim, cpra, call)
     row_rsid <- ifelse(matched$present, matched$rsid, NA_character_)
-    first <- !duplicated(paste(variants$cpra, matched$rsid, sep = "\r"))
-    map <- data.frame(cpra = variants$cpra[first], rsid = matched$rsid[first], stringsAsFactors = FALSE)
+    first <- !duplicated(paste(cpra, matched$rsid, sep = "\r"))
+    map <- data.frame(cpra = cpra[first], rsid = matched$rsid[first], stringsAsFactors = FALSE)
     present <- matched$present[first]
   } else {
     rsid <- c(if (length(kinds$cpras) > 0) lookup(kinds$cpras), kinds$rsids)
@@ -384,7 +389,7 @@ ld_prepare_plink <- function(src, variants, kinds, chosen, deadline, call) {
 # reference doesn't hold. A row with no CPRA alleles to compare keeps the rsID match alone. Vectorised
 # over the `.bim`, and only the markers of the rows' rsIDs get allele keys. PLINK extracts by rsID and
 # can't pick one of several markers sharing it, so an rsID of a present row that is on more than one
-# marker is refused (`opengwasr_plink_duplicate_rsid`), before PLINK runs.
+# marker is left out as absent, with a warning (`opengwasr_plink_duplicate_rsid`), before PLINK runs.
 plink_match <- function(rsid, bim, cpra = NULL, call = rlang::caller_env()) {
   rsid <- rsid_or_na(tolower(as.character(rsid)))
   present <- !is.na(rsid) & rsid %in% bim$rsid
@@ -406,12 +411,15 @@ plink_match <- function(rsid, bim, cpra = NULL, call = rlang::caller_env()) {
   twice <- unique(marker$rsid[duplicated(marker$rsid)])
   twice <- twice[twice %in% rsid[present]]
   if (length(twice) > 0) {
-    og_abort(c(paste0(length(twice), if (length(twice) == 1) " rsID is" else " rsIDs are",
-                      " on more than one marker of the PLINK Reference, and PLINK extracts by rsID: ",
-                      paste(utils::head(twice, 5), collapse = ", "), if (length(twice) > 5) ", ...", "."),
-               i = paste0("Keep the rsID on the intended marker, and rename or remove the competing markers (for example ",
-                          "PLINK 2's `--rm-dup`, or an `--exclude` list), then try again.")),
-             class = "opengwasr_plink_duplicate_rsid", rsids = twice, call = call)
+    n <- length(twice)
+    og_warn(c(paste0(n, if (n == 1) " rsID is" else " rsIDs are",
+                     " on more than one marker of the PLINK Reference, and PLINK extracts by rsID, so ",
+                     if (n == 1) "its rows were" else "their rows were", " left out: ",
+                     paste(utils::head(twice, 3), collapse = ", "), if (n > 3) paste0(" and ", n - 3, " more"), "."),
+              i = paste0("Keep the rsID on the intended marker, and rename or remove the competing markers (for example ",
+                         "PLINK 2's `--rm-dup`, or an `--exclude` list), then try again.")),
+            class = "opengwasr_plink_duplicate_rsid", rsids = twice, count = n, call = call)
+    present <- present & !rsid %in% twice
   }
   list(rsid = rsid, present = present)
 }

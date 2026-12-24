@@ -33,7 +33,7 @@ ld_query <- function(src, path, variants, spec) {
     requests <- lapply(pieces[submitted], function(p) {
       set <- sets[[p$set]]
       cpras <- set$cpras[p$idx]
-      own <- if (is.function(spec$body)) spec$body(cpras, set$store, set$rows, prep$rsid_map) else spec$body
+      own <- if (is.function(spec$body)) spec$body(cpras, set$store, set$rows, prep$row_cpra) else spec$body
       # The LD resource as the API's `store` or `ancestry` (choose_from()), then the CPRAs in its
       # `variants` (ogdb-api#244 renamed `alids`): its LD resources are keyed by CPRA.
       list(path = path, body = c(set$request, list(variants = as.list(cpras)), own))
@@ -60,7 +60,7 @@ ld_query <- function(src, path, variants, spec) {
         }
       }
       ctx <- list(cpras = prep$cpras, absent = absent, variants = variants, rsid_map = prep$rsid_map,
-                  unresolved = prep$unresolved, sets = sets)
+                  unresolved = prep$unresolved, row_cpra = prep$row_cpra, sets = sets)
       value <- spec$assemble(results, ctx)
       ld_jobs <- lapply(results, function(r) { r$job$releases <- character(); r$job })
       # The LD Store is `ld`, not a Store Release.
@@ -144,7 +144,7 @@ ld_prepare <- function(src, variants, deadline, call, by = NULL, rsid_rows = FAL
     sets[[k]]$cpras <- if (is.null(rows)) cpras else cpras[cpras %in% row_cpra[rows]]
   }
   list(cpras = cpras, from = chosen$from, unresolved = resolved$unresolved, jobs = resolved$jobs,
-       rsid_map = map, sets = sets)
+       rsid_map = map, row_cpra = row_cpra, sets = sets)
 }
 
 # A row of data names one variant: an rsID that names several CPRAs in the Store Releases (a

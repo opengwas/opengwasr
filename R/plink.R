@@ -279,11 +279,12 @@ plink_clump <- function(ref, rsid, z, r2, kb, call = rlang::caller_env(), p = NU
   score <- as.numeric(tapply(abs(z), factor(rsid, levels = rsids), max))
   # With `p` (og_clump()'s `pval`, and no `z`), PLINK is given the p-values themselves, the smallest
   # of an rsID's rows, and breaks ties as it does for any file: equal evidence gets no rank of ours.
+  p_given <- p
   p <- if (is.null(p)) rank(-score, ties.method = "first", na.last = TRUE) / (n + 1) else
     as.numeric(tapply(p, factor(rsid, levels = rsids), min))
   dialect <- plink_dialect(ref)
   # The scores' header names the ID column "SNP", which PLINK 2's --clump also looks for.
-  clumped <- plink_run(ref, list(scores = c("SNP P", sprintf("%s %.15g", rsids, p))),
+  clumped <- plink_run(ref, list(scores = c("SNP P", sprintf(if (is.null(p_given)) "%s %.15g" else "%s %.17g", rsids, p))),
                        function(file) c("--clump", file("scores"), "--clump-p1", 1, "--clump-p2", 1,
                                         "--clump-r2", format(r2, digits = 15), "--clump-kb", format(kb, digits = 15)),
                        function(out) {

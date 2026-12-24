@@ -113,20 +113,21 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
   if (!rlang::is_bool(by_analysis)) {
     og_abort("`by_analysis` must be `TRUE` or `FALSE`.", class = "opengwasr_argument")
   }
+  # `data` stays as given: the LD resource is chosen from, and provenance recorded for, every row.
+  # Repeated rsIDs are cut down only in what is scored and returned (`active`).
   input <- clump_input(data, by_analysis)
-  data <- input$data
   score <- input$score
+  active <- input$active
   pval <- input$pval  # the p-values PLINK ranks by, where there is no `z`; else NULL
-  # The row's CPRA: its own, else (rsID only) the one its rsID resolves to, from the rsID lookup.
-  cpra_of <- function(map) data[["cpra"]] %||% map$cpra[match(tolower(data[["rsid"]]), map$rsid)]
   ld_query(src, "api/ld/clump", data, list(
     # Each Analysis's rows a set, or all of them one; each set one Job.
     sets = if (by_analysis && !is.null(data[["id"]])) data[["id"]],
     # A data frame with an `rsid` and no `cpra` stands for its rsIDs' CPRAs.
     rsid_rows = TRUE,
     pieces = function(n, limits) list(seq_len(n)),
-    body = function(cpras, store, rows, map) {
-      score <- unname(tapply(score[rows], cpra_of(map)[rows], max)[cpras])
+    # `cpra` is each row's CPRA, as ld_prepare() found it once: its own, else (rsID only) its rsID's.
+    body = function(cpras, store, rows, cpra) {
+      score <- unname(tapply(score[rows], cpra[rows], max)[cpras])
       # A missing score is null (None on a Local Source), never "NA" or NaN: refused before any
       # read on either Source, as invalid_request by the API's body model and invalid_query by
       # ogquery's `validate` (ogdb-api#318).
@@ -134,11 +135,11 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
       scores[is.na(score)] <- list(NULL)
       c(list(scores = scores), given_settings(r2, kb))
     },
-    local = function(ctx) local_clump(data, score, pval, ctx, r2, kb),
+    local = function(ctx) local_clump(data, score, pval, active, ctx, r2, kb),
     assemble = function(results, ctx) {
       # Each set's index variants: its rows of them, kept in `data`'s order, with the r² and window
       # its Job says it used (one Job per set).
-      cpra <- cpra_of(ctx$rsid_map)
+      cpra <- ctx$row_cpra
       keep <- rep(FALSE, nrow(data))
       size <- rep(NA_integer_, nrow(data))
       set_of <- rep(NA_integer_, nrow(data))
@@ -147,7 +148,7 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
       for (k in seq_along(ctx$sets)) {
         set <- ctx$sets[[k]]
         leads <- table(result_rows(set$results)$lead)
-        mine <- set$rows[cpra[set$rows] %in% names(leads)]
+        mine <- set$rows[cpra[set$rows] %in% names(leads) & active[set$rows]]
         used <- clump_used(set_metadata(set))
         keep[mine] <- TRUE
         size[mine] <- as.integer(leads[cpra[mine]])
@@ -217,23 +218,24 @@ clump_input <- function(data, by_analysis, call = rlang::caller_env()) {
   }
   score <- if (use_z) abs(data[["z"]]) else -log10(data[["pval"]])
   pval <- if (use_p) data[["pval"]]
+  active <- rep(TRUE, nrow(data))
   if (!has_cpra) {
     group <- if (by_analysis && !is.null(data[["id"]])) as.character(data[["id"]]) else rep("", nrow(data))
     key <- paste(group, tolower(data[["rsid"]]), sep = "\r")
     # The strongest row of each rsID, the first among equals; a missing score is the weakest.
-    ranked <- order(-ifelse(is.na(score), -Inf, score), seq_along(score))
+    # By the values given (the smallest `pval`, the largest |z|), not by the log score, which can tie.
+    strength <- if (use_z) -abs(data[["z"]]) else data[["pval"]]
+    ranked <- order(strength, seq_along(score), na.last = TRUE)
     keep <- sort(ranked[!duplicated(key[ranked])])
+    active[-keep] <- FALSE
     if (length(keep) < nrow(data)) {
       dropped <- nrow(data) - length(keep)
       rlang::inform(c(i = paste0(big_number(dropped), if (dropped == 1) " row" else " rows", " of ",
                                  big_number(nrow(data)), " repeated an rsID, so only the strongest row of each was clumped.")),
                     class = "opengwasr_clump_duplicates", count = dropped, total = nrow(data))
-      data <- data[keep, , drop = FALSE]
-      score <- score[keep]
-      if (use_p) pval <- pval[keep]
     }
   }
-  list(data = data, score = score, pval = pval)
+  list(score = score, pval = pval, active = active)
 }
 
 # A Local Source clumps with its PLINK Reference, its rsIDs looked up in its own Store Releases (an
@@ -245,7 +247,7 @@ og_clump.og_local_source <- og_clump.og_api_source
 # `og_clump()` over a PLINK Reference: each set's variants (each Analysis's, or all as one) matched by
 # rsID, scored by their largest |z| in the set, and clumped by PLINK, one run per set; the rows of
 # `data` of each set's index variants, as for an LD Store, with the same columns.
-local_clump <- function(data, score, pval, ctx, r2, kb) {
+local_clump <- function(data, score, pval, active, ctx, r2, kb) {
   rsid <- ctx$row_rsid  # each row's, as ld_prepare_plink() matched it; NA: not in the reference
   keep <- rep(FALSE, nrow(data))
   size <- rep(NA_integer_, nrow(data))
@@ -265,6 +267,7 @@ local_clump <- function(data, score, pval, ctx, r2, kb) {
     summary[[k]] <- clump_summary(set$id, set$store$label, set$choice, r2, kb, length(asked),
                                   sum(!asked %in% key[at]), length(clumped$leads))
   }
+  keep <- keep & active  # a repeated rsID's weaker rows are not returned
   list(value = clump_rows(data, keep, vapply(ctx$sets[set_of[keep]], function(s) s$store$label, ""),
                           vapply(ctx$sets[set_of[keep]], `[[`, "", "choice"), r2, kb, size[keep]),
        provenance = list(clump = bind_frames(summary)))

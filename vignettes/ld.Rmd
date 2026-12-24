@@ -446,7 +446,7 @@ aligned$rsid <- c("rs10020", NA, "rs10070", "rs5000")
 og_clump(with_ld, aligned)[, c("rsid", "cpra", "pval", "clump_size")]
 ```
 
-The `cpra` names each variant, so `rs5000`, which names two CPRAs, is not dropped as ambiguous, and the row with no rsID is clumped too (it joins `rs10020`'s clump, as `clump_size` 2 says). A CPRA the LD Store doesn't hold is left out as usual: here `1:660561:T:A`, with a warning of class `opengwasr_ld_absent_variants`.
+The `cpra` names each variant, so `rs5000`, which names two CPRAs, is no longer ambiguous: it is clumped as the variant `1:660561:T:A` you gave, instead of being dropped with the ambiguity warning. The row with no rsID is clumped too (it joins `rs10020`'s clump, as `clump_size` 2 says). A CPRA the LD Store doesn't hold is left out as usual, with a warning of class `opengwasr_ld_absent_variants`, and this small bundled LD Store holds neither CPRA of `rs5000`, so here that is where `rs5000` ends. With an LD Store that holds the CPRA you gave, the row is kept.
 
 ### Clumping provenance {#clumping-provenance}
 

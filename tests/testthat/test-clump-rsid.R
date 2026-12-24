@@ -250,12 +250,12 @@ test_that("PLINK: the values written to PLINK's input are the original p-values 
   })
   p <- c(rs10020 = 1e-19, rs10213 = 1e-11, rs10070 = 5.6e-10, rs10214 = 1.1e-9)
   suppressMessages(og_clump(src, data.frame(rsid = names(p), pval = unname(p)), r2 = 0.001, kb = 10000))
-  expect_equal(seen, c("SNP P", sprintf("%s %s", names(p), c("1e-19", "1e-11", "5.6e-10", "1.1e-09"))))
-  # A repeated rsID (with a cpra) is given its smallest p-value.
+  expect_equal(seen, c("SNP P", sprintf("%s %s", names(p), c("9.9999999999999998e-20", "9.9999999999999994e-12", "5.6000000000000003e-10", "1.0999999999999999e-09"))))
+  # 17 significant digits, so PLINK reads the values given. A repeated rsID (with a cpra) is given its smallest p-value.
   dup <- data.frame(cpra = c("1:619020:A:G", "1:619020:A:G", "X:96827:C:T"), rsid = c("rs10020", "rs10020", "rs10213"),
                     pval = c(1e-5, 1e-9, 1e-7))
   suppressMessages(og_clump(src, dup, r2 = 0.001, kb = 10000))
-  expect_equal(seen, c("SNP P", "rs10020 1e-09", "rs10213 1e-07"))
+  expect_equal(seen, c("SNP P", "rs10020 1.0000000000000001e-09", "rs10213 9.9999999999999995e-08"))
   # z: ranks over n + 1, strongest first (the existing path).
   suppressMessages(og_clump(src, data.frame(rsid = names(p), z = c(9, 6.8, 6.2, 6.1)), r2 = 0.001, kb = 10000))
   expect_equal(seen, c("SNP P", sprintf("%s %.15g", names(p), c(1, 2, 3, 4) / 5)))
@@ -307,4 +307,51 @@ test_that("rsID-only results subset and bind with provenance as CPRA ones do: an
   both <- rbind(a, b)
   expect_warning(og_provenance(both[nrow(a) + seq_len(nrow(b)), ]), class = "opengwasr_provenance_stale")
   expect_warning(og_provenance(a[1, ]), class = "opengwasr_provenance_stale")
+})
+
+# -- Fix 3: ancestry from the rows as given; exact p-values ------------------------------------
+
+test_that("a joint rsID clump chooses its LD resource from every row given: EUR and AFR Analyses are refused, as with a cpra", {
+  fake_set(fake, "afr_analysis", "true", "false")
+  src <- fake_source(fake)
+  afr_analysis <- "OGS-00011:GCST90475090"
+  more_rsids()
+  by_rsid <- data.frame(id = c(cad, afr_analysis), rsid = "rs102", z = c(9, 3))  # the EUR row is stronger
+  by_cpra <- data.frame(id = c(cad, afr_analysis), cpra = "7:105920689:A:G", z = c(9, 3))
+  before <- length(clump_bodies())
+  e_cpra <- expect_error(og_clump(src, by_cpra, by_analysis = FALSE), class = "opengwasr_ld_unmatched")
+  e_rsid <- expect_error(og_clump(src, by_rsid, by_analysis = FALSE), class = "opengwasr_ld_unmatched")
+  expect_equal(conditionMessage(e_rsid), conditionMessage(e_cpra))
+  expect_length(clump_bodies(), before)
+  # Per Analysis each is clumped in the LD Store of its own ancestry, and the repeats are not cut.
+  expect_no_message(each <- suppressWarnings(og_clump(src, by_rsid)))
+  expect_equal(each$id, c(cad, afr_analysis))
+})
+
+test_that("PLINK is given p-values at full precision: values 1e-24 apart lead as plink2 --clump leads", {
+  plink2 <- "/home/gh13047/miniforge3/bin/plink2"
+  skip_if_not(file.exists(plink2), "plink2 isn't at the expected path")
+  src <- tryCatch(og_local(bfile = plink_fixture(), plink = plink2), error = function(e) NULL)
+  skip_if(is.null(src), "plink2 isn't usable")
+  suppressWarnings(rlang::warn("", .frequency = "once", .frequency_id = plink_fixture()))
+  p <- c(rs10070 = 1.111111111111096e-8, rs10020 = 1.111111111111104e-8)
+  file <- withr::local_tempfile()
+  writeLines(c("SNP P", sprintf("%s %.17g", names(p), p)), paste0(file, ".txt"))
+  system2(plink2, c("--bfile", shQuote(plink_fixture()), "--clump", shQuote(paste0(file, ".txt")), "--clump-p1", "1",
+                    "--clump-p2", "1", "--clump-r2", "0.001", "--clump-kb", "10000", "--threads", "1", "--out", shQuote(file)),
+          stdout = TRUE, stderr = TRUE)
+  want <- utils::read.table(paste0(file, ".clumps"), header = TRUE, comment.char = "", stringsAsFactors = FALSE)[["ID"]]
+  expect_equal(want, "rs10070")
+  got <- og_clump(src, data.frame(rsid = names(p), pval = unname(p)), r2 = 0.001, kb = 10000)
+  expect_equal(got$rsid, want)
+})
+
+test_that("a repeated rsID keeps the row with the smallest original p-value, or the largest |z|, not the larger log score", {
+  src <- local_plink_source()
+  rows <- data.frame(rsid = c("rs10020", "rs10020", "rs10213"), pval = c(1.0000000000000008e-8, 1.0000000000000002e-8, 1e-5))
+  got <- suppressMessages(og_clump(src, rows, r2 = 0.001, kb = 10000))
+  expect_identical(got$pval[got$rsid == "rs10020"], 1.0000000000000002e-8)
+  z <- data.frame(rsid = c("rs10020", "rs10020", "rs10213"), z = c(6.000000000000001, 6.000000000000002, 3))
+  got <- suppressMessages(og_clump(src, z, r2 = 0.001, kb = 10000))
+  expect_identical(got$z[got$rsid == "rs10020"], 6.000000000000002)
 })

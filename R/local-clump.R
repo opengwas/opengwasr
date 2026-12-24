@@ -41,15 +41,18 @@ local_clumped_tophits <- function(src, body, releases, call) {
     facade <- local_facade(src, release$store_id, call)
     handle <- local_release(src, release$store_id, call)
     key <- release_names(release$store_id, release$release_id)
-    facts <- ogquery$clumps$stored_facts(handle)
-    here <- analyses_held_here(facade, body$analyses, release$store_id)
+    facts <- local_stored_facts(src, release$store_id, handle, ogquery)
+    table <- local_release_analyses(src, release$store_id, call)
+    here <- analyses_held_here(facade, body$analyses, release$store_id,
+                               held = data.frame(analysis_index = as.integer(table$analysis_index),
+                                                 analysis_id = table$analysis_id, stringsAsFactors = FALSE))
     if (NROW(here) == 0) next
     # The window an unset `kb` is for this release, capped at the LD Store's reach; the request
     # judged against the LD Store's limits, and the release's CPRAs joined to its keys, before any
     # read, as the API judges them at submission.
     window <- if (!is.null(ld)) local_clump_window(ogquery, ld, handle, facts, threshold, r2, kb, call)
     if (!is.null(window$capped)) capped[[key]] <- stats::setNames(list(window$capped), ld$facts$ancestry)
-    ancestry <- local_assigned_ancestry(facade, here$analysis_id)
+    ancestry <- local_assigned_ancestry(table, here$analysis_id)
     counts <- stats::setNames(as.list(integer(length(clump_counts))), clump_counts)
     read_stored <- FALSE
     for (k in seq_len(nrow(here))) {
@@ -155,10 +158,21 @@ local_clump_leads <- function(ogquery, facade, clumped, limit, default) {
   list(rows = if (leads > 0) utils::head(rows, limit), tally = tally, configurations = summary$configurations)
 }
 
-# Each Analysis's Assigned Ancestry, "" for Unassigned, from the release's analyses.tsv (the API
-# reads the catalogue's, the same column).
-local_assigned_ancestry <- function(facade, analysis_ids) {
-  table <- local_read_analyses(facade)
+# The release's recorded stored-Clumps configuration (stored_facts()), read once per handle, as
+# local_release_analyses() reads its Analyses: a clumped query is one Job per Analysis.
+local_stored_facts <- function(src, store_id, handle, ogquery) {
+  key <- paste0("clump_facts:", local_release_path(src, store_id))
+  kept <- get0(key, envir = src$handles, inherits = FALSE)
+  if (is.null(kept) || !identical(kept$handle, handle)) {
+    kept <- list(handle = handle, facts = ogquery$clumps$stored_facts(handle))
+    assign(key, kept, envir = src$handles)
+  }
+  kept$facts
+}
+
+# Each Analysis's Assigned Ancestry, "" for Unassigned, from the release's analyses.tsv, `table`
+# (local_release_analyses(); the API reads the catalogue's, the same column).
+local_assigned_ancestry <- function(table, analysis_ids) {
   ancestry <- table$assigned_ancestry %||% rep("", nrow(table))
   ancestry <- ancestry[match(analysis_ids, table$analysis_id)]
   ifelse(is.na(ancestry), "", trimws(ancestry))

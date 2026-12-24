@@ -13,5 +13,7 @@
   Jobs](https://opengwas.github.io/opengwasr/articles/large-queries-and-jobs.md):
 - [Migrating from
   ieugwasr](https://opengwas.github.io/opengwasr/articles/migrating-from-ieugwasr.md):
+- [Testing against the fake Data
+  API](https://opengwas.github.io/opengwasr/articles/testing-against-the-fake-api.md):
 - [What opengwasr can
   do](https://opengwas.github.io/opengwasr/articles/capabilities.md):

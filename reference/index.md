@@ -82,3 +82,10 @@ Where queries are answered, and who you are signed in as.
 - [`og_status()`](https://opengwas.github.io/opengwasr/reference/og_status.md)
   [`og_user()`](https://opengwas.github.io/opengwasr/reference/og_status.md)
   : Check the API and your access
+
+## Testing
+
+For packages that call opengwasr.
+
+- [`og_fake_api()`](https://opengwas.github.io/opengwasr/reference/og_fake_api.md)
+  : Start the fake OpenGWAS Data API, for tests

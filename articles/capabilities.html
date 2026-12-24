@@ -40,6 +40,7 @@
     <li><a class="dropdown-item" href="../articles/own-data.html">Your own data: bringing summary statistics to CPRA</a></li>
     <li><a class="dropdown-item" href="../articles/large-queries-and-jobs.html">Large queries and Jobs</a></li>
     <li><a class="dropdown-item" href="../articles/migrating-from-ieugwasr.html">Migrating from ieugwasr</a></li>
+    <li><a class="dropdown-item" href="../articles/testing-against-the-fake-api.html">Testing against the fake Data API</a></li>
     <li><a class="dropdown-item" href="../articles/capabilities.html">What opengwasr can do</a></li>
   </ul>
 </li>
@@ -105,8 +106,8 @@ it.</li>
 <p>† needs Python with ogquery (<code>local_ready</code>) or a PLINK
 binary (<code>plink_ready</code>); on a machine without them the chunk
 is shown, not run.</p>
-<p><strong>161 capabilities.</strong> Built: 140 yes, 5 partial, 1
-untested, 15 no. Vignettes: 59 run, 13 partly run, 56 shown but not run,
+<p><strong>162 capabilities.</strong> Built: 141 yes, 5 partial, 1
+untested, 15 no. Vignettes: 60 run, 13 partly run, 56 shown but not run,
 22 in prose only, 11 not shown.</p>
 <div class="section level2">
 <h2 id="sources-and-credentials">Sources and credentials<a class="anchor" aria-label="anchor" href="#sources-and-credentials"></a>
@@ -1795,6 +1796,34 @@ rsID-vs-CPRA refusal</td>
 <td align="left">not shown</td>
 </tr>
 </tbody>
+</table>
+</div>
+<div class="section level2">
+<h2 id="testing">Testing<a class="anchor" aria-label="anchor" href="#testing"></a>
+</h2>
+<table class="table">
+<colgroup>
+<col width="73%">
+<col width="6%">
+<col width="7%">
+<col width="5%">
+<col width="7%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Capability</th>
+<th align="left">Source</th>
+<th align="left">Planned</th>
+<th align="left">Built</th>
+<th align="left">Vignette</th>
+</tr></thead>
+<tbody><tr class="odd">
+<td align="left">og_fake_api() starts the installed fake Data API over a
+socket for downstream tests</td>
+<td align="left">API</td>
+<td align="left">#89</td>
+<td align="left">yes</td>
+<td align="left">runs</td>
+</tr></tbody>
 </table>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

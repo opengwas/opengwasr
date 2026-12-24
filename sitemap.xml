@@ -14,6 +14,7 @@
 <url><loc>https://opengwas.github.io/opengwasr/articles/migrating-from-ieugwasr.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/articles/opengwasr.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/articles/own-data.html</loc></url>
+<url><loc>https://opengwas.github.io/opengwasr/articles/testing-against-the-fake-api.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/authors.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/index.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/reference/index.html</loc></url>
@@ -22,6 +23,7 @@
 <url><loc>https://opengwas.github.io/opengwasr/reference/og_associations.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/reference/og_clump.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/reference/og_cpra.html</loc></url>
+<url><loc>https://opengwas.github.io/opengwasr/reference/og_fake_api.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/reference/og_flip.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/reference/og_ld_matrix.html</loc></url>
 <url><loc>https://opengwas.github.io/opengwasr/reference/og_ld_proxies.html</loc></url>

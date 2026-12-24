@@ -114,6 +114,13 @@ Where queries are answered, and who you are signed in as.
   [`og_user()`](https://opengwas.github.io/opengwasr/reference/og_status.md)
   : Check the API and your access
 
+## Testing
+
+For packages that call opengwasr.
+
+- [`og_fake_api()`](https://opengwas.github.io/opengwasr/reference/og_fake_api.md)
+  : Start the fake OpenGWAS Data API, for tests
+
 # Articles
 
 ### User journeys
@@ -129,5 +136,7 @@ Where queries are answered, and who you are signed in as.
   Jobs](https://opengwas.github.io/opengwasr/articles/large-queries-and-jobs.md):
 - [Migrating from
   ieugwasr](https://opengwas.github.io/opengwasr/articles/migrating-from-ieugwasr.md):
+- [Testing against the fake Data
+  API](https://opengwas.github.io/opengwasr/articles/testing-against-the-fake-api.md):
 - [What opengwasr can
   do](https://opengwas.github.io/opengwasr/articles/capabilities.md):

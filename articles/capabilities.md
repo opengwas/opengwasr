@@ -24,8 +24,8 @@ pull request, and a test keeps it honest.
 † needs Python with ogquery (`local_ready`) or a PLINK binary
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
-**161 capabilities.** Built: 140 yes, 5 partial, 1 untested, 15 no.
-Vignettes: 59 run, 13 partly run, 56 shown but not run, 22 in prose
+**162 capabilities.** Built: 141 yes, 5 partial, 1 untested, 15 no.
+Vignettes: 60 run, 13 partly run, 56 shown but not run, 22 in prose
 only, 11 not shown.
 
 ## Sources and credentials
@@ -258,3 +258,9 @@ only, 11 not shown.
 | TwoSampleMR 0.8.0: CPRA SNP, ALT effects, LD-resource clumping defaults, r2_pred/effective_n carried | TwoSampleMR | \#67 | no: blocked by \#57 (API half), \#61; other repo | prose only |
 | TwoSampleMR align_data() and harmonise_data() rsID-vs-CPRA refusal | TwoSampleMR | \#68 | no: blocked by \#67; other repo | prose only |
 | TwoSampleMR repinned to \#53’s merge commit | TwoSampleMR | \#69 | no: blocked by \#66, \#68 | not shown |
+
+## Testing
+
+| Capability | Source | Planned | Built | Vignette |
+|:---|:---|:---|:---|:---|
+| og_fake_api() starts the installed fake Data API over a socket for downstream tests | API | \#89 | yes | runs |

@@ -151,9 +151,28 @@ way round.
 ## Testing against the fake Data API
 
 Unit tests talk to a fake Data API, `fake_api()` in
-`tests/testthat/fake-server.R`: its routes, scenarios, limits, recorded
-request bodies and error bodies are defined there once. It has two
-modes, and the same app serves both.
+`inst/fake-api/fake-server.R`: its routes, scenarios, limits, recorded
+request bodies and error bodies are defined there once, with its data
+(`world.json`, `errors.json`, `openapi.json`, `shapes.json`,
+`align-*.csv`) beside it. It is installed with the package, and the
+exported
+[`og_fake_api()`](https://opengwas.github.io/opengwasr/reference/og_fake_api.md)
+starts it (over a socket, through webfakes’ exported
+`local_app_process()`, so it uses only public interfaces), so downstream
+packages (TwoSampleMR) test against this copy and never vendor one. The
+parity answers stay in `tests/testthat/fixtures/parity/` and are handed
+to the starter as `parity_dir`. Its server dependencies (webfakes,
+callr, withr) are in Suggests:
+[`og_fake_api()`](https://opengwas.github.io/opengwasr/reference/og_fake_api.md)
+refuses with `opengwasr_fake_api_missing_package` when one is missing,
+and nothing else in the package loads them. The in-process dispatcher is
+opengwasr’s own suite’s speed-up, not part of what ships: it reads
+httr2’s mock hook and webfakes’ internal `path_match()`, so it lives in
+`tests/testthat/helper-fake-api.R`. opengwasr’s tests call
+`local_fake_api()` there, which adds `parity_dir` and serves in-process
+by default, or through
+[`og_fake_api()`](https://opengwas.github.io/opengwasr/reference/og_fake_api.md)
+with `socket = TRUE`. It has two modes, and the same app serves both.
 
 - **In-process (the default).** `fake <- local_fake_api()` once at the
   top of a test file. Requests that opengwasr’s transport makes to
@@ -167,11 +186,16 @@ modes, and the same app serves both.
   a scenario on for one test;
   `raw_api(fake$url(), fake_key, "_fake/bodies")` reads what the fake
   recorded. To change what the fake does, add a route or a scenario in
-  `fake-server.R`, and both modes get it. The in-process response object
-  implements only the `res` methods the handlers use (`set_status()`,
-  `set_header()`, `set_type()`, `send()`, `send_json()`,
-  `send_status()`); a handler that needs another fails loudly, and you
-  add it to `fake_dispatch()`.
+  `inst/fake-api/fake-server.R`, and both modes get it. The in-process
+  response object implements only the `res` methods the handlers use
+  (`set_status()`, `set_header()`, `set_type()`, `send()`,
+  `send_json()`, `send_status()`); a handler that needs another fails
+  loudly, and you add it to `fake_dispatch()`. A downstream package
+  starts it with
+  `fake <- opengwasr::og_fake_api(env = testthat::teardown_env())` and
+  builds a Source with `og_api(url = fake$url())` and
+  `OPENGWAS_DEV_KEY = fake$key`; see
+  [`vignette("testing-against-the-fake-api")`](https://opengwas.github.io/opengwasr/articles/testing-against-the-fake-api.md).
 - **Socket (`local_fake_api(socket = TRUE)`).** The same app served by
   webfakes in a second R process, over a real socket. Use it only for a
   test that is about the transport: what curl does with a per-request

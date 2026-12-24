@@ -19,6 +19,7 @@ Imports:
     jsonlite,
     rlang
 Suggests:
+    callr,
     httptest2,
     knitr,
     reticulate (>= 1.41),

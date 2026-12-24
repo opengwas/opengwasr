@@ -3,9 +3,9 @@
 # (Byte Genome inst/genome/grch38.bytes), never computed by the R code under test. #65 reuses them
 # for the API path.
 
-align_table <- function() utils::read.csv("fixtures/align-table.csv", stringsAsFactors = FALSE, na.strings = "")
+align_table <- function() utils::read.csv(fake_data("align-table.csv"), stringsAsFactors = FALSE, na.strings = "")
 align_genome <- function() system.file("genome", "grch38.bytes", package = "opengwasr")
-align_long_table <- function() utils::read.csv("fixtures/align-long-table.csv", stringsAsFactors = FALSE, na.strings = "")
+align_long_table <- function() utils::read.csv(fake_data("align-long-table.csv"), stringsAsFactors = FALSE, na.strings = "")
 digest_of_genome <- "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
 
 fake <- local_fake_api()
@@ -20,7 +20,7 @@ test_that("og_cpra() aligns the shared table to ogquery's answers, row for row",
   skip_if_no_local()
   x <- align_table()
   got <- suppressWarnings(og_cpra(x, ref = "ref_allele", genome = align_genome()))
-  want <- utils::read.csv("fixtures/align-expected.csv", stringsAsFactors = FALSE, na.strings = "",
+  want <- utils::read.csv(fake_data("align-expected.csv"), stringsAsFactors = FALSE, na.strings = "",
                           colClasses = c(effect_is_alt = "logical"))
   expect_equal(names(got), c(names(x), "cpra", "ref", "alt", "effect_is_alt", "status"))
   expect_equal(got[names(want)], want, ignore_attr = TRUE)
@@ -56,7 +56,7 @@ test_that("og_cpra() batches under the API's allele-cell limit", {
   before <- raw_api(fake$url(), fake_key, "_fake/align")
   got <- api_cpra(align_long_table(), ref = "ref_allele")
   after <- raw_api(fake$url(), fake_key, "_fake/align")
-  want <- utils::read.csv("fixtures/align-long-expected.csv", stringsAsFactors = FALSE, na.strings = "",
+  want <- utils::read.csv(fake_data("align-long-expected.csv"), stringsAsFactors = FALSE, na.strings = "",
                           colClasses = c(effect_is_alt = "logical"))
   expect_equal(got[names(want)], want, ignore_attr = TRUE)
   expect_equal(got$beta, align_long_table()$beta)
@@ -68,7 +68,7 @@ test_that("og_cpra() batches when the byte limit alone requires it", {
   before <- raw_api(fake$url(), fake_key, "_fake/align")
   got <- api_cpra(align_long_table(), ref = "ref_allele")
   after <- raw_api(fake$url(), fake_key, "_fake/align")
-  want <- utils::read.csv("fixtures/align-long-expected.csv", stringsAsFactors = FALSE, na.strings = "",
+  want <- utils::read.csv(fake_data("align-long-expected.csv"), stringsAsFactors = FALSE, na.strings = "",
                           colClasses = c(effect_is_alt = "logical"))
   expect_equal(got[names(want)], want, ignore_attr = TRUE)
   expect_equal(after$post - before$post, 3L)

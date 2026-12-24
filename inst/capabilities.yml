@@ -1318,3 +1318,10 @@
   note: "blocked by #66, #68"
   vignette: absent
 
+- area: "Testing"
+  capability: "og_fake_api() starts the installed fake Data API over a socket for downstream tests"
+  source: "API"
+  planned: "#89"
+  implemented: "yes"
+  tests: [test-fake-api.R:11]
+  chunks: [testing-against-the-fake-api#start, testing-against-the-fake-api#query]

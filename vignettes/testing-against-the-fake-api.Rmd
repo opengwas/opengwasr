@@ -1,0 +1,54 @@
+---
+title: "Testing against the fake Data API"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Testing against the fake Data API}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+This page is for a package that calls opengwasr, such as TwoSampleMR, and wants to test its API code offline. opengwasr installs the fake Data API its own tests use, and `og_fake_api()` starts it. You don't vendor a copy, so it doesn't drift.
+
+> **Status.** The chunks run only when webfakes, callr and withr are installed (they are in opengwasr's Suggests, and nothing else in opengwasr loads them). Without one, `og_fake_api()` stops with an `opengwasr_fake_api_missing_package` error that names it.
+
+```{r setup, include = FALSE}
+fake_ok <- all(vapply(c("webfakes", "callr", "withr"), requireNamespace, NA, quietly = TRUE))
+knitr::opts_chunk$set(eval = fake_ok)
+library(opengwasr)
+```
+
+## Start the fake
+
+In a test file, start it once for the file by giving it testthat's teardown environment. It serves from a second R process on `127.0.0.1` and stops when the file finishes. Elsewhere the default, `env = parent.frame()`, stops it when the calling function returns.
+
+```{r start}
+# at the top of tests/testthat/test-<name>.R:
+fake <- og_fake_api(n_synthetic = 1, env = environment())
+fake$url()
+```
+
+In a test file write `env = testthat::teardown_env()`. `n_synthetic` is how many synthetic Analyses to add to the recorded ones (1001 by default); `1` is quick.
+
+## Make a Source and run a query
+
+Pass the URL to `og_api()` explicitly: `options(opengwasr.url)`, when set, takes precedence over `OPENGWAS_URL`. The key is a placeholder the fake accepts.
+
+```{r query}
+src <- withr::with_envvar(
+  c(OPENGWAS_DEV_KEY = fake$key, OPENGWAS_DEV_USER = NA, OPENGWAS_JWT = NA),
+  og_api(url = fake$url())
+)
+head(og_analyses(src), 3)
+```
+
+## The data it ships
+
+The fake's data lives in the installed package: recorded Analysis rows (`world.json`), the API's real error bodies (`errors.json`), its OpenAPI document (`openapi.json`) and response shapes (`shapes.json`), and recorded alignments (`align-*.csv`).
+
+```{r data}
+dir(system.file("fake-api", package = "opengwasr"))
+```
+
+## What it is, and isn't
+
+It answers what was recorded from the development Data API, checks each request against the OpenAPI document, and answers errors with the real bodies. It is not the real API: a query outside what was recorded gets an answer the fake was written to give, not what OpenGWAS would return. Use it to test your code's requests and handling of answers; test results that depend on real data against the real API.

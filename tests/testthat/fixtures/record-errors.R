@@ -122,5 +122,5 @@ gateway_errors <- list(
     message = "Too many requests. Allowance: 100000 per 10 minutes. Please try again after 2026-12-18 22:46 UTC."),
     "app/limiting/limiter.py")
 )
-jsonlite::write_json(c(recorded, copied, gateway_errors), "tests/testthat/fixtures/errors.json",
+jsonlite::write_json(c(recorded, copied, gateway_errors), "inst/fake-api/errors.json",
                      auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA)

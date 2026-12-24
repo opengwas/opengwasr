@@ -47,6 +47,10 @@ reference:
   - og_ld_resource
   - og_status
   - og_user
+- title: Testing
+  desc: For packages that call opengwasr.
+  contents:
+  - og_fake_api
 articles:
 - title: User journeys
   navbar: Articles
@@ -57,4 +61,5 @@ articles:
   - own-data
   - large-queries-and-jobs
   - migrating-from-ieugwasr
+  - testing-against-the-fake-api
   - capabilities

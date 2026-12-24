@@ -41,11 +41,13 @@ og_fake_api <- function(..., parity_dir = NULL, env = parent.frame()) {
   app <- server$fake_api(server$fake_world(..., parity_dir = parity_dir))
   # Loopback must not go through a proxy: add it to NO_PROXY for the fake's lifetime, keeping
   # what is there and restoring it at teardown.
-  no_proxy <- function(name) {
+  # On Windows the two spellings are one variable (names there ignore case), so set it once.
+  names <- if (.Platform$OS.type == "windows") "NO_PROXY" else c("NO_PROXY", "no_proxy")
+  bypass <- vapply(names, function(name) {
     held <- Sys.getenv(name)
     paste(c(if (nzchar(held)) held, "127.0.0.1", "localhost"), collapse = ",")
-  }
-  withr::local_envvar(c(NO_PROXY = no_proxy("NO_PROXY"), no_proxy = no_proxy("no_proxy")), .local_envir = env)
+  }, "")
+  withr::local_envvar(bypass, .local_envir = env)
   # One BLAS/OpenMP thread in the child: on a many-core host the default starts about 130 threads
   # and costs seconds of CPU the fake never uses.
   threads <- c(OPENBLAS_NUM_THREADS = "1", OMP_NUM_THREADS = "1", MKL_NUM_THREADS = "1")

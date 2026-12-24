@@ -7,9 +7,10 @@
 # through `/api/ld/clump` on the LD query engine: each Analysis's rows on their own (one set per
 # Analysis, one Job each), or all as one set. Both choose an LD resource per Analysis with
 # `choose_ld_store_each()` (or one for the one set, `choose_ld_store()`), and name it. `og_tophits()`
-# on an API Source with no LD resource is the exception: it sends no selector, so the API can read
-# stored Clumps per Analysis and choose LD only for the rest. `r2` and `kb` are sent only when
-# given, and the clumping columns and provenance report what the API says it used.
+# with no LD resource is the exception: it sends no selector, so the API (or ogquery, on a Local
+# Source: R/local-clump.R) can read stored Clumps per Analysis and choose LD only for the rest. `r2`
+# and `kb` are sent only when given, and the clumping columns and provenance report what the API
+# says it used.
 
 #' Clump Associations you already have
 #'
@@ -232,8 +233,8 @@ clump_columns <- function(rows, ld, choice, r2, kb, size) {
 }
 
 # `og_provenance(x)$clump`: one row per Analysis clumped (one, with `id` NA, for one set). `clumps`
-# says how the Clumps were made (ADR 0006): "computed" on the fly, as every clumping is until Store
-# Releases carry stored Clumps, which will be "stored".
+# says how the Clumps were made (ADR 0006): "computed" on the fly, as og_clump() and PLINK always
+# clump; stored Clumps, "stored", come from the API's per-Analysis reports (api_clump_summary()).
 clump_summary <- function(id, ld, choice, r2, kb, hits, absent, leads, clumps = "computed") {
   data.frame(id = id, ld = ld, ld_choice = choice, r2 = r2, kb = kb, hits = as.numeric(hits),
              absent = as.numeric(absent), leads = as.numeric(leads), clumps = clumps, stringsAsFactors = FALSE)
@@ -281,17 +282,21 @@ clump_contribution <- function(src, clump, info, call, releases = NULL) {
   if (is_plink_reference(resource$ld)) {
     return(plink_clump_contribution(choose_ld_store(src, call = call), clump, info, call))
   }
-  # Clumping top hits with a Local Source's LD Store, stored Clumps or on the fly, is #61's: until
-  # then it is refused, never answered unclumped. og_clump() clumps them with it.
-  if (is_local_ld_store(resource$ld)) {
-    local_unsupported("Clumping top hits with a Local Source's LD Store isn't available yet.",
-                      "Clump them in two steps: `og_clump(src, og_tophits(src, ids, clump = FALSE))`.", call = call)
-  }
-  # With no LD resource on an API Source, the API decides per Analysis whether its Store Release's
-  # stored Clumps answer. Naming an ancestry here would suppress that path and would refuse an
-  # Unassigned Analysis whose stored Clumps could answer. The API also owns the default settings.
-  if (inherits(src, "og_api_source") && resource$from == "ancestry") {
-    return(api_clump_contribution(clump, info, resource))
+  # With no LD resource, the API decides per Analysis whether its Store Release's stored Clumps
+  # answer, and so does ogquery on a Local Source (R/local-clump.R). Naming an ancestry here would
+  # suppress that path and would refuse an Unassigned Analysis whose stored Clumps could answer. The
+  # API (ogquery) also owns the default settings. A Local Source refuses the Analyses its stored
+  # Clumps don't answer, all of them once every Job has run, as the API refuses them at submission.
+  if (resource$from == "ancestry") {
+    contribution <- api_clump_contribution(clump, info, resource)
+    if (inherits(src, "og_local_source")) {
+      finish <- contribution$finish
+      contribution$finish <- function(rows, results, pieces, call) {
+        local_refuse_unclumped(results, call)
+        finish(rows, results, pieces, call)
+      }
+    }
+    return(contribution)
   }
   ancestry <- stats::setNames(as.character(info$assigned_ancestry), info$id)
   # One LD Store per ancestry when matching, else one for all ("source").

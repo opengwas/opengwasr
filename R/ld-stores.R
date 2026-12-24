@@ -100,26 +100,22 @@ ld_resource_fields <- c("ld_id", "label", "kind", "ancestry", "t_far", "t_far_by
 is_source <- function(x) inherits(x, c("og_api_source", "og_local_source"))
 
 #' Which LD resource answers this call (ADR 0006), and where it came from: the Source's own
-#' (`og_api(ld = )`, `og_local(bfile = )`; `from = "source"`), else none (`"ancestry"`), which on the
-#' API Source means each Analysis's Assigned Ancestry chooses its LD resource (choose_ld_store()).
-#' A Local Source with none is refused: it never reads the API's LD. The LD engine, clumping and
-#' choose_ld_store() call it. `clumping`: the refusal also offers `clump = FALSE`.
+#' (`og_api(ld = )`, `og_local(bfile = )`, `og_local(ld = )`; `from = "source"`), else none
+#' (`"ancestry"`), which on the API Source means each Analysis's Assigned Ancestry chooses its LD
+#' resource (choose_ld_store()), and for clumped top hits that each Store Release's stored Clumps
+#' answer where they record a resource for that ancestry. A Local Source with none is refused: it
+#' never reads the API's LD. `clumping` (og_tophits(clump = TRUE)): it isn't, since its stored
+#' Clumps need none; an Analysis they don't answer is refused once read (local_refuse_unclumped()).
+#' The LD engine, clumping and choose_ld_store() call it.
 #' @return `list(ld, from)`.
 #' @noRd
 ld_resource <- function(src, call = rlang::caller_env(), clumping = FALSE) {
   own <- src$ld
   from <- if (!is.null(own)) "source" else "ancestry"
-  if (from == "ancestry" && inherits(src, "og_local_source")) {
-    og_abort(c(if (clumping) {
-                 paste0("A Local Source with no LD resource can't clump: Store Releases have no stored Clumps yet, ",
-                        "so they would be computed, which needs LD.")
-               } else {
-                 "This needs LD, and this Local Source has no LD resource."
-               },
-               local_ld_forms,
-               if (clumping) c(i = "Or pass `clump = FALSE` for every top hit, unclumped.")),
+  if (from == "ancestry" && inherits(src, "og_local_source") && !clumping) {
+    og_abort(c("This needs LD, and this Local Source has no LD resource.", local_ld_forms),
              class = "opengwasr_ld_resource_required", refusal = TRUE,
-             forms = c("ld", "bfile", "api_two_step"), clump_false = clumping, call = call)
+             forms = c("ld", "bfile", "api_two_step"), clump_false = FALSE, call = call)
   }
   list(ld = own, from = from)
 }

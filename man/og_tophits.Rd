@@ -72,11 +72,14 @@ Clumped rows add \code{clump_ld}, \code{clump_ld_choice}, \code{clump_r2}, \code
 \code{"computed"} origin; \code{og_provenance(x)$clump_metadata} keeps the job-wide source, configurations
 and stored-release details. Pass \code{clump = FALSE} for every top hit.
 
-The LD is the Source's LD resource (\code{og_api(ld = )}, \code{og_local(bfile = )}), and nothing
-else: for other LD, pass another Source, such as \code{og_api(inherit = src, ld = "EUR")}. A
-Local Source with none is refused (\code{opengwasr_ld_resource_required}), naming the LD resources and
-\code{clump = FALSE}: Store Releases have no stored Clumps yet, so clumping is computed on the fly, and
-\code{og_provenance(x)$clump$clumps} is \code{"computed"}. An LD-only Local Source (\code{og_local(bfile = )}
+The LD is the Source's LD resource (\code{og_api(ld = )}, \code{og_local(ld = )}, \code{og_local(bfile = )}), and
+nothing else: for other LD, pass another Source, such as \code{og_api(inherit = src, ld = "EUR")}. A
+Local Source answers as the API does, through the same Store Reader: its stored Clumps where they
+answer (with no LD resource, or with the recorded one), and with its LD Store on the fly otherwise.
+With none, the Analyses its stored Clumps don't answer (one the Store Release didn't clump, or a
+request other than the recorded \code{r2} and \code{kb}) are refused, all of them once read, with the API
+Source's class, \code{opengwasr_ld_ancestry_unserved} (and \code{opengwasr_ld_resource_required}), naming
+them in \code{analyses} and offering \code{clump = FALSE}. An LD-only Local Source (\code{og_local(bfile = )}
 with no \code{gwas}) holds no Associations, so it is refused (\code{opengwasr_gwas_store_required}).
 
 With a PLINK Reference as a Local Source's LD resource (\code{og_local(gwas = , bfile = )}) the

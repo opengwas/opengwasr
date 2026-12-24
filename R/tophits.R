@@ -22,11 +22,14 @@
 #' `"computed"` origin; `og_provenance(x)$clump_metadata` keeps the job-wide source, configurations
 #' and stored-release details. Pass `clump = FALSE` for every top hit.
 #'
-#' The LD is the Source's LD resource (`og_api(ld = )`, `og_local(bfile = )`), and nothing
-#' else: for other LD, pass another Source, such as `og_api(inherit = src, ld = "EUR")`. A
-#' Local Source with none is refused (`opengwasr_ld_resource_required`), naming the LD resources and
-#' `clump = FALSE`: Store Releases have no stored Clumps yet, so clumping is computed on the fly, and
-#' `og_provenance(x)$clump$clumps` is `"computed"`. An LD-only Local Source (`og_local(bfile = )`
+#' The LD is the Source's LD resource (`og_api(ld = )`, `og_local(ld = )`, `og_local(bfile = )`), and
+#' nothing else: for other LD, pass another Source, such as `og_api(inherit = src, ld = "EUR")`. A
+#' Local Source answers as the API does, through the same Store Reader: its stored Clumps where they
+#' answer (with no LD resource, or with the recorded one), and with its LD Store on the fly otherwise.
+#' With none, the Analyses its stored Clumps don't answer (one the Store Release didn't clump, or a
+#' request other than the recorded `r2` and `kb`) are refused, all of them once read, with the API
+#' Source's class, `opengwasr_ld_ancestry_unserved` (and `opengwasr_ld_resource_required`), naming
+#' them in `analyses` and offering `clump = FALSE`. An LD-only Local Source (`og_local(bfile = )`
 #' with no `gwas`) holds no Associations, so it is refused (`opengwasr_gwas_store_required`).
 #'
 #' With a PLINK Reference as a Local Source's LD resource (`og_local(gwas = , bfile = )`) the
@@ -104,9 +107,9 @@ og_tophits.og_api_source <- function(src, analyses, threshold = 5e-8, limit = 10
                     spec = list(clump = if (clump) list(r2 = r2, kb = kb, limit = limit, threshold = threshold)))
 }
 
-# A Local Source clumps on the fly with its LD resource: today a PLINK Reference, read on this
-# machine. Without one it is refused, before any top hit is read (ld_resource()). The same method:
-# the engine reads the call from the frame UseMethod() dispatched to.
+# A Local Source reads stored Clumps and clumps on the fly with its LD Store as the API does
+# (R/local-clump.R), or with its PLINK Reference on this machine. The same method: the engine reads
+# the call from the frame UseMethod() dispatched to.
 #' @export
 og_tophits.og_local_source <- og_tophits.og_api_source
 
@@ -126,8 +129,8 @@ check_tophits_arguments <- function(src, threshold, limit, clump, r2, kb, call =
     bad("`r2` and `kb` only apply with `clump = TRUE`.")
   }
   check_clump_settings(r2, kb, call)
-  # The LD clumping uses, the Source's, is known now: a Local Source without one, and a PLINK
-  # Reference without `r2` and `kb`, are refused before anything is read.
+  # The LD clumping uses, the Source's, is known now: a PLINK Reference without `r2` and `kb` is
+  # refused before anything is read.
   if (clump) check_plink_settings(ld_resource(src, call, clumping = TRUE)$ld, r2, kb, call)
 }
 

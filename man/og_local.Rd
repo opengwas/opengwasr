@@ -125,18 +125,18 @@ reference panel's name, which results record as the LD used), \code{kind} (\code
 directory that isn't an LD Store ogquery's LD operations read (one not keyed by CPRA, for
 example) is refused (class \code{opengwasr_argument}, \code{e$arg} \code{"ld"}), and so is a Genotype Store, until
 opengwasr reads one (classes \code{opengwasr_ld_resource_unavailable} and \code{opengwasr_local_unsupported},
-with \code{e$resource} \code{"genotype_store"}). \code{\link[=og_tophits]{og_tophits()}} doesn't clump with an LD Store yet (class
-\code{opengwasr_local_unsupported}): clump in two steps, \code{og_clump(src, og_tophits(src, ids, clump = FALSE))}.
+with \code{e$resource} \code{"genotype_store"}). \code{\link[=og_tophits]{og_tophits()}} reads a Store Release's stored Clumps where
+they answer the request, and clumps the rest on the fly with the LD Store, as the API does.
 
 \strong{A PLINK Reference.} \code{bfile} names a PLINK binary fileset (\code{.bed}, \code{.bim}, \code{.fam}) on
 your machine, and \code{plink} the PLINK binary that reads it. \code{og_local()} checks the fileset (class
 \code{opengwasr_plink_reference_missing}, with \code{e$files}) and finds PLINK. \code{\link[=og_tophits]{og_tophits()}} then clumps on
 the fly with it (\code{r2} and \code{kb} are required: a PLINK Reference has no recorded defaults, class
 \code{opengwasr_plink_settings_required}), and \code{\link[=og_clump]{og_clump()}} and \code{\link[=og_ld_matrix]{og_ld_matrix()}} read it. Without an LD
-resource, anything that needs LD is refused (class \code{opengwasr_ld_resource_required}), naming the
-LD resources in \code{e$forms} (\code{"ld"}, \code{"bfile"} and \code{"api_two_step"}: the API's LD Stores, by clumping on an
-API Source you name, \code{og_clump(og_api(), og_tophits(src, ids, clump = FALSE))}) and, when
-clumping, \code{clump = FALSE} (\code{e$clump_false}): a Local Source never calls the API itself.
+resource, \code{\link[=og_tophits]{og_tophits()}} reads the stored Clumps, and anything else that needs LD is refused (class
+\code{opengwasr_ld_resource_required}), naming the LD resources in \code{e$forms} (\code{"ld"}, \code{"bfile"} and
+\code{"api_two_step"}: the API's LD Stores, by clumping on an API Source you name, \code{og_clump(og_api(), og_tophits(src, ids, clump = FALSE))}) and, when clumping, \code{clump = FALSE} (\code{e$clump_false}): a
+Local Source never calls the API itself.
 
 Variants are matched to a PLINK Reference by rsID, because PLINK References are usually on GRCh37
 while CPRAs are on GRCh38: from a data frame's \code{rsid} column, else looked up in the Source's Store

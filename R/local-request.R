@@ -153,8 +153,9 @@ local_endpoints <- list(
   # and ranks each Analysis's hits (ogquery#59), as the API's `_top_hits` asks it; the Analyses in
   # the API's order (query_operations.py `_top_hits`: `source_key`, each Analysis's own order kept,
   # order_by_source()). `truncated` says whether `limit` left any hit out, as ogquery reports it for
-  # each read.
+  # each read. With `clump`, each Analysis's clumped leads (local_clumped_tophits(), R/local-clump.R).
   "api/tophits" = function(src, body, releases, call) {
+    if (!is.null(body$clump)) return(local_clumped_tophits(src, body, releases, call))
     threshold <- body$threshold
     if (!(threshold > 0 && threshold < 1)) local_malformed("threshold must be greater than 0 and less than 1", "threshold", call)
     ogquery <- local_ogquery(call)

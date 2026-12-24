@@ -94,19 +94,19 @@
 #' directory that isn't an LD Store ogquery's LD operations read (one not keyed by CPRA, for
 #' example) is refused (class `opengwasr_argument`, `e$arg` `"ld"`), and so is a Genotype Store, until
 #' opengwasr reads one (classes `opengwasr_ld_resource_unavailable` and `opengwasr_local_unsupported`,
-#' with `e$resource` `"genotype_store"`). [og_tophits()] doesn't clump with an LD Store yet (class
-#' `opengwasr_local_unsupported`): clump in two steps, `og_clump(src, og_tophits(src, ids, clump =
-#' FALSE))`.
+#' with `e$resource` `"genotype_store"`). [og_tophits()] reads a Store Release's stored Clumps where
+#' they answer the request, and clumps the rest on the fly with the LD Store, as the API does.
 #'
 #' **A PLINK Reference.** `bfile` names a PLINK binary fileset (`.bed`, `.bim`, `.fam`) on
 #' your machine, and `plink` the PLINK binary that reads it. `og_local()` checks the fileset (class
 #' `opengwasr_plink_reference_missing`, with `e$files`) and finds PLINK. [og_tophits()] then clumps on
 #' the fly with it (`r2` and `kb` are required: a PLINK Reference has no recorded defaults, class
 #' `opengwasr_plink_settings_required`), and [og_clump()] and [og_ld_matrix()] read it. Without an LD
-#' resource, anything that needs LD is refused (class `opengwasr_ld_resource_required`), naming the
-#' LD resources in `e$forms` (`"ld"`, `"bfile"` and `"api_two_step"`: the API's LD Stores, by clumping on an
-#' API Source you name, `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`) and, when
-#' clumping, `clump = FALSE` (`e$clump_false`): a Local Source never calls the API itself.
+#' resource, [og_tophits()] reads the stored Clumps, and anything else that needs LD is refused (class
+#' `opengwasr_ld_resource_required`), naming the LD resources in `e$forms` (`"ld"`, `"bfile"` and
+#' `"api_two_step"`: the API's LD Stores, by clumping on an API Source you name, `og_clump(og_api(),
+#' og_tophits(src, ids, clump = FALSE))`) and, when clumping, `clump = FALSE` (`e$clump_false`): a
+#' Local Source never calls the API itself.
 #'
 #' Variants are matched to a PLINK Reference by rsID, because PLINK References are usually on GRCh37
 #' while CPRAs are on GRCh38: from a data frame's `rsid` column, else looked up in the Source's Store

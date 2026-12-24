@@ -126,7 +126,11 @@ session to read each PLINK Reference warns, with class <code>opengwasr_plink_una
 stops, with class <code>opengwasr_plink_settings_required</code>). Each row is matched by rsID: its own, from
 <code>data</code>'s <code>rsid</code> column if it has one, else its CPRA's, from the Source's Store Releases' variant
 table; rows with no rsID match are left out, with a message (class <code>opengwasr_plink_unmatched</code>,
-<code>count</code>, <code>total</code>: the distinct CPRA and rsID pairs). An
+<code>count</code>, <code>total</code>: the distinct CPRA and rsID pairs). A CPRA row matched by rsID must also have the
+marker's alleles (its REF and ALT are the marker's A1 and A2, in either order), or it is left out the same
+way; a row with only an rsID matches by rsID alone. An rsID on more than one marker of the reference is
+refused (class <code>opengwasr_plink_duplicate_rsid</code>, with the rsIDs in <code>rsids</code>): PLINK extracts by rsID, so keep
+the rsID on the intended marker, and rename or remove the competing markers (for example PLINK 2's <code>--rm-dup</code>, or an <code>--exclude</code> list). An
 LD-only Local Source (<code>og_local(bfile = )</code> with no <code>gwas</code>) has nothing to look a CPRA up in, so
 <code>data</code> without an <code>rsid</code> column is refused (class <code>opengwasr_gwas_store_required</code>, with the CPRAs
 in <code>cpras</code>, and the ways round in <code>forms</code>: see <code><a href="og_local.html">og_local()</a></code>). A Local Source with no LD resource

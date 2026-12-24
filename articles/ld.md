@@ -929,7 +929,15 @@ round(m_local, 3)
 
 - **Variants are matched by rsID,** because PLINK References are usually
   on GRCh37 while CPRAs are on GRCh38. Variants without an rsID match
-  are left out, and the message says how many. An LD matrix from a PLINK
+  are left out, and the message says how many. A CPRA matched by rsID
+  must also have the marker’s alleles (its REF and ALT are the marker’s
+  A1 and A2, in either order), or it is left out the same way; a variant
+  given as an rsID matches by rsID alone. An rsID on more than one
+  marker of the reference is refused (class
+  `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids`), because
+  PLINK extracts by rsID: keep the rsID on the intended marker, and
+  rename or remove the competing markers (for example PLINK 2’s
+  `--rm-dup`, or an `--exclude` list). An LD matrix from a PLINK
   Reference is named `<rsid>_<allele>_<allele>` with the PLINK
   Reference’s alleles, as ieugwasr named it, and the sign of r refers to
   the first allele in each name.

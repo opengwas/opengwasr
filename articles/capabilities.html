@@ -106,7 +106,7 @@ it.</li>
 binary (<code>plink_ready</code>); on a machine without them the chunk
 is shown, not run.</p>
 <p><strong>159 capabilities.</strong> Built: 138 yes, 5 partial, 1
-untested, 15 no. Vignettes: 60 run, 10 partly run, 56 shown but not run,
+untested, 15 no. Vignettes: 57 run, 13 partly run, 56 shown but not run,
 22 in prose only, 11 not shown.</p>
 <div class="section level2">
 <h2 id="sources-and-credentials">Sources and credentials<a class="anchor" aria-label="anchor" href="#sources-and-credentials"></a>
@@ -743,11 +743,11 @@ exported</td>
 </h2>
 <table class="table">
 <colgroup>
-<col width="32%">
+<col width="25%">
 <col width="1%">
-<col width="12%">
-<col width="49%">
-<col width="3%">
+<col width="9%">
+<col width="61%">
+<col width="2%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Capability</th>
@@ -836,8 +836,13 @@ refuses every clumped request</td>
 unclumped, matched by rsID, PLINK clumps; r2/kb required)</td>
 <td align="left">Local</td>
 <td align="left">epic #2 (existing)</td>
-<td align="left">yes</td>
-<td align="left">runs †</td>
+<td align="left">yes: an rsID match also needs the CPRA row’s REF/ALT to
+be the marker’s A1/A2, either order, else the row is left out as absent
+(rsID-only variants match by rsID alone; test-plink.R:411, :443; #87);
+an rsID on more than one .bim marker is refused before PLINK runs
+(opengwasr_plink_duplicate_rsid, e$rsids; test-plink.R:455;
+ld#plink-reference; #87)</td>
+<td align="left">partly run †</td>
 </tr>
 <tr class="odd">
 <td align="left">PLINK clumping without r2 and kb refused
@@ -1115,8 +1120,13 @@ held</td>
 for A1; fill has nothing to fill)</td>
 <td align="left">Local</td>
 <td align="left">existing (epic #2)</td>
-<td align="left">yes</td>
-<td align="left">runs †</td>
+<td align="left">yes: an rsID match also needs the CPRA row’s REF/ALT to
+be the marker’s A1/A2, either order, else the row is left out as absent
+(rsID-only variants match by rsID alone; test-plink.R:411, :443; #87);
+an rsID on more than one .bim marker is refused before PLINK runs
+(opengwasr_plink_duplicate_rsid, e$rsids; test-plink.R:455;
+ld#plink-reference; #87)</td>
+<td align="left">partly run †</td>
 </tr>
 <tr class="even">
 <td align="left">og_ld_matrix() via a local LD Store</td>
@@ -1223,15 +1233,25 @@ feeds it Local Source rows</td>
 by &amp;#124;z&amp;#124;, one PLINK run per Analysis)</td>
 <td align="left">Local</td>
 <td align="left">existing (epic #2)</td>
-<td align="left">yes</td>
-<td align="left">runs †</td>
+<td align="left">yes: an rsID match also needs the CPRA row’s REF/ALT to
+be the marker’s A1/A2, either order, else the row is left out as absent
+(rsID-only variants match by rsID alone; test-plink.R:411, :443; #87);
+an rsID on more than one .bim marker is refused before PLINK runs
+(opengwasr_plink_duplicate_rsid, e$rsids; test-plink.R:455;
+ld#plink-reference; #87)</td>
+<td align="left">partly run †</td>
 </tr>
 <tr class="odd">
 <td align="left">og_clump(og_local(bfile =), og_tophits(og_api(), …)):
 API top hits clumped with PLINK</td>
 <td align="left">API + Local</td>
 <td align="left">existing (epic #2)</td>
-<td align="left">yes</td>
+<td align="left">yes: an rsID match also needs the CPRA row’s REF/ALT to
+be the marker’s A1/A2, either order, else the row is left out as absent
+(rsID-only variants match by rsID alone; test-plink.R:411, :443; #87);
+an rsID on more than one .bim marker is refused before PLINK runs
+(opengwasr_plink_duplicate_rsid, e$rsids; test-plink.R:455;
+ld#plink-reference; #87)</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">

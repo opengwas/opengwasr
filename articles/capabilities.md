@@ -25,7 +25,7 @@ pull request, and a test keeps it honest.
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
 **159 capabilities.** Built: 138 yes, 5 partial, 1 untested, 15 no.
-Vignettes: 60 run, 10 partly run, 56 shown but not run, 22 in prose
+Vignettes: 57 run, 13 partly run, 56 shown but not run, 22 in prose
 only, 11 not shown.
 
 ## Sources and credentials
@@ -123,7 +123,7 @@ only, 11 not shown.
 | Clumped top hits are refused when pinned Store Releases overlap on an Analysis (opengwasr_clump_pins_overlap; waits on ogdb-api#315) | API | \#61 | yes | shown, not run |
 | Stored Clumps by default (`clump: {}`), mixed per-Analysis jobs, recorded-window matching; provenance says stored/computed | API | \#61 | yes | shown, not run |
 | Stored Clumps with no LD resource | Local | \#61 | no: \#61 (after \#59); a Local Source with no LD resource refuses every clumped request | shown, not run |
-| Clumped via PLINK Reference (top hits fetched unclumped, matched by rsID, PLINK clumps; r2/kb required) | Local | epic \#2 (existing) | yes | runs † |
+| Clumped via PLINK Reference (top hits fetched unclumped, matched by rsID, PLINK clumps; r2/kb required) | Local | epic \#2 (existing) | yes: an rsID match also needs the CPRA row’s REF/ALT to be the marker’s A1/A2, either order, else the row is left out as absent (rsID-only variants match by rsID alone; test-plink.R:411, :443; \#87); an rsID on more than one .bim marker is refused before PLINK runs (opengwasr_plink_duplicate_rsid, e\$rsids; test-plink.R:455; ld#plink-reference; \#87) | partly run † |
 | PLINK clumping without r2 and kb refused (opengwasr_plink_settings_required) | Local | existing (epic \#2) | yes | runs † |
 | Clumped on the fly via a local LD Store (non-default r2/kb) | Local | \#59, \#61 | no: \#61. \#59 gives the Source its LD Store; until \#61, og_tophits() refuses to clump with it (opengwasr_local_unsupported, naming og_clump(); test-local-ld-store.R:502), and og_clump() of the unclumped top hits works | shown, not run |
 | Clumped on the fly via a local Genotype Store | Local | \#60, \#61 | no: ogquery#60 is in 0.19 (#81); waits \#60, then \#61 | prose only |
@@ -164,7 +164,7 @@ only, 11 not shown.
 | og_ld_stores() refused (opengwasr_local_unsupported) | Local | not planned (refusal) | yes | not shown |
 | og_ld_matrix(): CPRA-named, r for ALT, input order kept, NA for pairs not held, absent variants warned, \>500 split | API | \#58 (supersedes \#40) | yes | partly run |
 | og_ld_matrix(fill =): the API’s fill for every pair not held | API | \#58 | yes | runs |
-| og_ld_matrix() via PLINK Reference (named rsid_A1_A2, r for A1; fill has nothing to fill) | Local | existing (epic \#2) | yes | runs † |
+| og_ld_matrix() via PLINK Reference (named rsid_A1_A2, r for A1; fill has nothing to fill) | Local | existing (epic \#2) | yes: an rsID match also needs the CPRA row’s REF/ALT to be the marker’s A1/A2, either order, else the row is left out as absent (rsID-only variants match by rsID alone; test-plink.R:411, :443; \#87); an rsID on more than one .bim marker is refused before PLINK runs (opengwasr_plink_duplicate_rsid, e\$rsids; test-plink.R:455; ld#plink-reference; \#87) | partly run † |
 | og_ld_matrix() via a local LD Store | Local | \#59 | yes: answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API’s own rules; with and without Store Releases; the matrix is sized on the variants held, so absent ones cost nothing | runs † |
 | og_ld_matrix() via a local Genotype Store | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60 | shown, not run |
 | og_ld_proxies(): query, proxy, r, r2, distance, strongest first | API | \#58 | yes | runs |
@@ -177,8 +177,8 @@ only, 11 not shown.
 | og_ld_reflookup() via a local Genotype Store | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60 | shown, not run |
 | og_clump(): clump data you have, by_analysis, per-ancestry LD, defaults left to the resource, r2_source/kb_source provenance | API | \#58; \#72 (setting sources) | yes | partly run |
 | og_clump(og_api(), \<rows from a Local Source\>): local Associations clumped with the API’s LD | API | epic \#2 story 8 (existing) | untested: og_clump() takes any data frame, but no test feeds it Local Source rows | shown, not run |
-| og_clump() via PLINK Reference (r2/kb required, ranked by &#124;z&#124;, one PLINK run per Analysis) | Local | existing (epic \#2) | yes | runs † |
-| og_clump(og_local(bfile =), og_tophits(og_api(), …)): API top hits clumped with PLINK | API + Local | existing (epic \#2) | yes | shown, not run |
+| og_clump() via PLINK Reference (r2/kb required, ranked by &#124;z&#124;, one PLINK run per Analysis) | Local | existing (epic \#2) | yes: an rsID match also needs the CPRA row’s REF/ALT to be the marker’s A1/A2, either order, else the row is left out as absent (rsID-only variants match by rsID alone; test-plink.R:411, :443; \#87); an rsID on more than one .bim marker is refused before PLINK runs (opengwasr_plink_duplicate_rsid, e\$rsids; test-plink.R:455; ld#plink-reference; \#87) | partly run † |
+| og_clump(og_local(bfile =), og_tophits(og_api(), …)): API top hits clumped with PLINK | API + Local | existing (epic \#2) | yes: an rsID match also needs the CPRA row’s REF/ALT to be the marker’s A1/A2, either order, else the row is left out as absent (rsID-only variants match by rsID alone; test-plink.R:411, :443; \#87); an rsID on more than one .bim marker is refused before PLINK runs (opengwasr_plink_duplicate_rsid, e\$rsids; test-plink.R:455; ld#plink-reference; \#87) | shown, not run |
 | og_clump() via a local LD Store | Local | \#59 | yes: answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API’s own rules; with and without Store Releases. Each LD verb on a Local Source is one request (no API Job caps), and its answer is matched to the variants given through the CPRA ogquery reads each as. Known difference: a missing score is null on the API and None locally, refused as invalid_request by the API’s body model and as invalid_query by ogquery (ogdb-api#318) | runs † |
 | og_clump() via a local Genotype Store (per-chromosome t_far) | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60 | shown, not run |
 | PLINK LD-only Source: CPRAs without an rsid column refused (opengwasr_gwas_store_required, e\$forms) | Local | existing (epic \#2) | yes | shown, not run |

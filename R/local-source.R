@@ -50,9 +50,9 @@
 #' starts a lower choice, its automatic one or one it found itself instead, `og_local()` refuses.
 #' Otherwise (and with `RETICULATE_PYTHON=managed` or `RETICULATE_USE_MANAGED_VENV=true`, which ask
 #' for it) reticulate sets one up automatically with uv
-#' (`reticulate::py_require("ogquery>=0.22,<0.23")`), which needs the internet the first time.
+#' (`reticulate::py_require("ogquery>=0.23,<0.24")`), which needs the internet the first time.
 #'
-#' opengwasr reads ogquery `>=0.22,<0.23`. An ogquery outside that range, or without
+#' opengwasr reads ogquery `>=0.23,<0.24`. An ogquery outside that range, or without
 #' `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.
 #'
 #' One gap: a `use_virtualenv()`, `use_condaenv()` or `use_python()` call can't be seen before
@@ -66,7 +66,7 @@
 #' with `opengwasr_local_unavailable`, as it does whenever no Python with ogquery can be found.
 #' That error carries `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"` or
 #' `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery version found, or `NA` for
-#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.22,<0.23"`),
+#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.23,<0.24"`),
 #' `e$python`, `e$chosen_by` (how the Python was chosen: `"RETICULATE_PYTHON"`,
 #' `"RETICULATE_PYTHON_ENV"`, `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
 #' reticulate found itself), `e$started_by` (for `"chosen_python"`, how the Python reticulate
@@ -390,7 +390,7 @@ print.og_local_source <- print_formatted
 #'     errors: `"RETICULATE_PYTHON"`, `"use_python"`, `"automatic"`, ...);
 #'   * `reticulate` and `ogquery`, their versions (`ogquery` is the one found, even when opengwasr
 #'     doesn't support it);
-#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.22,<0.23"`), and
+#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.23,<0.24"`), and
 #'     `ogquery_in_range`, whether the ogquery found is one of them (`NA` when none is found);
 #'   * `reads`, the format series opengwasr reads with that ogquery: `"0.4"` (any 0.4.x);
 #'   * `releases`, a data frame with one row per path: `path` (as given), `release_path` (the
@@ -995,19 +995,20 @@ refuse_duplicate_store <- function(rows, store_id, call = rlang::caller_env()) {
 # can't be swapped once it has.
 local_state <- new.env(parent = emptyenv())
 
-# The ogquery releases opengwasr reads, as one pip requirement: the 0.22 series, which reads 0.4.0
+# The ogquery releases opengwasr reads, as one pip requirement: the 0.23 series, which reads 0.4.0
 # Store Releases with the top-hit and PheWAS semantics the Data API shares (ogquery#59), gives
-# every CPRA that names no row a reason (ogquery#65), and answers the LD operations as the Data API
-# does (`ogquery.ld.operations`, ogquery#80), up to, not including, 0.23. ogquery 0.0.0, an
+# every CPRA that names no row a reason (ogquery#65), answers the LD operations as the Data API
+# does (`ogquery.ld.operations`, ogquery#80), and answers clumped top hits as it does
+# (`ogquery.clumped`, ogquery#84), up to, not including, 0.24. ogquery 0.0.0, an
 # early placeholder on PyPI, has no `ogquery.release`. Everything that names the range uses these: py_require(), the version
 # check, the install advice, og_local_check(); and, as text, DESCRIPTION, the CI workflows and
 # vignette("local-source"), which say it once each.
-ogquery_range <- c(lower = "0.22", upper = "0.23")
+ogquery_range <- c(lower = "0.23", upper = "0.24")
 ogquery_required <- paste0(">=", ogquery_range[["lower"]], ",<", ogquery_range[["upper"]])
 ogquery_requirement <- paste0("ogquery", ogquery_required)
 
 # Whether an ogquery version is in ogquery_range. Only its release numbers are compared, so a
-# pre-release or development build counts as its release: "0.23.0rc1" is outside, "0.22.1.dev2" in.
+# pre-release or development build counts as its release: "0.24.0rc1" is outside, "0.23.1.dev2" in.
 # No version (NA or NULL), or one that doesn't start with a number, is outside.
 ogquery_in_range <- function(version) {
   if (!length(version) || is.na(version)) return(FALSE)

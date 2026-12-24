@@ -1,6 +1,6 @@
 """The parity fixtures' expected answers: what the real Data API would return for each golden Job.
 
-Run from the package root with a Python that has ogquery 0.22:
+Run from the package root with a Python that has ogquery 0.23:
 
     python -I tests/testthat/fixtures/parity/generate.py
 
@@ -36,7 +36,7 @@ code where ogquery has no say:
   * A number that isn't finite (a missing Association's z, an infinite SE) is written as null, as
     ogdb-api's ndjson.py `finite` writes it (opengwas/ogdb-api#193).
 
-The LD Jobs (`/api/ld/*`) are answered as ogdb-api now answers them on ogquery 0.22, whose
+The LD Jobs (`/api/ld/*`) are answered as ogdb-api now answers them on ogquery 0.23, whose
 `ogquery.ld.operations` (ogquery#80) holds the LD request rules the API and a Local Source share
 (`ld_answer` below). The API's own steps around it follow ogdb-api at OGDB_API_COMMIT:
   * The one LD resource is the bundled LD Store, served as configured by OGDB_LD_STORES
@@ -1121,7 +1121,7 @@ def typed(column_name: str, cell):
 
 def catalogue_rows(release: Release, keys: list[str]) -> list[dict]:
     """policy.py `_analysis_row` (and `outcome_type`, `ancestry_category`, `trait_class`): one row
-    per analyses.tsv row, in the file's order, its keys in the order the API sends them (shapes.json
+    per analyses.tsv row, in the file's order, its keys in the order the API sends them (inst/fake-api/shapes.json
     `analysis_row`). The release is taken as a validated, listed Store's."""
     with open(release.path / "analyses.tsv", newline="", encoding="utf-8") as handle:
         table = list(csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE))
@@ -1237,7 +1237,7 @@ def dump(out) -> str:
 
 def main() -> int:
     golden = json.loads((HERE / "queries.json").read_text(encoding="utf-8"))
-    shapes = json.loads((HERE.parent / "shapes.json").read_text(encoding="utf-8"))
+    shapes = json.loads((ROOT / "inst" / "fake-api" / "shapes.json").read_text(encoding="utf-8"))
     named = open_all()
     sources = {name: [{"store_id": named[r].store_id, "release_id": named[r].release_id} for r in held]
                for name, held in golden["sources"].items()}

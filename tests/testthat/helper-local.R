@@ -153,7 +153,7 @@ python_error <- function(classes, message) {
 # (`required`) and holding the requirements each was given (`packages`).
 mock_python <- function(started = FALSE,
                         config = list(python = "/opt/py/bin/python", forced = "PATH", ephemeral = FALSE),
-                        import = list(), ogquery = list(installed = TRUE, version = "0.22.0", release = TRUE, pip = TRUE),
+                        import = list(), ogquery = list(installed = TRUE, version = "0.23.0", release = TRUE, pip = TRUE),
                         env = parent.frame()) {
   local_fresh_python(env)
   withr::local_envvar(c(RETICULATE_PYTHON = NA, RETICULATE_PYTHON_ENV = NA, VIRTUAL_ENV = NA,

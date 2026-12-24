@@ -20,11 +20,14 @@ and the sign of r is for ALT.
 > ogdb-api#253): \#66 records them, or a ticket that lands after the API
 > serves them. Until then a ticket’s API chunks stay `eval = FALSE`,
 > even when its code is merged. Local chunks turn on with their own
-> ticket. The `OGL-` ids, labels, thresholds and numbers shown may
-> change when they are recorded; the interface may not.
+> ticket (#96’s three evaluate where Python with ogquery, or PLINK, is
+> set up: `local_ready`, `plink_ready`). The `OGL-` ids, labels,
+> thresholds and numbers shown may change when they are recorded; the
+> interface may not.
 >
 > | Ticket | Chunks |
 > |----|----|
+> | \#96, [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md) with rsID and p-value | `og-clump-rsid-data`, `og-clump-rsid-plink`, `og-clump-rsid-ld-store`, `og-clump-rsid-refused` and `og-clump-cpra` |
 > | \#55, CPRA rows | `plink-reference`, `plink-api`, `plink-ld-only`, `plink-cpra-rsids` |
 > | \#58, `og_api(ld = )` and the API’s LD verbs | `listing-ld-stores`, `ld-stores-t-far`, `ld-resource-api`, `ld-unknown`, `og-ld-resource`, `ld-resource-override`, `ld-store-matching`, `unassigned`, `unassigned-ld`, `ld-matrices`, `ld-matrices-matched`, `ld-matrix-fill`, `ld-proxies`, `ld-reflookup`, `refusals`, `refusals-catch`, `og-clump` |
 > | \#61, stored Clumps | `default-clumping`, `stored-clumps`, `clump-on-the-fly`, `clumping-provenance` |
@@ -799,12 +802,14 @@ fetched unclumped from another Source. It takes `r2` and `kb` exactly as
 does, and uses the Source’s LD resource. It always clumps on the fly:
 the rows are yours, not a Store Release’s top hits.
 
-It always needs `cpra` and `z`. The `id` column, naming each row’s
-Analysis, is needed only to tell the Analyses apart: any data frame a
-query function returned has one. Without it, the rows are one set,
-whatever `by_analysis` says, and with no Analysis there is no Assigned
-Ancestry to match, so the Source needs an LD resource, such as
-`og_clump(src_eur, data)`. With it:
+It needs a variant column, `cpra` or `rsid` (or both), and a score
+column, `z` or `pval` (or both): see [Clumping with an rsID and a
+p-value](#og-clump-rsid), as ieugwasr’s `ld_clump()` took them. The `id`
+column, naming each row’s Analysis, is needed only to tell the Analyses
+apart: any data frame a query function returned has one. Without it, the
+rows are one set, whatever `by_analysis` says, and with no Analysis
+there is no Assigned Ancestry to match, so the Source needs an LD
+resource, such as `og_clump(src_eur, data)`. With it:
 
 - **Each Analysis is clumped on its own** (`by_analysis = TRUE`, the
   default), as
@@ -830,6 +835,159 @@ ldl <- og_tophits(src, "OGS-00011:GCST90002412", clump = FALSE, limit = 10000)
 joint <- og_clump(src, rbind(bmi, ldl), by_analysis = FALSE)
 table(joint$id)
 ```
+
+### Clumping with an rsID and a p-value
+
+Data from another tool often has an `rsid` column and a `pval`, and no
+`cpra`:
+[`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
+takes it as it is, as ieugwasr’s `ld_clump()` did. The variants are
+ranked by `|z|` where `z` is given, else by `-log10(pval)` (`z` wins
+when both are: `-log10(p)` loses precision for p below about 1e-308). A
+`pval` outside (0, 1\], or missing, is refused, naming the rows (class
+`opengwasr_argument`). Data with neither `rsid` nor `cpra`, or neither
+`z` nor `pval`, is refused, naming the columns that would do.
+
+On a **PLINK Reference** the rsIDs go to PLINK as they are, as
+ieugwasr’s `ld_clump_local()` sent them: no CPRA and no Store Release is
+needed, so an LD-only Local Source (`og_local(bfile = )`) will do:
+
+``` r
+
+mine <- data.frame(rsid = c("rs10020", "rs10213", "rs5000", "rs10070"),
+                   pval = c(2.26e-19, 1.05e-11, 4.12e-11, 5.64e-10))
+```
+
+``` r
+
+ref <- og_local(bfile = file.path(system.file("plink", package = "opengwasr"), "ref"))
+og_clump(ref, mine, r2 = 0.001, kb = 10000)
+```
+
+    ## Warning in og_clump(ref, mine, r2 = 0.001, kb = 10000): LD from a PLINK Reference is computed from its genotypes without adjusting for population structure (principal components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.
+    ## ℹ PLINK Reference: /home/runner/work/_temp/Library/opengwasr/plink/ref.
+    ## This warning is displayed once per session.
+
+    ##      rsid     pval                                            clump_ld
+    ## 1 rs10020 2.26e-19 /home/runner/work/_temp/Library/opengwasr/plink/ref
+    ## 2 rs10213 1.05e-11 /home/runner/work/_temp/Library/opengwasr/plink/ref
+    ##   clump_ld_choice clump_r2 clump_kb clump_size
+    ## 1            user    0.001    10000          3
+    ## 2            user    0.001    10000          1
+
+On an **LD Store**, a Local Source’s or the API’s, the rsIDs are
+resolved to CPRAs first, as
+[`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
+resolves them, so the Source needs Store Releases to look them up in
+(`og_local(gwas = , ld = )`, or the API Source). The CPRAs are then
+clumped with the scores, and the rows come back as you gave them: no
+`cpra` column is added.
+
+``` r
+
+stores <- system.file("stores", package = "opengwasr")
+ld <- system.file("ld", package = "opengwasr")
+with_ld <- og_local(gwas = file.path(stores, "dense_c"), ld = file.path(ld, "ld_store"))
+og_clump(with_ld, mine[mine$rsid != "rs5000", ])
+```
+
+    ##      rsid     pval                  clump_ld clump_ld_choice  clump_r2 clump_kb
+    ## 1 rs10020 2.26e-19 store-reader-contract-EUR            user 0.1047236     8000
+    ## 2 rs10213 1.05e-11 store-reader-contract-EUR            user 0.1047236     8000
+    ## 3 rs10070 5.64e-10 store-reader-contract-EUR            user 0.1047236     8000
+    ##   clump_size
+    ## 1          1
+    ## 2          1
+    ## 3          1
+
+Three things can go wrong, each with its own class:
+
+- **An rsID naming more than one CPRA** in the Store Release, such as a
+  multi-allelic site, can’t be clumped from the rsID alone: opengwasr
+  never picks one. Its rows are left out of the clumping, with one
+  warning of class `opengwasr_clump_rsid_ambiguous` (the rsIDs in
+  `rsids`, their number in `count`), and the rest of the call goes on. A
+  `cpra` column keeps them ([below](#og-clump-cpra)).
+- **A repeated `rsid`** (without a `cpra`) keeps its strongest row, with
+  a message of class `opengwasr_clump_duplicates` and the number of rows
+  dropped in `count`. When `by_analysis` is `TRUE`, repeats are counted
+  within each `id`.
+- **An LD-only Local Source with an LD Store** has no Store Release to
+  resolve an rsID in, so it is refused with class
+  `opengwasr_gwas_store_required`.
+
+``` r
+
+og_clump(with_ld, mine)  # rs5000 is multi-allelic: its row is left out, with a warning
+```
+
+    ## Warning in og_clump(with_ld, mine): 1 rsID names more than one CPRA in the Store Releases, so its rows were left out of the clumping: rs5000.
+    ## ℹ Give a `cpra` column to keep them; `og_cpra()` converts your own data (`vignette("own-data")`).
+
+    ##      rsid     pval                  clump_ld clump_ld_choice  clump_r2 clump_kb
+    ## 1 rs10020 2.26e-19 store-reader-contract-EUR            user 0.1047236     8000
+    ## 2 rs10213 1.05e-11 store-reader-contract-EUR            user 0.1047236     8000
+    ## 3 rs10070 5.64e-10 store-reader-contract-EUR            user 0.1047236     8000
+    ##   clump_size
+    ## 1          1
+    ## 2          1
+    ## 3          1
+
+``` r
+
+dup <- rbind(mine[mine$rsid != "rs5000", ], mine[1, ])
+invisible(og_clump(with_ld, dup))
+```
+
+    ## ℹ 1 row of 4 repeated an rsID, so only the strongest row of each was
+    ## clumped.
+
+``` r
+
+og_clump(og_local(ld = file.path(ld, "ld_store")), mine[1:2, ])
+```
+
+    ## Error in `og_clump()`:
+    ## ! This Local Source holds no Store Releases: it was made with only an LD Store (`og_local(ld = )`), for LD.
+    ## ℹ Give it the Store Releases too: `og_local(gwas = , ld = )`, or `og_local(inherit = src, gwas = )`.
+
+#### Giving each row its CPRA
+
+With rsIDs only, a multi-allelic rsID such as `rs5000` can’t be clumped
+on an LD Store and is left out with the warning above. Giving each row
+its CPRA avoids that: the `cpra` says which variant the row is, so it is
+kept. If your GWAS has chromosome, position and alleles,
+[`og_cpra()`](https://opengwas.github.io/opengwasr/reference/og_cpra.md)
+finds each row’s CPRA against GRCh38 ([Aligning your own
+data](https://opengwas.github.io/opengwasr/articles/own-data.html#cpra-api));
+results from opengwasr already carry `cpra`.
+
+``` r
+
+genome <- system.file("genome", "grch38.bytes", package = "opengwasr")
+my_gwas <- data.frame(chr = "1", pos = c(619020, 621022, 664065, 660561),
+                      a1 = c("G", "a", "T", "T"), a2 = c("A", "g", "C", "A"),
+                      pval = c(2.3e-19, 6.4e-14, 5.6e-10, 4.1e-11))
+aligned <- og_cpra(my_gwas, genome = genome)      # adds `cpra`, among other columns
+aligned$rsid <- c("rs10020", NA, "rs10070", "rs5000")
+og_clump(with_ld, aligned)[, c("rsid", "cpra", "pval", "clump_size")]
+```
+
+    ## Warning in og_clump(with_ld, aligned): 1 variant is not in LD resource
+    ## store-reader-contract-EUR, so it was left out: 1:660561:T:A.
+
+    ##      rsid         cpra    pval clump_size
+    ## 1 rs10020 1:619020:A:G 2.3e-19          2
+    ## 2 rs10070 1:664065:T:C 5.6e-10          1
+
+The `cpra` names each variant, so `rs5000`, which names two CPRAs, is no
+longer ambiguous: it is clumped as the variant `1:660561:T:A` you gave,
+instead of being dropped with the ambiguity warning. The row with no
+rsID is clumped too (it joins `rs10020`’s clump, as `clump_size` 2
+says). A CPRA the LD Store doesn’t hold is left out as usual, with a
+warning of class `opengwasr_ld_absent_variants`, and this small bundled
+LD Store holds neither CPRA of `rs5000`, so here that is where `rs5000`
+ends. With an LD Store that holds the CPRA you gave, the row is kept.
 
 ### Clumping provenance
 
@@ -932,15 +1090,15 @@ round(m_local, 3)
   are left out, and the message says how many. A CPRA matched by rsID
   must also have the marker’s alleles (its REF and ALT are the marker’s
   A1 and A2, in either order), or it is left out the same way; a variant
-  given as an rsID matches by rsID alone. An rsID on more than one
-  marker of the reference is refused (class
-  `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids`), because
-  PLINK extracts by rsID: keep the rsID on the intended marker, and
-  rename or remove the competing markers (for example PLINK 2’s
-  `--rm-dup`, or an `--exclude` list). An LD matrix from a PLINK
-  Reference is named `<rsid>_<allele>_<allele>` with the PLINK
-  Reference’s alleles, as ieugwasr named it, and the sign of r refers to
-  the first allele in each name.
+  given as an rsID matches by rsID alone. The rows of an rsID on more
+  than one marker of the reference are left out, with a warning (class
+  `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids` and their
+  `count`), because PLINK extracts by rsID: keep the rsID on the
+  intended marker, and rename or remove the competing markers (for
+  example PLINK 2’s `--rm-dup`, or an `--exclude` list). An LD matrix
+  from a PLINK Reference is named `<rsid>_<allele>_<allele>` with the
+  PLINK Reference’s alleles, as ieugwasr named it, and the sign of r
+  refers to the first allele in each name.
 - **Its LD isn’t adjusted for principal components,** unlike an LD
   Store’s or a Genotype Store’s, so it may be less accurate. opengwasr
   warns of this once per PLINK Reference in a session (class

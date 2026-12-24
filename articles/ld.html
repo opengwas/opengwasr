@@ -89,7 +89,9 @@ evaluate only once they are recorded against a Data API that serves CPRA
 (ogdb-api#221, and the LD Resource Registry, ogdb-api#253): #66 records
 them, or a ticket that lands after the API serves them. Until then a
 ticket’s API chunks stay <code>eval = FALSE</code>, even when its code
-is merged. Local chunks turn on with their own ticket. The
+is merged. Local chunks turn on with their own ticket (#96’s three
+evaluate where Python with ogquery, or PLINK, is set up:
+<code>local_ready</code>, <code>plink_ready</code>). The
 <code>OGL-</code> ids, labels, thresholds and numbers shown may change
 when they are recorded; the interface may not.</p>
 <table class="table">
@@ -103,13 +105,21 @@ when they are recorded; the interface may not.</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td>#96, <code><a href="../reference/og_clump.html">og_clump()</a></code> with rsID and p-value</td>
+<td>
+<code>og-clump-rsid-data</code>, <code>og-clump-rsid-plink</code>,
+<code>og-clump-rsid-ld-store</code>, <code>og-clump-rsid-refused</code>
+and <code>og-clump-cpra</code>
+</td>
+</tr>
+<tr class="even">
 <td>#55, CPRA rows</td>
 <td>
 <code>plink-reference</code>, <code>plink-api</code>,
 <code>plink-ld-only</code>, <code>plink-cpra-rsids</code>
 </td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>#58, <code>og_api(ld = )</code> and the API’s LD verbs</td>
 <td>
 <code>listing-ld-stores</code>, <code>ld-stores-t-far</code>,
@@ -123,14 +133,14 @@ when they are recorded; the interface may not.</p>
 <code>og-clump</code>
 </td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>#61, stored Clumps</td>
 <td>
 <code>default-clumping</code>, <code>stored-clumps</code>,
 <code>clump-on-the-fly</code>, <code>clumping-provenance</code>
 </td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Setup, always evaluated</td>
 <td>
 <code>credentials</code>, <code>setup</code>,
@@ -908,7 +918,10 @@ takes <code>r2</code> and <code>kb</code> exactly as
 <code><a href="../reference/og_tophits.html">og_tophits()</a></code> does, and uses the Source’s LD resource. It
 always clumps on the fly: the rows are yours, not a Store Release’s top
 hits.</p>
-<p>It always needs <code>cpra</code> and <code>z</code>. The
+<p>It needs a variant column, <code>cpra</code> or <code>rsid</code> (or
+both), and a score column, <code>z</code> or <code>pval</code> (or
+both): see <a href="#og-clump-rsid">Clumping with an rsID and a
+p-value</a>, as ieugwasr’s <code>ld_clump()</code> took them. The
 <code>id</code> column, naming each row’s Analysis, is needed only to
 tell the Analyses apart: any data frame a query function returned has
 one. Without it, the rows are one set, whatever <code>by_analysis</code>
@@ -939,6 +952,135 @@ unclumped, are clumped together:</p>
 <span><span class="va">ldl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST90002412"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span>
 <span><span class="va">joint</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="va">bmi</span>, <span class="va">ldl</span><span class="op">)</span>, by_analysis <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">joint</span><span class="op">$</span><span class="va">id</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="og-clump-rsid">Clumping with an rsID and a p-value<a class="anchor" aria-label="anchor" href="#og-clump-rsid"></a>
+</h3>
+<p>Data from another tool often has an <code>rsid</code> column and a
+<code>pval</code>, and no <code>cpra</code>: <code><a href="../reference/og_clump.html">og_clump()</a></code>
+takes it as it is, as ieugwasr’s <code>ld_clump()</code> did. The
+variants are ranked by <code>|z|</code> where <code>z</code> is given,
+else by <code>-log10(pval)</code> (<code>z</code> wins when both are:
+<code>-log10(p)</code> loses precision for p below about 1e-308). A
+<code>pval</code> outside (0, 1], or missing, is refused, naming the
+rows (class <code>opengwasr_argument</code>). Data with neither
+<code>rsid</code> nor <code>cpra</code>, or neither <code>z</code> nor
+<code>pval</code>, is refused, naming the columns that would do.</p>
+<p>On a <strong>PLINK Reference</strong> the rsIDs go to PLINK as they
+are, as ieugwasr’s <code>ld_clump_local()</code> sent them: no CPRA and
+no Store Release is needed, so an LD-only Local Source
+(<code>og_local(bfile = )</code>) will do:</p>
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>rsid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rs10020"</span>, <span class="st">"rs10213"</span>, <span class="st">"rs5000"</span>, <span class="st">"rs10070"</span><span class="op">)</span>,</span>
+<span>                   pval <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2.26e-19</span>, <span class="fl">1.05e-11</span>, <span class="fl">4.12e-11</span>, <span class="fl">5.64e-10</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>bfile <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"plink"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span>, <span class="st">"ref"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">ref</span>, <span class="va">mine</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Warning in og_clump(ref, mine, r2 = 0.001, kb = 10000): LD from a PLINK Reference is computed from its genotypes without adjusting for population structure (principal components), unlike OpenGWAS LD Stores and Genotype Stores, so it may be less accurate.</span></span>
+<span><span class="co">## <span style="color: #0000BB;">ℹ</span> PLINK Reference: /home/runner/work/_temp/Library/opengwasr/plink/ref.</span></span>
+<span><span class="co">## <span style="color: #555555;">This warning is displayed once per session.</span></span></span></code></pre>
+<pre><code><span><span class="co">##      rsid     pval                                            clump_ld</span></span>
+<span><span class="co">## 1 rs10020 2.26e-19 /home/runner/work/_temp/Library/opengwasr/plink/ref</span></span>
+<span><span class="co">## 2 rs10213 1.05e-11 /home/runner/work/_temp/Library/opengwasr/plink/ref</span></span>
+<span><span class="co">##   clump_ld_choice clump_r2 clump_kb clump_size</span></span>
+<span><span class="co">## 1            user    0.001    10000          3</span></span>
+<span><span class="co">## 2            user    0.001    10000          1</span></span></code></pre>
+<p>On an <strong>LD Store</strong>, a Local Source’s or the API’s, the
+rsIDs are resolved to CPRAs first, as <code><a href="../reference/og_ld_matrix.html">og_ld_matrix()</a></code>
+resolves them, so the Source needs Store Releases to look them up in
+(<code>og_local(gwas = , ld = )</code>, or the API Source). The CPRAs
+are then clumped with the scores, and the rows come back as you gave
+them: no <code>cpra</code> column is added.</p>
+<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">stores</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"stores"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span></span>
+<span><span class="va">ld</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"ld"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span></span>
+<span><span class="va">with_ld</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>gwas <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">stores</span>, <span class="st">"dense_c"</span><span class="op">)</span>, ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">ld</span>, <span class="st">"ld_store"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="va">mine</span><span class="op">[</span><span class="va">mine</span><span class="op">$</span><span class="va">rsid</span> <span class="op">!=</span> <span class="st">"rs5000"</span>, <span class="op">]</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##      rsid     pval                  clump_ld clump_ld_choice  clump_r2 clump_kb</span></span>
+<span><span class="co">## 1 rs10020 2.26e-19 store-reader-contract-EUR            user 0.1047236     8000</span></span>
+<span><span class="co">## 2 rs10213 1.05e-11 store-reader-contract-EUR            user 0.1047236     8000</span></span>
+<span><span class="co">## 3 rs10070 5.64e-10 store-reader-contract-EUR            user 0.1047236     8000</span></span>
+<span><span class="co">##   clump_size</span></span>
+<span><span class="co">## 1          1</span></span>
+<span><span class="co">## 2          1</span></span>
+<span><span class="co">## 3          1</span></span></code></pre>
+<p>Three things can go wrong, each with its own class:</p>
+<ul>
+<li>
+<strong>An rsID naming more than one CPRA</strong> in the Store
+Release, such as a multi-allelic site, can’t be clumped from the rsID
+alone: opengwasr never picks one. Its rows are left out of the clumping,
+with one warning of class <code>opengwasr_clump_rsid_ambiguous</code>
+(the rsIDs in <code>rsids</code>, their number in <code>count</code>),
+and the rest of the call goes on. A <code>cpra</code> column keeps them
+(<a href="#og-clump-cpra">below</a>).</li>
+<li>
+<strong>A repeated <code>rsid</code></strong> (without a
+<code>cpra</code>) keeps its strongest row, with a message of class
+<code>opengwasr_clump_duplicates</code> and the number of rows dropped
+in <code>count</code>. When <code>by_analysis</code> is
+<code>TRUE</code>, repeats are counted within each <code>id</code>.</li>
+<li>
+<strong>An LD-only Local Source with an LD Store</strong> has no
+Store Release to resolve an rsID in, so it is refused with class
+<code>opengwasr_gwas_store_required</code>.</li>
+</ul>
+<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="va">mine</span><span class="op">)</span>  <span class="co"># rs5000 is multi-allelic: its row is left out, with a warning</span></span></code></pre></div>
+<pre><code><span><span class="co">## Warning in og_clump(with_ld, mine): 1 rsID names more than one CPRA in the Store Releases, so its rows were left out of the clumping: rs5000.</span></span>
+<span><span class="co">## <span style="color: #0000BB;">ℹ</span> Give a `cpra` column to keep them; `og_cpra()` converts your own data (`vignette("own-data")`).</span></span></code></pre>
+<pre><code><span><span class="co">##      rsid     pval                  clump_ld clump_ld_choice  clump_r2 clump_kb</span></span>
+<span><span class="co">## 1 rs10020 2.26e-19 store-reader-contract-EUR            user 0.1047236     8000</span></span>
+<span><span class="co">## 2 rs10213 1.05e-11 store-reader-contract-EUR            user 0.1047236     8000</span></span>
+<span><span class="co">## 3 rs10070 5.64e-10 store-reader-contract-EUR            user 0.1047236     8000</span></span>
+<span><span class="co">##   clump_size</span></span>
+<span><span class="co">## 1          1</span></span>
+<span><span class="co">## 2          1</span></span>
+<span><span class="co">## 3          1</span></span></code></pre>
+<div class="sourceCode" id="cb60"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dup</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="va">mine</span><span class="op">[</span><span class="va">mine</span><span class="op">$</span><span class="va">rsid</span> <span class="op">!=</span> <span class="st">"rs5000"</span>, <span class="op">]</span>, <span class="va">mine</span><span class="op">[</span><span class="fl">1</span>, <span class="op">]</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="va">dup</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## <span style="color: #0000BB;">ℹ</span> 1 row of 4 repeated an rsID, so only the strongest row of each was</span></span>
+<span><span class="co">## clumped.</span></span></code></pre>
+<div class="sourceCode" id="cb62"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">ld</span>, <span class="st">"ld_store"</span><span class="op">)</span><span class="op">)</span>, <span class="va">mine</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, <span class="op">]</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `og_clump()`:</span></span></span>
+<span><span class="co">## <span style="color: #BBBB00;">!</span> This Local Source holds no Store Releases: it was made with only an LD Store (`og_local(ld = )`), for LD.</span></span>
+<span><span class="co">## <span style="color: #0000BB;">ℹ</span> Give it the Store Releases too: `og_local(gwas = , ld = )`, or `og_local(inherit = src, gwas = )`.</span></span></code></pre>
+<div class="section level4">
+<h4 id="og-clump-cpra">Giving each row its CPRA<a class="anchor" aria-label="anchor" href="#og-clump-cpra"></a>
+</h4>
+<p>With rsIDs only, a multi-allelic rsID such as <code>rs5000</code>
+can’t be clumped on an LD Store and is left out with the warning above.
+Giving each row its CPRA avoids that: the <code>cpra</code> says which
+variant the row is, so it is kept. If your GWAS has chromosome, position
+and alleles, <code><a href="../reference/og_cpra.html">og_cpra()</a></code> finds each row’s CPRA against GRCh38
+(<a href="own-data.html#cpra-api">Aligning your own data</a>); results
+from opengwasr already carry <code>cpra</code>.</p>
+<div class="sourceCode" id="cb64"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">genome</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"genome"</span>, <span class="st">"grch38.bytes"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span></span>
+<span><span class="va">my_gwas</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>chr <span class="op">=</span> <span class="st">"1"</span>, pos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">619020</span>, <span class="fl">621022</span>, <span class="fl">664065</span>, <span class="fl">660561</span><span class="op">)</span>,</span>
+<span>                      a1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"G"</span>, <span class="st">"a"</span>, <span class="st">"T"</span>, <span class="st">"T"</span><span class="op">)</span>, a2 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"g"</span>, <span class="st">"C"</span>, <span class="st">"A"</span><span class="op">)</span>,</span>
+<span>                      pval <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2.3e-19</span>, <span class="fl">6.4e-14</span>, <span class="fl">5.6e-10</span>, <span class="fl">4.1e-11</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">aligned</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_cpra.html">og_cpra</a></span><span class="op">(</span><span class="va">my_gwas</span>, genome <span class="op">=</span> <span class="va">genome</span><span class="op">)</span>      <span class="co"># adds `cpra`, among other columns</span></span>
+<span><span class="va">aligned</span><span class="op">$</span><span class="va">rsid</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rs10020"</span>, <span class="cn">NA</span>, <span class="st">"rs10070"</span>, <span class="st">"rs5000"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="va">aligned</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rsid"</span>, <span class="st">"cpra"</span>, <span class="st">"pval"</span>, <span class="st">"clump_size"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">## Warning in og_clump(with_ld, aligned): 1 variant is not in LD resource</span></span>
+<span><span class="co">## store-reader-contract-EUR, so it was left out: 1:660561:T:A.</span></span></code></pre>
+<pre><code><span><span class="co">##      rsid         cpra    pval clump_size</span></span>
+<span><span class="co">## 1 rs10020 1:619020:A:G 2.3e-19          2</span></span>
+<span><span class="co">## 2 rs10070 1:664065:T:C 5.6e-10          1</span></span></code></pre>
+<p>The <code>cpra</code> names each variant, so <code>rs5000</code>,
+which names two CPRAs, is no longer ambiguous: it is clumped as the
+variant <code>1:660561:T:A</code> you gave, instead of being dropped
+with the ambiguity warning. The row with no rsID is clumped too (it
+joins <code>rs10020</code>’s clump, as <code>clump_size</code> 2 says).
+A CPRA the LD Store doesn’t hold is left out as usual, with a warning of
+class <code>opengwasr_ld_absent_variants</code>, and this small bundled
+LD Store holds neither CPRA of <code>rs5000</code>, so here that is
+where <code>rs5000</code> ends. With an LD Store that holds the CPRA you
+gave, the row is kept.</p>
+</div>
 </div>
 <div class="section level3">
 <h3 id="clumping-provenance">Clumping provenance<a class="anchor" aria-label="anchor" href="#clumping-provenance"></a>
@@ -985,7 +1127,7 @@ yours</td>
 </table>
 <p><code><a href="../reference/og_provenance.html">og_provenance()</a></code> (defined in <a href="opengwasr.html#provenance">Getting started</a>) adds the counts
 behind them, one row per Analysis:</p>
-<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb67"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">two</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OGS-00011:GCST003116"</span>, <span class="st">"OGS-00013:GCST90475090"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">two</span><span class="op">)</span><span class="op">$</span><span class="va">clump</span></span></code></pre></div>
 <pre class="text"><code># illustrative
@@ -1053,7 +1195,7 @@ already have, such as top hits from the API Source.</li>
 <p>Here, the small synthetic PLINK Reference that comes with opengwasr,
 300 made-up people, clumps CAD’s top hits, fetched unclumped from the
 API Source, and reads an LD matrix of rsIDs:</p>
-<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">ld_src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>bfile <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"plink"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span>, <span class="st">"ref"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_ld_resource.html">og_ld_resource</a></span><span class="op">(</span><span class="va">ld_src</span><span class="op">)</span><span class="op">$</span><span class="va">plink_version</span></span>
@@ -1069,13 +1211,14 @@ References are usually on GRCh37 while CPRAs are on GRCh38. Variants
 without an rsID match are left out, and the message says how many. A
 CPRA matched by rsID must also have the marker’s alleles (its REF and
 ALT are the marker’s A1 and A2, in either order), or it is left out the
-same way; a variant given as an rsID matches by rsID alone. An rsID on
-more than one marker of the reference is refused (class
-<code>opengwasr_plink_duplicate_rsid</code>, with the rsIDs in
-<code>rsids</code>), because PLINK extracts by rsID: keep the rsID on
-the intended marker, and rename or remove the competing markers (for
-example PLINK 2’s <code>--rm-dup</code>, or an <code>--exclude</code>
-list). An LD matrix from a PLINK Reference is named
+same way; a variant given as an rsID matches by rsID alone. The rows of
+an rsID on more than one marker of the reference are left out, with a
+warning (class <code>opengwasr_plink_duplicate_rsid</code>, with the
+rsIDs in <code>rsids</code> and their <code>count</code>), because PLINK
+extracts by rsID: keep the rsID on the intended marker, and rename or
+remove the competing markers (for example PLINK 2’s
+<code>--rm-dup</code>, or an <code>--exclude</code> list). An LD matrix
+from a PLINK Reference is named
 <code>&lt;rsid&gt;_&lt;allele&gt;_&lt;allele&gt;</code> with the PLINK
 Reference’s alleles, as ieugwasr named it, and the sign of r refers to
 the first allele in each name.</li>
@@ -1108,7 +1251,7 @@ PLINK Reference refuses them.</li>
 </h3>
 <p>BMI’s top hits from the API Source, unclumped, then clumped with the
 PLINK Reference:</p>
-<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb70"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmi_hits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST90029007"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span>
 <span><span class="va">bmi_local</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">ld_src</span>, <span class="va">bmi_hits</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">bmi_local</span><span class="op">)</span><span class="op">$</span><span class="va">clump</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ld_choice"</span>, <span class="st">"r2"</span>, <span class="st">"kb"</span>, <span class="st">"hits"</span>, <span class="st">"absent"</span>, <span class="st">"leads"</span>, <span class="st">"clumps"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
@@ -1128,14 +1271,14 @@ rsIDs. CPRAs alone are refused (class
 column (<code>"rsid_column"</code>); or look their rsIDs up on the API
 first (<code>"api_rsids"</code>). Every verb that reads Associations
 refuses it with the same class:</p>
-<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">ld_src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"9:22125504:G:C"</span>, <span class="st">"9:22098575:A:G"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">ld_src</span>, <span class="st">"OGS-00011:GCST003116"</span><span class="op">)</span></span></code></pre></div>
 <p>To look the rsIDs up on the API, ask
 <code><a href="../reference/og_variants_rsid.html">og_variants_chrpos()</a></code> for the CPRAs’ positions, and take the
 <code>rsid</code> of each CPRA; then read the LD matrix of those rsIDs
 from the PLINK Reference:</p>
-<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cpras</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"16:53767042:T:C"</span><span class="op">)</span></span>
 <span><span class="va">positions</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">":[^:]+:[^:]+$"</span>, <span class="st">""</span>, <span class="va">cpras</span><span class="op">)</span>   <span class="co"># chromosome:position</span></span>
 <span><span class="va">found</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variants_rsid.html">og_variants_chrpos</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">positions</span>, releases <span class="op">=</span> <span class="st">"OGS-00011"</span><span class="op">)</span></span>

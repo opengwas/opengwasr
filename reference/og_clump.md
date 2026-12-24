@@ -31,9 +31,10 @@ og_clump(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE)
 
 - data:
 
-  A data frame of Associations, with `cpra` and `z`, and `id`: the
-  Analysis of each row, by which the rows are clumped and the LD Store
-  is matched to the Analysis's Assigned Ancestry.
+  A data frame of Associations, with `rsid` or `cpra`, and `z` or
+  `pval`, and `id`: the Analysis of each row, by which the rows are
+  clumped and the LD Store is matched to the Analysis's Assigned
+  Ancestry.
 
 - r2:
 
@@ -69,13 +70,40 @@ the varying values, `ld_id` identifies the resource, and `r2_source` and
 
 ## Details
 
-Variants are ranked by \|z\|; a variant listed several times in a set is
-ranked by its largest \|z\|, and every Association of an index variant
-in that set is returned. Starting from the strongest, each index variant
-absorbs every weaker variant within `kb` kilobases whose r² with it is
-above `r2` (the rule `plink --clump` uses). Variants the LD Store
-doesn't hold can't be clumped: they are left out, with a warning of
-class `opengwasr_ld_absent_variants` (one for each LD Store).
+`data` needs `rsid` or `cpra` (or both), and `z` or `pval` (or both), as
+ieugwasr's `ld_clump()` took `rsid` and `pval`. Variants are ranked by
+\|z\|, or, without `z`, by -log10(`pval`), the Data API's documented
+alternative score; `z` wins when both are given. A `pval` outside (0,
+1\], or missing, is refused, with class `opengwasr_argument`, naming the
+rows (`rows`); so is `data` with no variant column or no score column,
+naming the columns that would do. A variant listed several times in a
+set is ranked by its largest score, and every Association of an index
+variant in that set is returned. Rows with an `rsid` and no `cpra` are
+one row to a variant instead: a repeated `rsid` keeps its strongest row
+(of each Analysis, with `by_analysis`), with a message of class
+`opengwasr_clump_duplicates` (`count`, `total`).
+
+On an LD Store, the rsIDs of rows with no `cpra` are resolved to CPRAs
+as
+[`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
+resolves them, in the Source's Store Releases, so the Source needs some
+(an LD-only Local Source refuses, with class
+`opengwasr_gwas_store_required`); an rsID no Store Release holds is left
+out, with the absent. The rows of an rsID that names more than one CPRA
+(a multi-allelic site) are left out, with one warning of class
+`opengwasr_clump_rsid_ambiguous` (`rsids`, `count`): give each row its
+`cpra` to keep them, converted from your own data with
+[`og_cpra()`](https://opengwas.github.io/opengwasr/reference/og_cpra.md).
+The rows come back as given, with no `cpra` column added. On a PLINK
+Reference, rows with only an `rsid` go to PLINK by rsID, with no Store
+Release needed; with only `pval`, PLINK is given the p-values
+themselves, and breaks ties as it does for any file.
+
+Starting from the strongest, each index variant absorbs every weaker
+variant within `kb` kilobases whose r² with it is above `r2` (the rule
+`plink --clump` uses). Variants the LD Store doesn't hold can't be
+clumped: they are left out, with a warning of class
+`opengwasr_ld_absent_variants` (one for each LD Store).
 
 Left out, `r2` and `kb` are the LD resource's own: each chromosome's Far
 Threshold (`t_far`), and 8,000 kb or the resource's far reach
@@ -110,15 +138,15 @@ with no rsID match are left out, with a message (class
 rsID pairs). A CPRA row matched by rsID must also have the marker's
 alleles (its REF and ALT are the marker's A1 and A2, in either order),
 or it is left out the same way; a row with only an rsID matches by rsID
-alone. An rsID on more than one marker of the reference is refused
-(class `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids`):
-PLINK extracts by rsID, so keep the rsID on the intended marker, and
-rename or remove the competing markers (for example PLINK 2's
-`--rm-dup`, or an `--exclude` list). An LD-only Local Source
-(`og_local(bfile = )` with no `gwas`) has nothing to look a CPRA up in,
-so `data` without an `rsid` column is refused (class
-`opengwasr_gwas_store_required`, with the CPRAs in `cpras`, and the ways
-round in `forms`: see
+alone. An rsID on more than one marker of the reference is left out of
+the clumping, with a warning (class `opengwasr_plink_duplicate_rsid`,
+with the rsIDs in `rsids` and their `count`): PLINK extracts by rsID, so
+keep the rsID on the intended marker, and rename or remove the competing
+markers (for example PLINK 2's `--rm-dup`, or an `--exclude` list). An
+LD-only Local Source (`og_local(bfile = )` with no `gwas`) has nothing
+to look a CPRA up in, so `data` without an `rsid` column is refused
+(class `opengwasr_gwas_store_required`, with the CPRAs in `cpras`, and
+the ways round in `forms`: see
 [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md)).
 A Local Source with no LD resource is refused
 (`opengwasr_ld_resource_required`). Provenance's `clump` names the

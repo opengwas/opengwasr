@@ -440,10 +440,43 @@ test_that("a row matched by rsID is present only if its CPRA's alleles are the m
 })
 
 test_that("plink_match() checks alleles over the whole .bim at once, either orientation, case-blind", {
-  bim <- data.frame(rsid = c("rs1", "rs2", "rs2"), a1 = c("A", "C", "C"), a2 = c("T", "G", "T"), stringsAsFactors = FALSE)
-  got <- plink_match(c("rs1", "RS1", "rs1", "rs1", "rs2", "rs2", "rs2", "rs9", NA),
-                     bim, c("1:1:T:A", "1:1:a:t", "1:1:T:C", NA, "1:2:T:C", "1:2:G:C", "1:2:A:G", "1:9:A:T", "1:1:A:T"))
-  # rs2 is multi-allelic (C/G and C/T): a row matches if either marker has its pair.
-  expect_equal(got$present, c(TRUE, TRUE, FALSE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE))
-  expect_equal(plink_match(c("rs1", "rs3"), bim)$present, c(TRUE, FALSE))  # no CPRAs: the rsID alone
+  bim <- data.frame(rsid = c("rs1", "rs2", "rs3"), a1 = c("A", "C", "G"), a2 = c("T", "G", "A"), stringsAsFactors = FALSE)
+  got <- plink_match(c("rs1", "RS1", "rs1", "rs1", "rs2", "rs2", "rs3", "rs9", NA),
+                     bim, c("1:1:T:A", "1:1:a:t", "1:1:T:C", NA, "1:2:G:C", "1:2:A:G", "1:3:G:A", "1:9:A:T", "1:1:A:T"))
+  expect_equal(got$present, c(TRUE, TRUE, FALSE, TRUE, TRUE, FALSE, TRUE, FALSE, FALSE))
+  expect_equal(plink_match(c("rs1", "rs4"), bim)$present, c(TRUE, FALSE))  # no CPRAs: the rsID alone
+})
+
+# #87: PLINK extracts by rsID and can't pick one of several markers that share it, so a requested rsID on
+# more than one marker is refused before PLINK runs. The reference here is the bundled one with
+# rs10070's marker (1:664065 C/T) renamed rs5000 (1:660561 A/T) in the `.bim`, and rs2891168 renamed
+# rs4977574 (both on chromosome 9); the `.bed` is as it was.
+test_that("a requested rsID on more than one marker of the PLINK Reference is refused, whatever the path", {
+  skip_if_no_local()
+  dir <- withr::local_tempdir()
+  file.copy(paste0(plink_fixture(), c(".bed", ".fam")), dir)
+  bim <- readLines(paste0(plink_fixture(), ".bim"))
+  bim <- sub("\trs10070\t", "\trs5000\t", bim, fixed = TRUE)
+  bim <- sub("\trs2891168\t", "\trs4977574\t", bim, fixed = TRUE)
+  writeLines(bim, file.path(dir, "ref.bim"))
+  expect_equal(sum(duplicated(utils::read.table(file.path(dir, "ref.bim"), stringsAsFactors = FALSE)$V2)), 2)
+  dup <- local_source_of("dense", bfile = file.path(dir, "ref"))
+  # An rsID given as an rsID, and a CPRA row (alleles the marker has), both name rs5000.
+  e <- expect_error(og_ld_matrix(dup, c("rs5000", "rs10020")), class = "opengwasr_plink_duplicate_rsid")
+  expect_equal(e$rsids, "rs5000")
+  expect_match(conditionMessage(e), "rs5000")
+  expect_error(og_ld_matrix(dup, "1:660561:T:A"), class = "opengwasr_plink_duplicate_rsid")
+  data <- data.frame(cpra = c("1:660561:T:A", "1:619020:A:G"), rsid = c("rs5000", "rs10020"), z = c(9, 8), id = "contract:a")
+  expect_error(og_clump(dup, data, r2 = 0.001, kb = 10000), class = "opengwasr_plink_duplicate_rsid")
+  # A request that doesn't name the rsID is as before; so is a row whose alleles fit neither marker (absent).
+  expect_equal(rownames(og_ld_matrix(dup, c("rs10020", "rs10213"))), c("rs10020_G_A", "rs10213_T_C"))
+  # The top hits clumped from the API Source: rs4977574 is on two markers.
+  ld_src <- og_local(bfile = file.path(dir, "ref"))
+  e <- expect_error(suppressMessages(og_clump(ld_src, cad_hits(), r2 = 0.2, kb = 100)), class = "opengwasr_plink_duplicate_rsid")
+  expect_equal(e$rsids, "rs4977574")
+  # The matcher itself: a duplicated rsID counts only if a row is present on it.
+  bim2 <- data.frame(rsid = c("rs1", "rs1", "rs2"), a1 = c("A", "C", "G"), a2 = c("T", "T", "A"), stringsAsFactors = FALSE)
+  expect_error(plink_match(c("rs1", "rs2"), bim2, c("1:1:A:T", "1:2:G:A")), class = "opengwasr_plink_duplicate_rsid")
+  expect_equal(plink_match(c("rs1", "rs2"), bim2, c("1:1:G:C", "1:2:G:A"))$present, c(FALSE, TRUE))
+  expect_equal(plink_match("rs2", bim2)$present, TRUE)
 })

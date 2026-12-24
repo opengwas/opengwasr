@@ -257,7 +257,7 @@ test_that("PLINK matches each row by its own rsID: rows sharing a CPRA with diff
 test_that("og_clump(og_local(bfile = ), og_tophits(og_api(), ids, clump = FALSE)) clumps the API's top hits with PLINK", {
   ld_src <- local_plink_source()
   ref <- og_ld_resource(ld_src)
-  hits <- og_tophits(src, cad, clump = FALSE)
+  hits <- cad_hits()
   expect_error(og_clump(ld_src, hits), class = "opengwasr_plink_settings_required")
   before <- length(raw_api(fake$url(), fake_key, "_fake/bodies"))
   expect_message(top <- og_clump(ld_src, hits, r2 = 0.2, kb = 100), class = "opengwasr_plink_unmatched")
@@ -350,7 +350,8 @@ test_that("an LD-only Local Source needs no credentials, and answers as from any
   m <- og_ld_matrix(og_local(bfile = plink_fixture()), rsids)
   expect_equal(dim(m), c(3, 3))
   expect_equal(og_provenance(m)$ld, ref$path)
-  data <- data.frame(cpra = c("9:22098574:A:G", "9:22103183:A:C", "9:22125503:C:G"), rsid = rsids,
+  # The CPRAs carry the fixture's alleles (rs1333049 C/G, the others G/A).
+  data <- data.frame(cpra = c("9:22098574:C:G", "9:22103183:A:G", "9:22125503:A:G"), rsid = rsids,
                      z = c(9, 6, 8), id = "x")
   m2 <- og_ld_matrix(ld_src, data)
   expect_equal(unclass(unname(m2)), unclass(unname(m)), ignore_attr = TRUE)
@@ -402,4 +403,47 @@ test_that("PLINK runs on one thread", {
   at <- match("--threads", e$log)
   expect_false(is.na(at))
   expect_equal(e$log[[at + 1]], "1")
+})
+
+# #87: an rsID match also needs the row's CPRA alleles to be the marker's. The bundled reference holds
+# rs5000 as 1:660561 A/T (A1 = A, A2 = T, read from inst/plink/ref.bim, no other marker shares its rsID);
+# the dense store holds rs5000 as both 1:660561:T:A and 1:660561:T:C.
+test_that("a row matched by rsID is present only if its CPRA's alleles are the marker's, in either orientation", {
+  skip_if_no_local()
+  src <- local_source_of("dense", bfile = plink_fixture())
+  bim <- fixture_bim()
+  expect_equal(unname(unlist(bim[bim$rsid == "rs5000", c("a1", "a2")])), c("A", "T"))
+  expect_equal(sum(duplicated(bim$rsid)), 0)
+  # og_clump(): the issue's reproduction. Both rows used to lead, one a clump of its own.
+  data <- data.frame(cpra = c("1:660561:T:A", "1:660561:T:C"), rsid = "rs5000", z = c(9, 8), id = "contract:a")
+  e <- expect_message(out <- og_clump(src, data, r2 = 0.001, kb = 10000), class = "opengwasr_plink_unmatched")
+  expect_equal(e$count, 1)
+  expect_equal(out$cpra, "1:660561:T:A")
+  expect_equal(out$clump_size, 1L)
+  # The other orientation (REF = the marker's A2 ... A1 = A: 1:660561:A:T) matches too; so does a lone mismatch's absence.
+  flipped <- data.frame(cpra = "1:660561:A:T", rsid = "rs5000", z = 9, id = "contract:a")
+  expect_no_message(kept <- og_clump(src, flipped, r2 = 0.001, kb = 10000))
+  expect_equal(kept$cpra, "1:660561:A:T")
+  expect_message(none <- og_clump(src, data[2, ], r2 = 0.001, kb = 10000), class = "opengwasr_plink_unmatched")
+  expect_equal(nrow(none), 0)
+  # A variant given as an rsID has no alleles to compare, so it keeps the rsID match.
+  expect_equal(rownames(og_ld_matrix(src, c("rs5000", "rs10020"))), c("rs5000_A_T", "rs10020_G_A"))
+  # og_ld_matrix(): the mismatched CPRA is left out, the matched one kept (rs5000 A/T, rs10020 G/A).
+  e <- expect_message(m <- og_ld_matrix(src, c("1:660561:T:A", "1:660561:T:C", "1:619020:A:G")),
+                      class = "opengwasr_plink_unmatched")
+  expect_equal(e$count, 1)
+  expect_equal(rownames(m), c("rs5000_A_T", "rs10020_G_A"))
+  expect_equal(og_provenance(m)$absent, "1:660561:T:C")
+  # og_ld_proxies() and og_ld_reflookup() read an LD Store: a PLINK Reference can't answer them, whatever the alleles.
+  expect_error(og_ld_proxies(src, "1:660561:T:C"), class = "opengwasr_local_unsupported")
+  expect_error(og_ld_reflookup(src, "1:660561:T:C"), class = "opengwasr_local_unsupported")
+})
+
+test_that("plink_match() checks alleles over the whole .bim at once, either orientation, case-blind", {
+  bim <- data.frame(rsid = c("rs1", "rs2", "rs2"), a1 = c("A", "C", "C"), a2 = c("T", "G", "T"), stringsAsFactors = FALSE)
+  got <- plink_match(c("rs1", "RS1", "rs1", "rs1", "rs2", "rs2", "rs2", "rs9", NA),
+                     bim, c("1:1:T:A", "1:1:a:t", "1:1:T:C", NA, "1:2:T:C", "1:2:G:C", "1:2:A:G", "1:9:A:T", "1:1:A:T"))
+  # rs2 is multi-allelic (C/G and C/T): a row matches if either marker has its pair.
+  expect_equal(got$present, c(TRUE, TRUE, FALSE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE))
+  expect_equal(plink_match(c("rs1", "rs3"), bim)$present, c(TRUE, FALSE))  # no CPRAs: the rsID alone
 })

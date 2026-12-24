@@ -37,7 +37,7 @@ An `og_local_check`: a list with
   found, even when opengwasr doesn't support it);
 
 - `ogquery_required`, the ogquery versions opengwasr supports
-  (`">=0.20,<0.21"`), and `ogquery_in_range`, whether the ogquery found
+  (`">=0.22,<0.23"`), and `ogquery_in_range`, whether the ogquery found
   is one of them (`NA` when none is found);
 
 - `reads`, the format series opengwasr reads with that ogquery: `"0.4"`
@@ -59,14 +59,18 @@ An `og_local_check`: a list with
 
 - `problems`, all of that as sentences, for printing;
 
-- `ld`, the Local Source's PLINK Reference (as
+- `ld`, the Local Source's LD resource, an LD Store or a PLINK Reference
+  (as
   [`og_ld_resource()`](https://opengwas.github.io/opengwasr/reference/og_ld_resource.md)
   gives it), or `NULL` (paths given, or none).
 
-Missing values are `NA`. An LD-only Local Source (`og_local(bfile = )`)
-has no Store Releases, so no Python is looked for: `releases` has no
-rows, `python`, `ogquery` and `reads` are `NA`, and it reports its PLINK
-Reference (its fileset, and the PLINK binary and version).
+Missing values are `NA`. An LD-only Local Source with a PLINK Reference
+(`og_local(bfile = )`) has no Store Releases, so no Python is looked
+for: `releases` has no rows, `python`, `ogquery` and `reads` are `NA`,
+and it reports its PLINK Reference (its fileset, and the PLINK binary
+and version). One with an LD Store (`og_local(ld = )`) reads it through
+ogquery, so its Python and ogquery are reported, with no rows in
+`releases`.
 
 ## Details
 
@@ -83,7 +87,7 @@ og_local_check(file.path(stores, c("dense_c", "ragged_c")))
 #> <og_local_check>
 #> Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)
 #> reticulate: 1.48.0
-#> ogquery:    0.20.0, reads format 0.4.x
+#> ogquery:    0.22.1, reads format 0.4.x
 #> 
 #> Store Releases:
 #>   /home/runner/work/_temp/Library/opengwasr/stores/dense_c

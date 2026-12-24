@@ -97,9 +97,9 @@ recorded against a Data API that serves CPRA (ogdb-api#221): #66 records
 them, or a ticket that lands after the API serves them. Until then a
 ticket’s API chunks stay <code>eval = FALSE</code>, even when its code
 is merged. Local chunks turn on with their own ticket: #55’s
-<code>sources-local-plink</code> is on, and #55’s API chunks wait for
-#66. The Analyses and numbers shown may change when they are recorded;
-the interface may not.</p>
+<code>sources-local-plink</code> and #59’s <code>sources-local</code>
+are on, and #55’s API chunks wait for #66. The Analyses and numbers
+shown may change when they are recorded; the interface may not.</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -173,7 +173,7 @@ blocked by merged, so no chunk reads an object made in a chunk of a
 later ticket. #56’s chunks need ogquery 0.16, which gives every CPRA
 that names no row a reason (<code>position_absent</code>,
 <code>cpra_absent</code>); #55 sets the pin,
-<code>&gt;=0.20,&lt;0.21</code>. On the API Source, Variant Misses and
+<code>&gt;=0.22,&lt;0.23</code>. On the API Source, Variant Misses and
 rsID aliases (<code>variant-misses</code>, <code>og-misses</code>,
 <code>rsid-alias</code>) are built: ogdb-api#251 is done and the API
 Source reads them from the Job’s metadata, as a Local Source reads them
@@ -206,8 +206,8 @@ Store OGS-00011 as the Observed-Only Store Release
 <code>OGS-00011-n-20261213T143225Z</code>, not the Reference-Completed
 <code>OGS-00011-completed</code> these chunks were written against, so
 their Imputed rows, stored Clumps, rsIDs and pinned release would not
-show as the text says (#72). <code>sources-local</code> on #59, and
-<code>identity-errors</code> on ogdb-api#311.</p>
+show as the text says (#72). <code>identity-errors</code> waits on
+ogdb-api#311.</p>
 <p><em>Developer note:</em> The API responses in this vignette are
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). The Gateway is now live
@@ -259,8 +259,7 @@ opengwasr:</p>
 <span><span class="va">local</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>gwas <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">stores</span>, <span class="st">"dense_c"</span><span class="op">)</span>,</span>
 <span>                  ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">ld</span>, <span class="st">"ld_store"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_ld_resource.html">og_ld_resource</a></span><span class="op">(</span><span class="va">local</span><span class="op">)</span><span class="op">$</span><span class="va">kind</span></span></code></pre></div>
-<pre class="text"><code># illustrative
-[1] "ld_store"</code></pre>
+<pre><code><span><span class="co">## [1] "ld_store"</span></span></code></pre>
 <p>Your own PLINK Reference works as before, matched to your
 Associations by rsID:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">

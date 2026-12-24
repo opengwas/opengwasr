@@ -352,8 +352,10 @@ An LD operation
 is a thin spec over the LD engine, `ld_query(src, path, variants, spec)`
 in `R/ld-query.R`. The LD is the Source’s (`ld_resource()`). Its `spec`:
 
-- `pieces(n)`: how `n` CPRAs split into Jobs, a list of index vectors,
-  each one Job;
+- `pieces(n, limits)`: how `n` CPRAs split into Jobs, a list of index
+  vectors, each one Job, under `limits`, the Source’s
+  (`job_limits(src)`: the API’s Job caps, none on a Local Source, which
+  answers in one request);
 - `body`: its fields, the same in every Job, or
   `function(cpras, store, rows)` of a piece’s CPRAs, its LD Store’s row
   of

@@ -261,8 +261,9 @@ og_ld_resource(og_api())
 
     ## NULL
 
-On a Local Source, `path` stands in place of `ld` and `ld_id` ([With an
-LD
+On a Local Source, `path` stands in place of `ld`, and `ld_id` is `NA`:
+a downloaded LD resource has no registry id. Its `label` is its
+reference panel’s name ([With an LD
 Store](https://opengwas.github.io/opengwasr/articles/local-source.html#local-ld-store)).
 
 ### A different LD for one call is a different Source
@@ -520,8 +521,9 @@ fill.
 [`og_ld_proxies()`](https://opengwas.github.io/opengwasr/reference/og_ld_proxies.md)
 finds the variants in LD with each variant you give: every variant
 within `kb` kilobases whose r² with it is at least `r2` (left out, the
-LD resource’s own: r² 0.8, within 10,000 kb or its `far_bp`, whichever
-is less). Strongest first:
+Data API’s proxies default: r² 0.8, within 10,000 kb or the LD
+resource’s `far_bp`, whichever is less; not `t_far`, which clumping
+uses). Strongest first:
 
 ``` r
 

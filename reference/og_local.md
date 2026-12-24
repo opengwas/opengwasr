@@ -19,14 +19,7 @@ ever chooses between Store Releases.
 ## Usage
 
 ``` r
-og_local(
-  gwas = NULL,
-  plink = NULL,
-  bfile = NULL,
-  ld_store = NULL,
-  geno_store = NULL,
-  inherit = NULL
-)
+og_local(gwas = NULL, plink = NULL, bfile = NULL, ld = NULL, inherit = NULL)
 ```
 
 ## Arguments
@@ -35,9 +28,9 @@ og_local(
 
   The directory of each GWAS Store, or of each Store Release: a
   character vector, one element per GWAS Store. `NULL` (the default) for
-  none: an LD-only Local Source, which needs `bfile`. A Local Source
-  with neither Store Releases nor an LD resource is refused (class
-  `opengwasr_argument`).
+  none: an LD-only Local Source, which needs `ld` or `bfile`. A Local
+  Source with neither Store Releases nor an LD resource is refused
+  (class `opengwasr_argument`).
 
 - plink:
 
@@ -60,13 +53,10 @@ og_local(
   once per PLINK Reference in a session (class
   `opengwasr_plink_unadjusted`).
 
-- ld_store:
+- ld:
 
-  A downloaded LD Store. Not available yet.
-
-- geno_store:
-
-  A downloaded Genotype Store. Not available yet.
+  A downloaded LD Store: its directory. Its root says what it is; a
+  Genotype Store is refused until opengwasr reads one.
 
 - inherit:
 
@@ -80,7 +70,7 @@ Store Release: `store_id`, `release_id`, `format_version` and `path`
 (the Store Release's own directory), with no rows for an LD-only Local
 Source. Its LD resource is read with
 [`og_ld_resource()`](https://opengwas.github.io/opengwasr/reference/og_ld_resource.md):
-an `og_plink_reference`, or `NULL`.
+an `og_local_ld_store`, an `og_plink_reference`, or `NULL`.
 
 ## Details
 
@@ -125,10 +115,10 @@ automatic one or one it found itself instead, `og_local()` refuses.
 Otherwise (and with `RETICULATE_PYTHON=managed` or
 `RETICULATE_USE_MANAGED_VENV=true`, which ask for it) reticulate sets
 one up automatically with uv
-(`reticulate::py_require("ogquery>=0.20,<0.21")`), which needs the
+(`reticulate::py_require("ogquery>=0.22,<0.23")`), which needs the
 internet the first time.
 
-opengwasr reads ogquery `>=0.20,<0.21`. An ogquery outside that range,
+opengwasr reads ogquery `>=0.22,<0.23`. An ogquery outside that range,
 or without `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is
 refused before anything is read.
 
@@ -147,7 +137,7 @@ whenever no Python with ogquery can be found. That error carries
 `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"`
 or `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery
 version found, or `NA` for none), `e$required` (the ogquery versions
-opengwasr supports, `">=0.20,<0.21"`), `e$python`, `e$chosen_by` (how
+opengwasr supports, `">=0.22,<0.23"`), `e$python`, `e$chosen_by` (how
 the Python was chosen: `"RETICULATE_PYTHON"`, `"RETICULATE_PYTHON_ENV"`,
 `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
 reticulate found itself), `e$started_by` (for `"chosen_python"`, how the
@@ -164,10 +154,41 @@ reports what was found.
 A Local Source carries the LD resource that answers LD for it (ADR 0006;
 see
 [`vignette("local-source")`](https://opengwas.github.io/opengwasr/articles/local-source.md),
-"Clumping and LD"), and the LD is chosen there and nowhere else. Today
-that is a **PLINK Reference**: `bfile` names a PLINK binary fileset
-(`.bed`, `.bim`, `.fam`) on your machine, and `plink` the PLINK binary
-that reads it. `og_local()` checks the fileset (class
+"Clumping and LD"), and the LD is chosen there and nowhere else: at most
+one, never chosen by ancestry.
+
+**An LD Store.** `ld` names a downloaded LD Store's directory, and its
+root says what it is. It is read with ogquery's LD reader, and every LD
+verb
+([`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md),
+[`og_ld_proxies()`](https://opengwas.github.io/opengwasr/reference/og_ld_proxies.md),
+[`og_ld_reflookup()`](https://opengwas.github.io/opengwasr/reference/og_ld_reflookup.md),
+[`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md))
+is answered by ogquery's LD operations, which are the Data API's own
+(`ogquery.ld.operations`), with no PLINK and no network: the same
+defaults (`r2`, the LD Store's `t_far`, each chromosome's own, for
+clumping; 0.8 for proxies; the window, 8,000 kb for clumping and 10,000
+kb for proxies, or the LD Store's far reach where that is less), and the
+same refusals, with the API Source's classes and fields
+(`opengwasr_ld_refusal`, with `e$reason` and the LD Store's limits;
+`opengwasr_invalid_query`).
+[`og_ld_resource()`](https://opengwas.github.io/opengwasr/reference/og_ld_resource.md)
+gives its `path`, `label` (its reference panel's name, which results
+record as the LD used), `kind` (`"ld_store"`), `ancestry`, `t_far`,
+`t_far_by_chromosome`, `t_partner`, `near_bp` and `far_bp`, and `ld_id`
+`NA`. A directory that isn't an LD Store ogquery's LD operations read
+(one not keyed by CPRA, for example) is refused (class
+`opengwasr_argument`, `e$arg` `"ld"`), and so is a Genotype Store, until
+opengwasr reads one (classes `opengwasr_ld_resource_unavailable` and
+`opengwasr_local_unsupported`, with `e$resource` `"genotype_store"`).
+[`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
+doesn't clump with an LD Store yet (class
+`opengwasr_local_unsupported`): clump in two steps,
+`og_clump(src, og_tophits(src, ids, clump = FALSE))`.
+
+**A PLINK Reference.** `bfile` names a PLINK binary fileset (`.bed`,
+`.bim`, `.fam`) on your machine, and `plink` the PLINK binary that reads
+it. `og_local()` checks the fileset (class
 `opengwasr_plink_reference_missing`, with `e$files`) and finds PLINK.
 [`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
 then clumps on the fly with it (`r2` and `kb` are required: a PLINK
@@ -178,8 +199,8 @@ and
 [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
 read it. Without an LD resource, anything that needs LD is refused
 (class `opengwasr_ld_resource_required`), naming the LD resources in
-`e$forms` (`"bfile"` and `"api_two_step"`: the API's LD Stores, by
-clumping on an API Source you name,
+`e$forms` (`"ld"`, `"bfile"` and `"api_two_step"`: the API's LD Stores,
+by clumping on an API Source you name,
 `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`) and, when
 clumping, `clump = FALSE` (`e$clump_false`): a Local Source never calls
 the API itself.
@@ -204,8 +225,11 @@ earlier PLINK 2, or a program that isn't PLINK, is refused (class
 `NA`, `supported`, and `suggest`, a supported `"plink"` or `"plink2"` on
 your `PATH`, or `NULL`).
 
-**An LD-only Local Source.** `og_local(bfile = )` with no `gwas` holds
-no Store Releases and needs no Python. It answers
+**An LD-only Local Source.** `og_local(ld = )` with no `gwas` holds no
+Store Releases, and answers the LD verbs for CPRAs you already have;
+rsIDs need a GWAS Store to look them up in (class
+`opengwasr_gwas_store_required`). `og_local(bfile = )` with no `gwas`
+holds no Store Releases and needs no Python. It answers
 [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
 and
 [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
@@ -220,23 +244,21 @@ CPRAs in `e$cpras`), naming the ways round in `e$forms`: `"gwas"`
 Associations or Analyses refuses it with the same class, and `e$forms`
 `"gwas"`.
 
-`ld_store` (a downloaded LD Store) and `geno_store` (a Genotype Store)
-are refused until opengwasr can read them (classes
-`opengwasr_ld_resource_unavailable` and `opengwasr_local_unsupported`,
-with `e$resource`). Giving more than one kind of LD resource is refused
-(class `opengwasr_ld_resource_mixed`, with `e$given`), and so is `plink`
-without `bfile`. An error about `bfile` or `plink` names it in `e$arg`.
+Giving more than one kind of LD resource (`ld` with `bfile` or `plink`)
+is refused (class `opengwasr_ld_resource_mixed`, with `e$given`,
+`"plink"` and `"ld"`), and so is `plink` without `bfile`. An error about
+`ld`, `bfile` or `plink` names it in `e$arg`.
 
 ## Inheriting
 
 `og_local(inherit = src, ...)` builds a Local Source like `src`: every
 argument given replaces the inherited one, and the rest come from `src`.
 Without `gwas`, its Store Releases are `src`'s, not opened again. Giving
-any of `plink`, `bfile`, `ld_store` and `geno_store` replaces `src`'s LD
-resource whole, never mixed with it:
-`og_local(inherit = src, bfile = ref)` gives `src`'s Store Releases a
-PLINK Reference, and `og_local(inherit = src, bfile = NULL)` drops it.
-The one exception is `plink` alone:
+any of `plink`, `bfile` and `ld` replaces `src`'s LD resource whole,
+never mixed with it: `og_local(inherit = src, ld = path)` gives `src`'s
+Store Releases an LD Store, `og_local(inherit = src, bfile = ref)` a
+PLINK Reference, and `og_local(inherit = src, ld = NULL)` or
+`bfile = NULL` drops it. The one exception is `plink` alone:
 `og_local(inherit = src, plink = "plink2")` keeps `src`'s PLINK
 Reference's fileset and changes the PLINK that reads it (`plink = NULL`
 finds one again). `og_local(inherit = src, gwas = NULL)` drops the Store

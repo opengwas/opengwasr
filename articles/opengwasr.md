@@ -26,9 +26,9 @@ a different answer.
 > or a ticket that lands after the API serves them. Until then a
 > ticket’s API chunks stay `eval = FALSE`, even when its code is merged.
 > Local chunks turn on with their own ticket: \#55’s
-> `sources-local-plink` is on, and \#55’s API chunks wait for \#66. The
-> Analyses and numbers shown may change when they are recorded; the
-> interface may not.
+> `sources-local-plink` and \#59’s `sources-local` are on, and \#55’s
+> API chunks wait for \#66. The Analyses and numbers shown may change
+> when they are recorded; the interface may not.
 >
 > | Ticket | Chunks |
 > |----|----|
@@ -49,7 +49,7 @@ a different answer.
 > blocked by merged, so no chunk reads an object made in a chunk of a
 > later ticket. \#56’s chunks need ogquery 0.16, which gives every CPRA
 > that names no row a reason (`position_absent`, `cpra_absent`); \#55
-> sets the pin, `>=0.20,<0.21`. On the API Source, Variant Misses and
+> sets the pin, `>=0.22,<0.23`. On the API Source, Variant Misses and
 > rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) are built:
 > ogdb-api#251 is done and the API Source reads them from the Job’s
 > metadata, as a Local Source reads them from the Store Reader
@@ -80,8 +80,8 @@ a different answer.
 > Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the
 > Reference-Completed `OGS-00011-completed` these chunks were written
 > against, so their Imputed rows, stored Clumps, rsIDs and pinned
-> release would not show as the text says (#72). `sources-local` on
-> \#59, and `identity-errors` on ogdb-api#311.
+> release would not show as the text says (#72). `identity-errors` waits
+> on ogdb-api#311.
 >
 > *Developer note:* The API responses in this vignette are recorded
 > against the development Data API, directly, with a developer key (see
@@ -142,10 +142,7 @@ local <- og_local(gwas = file.path(stores, "dense_c"),
 og_ld_resource(local)$kind
 ```
 
-``` text
-# illustrative
-[1] "ld_store"
-```
+    ## [1] "ld_store"
 
 Your own PLINK Reference works as before, matched to your Associations
 by rsID:

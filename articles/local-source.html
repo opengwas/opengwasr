@@ -89,8 +89,8 @@ chunk is <code>eval = FALSE</code> until the ticket named below builds
 what it shows and turns it on (as <code>eval = local_ready</code>, or
 <code>eval = plink_ready</code> for the PLINK chunks); until then its
 output block is hand-written, marked <code># illustrative</code>, and
-shaped exactly as opengwasr will return it. #55’s, #56’s, #57’s and
-#63’s chunks are on, with real output, except those named below that
+shaped exactly as opengwasr will return it. #55’s, #56’s, #57’s, #59’s
+and #63’s chunks are on, with real output, except those named below that
 stay off. The setup chunks always run (<code>setup</code>,
 <code>library</code>). The examples read opengwasdb’s 0.4.0 contract
 bundle: its six Store Releases, of one GWAS Store,
@@ -190,10 +190,17 @@ bundle.</p>
 </tr>
 </tbody>
 </table>
+<p>#59’s <code>local-clump-on-the-fly</code> stays off, pending #61:
+until then <code><a href="../reference/og_tophits.html">og_tophits()</a></code> refuses to clump on the fly with a
+Local Source’s LD Store (<code>opengwasr_local_unsupported</code>,
+naming <code><a href="../reference/og_clump.html">og_clump()</a></code>), and its output is illustrative.
+Clumping with the LD Store works in two steps,
+<code>og_tophits(clump = FALSE)</code> and then <code><a href="../reference/og_clump.html">og_clump()</a></code>,
+which <code>local-ld-verbs</code> runs.</p>
 <p>#56’s <code>local-misses</code> needs ogquery 0.16, which gives every
 CPRA that names no row a reason (<code>position_absent</code>,
 <code>cpra_absent</code>); #55 set the pin,
-<code>&gt;=0.20,&lt;0.21</code>. It is on, with real output. #56’s API
+<code>&gt;=0.22,&lt;0.23</code>. It is on, with real output. #56’s API
 chunks (<code>variant-misses</code>, <code>og-misses</code>,
 <code>rsid-alias</code>, <code>identity-errors</code> and
 <code>swapped-miss</code>) stay off until #66 records them against a
@@ -271,8 +278,8 @@ in this R session.</li>
 <strong>Automatic setup.</strong> Otherwise reticulate makes an
 environment with ogquery in it, using uv.</li>
 </ol>
-<p>opengwasr reads <strong>ogquery 0.20</strong>
-(<code>"ogquery&gt;=0.20,&lt;0.21"</code>, as pip writes it), and every
+<p>opengwasr reads <strong>ogquery 0.22</strong>
+(<code>"ogquery&gt;=0.22,&lt;0.23"</code>, as pip writes it), and every
 install below asks for that range. Any other ogquery is refused before
 anything is read (class <code>opengwasr_local_unavailable</code>, with
 <code>e$need</code> <code>"ogquery_version"</code> and the version found
@@ -296,14 +303,14 @@ do.</p>
 login node and tell R where it is. In a shell on the login node:</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="ex">module</span> load python/3.12</span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-m</span> venv /home/me/venvs/ogquery</span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery&gt;=0.20,&lt;0.21"</span></span></code></pre></div>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery&gt;=0.22,&lt;0.23"</span></span></code></pre></div>
 <p>Then, in your <code>.Renviron</code>, with an absolute path, because
 R doesn’t expand <code>~</code> there:</p>
 <pre class="text"><code>RETICULATE_PYTHON=/home/me/venvs/ogquery/bin/python</code></pre>
 <p>If you use conda, make the environment on the login node instead:</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="ex">conda</span> create <span class="at">-n</span> ogquery python=3.13</span>
 <span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="ex">conda</span> activate ogquery</span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"ogquery&gt;=0.20,&lt;0.21"</span></span></code></pre></div>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"ogquery&gt;=0.22,&lt;0.23"</span></span></code></pre></div>
 <p>Then either set <code>RETICULATE_PYTHON</code> to that environment’s
 <code>python</code> in <code>.Renviron</code>, as above, or name the
 environment in R before the first <code><a href="../reference/og_local.html">og_local()</a></code> call:</p>
@@ -332,7 +339,7 @@ one GWAS Store directory. This vignette uses them:</p>
 <pre><code><span><span class="co">## &lt;og_local_check&gt;</span></span>
 <span><span class="co">## Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)</span></span>
 <span><span class="co">## reticulate: 1.48.0</span></span>
-<span><span class="co">## ogquery:    0.20.0, reads format 0.4.x</span></span>
+<span><span class="co">## ogquery:    0.22.1, reads format 0.4.x</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## Store Releases:</span></span>
 <span><span class="co">##   /home/runner/work/_temp/Library/opengwasr/stores/dense_c</span></span>
@@ -347,7 +354,7 @@ what to do:</p>
 <pre class="text"><code># illustrative
 Error in `og_local()`:
 ! The Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), can't import ogquery.
-ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery&gt;=0.20,&lt;0.21"`, then restart R.</code></pre>
+ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery&gt;=0.22,&lt;0.23"`, then restart R.</code></pre>
 </div>
 </div>
 <div class="section level2">
@@ -472,7 +479,7 @@ warning the API Source gives (<code>opengwasr_truncated</code>):</p>
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 5 returned of 5 matching (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-23 00:29:59 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-24 00:18:05 UTC</span></span></code></pre>
 <p>A local result’s provenance names the Store Releases read, and no
 Jobs: a Local Source answers at once.</p>
 <p>The other verbs work the same way. The Associations of variants in
@@ -841,45 +848,117 @@ chromosomes 1, 2 and X:</p>
 <span><span class="va">with_ld</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>gwas <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">stores</span>, <span class="st">"dense_c"</span><span class="op">)</span>,</span>
 <span>                    ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">ld</span>, <span class="st">"ld_store"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_ld_resource.html">og_ld_resource</a></span><span class="op">(</span><span class="va">with_ld</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"path"</span>, <span class="st">"t_far"</span>, <span class="st">"near_bp"</span>, <span class="st">"far_bp"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
-<p>Any request other than the recorded configuration now clumps on the
-fly with it. Its default <code>r2</code> is the LD Store’s own
-<code>t_far</code>, and its default window the one the Store Release
-records:</p>
-<div class="sourceCode" id="cb64"><pre class="downlit sourceCode r">
+<pre><code><span><span class="co">## $kind</span></span>
+<span><span class="co">## [1] "ld_store"</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## $path</span></span>
+<span><span class="co">## [1] "/home/runner/work/_temp/Library/opengwasr/ld/ld_store"</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## $t_far</span></span>
+<span><span class="co">## [1] 0.1047236</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## $near_bp</span></span>
+<span><span class="co">## [1] 3e+06</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## $far_bp</span></span>
+<span><span class="co">## [1] 1e+07</span></span></code></pre>
+<p>Once #61 is built, any request other than the recorded configuration
+will clump on the fly with it. Its default <code>r2</code> will be the
+LD Store’s own <code>t_far</code>, and its default window the one the
+Store Release records. Until then this call is refused
+(<code>opengwasr_local_unsupported</code>), and the output below is
+illustrative:</p>
+<div class="sourceCode" id="cb65"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"contract:a"</span>, <span class="st">"contract:c"</span><span class="op">)</span>, r2 <span class="op">=</span> <span class="fl">0.2</span>, kb <span class="op">=</span> <span class="fl">3000</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">top</span><span class="op">)</span><span class="op">$</span><span class="va">clump</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"ld"</span>, <span class="st">"ld_choice"</span>, <span class="st">"r2"</span>, <span class="st">"kb"</span>, <span class="st">"hits"</span>, <span class="st">"absent"</span>, <span class="st">"leads"</span>, <span class="st">"clumps"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <pre class="text"><code># illustrative
           id                        ld ld_choice  r2   kb hits absent leads   clumps
 1 contract:a store-reader-contract-EUR      user 0.2 3000    8      3     3 computed
 2 contract:c store-reader-contract-EUR      user 0.2 3000    1      0     1 computed</code></pre>
-<p><code>contract:c</code>, which the Store Release didn’t clump, is
-clumped on the fly too. The LD Store doesn’t cover MT, so
+<p><code>contract:c</code>, which the Store Release didn’t clump, will
+be clumped on the fly too. The LD Store doesn’t cover MT, so
 <code>contract:a</code>’s MT top hits are among the
 <code>absent</code>.</p>
+<p>Clumping with the LD Store works today in two steps: take the top
+hits unclumped, <code>og_tophits(clump = FALSE)</code>, and clump them
+with <code><a href="../reference/og_clump.html">og_clump()</a></code>, as the last line below does.
+<code><a href="../reference/og_clump.html">og_clump()</a></code> answers from the LD Store as the Data API does.
+Its default <code>r2</code> is each chromosome’s <code>t_far</code>, and
+its default window is 8,000 kb, or the LD Store’s far reach
+(<code>far_bp</code>) where that is less. A <code>kb</code> beyond
+<code>far_bp</code> is refused, never clipped. Here <code>far_bp</code>
+is 10,000 kb, so the window is 8,000 kb.</p>
 <p>The LD verbs answer from the LD Store, with no network calls.
 <code><a href="../reference/og_ld_matrix.html">og_ld_matrix()</a></code> returns r for ALT, named by CPRA, in the
 order you gave the variants:</p>
-<div class="sourceCode" id="cb66"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb67"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1:621022:G:A"</span>, <span class="st">"1:619020:A:G"</span>, <span class="st">"X:96827:C:T"</span>, <span class="st">"X:97828:A:C"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">m</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/og_ld_proxies.html">og_ld_proxies</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="st">"1:619020:A:G"</span>, r2 <span class="op">=</span> <span class="fl">0.3</span>, kb <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/og_ld_reflookup.html">og_ld_reflookup</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1:619020:A:G"</span>, <span class="st">"1:660561:T:A"</span>, <span class="st">"rs10213"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="st">"contract:a"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<pre class="text"><code># illustrative
-             1:621022:G:A 1:619020:A:G X:96827:C:T X:97828:A:C
-1:621022:G:A        1.000        0.554          NA          NA
-1:619020:A:G        0.554        1.000          NA          NA
-X:96827:C:T            NA           NA       1.000       0.728
-X:97828:A:C            NA           NA       0.728       1.000</code></pre>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">m</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##              1:621022:G:A 1:619020:A:G X:96827:C:T X:97828:A:C</span></span>
+<span><span class="co">## 1:621022:G:A        1.000        0.554          NA          NA</span></span>
+<span><span class="co">## 1:619020:A:G        0.554        1.000          NA          NA</span></span>
+<span><span class="co">## X:96827:C:T            NA           NA       1.000       0.728</span></span>
+<span><span class="co">## X:97828:A:C            NA           NA       0.728       1.000</span></span></code></pre>
+<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_ld_proxies.html">og_ld_proxies</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="st">"1:619020:A:G"</span>, r2 <span class="op">=</span> <span class="fl">0.3</span>, kb <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##          query        proxy          r        r2 distance</span></span>
+<span><span class="co">## 1 1:619020:A:G 1:621272:A:G  0.7749511 0.6005492     2252</span></span>
+<span><span class="co">## 2 1:619020:A:G 1:620021:T:G  0.6849315 0.4691312     1001</span></span>
+<span><span class="co">## 3 1:619020:A:G 1:624025:T:A  0.6438356 0.4145243     5005</span></span>
+<span><span class="co">## 4 1:619020:A:G 1:622023:C:G  0.5851272 0.3423738     3003</span></span>
+<span><span class="co">## 5 1:619020:A:G 1:618019:C:A  0.5831703 0.3400875     1001</span></span>
+<span><span class="co">## 6 1:619020:A:G 1:609010:G:A -0.5694716 0.3242979    10010</span></span>
+<span><span class="co">## 7 1:619020:A:G 1:626027:C:T  0.5636008 0.3176458     7007</span></span>
+<span><span class="co">## 8 1:619020:A:G 1:621022:G:A  0.5538160 0.3067122     2002</span></span></code></pre>
+<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_ld_reflookup.html">og_ld_reflookup</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1:619020:A:G"</span>, <span class="st">"1:660561:T:A"</span>, <span class="st">"rs10213"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##           cpra    rsid present</span></span>
+<span><span class="co">## 1 1:619020:A:G    &lt;NA&gt;    TRUE</span></span>
+<span><span class="co">## 2 1:660561:T:A    &lt;NA&gt;   FALSE</span></span>
+<span><span class="co">## 3  X:96827:C:T rs10213    TRUE</span></span></code></pre>
+<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="st">"contract:a"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Warning in og_clump(with_ld, og_tophits(with_ld, "contract:a", clump = FALSE)):</span></span>
+<span><span class="co">## 3 variants are not in LD resource store-reader-contract-EUR, so they were left</span></span>
+<span><span class="co">## out: MT:5005:T:C, 1:660561:T:A, MT:6006:G:T.</span></span></code></pre>
+<pre><code><span><span class="co">##           id store_id analysis_id analysis_label         cpra chromosome</span></span>
+<span><span class="co">## 1 contract:a contract           a              a 1:619020:A:G          1</span></span>
+<span><span class="co">## 2 contract:a contract           a              a  X:96827:C:T          X</span></span>
+<span><span class="co">## 3 contract:a contract           a              a 1:664065:T:C          1</span></span>
+<span><span class="co">##   position ref alt    rsid    eaf      beta         se        z         pval</span></span>
+<span><span class="co">## 1   619020   A   G rs10020 0.3364 0.4493542 0.04992825 9.000000 2.257177e-19</span></span>
+<span><span class="co">## 2    96827   C   T rs10213 0.5511 0.2380830 0.03501321 6.799805 1.047611e-11</span></span>
+<span><span class="co">## 3   664065   T   C rs10070 0.1420 0.1235982 0.01993457 6.200195 5.639313e-10</span></span>
+<span><span class="co">##   effect_scale     n sample_size_kind ncase ncontrol r2_pred effective_n</span></span>
+<span><span class="co">## 1           sd 10000             &lt;NA&gt;    NA       NA      NA          NA</span></span>
+<span><span class="co">## 2           sd 10000             &lt;NA&gt;    NA       NA      NA          NA</span></span>
+<span><span class="co">## 3           sd 10000             &lt;NA&gt;    NA       NA      NA          NA</span></span>
+<span><span class="co">##   association_status      release_id                  clump_ld clump_ld_choice</span></span>
+<span><span class="co">## 1           observed dense_completed store-reader-contract-EUR            user</span></span>
+<span><span class="co">## 2           observed dense_completed store-reader-contract-EUR            user</span></span>
+<span><span class="co">## 3           observed dense_completed store-reader-contract-EUR            user</span></span>
+<span><span class="co">##    clump_r2 clump_kb clump_size</span></span>
+<span><span class="co">## 1 0.1047236     8000          2</span></span>
+<span><span class="co">## 2 0.1047236     8000          2</span></span>
+<span><span class="co">## 3 0.1047236     8000          1</span></span></code></pre>
+<p>Left out, <code><a href="../reference/og_ld_proxies.html">og_ld_proxies()</a></code>’s <code>r2</code> is 0.8, the
+proxies default of the Data API and of ogquery, and its window 10,000 kb
+or the LD Store’s <code>far_bp</code>, whichever is less. Clumping’s
+default <code>r2</code> is the LD Store’s <code>t_far</code> instead.
+This example passes <code>r2 = 0.3</code>.</p>
 <p>A pair the LD Store doesn’t hold is <code>NA</code>, as on the API
 Source (<a href="ld.html#ld-matrix-fill">Missing pairs</a>): here, pairs
 on different chromosomes.</p>
 <p>With <code>ld</code> and no <code>gwas</code>, the Source answers LD
-only. CPRAs need nothing looked up, so it takes them as they are, and
-rsIDs from a data frame’s <code>rsid</code> column:</p>
-<div class="sourceCode" id="cb68"><pre class="downlit sourceCode r">
+only. An LD Store is keyed by CPRA, so it takes CPRAs, as they are. An
+rsID needs Store Releases to look it up, so an LD-only Source refuses
+one (<code>opengwasr_gwas_store_required</code>):</p>
+<div class="sourceCode" id="cb76"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ld_src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">ld</span>, <span class="st">"ld_store"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">ld_src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1:619020:A:G"</span>, <span class="st">"1:621022:G:A"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##              1:619020:A:G 1:621022:G:A</span></span>
+<span><span class="co">## 1:619020:A:G     1.000000     0.553816</span></span>
+<span><span class="co">## 1:621022:G:A     0.553816     1.000000</span></span></code></pre>
 </div>
 <div class="section level3">
 <h3 id="local-ld-limits">Limits are refused<a class="anchor" aria-label="anchor" href="#local-ld-limits"></a>
@@ -890,23 +969,26 @@ rsIDs from a data frame’s <code>rsid</code> column:</p>
 Far Threshold, <code>t_far</code>. A request it can’t answer exactly is
 refused, with the same class, reason and limits as on the API Source,
 never answered approximately:</p>
-<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="st">"contract:a"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">with_ld</span>, <span class="va">hits</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></code></pre></div>
-<pre class="text"><code># illustrative
-Error in `og_clump()`:
-! r2 = 0.001 within 10,000 kb is more than the LD Store at .../opengwasr/ld/ld_store can answer exactly.
-ℹ Beyond 3,000 kb it holds r only where r² is at least its Far Threshold, t_far = 0.1047237; within 3,000 kb, only where r² is at least t_partner = 0.01.
-ℹ Ask for r2 of at least 0.1047237 within 10,000 kb, or of at least 0.01 within 3,000 kb.</code></pre>
+<pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `og_clump()`:</span></span></span>
+<span><span class="co">## <span style="color: #BBBB00;">!</span> r2=0.001 is below t_far=0.10472361809045226: beyond 3,000,000 bp the store holds only the Bound r² &lt; t_far for unstored pairs, which does not decide r̂² ≥ r2</span></span></code></pre>
 <p>The error has class <code>opengwasr_ld_refusal</code>, a kind of
-<code>opengwasr_refusal</code>. <code>e$reason</code> is the Store
-Reader’s: <code>"threshold_below_t_far"</code> here;
-<code>"threshold_below_t_partner"</code>, <code>"window_over_far"</code>
-and <code>"region_over_far"</code> are the others. The limits are
-fields: <code>e$t_far</code>, <code>e$t_partner</code>,
-<code>e$near_bp</code> and <code>e$far_bp</code>. <code>e$t_far</code>
-is the LD Store’s full value, 0.10472361809045226; the message rounds it
-up, so the <code>r2</code> it suggests is answered.</p>
+<code>opengwasr_refusal</code>, and its message is the Store Reader’s
+own, as the API sends it: the Local Source and the Data API judge a
+request by the same rules, in ogquery. <code>e$reason</code> is the
+Store Reader’s: <code>"threshold_below_t_far"</code> here;
+<code>"threshold_below_t_partner"</code>,
+<code>"window_over_far"</code>, <code>"chromosome_not_held"</code> (none
+of the variants is on a chromosome the LD Store holds) and
+<code>"par_variant_on_y"</code> (a variant named on Y in a
+pseudoautosomal region, held on X) are the others. The LD Store’s limits
+are fields: <code>e$t_far</code>, <code>e$t_partner</code>,
+<code>e$near_bp</code> and <code>e$far_bp</code>, with
+<code>e$store</code>, <code>e$kind</code> and <code>e$ancestry</code>.
+<code>e$t_far</code> is the LD Store’s full value,
+0.10472361809045226.</p>
 </div>
 <div class="section level3">
 <h3 id="local-genotype-store">With a Genotype Store<a class="anchor" aria-label="anchor" href="#local-genotype-store"></a>
@@ -917,12 +999,12 @@ one needs ogquery’s <code>genotype</code> extra. When reticulate manages
 your Python (the automatic setup), opengwasr asks for it the first time
 you use a Genotype Store, and never before. When you manage your own
 Python, install it there:</p>
-<div class="sourceCode" id="cb71"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb71-1"><a href="#cb71-1" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery[genotype]&gt;=0.20,&lt;0.21"</span></span></code></pre></div>
+<div class="sourceCode" id="cb80"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb80-1"><a href="#cb80-1" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery[genotype]&gt;=0.22,&lt;0.23"</span></span></code></pre></div>
 <p>Without it, a Genotype Store is refused, with the command:</p>
 <pre class="text"><code># illustrative
 Error in `og_local()`:
 ! Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), doesn't have.
-ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]&gt;=0.20,&lt;0.21"`, then restart R.</code></pre>
+ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]&gt;=0.22,&lt;0.23"`, then restart R.</code></pre>
 <p>That error has class <code>opengwasr_local_unavailable</code>, with
 <code>e$need</code> <code>"genotype_extra"</code>.</p>
 <p>A Genotype Store’s Far Threshold differs by chromosome: each
@@ -930,7 +1012,7 @@ chromosome’s depends on how many people it holds. By default each
 variant is clumped at its own chromosome’s <code>t_far</code>. The
 example Genotype Store covers chromosomes 1, 2, X and MT, and MT’s
 <code>t_far</code> is higher:</p>
-<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">geno</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>gwas <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">stores</span>, <span class="st">"dense_c"</span><span class="op">)</span>,</span>
 <span>                 ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">ld</span>, <span class="st">"genotype_store"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_ld_resource.html">og_ld_resource</a></span><span class="op">(</span><span class="va">geno</span><span class="op">)</span><span class="op">$</span><span class="va">t_far_by_chromosome</span></span>
@@ -946,7 +1028,7 @@ example Genotype Store covers chromosomes 1, 2, X and MT, and MT’s
 4  MT:5005:T:C 0.1398658     8000          2</code></pre>
 <p>The Genotype Store answers all four LD verbs, as an LD Store does,
 including MT, which the example LD Store doesn’t cover:</p>
-<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb84"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">geno</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MT:5005:T:C"</span>, <span class="st">"MT:6006:G:T"</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_ld_proxies.html">og_ld_proxies</a></span><span class="op">(</span><span class="va">geno</span>, <span class="st">"MT:5005:T:C"</span>, r2 <span class="op">=</span> <span class="fl">0.5</span>, kb <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_ld_reflookup.html">og_ld_reflookup</a></span><span class="op">(</span><span class="va">geno</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MT:5005:T:C"</span>, <span class="st">"1:660561:T:A"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
@@ -963,7 +1045,7 @@ MT:6006:G:T       0.802       1.000
 Genotype Store doesn’t hold.</p>
 <p>An explicit <code>r2</code> below any chromosome’s <code>t_far</code>
 is refused, as above, with that chromosome’s limits:</p>
-<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb86"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">geno</span>, <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">geno</span>, <span class="st">"contract:a"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>, r2 <span class="op">=</span> <span class="fl">0.12</span>, kb <span class="op">=</span> <span class="fl">8000</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -978,7 +1060,7 @@ once per PLINK Reference in a session (class
 <code>opengwasr_plink_unadjusted</code>). opengwasr comes with a small
 synthetic PLINK Reference, 300 made-up people, whose rsIDs include the
 example Store Release’s top hits:</p>
-<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb87"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bfile</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"plink"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span>, <span class="st">"ref"</span><span class="op">)</span></span>
 <span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>gwas <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">stores</span>, <span class="st">"dense_c"</span><span class="op">)</span>, bfile <span class="op">=</span> <span class="va">bfile</span><span class="op">)</span></span>
 <span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"contract:a"</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></code></pre></div>
@@ -987,7 +1069,7 @@ example Store Release’s top hits:</p>
 <span><span class="co">## <span style="color: #555555;">This warning is displayed once per session.</span></span></span></code></pre>
 <pre><code><span><span class="co">## <span style="color: #0000BB;">ℹ</span> 5 of 8 top hits matched the PLINK Reference by rsID; 3 not in it were</span></span>
 <span><span class="co">## left out.</span></span></code></pre>
-<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb90"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">top</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"z"</span>, <span class="st">"clump_r2"</span>, <span class="st">"clump_kb"</span>, <span class="st">"clump_size"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">##           cpra    rsid        z clump_r2 clump_kb clump_size</span></span>
 <span><span class="co">## 1 1:619020:A:G rs10020 9.000000    0.001    10000          3</span></span>
@@ -1002,7 +1084,7 @@ one:
 aren’t read through it, and clumping with one needs both <code>r2</code>
 and <code>kb</code> (class
 <code>opengwasr_plink_settings_required</code>):</p>
-<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb92"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"contract:a"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `og_tophits()`:</span></span></span>
 <span><span class="co">## <span style="color: #BBBB00;">!</span> A PLINK Reference has no recorded `r2` and `kb`, so clumping with one needs both.</span></span>
@@ -1010,12 +1092,12 @@ and <code>kb</code> (class
 <p>To clump Associations you already have, use <code><a href="../reference/og_clump.html">og_clump()</a></code>.
 It uses the Source’s LD resource too, and clumps each Analysis’s rows on
 their own:</p>
-<div class="sourceCode" id="cb85"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb94"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"contract:a"</span>, <span class="st">"contract:b"</span><span class="op">)</span>, clump <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">clumped</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">hits</span>, r2 <span class="op">=</span> <span class="fl">0.001</span>, kb <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #0000BB;">ℹ</span> 6 of 9 variants matched the PLINK Reference by rsID; 3 not in it were</span></span>
 <span><span class="co">## left out.</span></span></code></pre>
-<div class="sourceCode" id="cb87"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb96"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">clumped</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"z"</span>, <span class="st">"clump_size"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">##           id         cpra    rsid        z clump_size</span></span>
 <span><span class="co">## 1 contract:a 1:619020:A:G rs10020 9.000000          3</span></span>
@@ -1026,7 +1108,7 @@ Reference. CPRAs are matched by their rsIDs, looked up in your Store
 Releases: here <code>contract:a</code>’s top hits <code>rs10020</code>,
 <code>rs10070</code> and <code>rs10213</code>, which the PLINK Reference
 holds:</p>
-<div class="sourceCode" id="cb89"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb98"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1:619020:A:G"</span>, <span class="st">"1:664065:T:C"</span>, <span class="st">"X:96827:C:T"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">m</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##             rs10020_G_A rs10070_C_T rs10213_T_C</span></span>
@@ -1044,9 +1126,12 @@ Reference’s alleles; the sign of r refers to the first one.</p>
 one like the Source you have: it keeps its Store Releases, and the LD
 you give replaces its LD resource as a whole. Here <code>local</code>,
 which has no LD resource, gets the LD Store:</p>
-<div class="sourceCode" id="cb91"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb100"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">local_ld</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>inherit <span class="op">=</span> <span class="va">local</span>, ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">ld</span>, <span class="st">"ld_store"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_ld_matrix.html">og_ld_matrix</a></span><span class="op">(</span><span class="va">local_ld</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1:619020:A:G"</span>, <span class="st">"1:621022:G:A"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##              1:619020:A:G 1:621022:G:A</span></span>
+<span><span class="co">## 1:619020:A:G     1.000000     0.553816</span></span>
+<span><span class="co">## 1:621022:G:A     0.553816     1.000000</span></span></code></pre>
 <p><code>local</code> itself is unchanged. <code>plink</code> alone is
 the one exception: it keeps the PLINK Reference’s fileset and changes
 the PLINK that reads it.</p>
@@ -1061,7 +1146,7 @@ Source yourself: read the top hits unclumped from your Store Releases,
 then clump them with <code><a href="../reference/og_clump.html">og_clump()</a></code> on the API Source. This
 needs your OpenGWAS token (see <a href="opengwasr.html#credentials">Credentials</a>). Nothing goes to the
 API unless you write <code><a href="../reference/og_api.html">og_api()</a></code>.</p>
-<div class="sourceCode" id="cb92"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb102"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span><span class="st">"/data/opengwas/OGS-00011"</span><span class="op">)</span></span>
 <span><span class="va">hits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">mine</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OGS-00011:GCST003116"</span>, <span class="st">"OGS-00011:GCST90029007"</span><span class="op">)</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">10000</span><span class="op">)</span></span>
 <span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_clump.html">og_clump</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span>, <span class="va">hits</span><span class="op">)</span>               <span class="co"># each Analysis in its Assigned Ancestry's default LD resource</span></span>
@@ -1080,7 +1165,7 @@ the API’s lean subset answer. Call <code><a href="../reference/og_statistics.h
 answer to fill them with ogquery’s own derivation. The example Dense
 Store Release carries a Rho Matrix and an Indexed Variant Subset named
 <code>contract</code>:</p>
-<div class="sourceCode" id="cb93"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb103"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_rho.html">og_rho</a></span><span class="op">(</span><span class="va">local</span>, store <span class="op">=</span> <span class="st">"contract"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##            contract:a contract:b contract:c</span></span>
 <span><span class="co">## contract:a  1.0000000  0.7036133  0.6020508</span></span>
@@ -1092,15 +1177,15 @@ Store Release carries a Rho Matrix and an Indexed Variant Subset named
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 3 returned of 3 matching</span></span>
-<span><span class="co">## • Retrieved: 2026-12-23 00:30:01 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-24 00:18:07 UTC</span></span></code></pre>
 <p><code><a href="../reference/og_provenance.html">og_provenance()</a></code> of the matrix gives the Store Release it
 came from, <code>contract/dense_completed</code>, and
 <code>n_null</code>, how many null variants supported each pair.</p>
-<div class="sourceCode" id="cb95"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb105"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sub</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="va">local</span>, <span class="st">"contract:a"</span>, subset <span class="op">=</span> <span class="st">"contract"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">sub</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 98</span></span></code></pre>
-<div class="sourceCode" id="cb97"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb107"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="va">local</span>, <span class="st">"contract:a"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `og_variant_subset()`:</span></span></span>
 <span><span class="co">## <span style="color: #BBBB00;">!</span> contract/dense_completed has no Indexed Variant Subset "hm3".</span></span>
@@ -1118,7 +1203,7 @@ two Sources answer the same query with the same numbers. First check
 that they read the same Store Release: provenance names it, as
 <code>&lt;store_id&gt;/&lt;release_id&gt;</code>. Here, the Rho Matrix
 of a downloaded <code>OGS-00009</code> from each Source:</p>
-<div class="sourceCode" id="cb99"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb109"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span><span class="st">"/data/opengwas/OGS-00009"</span><span class="op">)</span></span>
 <span><span class="va">rho_api</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_rho.html">og_rho</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span>, store <span class="op">=</span> <span class="st">"OGS-00009"</span><span class="op">)</span></span>
 <span><span class="va">rho_local</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_rho.html">og_rho</a></span><span class="op">(</span><span class="va">mine</span>, store <span class="op">=</span> <span class="st">"OGS-00009"</span><span class="op">)</span></span>
@@ -1135,7 +1220,7 @@ the provenance, which differs: the API Source’s names its Jobs, and the
 Local Source’s the directory it read. The same for the HapMap3
 Associations of one of its Analyses, whose <code>release_id</code>
 column names the Store Release on every row:</p>
-<div class="sourceCode" id="cb101"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb111"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span><span class="st">"/data/opengwas/OGS-00009"</span><span class="op">)</span></span>
 <span><span class="va">hm3_api</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"OGS-00009:ukb-b-19953"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span>
 <span><span class="va">hm3_local</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="va">mine</span>, <span class="st">"OGS-00009:ukb-b-19953"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span>
@@ -1173,7 +1258,7 @@ it needs no LD resource:</p>
 <p>This is TwoSampleMR’s code, not opengwasr’s, so it is shown as plain
 code: opengwasr’s checks don’t install TwoSampleMR, and can’t run
 it.</p>
-<div class="sourceCode" id="cb103"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb113"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">TwoSampleMR</span><span class="op">)</span></span>
 <span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_local.html">og_local</a></span><span class="op">(</span>gwas <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"/data/opengwas/OGS-00009"</span>, <span class="st">"/data/opengwas/OGS-00011"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>

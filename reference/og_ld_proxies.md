@@ -17,7 +17,9 @@ og_ld_proxies(src, variants, r2 = NULL, kb = NULL)
 - src:
 
   A Source, from
-  [`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md).
+  [`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md)
+  or
+  [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md).
 
 - variants:
 
@@ -25,12 +27,14 @@ og_ld_proxies(src, variants, r2 = NULL, kb = NULL)
 
 - r2:
 
-  The smallest r² of a proxy; `NULL` for the LD resource's own, 0.8.
+  The smallest r² of a proxy; `NULL` for the proxies default, 0.8 (not
+  `t_far`).
 
 - kb:
 
-  The window, in kilobases either side of the variant; `NULL` for the LD
-  resource's own.
+  The window, in kilobases either side of the variant; `NULL` for the
+  proxies default, 10,000 kb or the LD resource's `far_bp`, whichever is
+  less.
 
 ## Value
 
@@ -47,14 +51,19 @@ pairs). Ordered by `query` as asked, then by r² (strongest first).
 [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md),
 and the LD resource is chosen the same way: the Source's `ld`
 (`og_api(ld = )`), else the default of the Assigned Ancestry of the
-Associations' Analyses. A Local Source is refused: it reads no LD
-resources yet. Variants the LD resource doesn't hold have no proxies,
-and give a warning of class `opengwasr_ld_absent_variants`. Left out,
-`r2` and `kb` are the LD resource's own: r² 0.8, within 10,000 kb or its
-far reach (`far_bp`), whichever is less. Given, they are sent as given,
-and the API refuses an `r2` and `kb` the LD resource can't answer
-exactly (`opengwasr_ld_refusal`, with `reason` and the resource's
-limits). One Job takes at most 1,000 variants; more are split.
+Associations' Analyses. A Local Source answers from its LD Store
+(`og_local(ld = )`), by the same rules; one whose LD resource is a PLINK
+Reference, or that has none, is refused (class
+`opengwasr_local_unsupported`). Variants the LD resource doesn't hold
+have no proxies, and give a warning of class
+`opengwasr_ld_absent_variants`. Left out, `r2` and `kb` are the proxies
+defaults of the Data API and of ogquery, on either Source: r² 0.8 (not
+the LD resource's `t_far`, which clumping uses), within 10,000 kb or the
+LD resource's far reach (`far_bp`), whichever is less. Given, they are
+sent as given, and the API refuses an `r2` and `kb` the LD resource
+can't answer exactly (`opengwasr_ld_refusal`, with `reason` and the
+resource's limits). One Job takes at most 1,000 variants; more are
+split.
 
 ## Examples
 

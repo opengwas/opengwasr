@@ -24,9 +24,9 @@ pull request, and a test keeps it honest.
 † needs Python with ogquery (`local_ready`) or a PLINK binary
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
-**158 capabilities.** Built: 131 yes, 4 partial, 1 untested, 22 no.
-Vignettes: 52 run, 9 partly run, 65 shown but not run, 22 in prose only,
-10 not shown.
+**159 capabilities.** Built: 138 yes, 5 partial, 1 untested, 15 no.
+Vignettes: 60 run, 10 partly run, 56 shown but not run, 22 in prose
+only, 11 not shown.
 
 ## Sources and credentials
 
@@ -49,18 +49,18 @@ Vignettes: 52 run, 9 partly run, 65 shown but not run, 22 in prose only,
 | og_local() refuses two Store Releases of one GWAS Store, and a directory holding several | Local | epic \#2 (existing) | yes | runs † |
 | A pre-0.4.0 Store Release is refused, naming its format version | Local | \#55 | yes | shown, not run |
 | Python found on first use: automatic py_require(), or the user’s RETICULATE_PYTHON / conda / virtualenv | Local | epic \#2 (existing) | yes | shown, not run |
-| ogquery outside \>=0.20,\<0.21 refused before any read | Local | \#55 | yes | prose only |
+| ogquery outside \>=0.22,\<0.23 refused before any read | Local | \#55 | yes | prose only |
 | og_local_check(): Python, versions and each Store Release found, raising nothing | Local | epic \#2 (existing) | yes: opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery’s reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e\$file`, from a query or a reopened saved Source; a manifest.json that is not JSON or UTF-8 is the same, naming manifest.json (test-local-source.R:178, :193, :207; \#84); og_rho() and og_analyses() too (local_reading()) | runs † |
 | og_local(gwas, bfile =, plink =): a PLINK Reference as the Local Source’s LD resource | Local | epic \#2 (existing); \#53 story 31 | yes | runs † |
 | og_local(bfile =) with no gwas: an LD-only Local Source, no Python, no credentials | Local | existing (epic \#2) | yes | shown, not run |
-| og_local(ld = \<LD Store path\>), kind read from the manifest | Local | \#59 | no: ogquery#61 is in 0.19 (#81); waits \#59; og_local() has no `ld` argument on main | shown, not run |
-| og_local(ld = \<Genotype Store path\>); ogquery `genotype` extra requested on first use, or a classed error with the install command | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60, which waits \#59 | shown, not run |
-| Interim: og_local(ld_store =) / (geno_store =) refused (opengwasr_ld_resource_unavailable); two LD kinds refused (opengwasr_ld_resource_mixed) | Local | \#53 replaces both with `ld =` (#59, \#60) | yes | not shown |
-| og_local(inherit = src, …): keep Store Releases and swap the PLINK Reference, or drop gwas for LD-only | Local | epic \#2 (existing); \#53 story 34 | yes | shown, not run |
-| og_local(inherit = src, ld = \<path\>) | Local | \#59 | no: ogquery#61 is in 0.19 (#81); waits \#59 | shown, not run |
+| og_local(ld = \<LD Store path\>), kind read from the manifest | Local | \#59 | yes: opened with ogquery’s LD reader, its limits ogquery.ld.operations.describe()’s (ogquery 0.22, ogquery#80); a store describe() refuses (not keyed by CPRA, no Partner Rows) is refused as opengwasr_argument, arg ld | runs † |
+| og_local(ld = \<Genotype Store path\>); ogquery `genotype` extra requested on first use, or a classed error with the install command | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60. Until then og_local(ld = \<Genotype Store\>) is refused (opengwasr_ld_resource_unavailable, resource genotype_store; test-local-ld-store.R:461) | shown, not run |
+| Two LD kinds at once (`ld` with `bfile` or `plink`) refused (opengwasr_ld_resource_mixed); an `ld` that is no LD resource refused (opengwasr_argument) | Local | \#59 (replaced the interim `ld_store =` / `geno_store =` refusals with `ld =`) | yes | not shown |
+| og_local(inherit = src, …): keep Store Releases and swap the PLINK Reference, or drop gwas for LD-only | Local | epic \#2 (existing); \#53 story 34 | yes | runs † |
+| og_local(inherit = src, ld = \<path\>) | Local | \#59 | yes | runs † |
 | og_ld_resource(): the API Source’s registry entry (ld_id, label, kind, ancestry, t_far, t_far_by_chromosome, t_partner, near/far reach) | API | \#58 | yes | runs |
 | og_ld_resource() on a Local Source: its PLINK Reference (path, plink_bin, plink_version) or NULL | Local | existing (epic \#2) | yes | shown, not run |
-| og_ld_resource() on a Local LD Store / Genotype Store (kind, path, t_far, t_far_by_chromosome) | Local | \#59, \#60 | no: ogquery#60 and \#61 are in 0.19 (#81) | shown, not run |
+| og_ld_resource() on a Local LD Store / Genotype Store (kind, path, t_far, t_far_by_chromosome) | Local | \#59, \#60 | partial: an LD Store (#59): path, label, kind, ancestry, t_far, t_far_by_chromosome, t_partner, near_bp, far_bp, ld_id NA. A Genotype Store waits \#60 | partly run † |
 
 ## Catalogue and metadata
 
@@ -107,7 +107,7 @@ Vignettes: 52 run, 9 partly run, 65 shown but not run, 22 in prose only,
 | n, sample_size_kind, ncase, ncontrol | Local | epic \#2 (existing) | yes: n is the stored per-variant N where the release keeps one (ogquery 0.19). Decided by the owner, 21 December (#81): ogquery’s n_basis is not an Association column on either Source for now | runs † |
 | Row order: the API’s row_key (GWAS Store, Release, Analysis, genome order by ogquery genome_key), whatever the Job split | API | \#55 | yes | prose only |
 | Row order by ogquery genome_key | Local | \#55 | yes | prose only |
-| Same rows from both Sources: the parity golden set (39 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho, subsets) | API + Local | epic \#2 (existing); \#55; stored Clumps \#61 | partial: stored-Clumps parity is API-only until \#61’s Local half (#59); other LD operations aren’t in the golden set | shown, not run |
+| Same rows from both Sources: the parity golden set (54 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho, subsets, and the LD verbs on an LD Store) | API + Local | epic \#2 (existing); \#55; LD \#59; stored Clumps \#61 | partial: stored-Clumps parity is API-only until \#61’s Local half (a Local Source’s top hits aren’t clumped with an LD Store yet); the LD verbs’ 14 golden queries (#59) answer through ogquery.ld.operations, as ogdb-api would, and compare both Sources | shown, not run |
 | og_alid() and the canonical-ALID check removed | API + Local | \#55 | yes: asserted by an exports test: og_alid is not exported | prose only |
 
 ## Top hits and clumping
@@ -125,7 +125,7 @@ Vignettes: 52 run, 9 partly run, 65 shown but not run, 22 in prose only,
 | Stored Clumps with no LD resource | Local | \#61 | no: \#61 (after \#59); a Local Source with no LD resource refuses every clumped request | shown, not run |
 | Clumped via PLINK Reference (top hits fetched unclumped, matched by rsID, PLINK clumps; r2/kb required) | Local | epic \#2 (existing) | yes | runs † |
 | PLINK clumping without r2 and kb refused (opengwasr_plink_settings_required) | Local | existing (epic \#2) | yes | runs † |
-| Clumped on the fly via a local LD Store (non-default r2/kb) | Local | \#59, \#61 | no: ogquery#61 is in 0.19 (#81); waits \#59, then \#61 | shown, not run |
+| Clumped on the fly via a local LD Store (non-default r2/kb) | Local | \#59, \#61 | no: \#61. \#59 gives the Source its LD Store; until \#61, og_tophits() refuses to clump with it (opengwasr_local_unsupported, naming og_clump(); test-local-ld-store.R:502), and og_clump() of the unclumped top hits works | shown, not run |
 | Clumped on the fly via a local Genotype Store | Local | \#60, \#61 | no: ogquery#60 is in 0.19 (#81); waits \#60, then \#61 | prose only |
 | Refusal when the Source has no LD resource (opengwasr_ld_resource_required, offers clump = FALSE) | Local | epic \#2 (existing); \#61 narrows it to unclumped Analyses | partial: refuses the whole request today; \#61’s per-Analysis refusal (with e\$ids) waits \#61 | shown, not run |
 | Absent and ambiguous top hits dropped, with per-Analysis warning counts (opengwasr_clump_absent; imputed/not_clumped separate) | API | \#58; \#61 (per-Analysis counts) | yes | prose only |
@@ -165,21 +165,21 @@ Vignettes: 52 run, 9 partly run, 65 shown but not run, 22 in prose only,
 | og_ld_matrix(): CPRA-named, r for ALT, input order kept, NA for pairs not held, absent variants warned, \>500 split | API | \#58 (supersedes \#40) | yes | partly run |
 | og_ld_matrix(fill =): the API’s fill for every pair not held | API | \#58 | yes | runs |
 | og_ld_matrix() via PLINK Reference (named rsid_A1_A2, r for A1; fill has nothing to fill) | Local | existing (epic \#2) | yes | runs † |
-| og_ld_matrix() via a local LD Store | Local | \#59 | no: ogquery#61 is in 0.19 (#81); waits \#59 | shown, not run |
+| og_ld_matrix() via a local LD Store | Local | \#59 | yes: answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API’s own rules; with and without Store Releases; the matrix is sized on the variants held, so absent ones cost nothing | runs † |
 | og_ld_matrix() via a local Genotype Store | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60 | shown, not run |
 | og_ld_proxies(): query, proxy, r, r2, distance, strongest first | API | \#58 | yes | runs |
-| og_ld_proxies() refused on a PLINK Reference / any Local Source today | Local | not planned for PLINK | yes | prose only |
-| og_ld_proxies() via a local LD Store | Local | \#59 | no: ogquery#61 is in 0.19 (#81); waits \#59 | shown, not run |
+| og_ld_proxies() refused on a PLINK Reference / a Local Source with no LD Store | Local | not planned for PLINK | yes | prose only |
+| og_ld_proxies() via a local LD Store | Local | \#59 | yes: answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API’s own rules; with and without Store Releases; r2 left out is the proxies default, 0.8, as on the API Source, not t_far | runs † |
 | og_ld_proxies() via a local Genotype Store | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60 | shown, not run |
 | og_ld_reflookup(): one row per variant asked, present or not | API | \#58 | yes | runs |
-| og_ld_reflookup() refused on a PLINK Reference / any Local Source today | Local | not planned for PLINK | yes | prose only |
-| og_ld_reflookup() via a local LD Store | Local | \#59 | no: ogquery#61 is in 0.19 (#81); waits \#59 | shown, not run |
+| og_ld_reflookup() refused on a PLINK Reference / a Local Source with no LD Store | Local | not planned for PLINK | yes | prose only |
+| og_ld_reflookup() via a local LD Store | Local | \#59 | yes: answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API’s own rules; with and without Store Releases | runs † |
 | og_ld_reflookup() via a local Genotype Store | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60 | shown, not run |
 | og_clump(): clump data you have, by_analysis, per-ancestry LD, defaults left to the resource, r2_source/kb_source provenance | API | \#58; \#72 (setting sources) | yes | partly run |
 | og_clump(og_api(), \<rows from a Local Source\>): local Associations clumped with the API’s LD | API | epic \#2 story 8 (existing) | untested: og_clump() takes any data frame, but no test feeds it Local Source rows | shown, not run |
 | og_clump() via PLINK Reference (r2/kb required, ranked by &#124;z&#124;, one PLINK run per Analysis) | Local | existing (epic \#2) | yes | runs † |
 | og_clump(og_local(bfile =), og_tophits(og_api(), …)): API top hits clumped with PLINK | API + Local | existing (epic \#2) | yes | shown, not run |
-| og_clump() via a local LD Store | Local | \#59 | no: ogquery#61 is in 0.19 (#81); waits \#59 | shown, not run |
+| og_clump() via a local LD Store | Local | \#59 | yes: answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API’s own rules; with and without Store Releases. Each LD verb on a Local Source is one request (no API Job caps), and its answer is matched to the variants given through the CPRA ogquery reads each as. Known difference: a missing score is null on the API and None locally, refused as invalid_request by the API’s body model and as invalid_query by ogquery (ogdb-api#318) | runs † |
 | og_clump() via a local Genotype Store (per-chromosome t_far) | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60 | shown, not run |
 | PLINK LD-only Source: CPRAs without an rsid column refused (opengwasr_gwas_store_required, e\$forms) | Local | existing (epic \#2) | yes | shown, not run |
 | PLINK LD not PC-adjusted: one warning per reference per session (opengwasr_plink_unadjusted) | Local | existing (epic \#2) | yes | prose only |
@@ -192,7 +192,8 @@ Vignettes: 52 run, 9 partly run, 65 shown but not run, 22 in prose only,
 |:---|:---|:---|:---|:---|
 | Refusals as opengwasr_ld_refusal with reason and limits: threshold_below_t_far, threshold_below_t_partner, window_over_far, region_over_far, chromosome_not_held; also raised inside a Job | API | \#58 | yes | shown, not run |
 | Default r2 = each chromosome’s t_far; kb = min(8,000 kb, far_bp); r2_by_chromosome and setting sources reported | API | \#58; \#72 (setting sources) | yes | prose only |
-| Limit refusals on a local LD Store, same classes as the API | Local | \#59 | no: ogquery#61 is in 0.19 (#81); waits \#59 | shown, not run |
+| Limit refusals on a local LD Store, same classes as the API | Local | \#59 | yes: every ogquery RefusalReason is opengwasr_ld_refusal with reason and the store’s facts (chromosome_not_held and par_variant_on_y included, as the API sends them); validate’s InputError is opengwasr_invalid_query; a refusal while answering is also opengwasr_job_failed. Mapped once, local_ld_refuse() | runs † |
+| A damaged local LD Store (a lost or truncated chunk) refused with a classed condition, naming the store and advising a fresh download | Local | ogquery#83 (<https://github.com/opengwas/ogquery/issues/83>) | no: known limitation, upstream: such a store opens, and its first read of the damaged chunk raises ogquery’s own Python error (ValueError, or a checksum RuntimeError), passed on unclassed. test-local-ld-store.R pins today’s behaviour; opengwasr maps the error once ogquery classes it | not shown |
 | Limit refusals and per-chromosome default r2 on a local Genotype Store | Local | \#60 | no: ogquery#60 is in 0.19 (#81); waits \#60 | shown, not run |
 
 ## Your own data

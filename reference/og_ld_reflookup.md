@@ -16,7 +16,9 @@ og_ld_reflookup(src, variants)
 - src:
 
   A Source, from
-  [`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md).
+  [`og_api()`](https://opengwas.github.io/opengwasr/reference/og_api.md)
+  or
+  [`og_local()`](https://opengwas.github.io/opengwasr/reference/og_local.md).
 
 - variants:
 
@@ -33,9 +35,9 @@ without an `rsid` column) and `present`.
 ## Details
 
 `variants` and the LD resource are as for
-[`og_ld_proxies()`](https://opengwas.github.io/opengwasr/reference/og_ld_proxies.md);
-a Local Source is refused. An rsID stands for every CPRA it names, one
-row each; an rsID no GWAS Store holds has one row with `cpra` `NA` and
+[`og_ld_proxies()`](https://opengwas.github.io/opengwasr/reference/og_ld_proxies.md),
+on a Local Source too. An rsID stands for every CPRA it names, one row
+each; an rsID no GWAS Store holds has one row with `cpra` `NA` and
 `present` `FALSE`. A variant the LD resource doesn't hold is a row, not
 a warning. One Job takes at most 10,000 variants; more are split.
 

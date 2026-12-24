@@ -394,7 +394,10 @@ TwoSampleMR, use it to honour the Source’s LD resource:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_ld_resource.html">og_ld_resource</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## NULL</span></span></code></pre>
 <p>On a Local Source, <code>path</code> stands in place of
-<code>ld</code> and <code>ld_id</code> (<a href="local-source.html#local-ld-store">With an LD Store</a>).</p>
+<code>ld</code>, and <code>ld_id</code> is <code>NA</code>: a downloaded
+LD resource has no registry id. Its <code>label</code> is its reference
+panel’s name (<a href="local-source.html#local-ld-store">With an LD
+Store</a>).</p>
 </div>
 <div class="section level3">
 <h3 id="ld-inherit">A different LD for one call is a different Source<a class="anchor" aria-label="anchor" href="#ld-inherit"></a>
@@ -655,9 +658,10 @@ fill.</p>
 </h2>
 <p><code><a href="../reference/og_ld_proxies.html">og_ld_proxies()</a></code> finds the variants in LD with each
 variant you give: every variant within <code>kb</code> kilobases whose
-r² with it is at least <code>r2</code> (left out, the LD resource’s own:
-r² 0.8, within 10,000 kb or its <code>far_bp</code>, whichever is less).
-Strongest first:</p>
+r² with it is at least <code>r2</code> (left out, the Data API’s proxies
+default: r² 0.8, within 10,000 kb or the LD resource’s
+<code>far_bp</code>, whichever is less; not <code>t_far</code>, which
+clumping uses). Strongest first:</p>
 <div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">px</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_ld_proxies.html">og_ld_proxies</a></span><span class="op">(</span><span class="va">src_eur</span>, <span class="st">"16:53767042:T:C"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">px</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>

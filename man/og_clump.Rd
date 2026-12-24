@@ -9,8 +9,8 @@ og_clump(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE)
 \arguments{
 \item{src}{A Source, from \code{\link[=og_api]{og_api()}} or \code{\link[=og_local]{og_local()}}, which carries the LD resource.}
 
-\item{data}{A data frame of Associations, with \code{cpra} and \code{z}, and \code{id}: the Analysis of each row,
-by which the rows are clumped and the LD Store is matched to the Analysis's Assigned Ancestry.}
+\item{data}{A data frame of Associations, with \code{rsid} or \code{cpra}, and \code{z} or \code{pval}, and \code{id}: the
+Analysis of each row, by which the rows are clumped and the LD Store is matched to the Analysis's Assigned Ancestry.}
 
 \item{r2}{The r² above which a variant joins an index variant's clump; \code{NULL} for the LD
 resource's own, each chromosome's \code{t_far}. Required with a PLINK Reference.}
@@ -38,8 +38,27 @@ each Analysis's rows on their own, as \code{\link[=og_tophits]{og_tophits()}} do
 exposures together, so that their index variants compete.
 }
 \details{
-Variants are ranked by |z|; a variant listed several times in a set is ranked by its largest |z|,
-and every Association of an index variant in that set is returned. Starting from the strongest,
+\code{data} needs \code{rsid} or \code{cpra} (or both), and \code{z} or \code{pval} (or both), as ieugwasr's \code{ld_clump()}
+took \code{rsid} and \code{pval}. Variants are ranked by |z|, or, without \code{z}, by -log10(\code{pval}), the Data
+API's documented alternative score; \code{z} wins when both are given. A \code{pval} outside (0, 1], or
+missing, is refused, with class \code{opengwasr_argument}, naming the rows (\code{rows}); so is \code{data} with no
+variant column or no score column, naming the columns that would do. A variant listed several
+times in a set is ranked by its largest score, and every Association of an index variant in that
+set is returned. Rows with an \code{rsid} and no \code{cpra} are one row to a variant instead: a repeated
+\code{rsid} keeps its strongest row (of each Analysis, with \code{by_analysis}), with a message of class
+\code{opengwasr_clump_duplicates} (\code{count}, \code{total}).
+
+On an LD Store, the rsIDs of rows with no \code{cpra} are resolved to CPRAs as \code{\link[=og_ld_matrix]{og_ld_matrix()}}
+resolves them, in the Source's Store Releases, so the Source needs some (an LD-only Local Source
+refuses, with class \code{opengwasr_gwas_store_required}); an rsID no Store Release holds is left out,
+with the absent. The rows of an rsID that names more than one CPRA (a multi-allelic site) are left
+out, with one warning of class \code{opengwasr_clump_rsid_ambiguous} (\code{rsids}, \code{count}): give each row
+its \code{cpra} to keep them, converted from your own data with \code{\link[=og_cpra]{og_cpra()}}. The
+rows come back as given, with no \code{cpra} column added. On a PLINK Reference, rows with only an
+\code{rsid} go to PLINK by rsID, with no Store Release needed; with only \code{pval}, PLINK is given the
+p-values themselves, and breaks ties as it does for any file.
+
+Starting from the strongest,
 each index variant absorbs every weaker variant within \code{kb} kilobases whose r² with it is above
 \code{r2} (the rule \code{plink --clump} uses). Variants the LD Store doesn't hold can't be clumped: they
 are left out, with a warning of class \code{opengwasr_ld_absent_variants} (one for each LD Store).
@@ -67,8 +86,8 @@ table; rows with no rsID match are left out, with a message (class \code{opengwa
 \code{count}, \code{total}: the distinct CPRA and rsID pairs). A CPRA row matched by rsID must also have the
 marker's alleles (its REF and ALT are the marker's A1 and A2, in either order), or it is left out the same
 way; a row with only an rsID matches by rsID alone. An rsID on more than one marker of the reference is
-refused (class \code{opengwasr_plink_duplicate_rsid}, with the rsIDs in \code{rsids}): PLINK extracts by rsID, so keep
-the rsID on the intended marker, and rename or remove the competing markers (for example PLINK 2's \code{--rm-dup}, or an \code{--exclude} list). An
+left out of the clumping, with a warning (class \code{opengwasr_plink_duplicate_rsid}, with the rsIDs in \code{rsids} and
+their \code{count}): PLINK extracts by rsID, so keep the rsID on the intended marker, and rename or remove the competing markers (for example PLINK 2's \code{--rm-dup}, or an \code{--exclude} list). An
 LD-only Local Source (\code{og_local(bfile = )} with no \code{gwas}) has nothing to look a CPRA up in, so
 \code{data} without an \code{rsid} column is refused (class \code{opengwasr_gwas_store_required}, with the CPRAs
 in \code{cpras}, and the ways round in \code{forms}: see \code{\link[=og_local]{og_local()}}). A Local Source with no LD resource

@@ -632,8 +632,26 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  tests: [test-local-ld.R:84, test-local-ld.R:123, test-local-ld.R:148]
-  chunks: [local-source#local-clumping-plink]
+  tests: [test-local-ld.R:84, test-local-ld.R:123, test-local-ld.R:148, test-plink.R:411, test-plink.R:455]
+  chunks: [local-source#local-clumping-plink, ld#plink-reference]
+  note: "an rsID match also needs the CPRA row's REF/ALT to be the marker's A1/A2, either order, else the row is left out as absent (rsID-only variants match by rsID alone; test-plink.R:411, :443; #87); the rows of an rsID on more than one .bim marker are left out, with a warning, before PLINK runs (opengwasr_plink_duplicate_rsid, rsids, count; test-plink.R:455; ld#plink-reference; #87)"
+
+- area: "Top hits and clumping"
+  capability: "og_clump() of rsid + pval (or z) with no cpra column, on an LD Store: rsIDs resolved to CPRAs like og_ld_matrix()'s, scored |z| (z wins) else -log10(pval); the rows of an rsID naming several CPRAs left out with a warning (opengwasr_clump_rsid_ambiguous, rsids, count; a cpra column keeps them); a repeated rsid keeps its strongest row (opengwasr_clump_duplicates)"
+  source: "API, Local"
+  planned: "#96"
+  implemented: "yes"
+  tests: [test-clump-rsid.R:40, test-clump-rsid.R:63, test-clump-rsid.R:81, test-clump-rsid.R:110, test-clump-rsid.R:127, test-clump-rsid.R:156, test-clump-rsid.R:185, test-clump-rsid.R:228, test-clump-rsid.R:264, test-clump-rsid.R:282, test-clump-rsid.R:300]
+  chunks: [ld#og-clump-rsid-data, ld#og-clump-rsid-ld-store, ld#og-clump-rsid-refused, ld#og-clump-cpra]
+  note: "Owner's decision (24 Dec): ambiguous rows are dropped with a warning, not chosen by MAF (the Data API has no frequency lookup); #96. An LD-only Local Source with an LD Store refuses rsID-only data (opengwasr_gwas_store_required). The API path is tested on the fake with rsIDs added to its variant table; not yet recorded against the dev Data API"
+
+- area: "Top hits and clumping"
+  capability: "og_clump() of rsid + pval (or z) with no cpra column, on a PLINK Reference: rows go to PLINK by rsID, with no Store Release needed (an LD-only Local Source will do); with only `pval`, PLINK is given the p-values themselves (the smallest per marker) and breaks ties as `plink2 --clump` does"
+  source: "Local"
+  planned: "#96"
+  implemented: "yes"
+  tests: [test-clump-rsid.R:199, test-clump-rsid.R:243, test-clump-rsid.R:264, test-clump-rsid.R:300]
+  chunks: [ld#og-clump-rsid-plink]
 
 - area: "Top hits and clumping"
   capability: "PLINK clumping without r2 and kb refused (opengwasr_plink_settings_required)"
@@ -840,8 +858,9 @@
   source: "Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-local-ld.R:170, test-local-ld.R:211, test-plink.R:58, test-plink.R:85, test-plink.R:230]
-  chunks: [local-source#local-ld-matrix-plink]
+  tests: [test-local-ld.R:170, test-local-ld.R:211, test-plink.R:58, test-plink.R:85, test-plink.R:230, test-plink.R:411, test-plink.R:455]
+  chunks: [local-source#local-ld-matrix-plink, ld#plink-reference]
+  note: "an rsID match also needs the CPRA row's REF/ALT to be the marker's A1/A2, either order, else the row is left out as absent (rsID-only variants match by rsID alone; test-plink.R:411, :443; #87); the rows of an rsID on more than one .bim marker are left out, with a warning, before PLINK runs (opengwasr_plink_duplicate_rsid, rsids, count; test-plink.R:455; ld#plink-reference; #87)"
 
 - area: "LD"
   capability: "og_ld_matrix() via a local LD Store"
@@ -947,16 +966,18 @@
   source: "Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-plink.R:111, test-plink.R:143, test-plink.R:153, test-plink.R:307, test-local-ld.R:170]
-  chunks: [local-source#local-og-clump]
+  tests: [test-plink.R:111, test-plink.R:143, test-plink.R:153, test-plink.R:307, test-local-ld.R:170, test-plink.R:411, test-plink.R:455]
+  chunks: [local-source#local-og-clump, ld#plink-reference]
+  note: "an rsID match also needs the CPRA row's REF/ALT to be the marker's A1/A2, either order, else the row is left out as absent (rsID-only variants match by rsID alone; test-plink.R:411, :443; #87); the rows of an rsID on more than one .bim marker are left out, with a warning, before PLINK runs (opengwasr_plink_duplicate_rsid, rsids, count; test-plink.R:455; ld#plink-reference; #87)"
 
 - area: "LD"
   capability: "og_clump(og_local(bfile =), og_tophits(og_api(), ...)): API top hits clumped with PLINK"
   source: "API + Local"
   planned: "existing (epic #2)"
   implemented: "yes"
-  tests: [test-plink.R:257, test-plink.R:277, test-plink.R:324, test-local-ld.R:123]
+  tests: [test-plink.R:257, test-plink.R:277, test-plink.R:324, test-local-ld.R:123, test-plink.R:411, test-plink.R:455]
   chunks: [ld#plink-reference, ld#plink-api]
+  note: "an rsID match also needs the CPRA row's REF/ALT to be the marker's A1/A2, either order, else the row is left out as absent (rsID-only variants match by rsID alone; test-plink.R:411, :443; #87); the rows of an rsID on more than one .bim marker are left out, with a warning, before PLINK runs (opengwasr_plink_duplicate_rsid, rsids, count; test-plink.R:455; ld#plink-reference; #87)"
 
 - area: "LD"
   capability: "og_clump() via a local LD Store"

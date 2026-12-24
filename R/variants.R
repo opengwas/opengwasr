@@ -68,17 +68,25 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
     lookup <- result_rows(out, empty_lookup())
     jobs <- lapply(out, `[[`, "job")
   }
-  map <- unique(lookup[c("rsid", "cpra")])
+  map <- unique_pairs(lookup[c("rsid", "cpra")])
   # What the Store Reader said of the rsIDs (a Local Source's, or the Data API's Job metadata): a merged
   # rsID is answered by its current one's variants.
-  found <- collect_diagnostics(out, kinds, releases, asked)
-  for (i in seq_len(nrow(found$aliases))) {
-    answered <- lookup$cpra[lookup$rsid == found$aliases$rsid[[i]]]
-    map <- unique(rbind(map, data.frame(rsid = rep(found$aliases$identifier[[i]], length(answered)), cpra = answered,
+  # Every rsID a lookup Job asked is the user's, so no request is passed: collect_diagnostics() would
+  # otherwise rebuild a membership table over all the rsIDs for each Job (quadratic in the Jobs).
+  found <- collect_diagnostics(out, kinds, releases)
+  # Matched by key, once each: the CPRAs the lookup gave an rsID, found by name, not by a scan per variant.
+  if (nrow(found$aliases) > 0) {
+    answered <- group_by_key(lookup$cpra, lookup$rsid)[found$aliases$rsid]
+    sizes <- lengths(answered)
+    map <- unique_pairs(rbind(map, data.frame(rsid = rep(found$aliases$identifier, sizes),
+                                        cpra = as.character(unlist(answered, use.names = FALSE)),
                                         stringsAsFactors = FALSE)))
   }
   # In the order the variants were given: a CPRA, or the CPRAs its rsID names (in the API's order).
-  ordered <- unlist(lapply(kinds$given, function(v) if (v %in% kinds$cpras) v else map$cpra[map$rsid == v]))
+  named <- group_by_key(map$cpra, map$rsid)[kinds$given]
+  is_cpra <- kinds$given %in% kinds$cpras
+  named[is_cpra] <- as.list(kinds$given[is_cpra])
+  ordered <- unlist(named, use.names = FALSE)
   # Planned from every CPRA the lookup returned: the aliases (at most 1,000 sent) only report, so a capped
   # list never drops a variant from the plan.
   cpras <- unique(c(kinds$cpras, map$cpra))
@@ -88,6 +96,18 @@ resolve_variants <- function(src, variants, releases, deadline = job_now() + src
        # the old "unresolved" warning (an API that reports none) is not needed.
        reported = all(vapply(out, function(r) !is.null(r$diagnostics), NA)))
 }
+
+# `x` grouped by `key`, as `split()` does but named in order of first appearance and with no sort of the
+# keys (a factor's levels are sorted): a list indexed by key, NULL for a key that names nothing.
+group_by_key <- function(x, key) {
+  keys <- unique(key)
+  stats::setNames(split(x, structure(match(key, keys), levels = as.character(seq_along(keys)), class = "factor")),
+                  keys)
+}
+
+# `unique()` of a frame of two text columns, without pasting every row through a data frame method:
+# the first row of each (rsid, cpra), in order, with its row name.
+unique_pairs <- function(x) x[!duplicated(paste(x[[1]], x[[2]], sep = "\r")), , drop = FALSE]
 
 # The variant lookups (rsIDs here, positions in og_variants_chrpos()) share one shape: values to look
 # up (`field`, at most `limit` a Job) in Store Releases (at most 10 GWAS Stores a Job), one row per

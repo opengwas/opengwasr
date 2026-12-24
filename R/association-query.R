@@ -197,7 +197,7 @@ query_record <- function(given, releases) {
   # A data frame of Associations given as an argument (to an LD query) is recorded as the variants
   # and Analyses it names, not the whole frame.
   args <- lapply(args, function(a) {
-    if (is.data.frame(a)) list(cpras = unique(a$cpra), ids = unique(a$id))
+    if (is.data.frame(a)) c(list(cpras = unique(a[["cpra"]])), if (is.null(a[["cpra"]])) list(rsids = unique(a[["rsid"]])), list(ids = unique(a[["id"]])))
     else if (is_plink_reference(a)) a$path  # its path names it: the PLINK it ran is in provenance
     else a
   })

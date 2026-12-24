@@ -48,33 +48,39 @@ stub_lookup <- function(n) {
        variants = c(sprintf("1:%d:C:G", seq_len(n)), rep(c(held, merged, sprintf("rs%d", 3 * n + seq_len(n %/% 10))), 2)))
 }
 
-resolve_stubbed <- function(n) {
+# The time of resolve_variants() over `n` variants whose rsID lookup is many small Jobs (`batch` rsIDs
+# each, as 200,000 rsIDs are 200 Jobs at the API's 1,000). Every Job's reply is built before the timer
+# starts, by matching the lookup's keys once and slicing by Job: the stub only hands a reply back.
+resolve_stubbed <- function(n, batch = 20) {
   s <- stub_lookup(n)
-  # One response per requested batch, as the API's Jobs answer: its rsIDs' rows and aliases.
-  # (Rows found by name, so the stub itself costs nothing quadratic.)
+  limits <- job_limits()
+  limits$rsids <- batch
+  releases <- list(list(store_id = "s", release_id = "r"))
+  kinds <- classify_variants(s$variants)
+  requests <- testthat::with_mocked_bindings(
+    lookup_requests("api/variants/rsid", "rsids", kinds$rsids, releases, "rsids"),
+    job_limits = function(...) limits, .package = "opengwasr")
   rows_of <- split(seq_len(nrow(s$rows)), s$rows$rsid)
   alias_of <- stats::setNames(seq_len(nrow(s$aliases)), s$aliases$identifier)
-  answer <- function(src, requests, ...) lapply(requests, function(r) {
+  replies <- lapply(requests, function(r) {
     asked <- unlist(r$body$rsids)
     list(rows = s$rows[unlist(rows_of[asked], use.names = FALSE), , drop = FALSE], job = list(),
-         diagnostics = list(misses = empty_misses(), aliases = s$aliases[alias_of[asked[asked %in% names(alias_of)]], , drop = FALSE],
-                            omitted = 0L, aliases_omitted = 0L))
+         diagnostics = list(misses = empty_misses(), omitted = 0L, aliases_omitted = 0L,
+                            aliases = s$aliases[alias_of[asked[asked %in% names(alias_of)]], , drop = FALSE]))
   })
-  # Small Jobs (50 rsIDs), so the lookup is many Jobs, as 200,000 rsIDs are at the API's 1,000.
-  limits <- job_limits()
-  limits$rsids <- 50
   testthat::with_mocked_bindings(
-    system.time(resolve_variants(list(timeout = 60), s$variants, list(list(store_id = "s", release_id = "r"))))[["elapsed"]],
-    run_window = answer, job_limits = function(...) limits, .package = "opengwasr")
+    system.time(resolve_variants(list(timeout = 60), kinds, releases))[["elapsed"]],
+    run_window = function(...) replies, job_limits = function(...) limits, .package = "opengwasr")
 }
 
 test_that("resolution takes time linear in the variants, over many lookup Jobs too", {
   resolve_stubbed(200)  # untimed: loads what the first call loads
   small <- resolve_stubbed(2000)
   big <- resolve_stubbed(20000)
-  # Ten times the variants (and the Jobs) may cost more than twenty times (memory, caches), never
-  # a hundred. The absolute budget is measured on a real store (#88's report), not on a shared runner.
-  expect_lt(big, 25 * max(small, 0.01))
+  # Ten times the variants (and the Jobs) cost up to about 12 times as much (memory, caches); the
+  # original quadratic code costs hundreds, and rebuilding the diagnostics for every Job about 25 to
+  # 50 (measured over repeated runs). The absolute budget is measured on a real store (#88's report).
+  expect_lt(big, 20 * max(small, 0.01))
 })
 
 test_that("the lookup Jobs' diagnostics are collected over all the Jobs at once, not rebuilt for each", {

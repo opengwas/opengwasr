@@ -349,7 +349,7 @@ Error in `og_tophits()`:
 ℹ Or pass `clump = FALSE` for every top hit, unclumped.
 ```
 
-The error has class `opengwasr_ld_resource_required`, a kind of `opengwasr_refusal`, with the Analyses in `e$ids`.
+The error has the API Source's class for the same refusal, `opengwasr_ld_ancestry_unserved`, a kind of `opengwasr_ld_unmatched` and of `opengwasr_refusal`, and also `opengwasr_ld_resource_required`, the class of every Local Source refusal for want of an LD resource. `e$analyses` lists each Analysis with the ancestry it was refused for, as on the API Source: `list(analysis = "contract:c", ancestry = "Unassigned")`.
 
 ### With an LD Store {#local-ld-store}
 

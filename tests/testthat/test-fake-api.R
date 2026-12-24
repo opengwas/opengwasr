@@ -42,3 +42,19 @@ test_that("a missing server package is refused with a classed condition naming i
     expect_match(conditionMessage(e), missing)
   }
 })
+
+test_that("a proxy in the environment is bypassed for the fake, and NO_PROXY is restored", {
+  skip_on_cran()
+  withr::local_envvar(c(http_proxy = "http://127.0.0.1:9", HTTP_PROXY = "http://127.0.0.1:9",
+                        NO_PROXY = "example.org", no_proxy = NA))
+  local({
+    fake <- og_fake_api(n_synthetic = 1, env = environment())
+    expect_equal(Sys.getenv("NO_PROXY"), "example.org,127.0.0.1,localhost")
+    expect_equal(Sys.getenv("no_proxy"), "127.0.0.1,localhost")
+    src <- withr::with_envvar(c(OPENGWAS_DEV_KEY = fake$key, OPENGWAS_DEV_USER = NA, OPENGWAS_JWT = NA),
+                              og_api(url = fake$url()))
+    expect_gt(nrow(og_analyses(src)), 0)
+  })
+  expect_equal(Sys.getenv("NO_PROXY"), "example.org")
+  expect_false(nzchar(Sys.getenv("no_proxy")))
+})

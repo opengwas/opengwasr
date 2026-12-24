@@ -7,6 +7,10 @@
 #' checks each request against the API's OpenAPI document. It is a fake: it answers what was
 #' recorded, not whatever the real API would. See `vignette("testing-against-the-fake-api")`.
 #'
+#' While it runs, `127.0.0.1` and `localhost` are added to `NO_PROXY` and `no_proxy` (existing entries
+#' are kept and restored when `env` finishes), so a proxy set in the environment is not used for
+#' the fake. Its R process starts with one BLAS and OpenMP thread.
+#'
 #' The fake is served by webfakes from a second R process, over a socket on 127.0.0.1, and stops
 #' when `env` finishes. It needs the suggested packages webfakes, callr and withr; nothing else
 #' in opengwasr loads them, and a missing one is refused with an `opengwasr_fake_api_missing_package`
@@ -35,7 +39,19 @@ og_fake_api <- function(..., parity_dir = NULL, env = parent.frame()) {
   for (package in c("webfakes", "callr", "withr")) fake_api_needs(package)
   server <- fake_server_env()
   app <- server$fake_api(server$fake_world(..., parity_dir = parity_dir))
-  process <- webfakes::local_app_process(app, .local_envir = env)
+  # Loopback must not go through a proxy: add it to NO_PROXY for the fake's lifetime, keeping
+  # what is there and restoring it at teardown.
+  no_proxy <- function(name) {
+    held <- Sys.getenv(name)
+    paste(c(if (nzchar(held)) held, "127.0.0.1", "localhost"), collapse = ",")
+  }
+  withr::local_envvar(c(NO_PROXY = no_proxy("NO_PROXY"), no_proxy = no_proxy("no_proxy")), .local_envir = env)
+  # One BLAS/OpenMP thread in the child: on a many-core host the default starts about 130 threads
+  # and costs seconds of CPU the fake never uses.
+  threads <- c(OPENBLAS_NUM_THREADS = "1", OMP_NUM_THREADS = "1", MKL_NUM_THREADS = "1")
+  process <- webfakes::local_app_process(
+    app, callr_opts = list(env = c(callr::rcmd_safe_env(), threads)), .local_envir = env
+  )
   list(url = function(path = "/") process$url(path), key = server$fake_key, process = process)
 }
 

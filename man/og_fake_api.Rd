@@ -30,6 +30,10 @@ checks each request against the API's OpenAPI document. It is a fake: it answers
 recorded, not whatever the real API would. See \code{vignette("testing-against-the-fake-api")}.
 }
 \details{
+While it runs, \verb{127.0.0.1} and \code{localhost} are added to \code{NO_PROXY} and \code{no_proxy} (existing entries
+are kept and restored when \code{env} finishes), so a proxy set in the environment is not used for
+the fake. Its R process starts with one BLAS and OpenMP thread.
+
 The fake is served by webfakes from a second R process, over a socket on 127.0.0.1, and stops
 when \code{env} finishes. It needs the suggested packages webfakes, callr and withr; nothing else
 in opengwasr loads them, and a missing one is refused with an \code{opengwasr_fake_api_missing_package}

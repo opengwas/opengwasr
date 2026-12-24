@@ -410,6 +410,7 @@ test_that("PLINK runs on one thread", {
 # the dense store holds rs5000 as both 1:660561:T:A and 1:660561:T:C.
 test_that("a row matched by rsID is present only if its CPRA's alleles are the marker's, in either orientation", {
   skip_if_no_local()
+  local_plink_source()  # skips without a PLINK binary
   src <- local_source_of("dense", bfile = plink_fixture())
   bim <- fixture_bim()
   expect_equal(unname(unlist(bim[bim$rsid == "rs5000", c("a1", "a2")])), c("A", "T"))
@@ -453,6 +454,7 @@ test_that("plink_match() checks alleles over the whole .bim at once, either orie
 # rs4977574 (both on chromosome 9); the `.bed` is as it was.
 test_that("a requested rsID on more than one marker of the PLINK Reference is refused, whatever the path", {
   skip_if_no_local()
+  local_plink_source()  # skips without a PLINK binary
   dir <- withr::local_tempdir()
   file.copy(paste0(plink_fixture(), c(".bed", ".fam")), dir)
   bim <- readLines(paste0(plink_fixture(), ".bim"))

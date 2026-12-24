@@ -67,8 +67,8 @@ table; rows with no rsID match are left out, with a message (class \code{opengwa
 \code{count}, \code{total}: the distinct CPRA and rsID pairs). A CPRA row matched by rsID must also have the
 marker's alleles (its REF and ALT are the marker's A1 and A2, in either order), or it is left out the same
 way; a row with only an rsID matches by rsID alone. An rsID on more than one marker of the reference is
-refused (class \code{opengwasr_plink_duplicate_rsid}, with the rsIDs in \code{rsids}): PLINK extracts by rsID, so give
-the variants unique IDs. An
+refused (class \code{opengwasr_plink_duplicate_rsid}, with the rsIDs in \code{rsids}): PLINK extracts by rsID, so keep
+the rsID on the intended marker, and rename or remove the competing markers (for example PLINK 2's \code{--rm-dup}, or an \code{--exclude} list). An
 LD-only Local Source (\code{og_local(bfile = )} with no \code{gwas}) has nothing to look a CPRA up in, so
 \code{data} without an \code{rsid} column is refused (class \code{opengwasr_gwas_store_required}, with the CPRAs
 in \code{cpras}, and the ways round in \code{forms}: see \code{\link[=og_local]{og_local()}}). A Local Source with no LD resource

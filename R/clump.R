@@ -49,8 +49,8 @@
 #' `count`, `total`: the distinct CPRA and rsID pairs). A CPRA row matched by rsID must also have the
 #' marker's alleles (its REF and ALT are the marker's A1 and A2, in either order), or it is left out the same
 #' way; a row with only an rsID matches by rsID alone. An rsID on more than one marker of the reference is
-#' refused (class `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids`): PLINK extracts by rsID, so give
-#' the variants unique IDs. An
+#' refused (class `opengwasr_plink_duplicate_rsid`, with the rsIDs in `rsids`): PLINK extracts by rsID, so keep
+#' the rsID on the intended marker, and rename or remove the competing markers (for example PLINK 2's `--rm-dup`, or an `--exclude` list). An
 #' LD-only Local Source (`og_local(bfile = )` with no `gwas`) has nothing to look a CPRA up in, so
 #' `data` without an `rsid` column is refused (class `opengwasr_gwas_store_required`, with the CPRAs
 #' in `cpras`, and the ways round in `forms`: see [og_local()]). A Local Source with no LD resource

@@ -409,8 +409,8 @@ plink_match <- function(rsid, bim, cpra = NULL, call = rlang::caller_env()) {
     og_abort(c(paste0(length(twice), if (length(twice) == 1) " rsID is" else " rsIDs are",
                       " on more than one marker of the PLINK Reference, and PLINK extracts by rsID: ",
                       paste(utils::head(twice, 5), collapse = ", "), if (length(twice) > 5) ", ...", "."),
-               i = paste0("Give the reference's variants unique IDs (PLINK 2's `--set-all-var-ids`), or drop the ",
-                          "duplicates, then try again.")),
+               i = paste0("Keep the rsID on the intended marker, and rename or remove the competing markers (for example ",
+                          "PLINK 2's `--rm-dup`, or an `--exclude` list), then try again.")),
              class = "opengwasr_plink_duplicate_rsid", rsids = twice, call = call)
   }
   list(rsid = rsid, present = present)

@@ -66,21 +66,19 @@ fake_api_needs <- function(package) {
 
 # The fake's server code, sourced from the installed inst/fake-api into a plain environment whose
 # parent is the global environment: webfakes serialises the app's handlers into a second process,
-# and an environment chain through a package namespace can't be loaded there. Sourced once.
+# and an environment chain through a package namespace can't be loaded there. Sourced on each call
+# and never kept in the namespace: with R_KEEP_PKG_SOURCE=yes (as CI sets), a condition raised in
+# package code serialises with the package's source file, which reaches anything the namespace
+# holds, and the fake key with it.
 fake_server_env <- function() {
-  if (is.null(fake_state$server)) {
-    dir <- system.file("fake-api", package = "opengwasr")
-    if (!nzchar(dir)) {
-      cli::cli_abort("opengwasr's {.path fake-api} directory is not installed.",
-                     class = "opengwasr_fake_api_missing")
-    }
-    for (package in c("jsonlite", "rlang")) fake_api_needs(package)
-    server <- new.env(parent = globalenv())
-    server$fixture_dir <- normalizePath(dir)
-    sys.source(file.path(dir, "fake-server.R"), server)
-    fake_state$server <- server
+  dir <- system.file("fake-api", package = "opengwasr")
+  if (!nzchar(dir)) {
+    cli::cli_abort("opengwasr's {.path fake-api} directory is not installed.",
+                   class = "opengwasr_fake_api_missing")
   }
-  fake_state$server
+  for (package in c("jsonlite", "rlang")) fake_api_needs(package)
+  server <- new.env(parent = globalenv())
+  server$fixture_dir <- normalizePath(dir)
+  sys.source(file.path(dir, "fake-server.R"), server, keep.source = FALSE)
+  server
 }
-
-fake_state <- new.env()

@@ -21,7 +21,7 @@ This vignette follows one journey: set up Python, open your Store Releases, run 
 > | #58, `og_api(ld = )` | `local-ld-api` |
 > | #59, `og_local(ld = <LD Store>)` | `local-ld-store`, `local-ld-verbs`, `local-ld-only`, `local-ld-limits`, `local-ld-inherit` |
 > | #60, `og_local(ld = <Genotype Store>)` | `local-genotype-store`, `local-genotype-verbs`, `local-genotype-limits`, `local-genotype-extra-shell` |
-> | #61, stored Clumps | `local-stored-clumps`, `local-clump-refused`, `local-clump-on-the-fly` |
+> | #61, stored Clumps (ogquery 0.23's `ogquery.clumped`) | `local-stored-clumps`, `local-clump-refused`, `local-clump-on-the-fly` |
 > | #62, `og_rho()` | `local-rho`, `local-rho-parity` |
 > | #63, `og_variant_subset()` | `local-variant-subset`, `local-subset-parity` |
 > | Setup, always evaluated | `setup`, `library` |

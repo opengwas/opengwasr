@@ -66,15 +66,25 @@
    "requests": [
     {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":5,"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
-  {"name": "tophits-stored-clumps", "source": "three", "verb": "og_tophits", "api_only": true,
+  {"name": "tophits-stored-clumps", "source": "three", "verb": "og_tophits",
    "args": {"analyses":["contract:a"],"clump":true},
    "requests": [
     {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":1000,"clump":{},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
-  {"name": "tophits-stored-clumps-kb", "source": "three", "verb": "og_tophits", "api_only": true,
+  {"name": "tophits-stored-clumps-kb", "source": "three", "verb": "og_tophits",
    "args": {"analyses":["contract:a"],"kb":8000,"clump":true},
    "requests": [
     {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":1000,"clump":{"kb":8000},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "tophits-on-the-fly-settings", "source": "ld-three", "verb": "og_tophits",
+   "args": {"analyses":["contract:a"],"r2":0.2,"kb":3000,"clump":true},
+   "requests": [
+    {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":1000,"clump":{"store":"store-reader-contract-EUR","r2":0.2,"kb":3000},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
+   ]},
+  {"name": "tophits-uncovered-analysis", "source": "ld-three", "verb": "og_tophits",
+   "args": {"analyses":["contract:c"],"clump":true},
+   "requests": [
+    {"endpoint":"/api/tophits","body":{"analyses":["contract:c"],"threshold":5e-08,"limit":1000,"clump":{"store":"store-reader-contract-EUR"},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]},
   {"name": "tophits-two-stores", "source": "three", "verb": "og_tophits",
    "args": {"analyses":["contract-hybrid:b","contract-ragged:b"],"clump":false},

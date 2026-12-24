@@ -90,7 +90,10 @@ local_clumped_tophits <- function(src, body, releases, call) {
     # query_operations.py:487-489: each release some Analysis read stored Clumps of, its
     # configuration and counts (ld_clump.py:184-185, without `truncated`).
     if (read_stored) {
-      stored[[key]] <- c(list(configuration = ogquery$clumps$stored_provenance(facts)), counts)
+      configuration <- ogquery$clumps$stored_provenance(facts)
+      # A JSON array, as the API's reads back (a list, never a character vector).
+      configuration$components <- as.list(configuration$components)
+      stored[[key]] <- c(list(configuration = configuration), counts)
     }
   }
   rows <- if (length(rows) > 0) order_by_source(bind_frames(rows)) else NULL

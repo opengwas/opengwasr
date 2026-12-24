@@ -26,10 +26,6 @@
 # Known differences ------------------------------------------------------------------------------
 # What the two Sources, or the real API and the fake, still do differently, each left out of the
 # golden set or asserted below:
-#  * Stored Clumps on a Local Source are #61's: a Local Source's top hits aren't clumped with an LD
-#    Store until then (refused, naming og_clump()), so tophits-stored-clumps and
-#    tophits-stored-clumps-kb are API-only: their generated answer is ogquery's stored-Clumps read
-#    and is checked against the API Source, with no Local Source comparison yet.
 #  * The LD resource's name. The LD golden queries (the source sets in `ld`) read the bundled LD
 #    Store on both Sources: the API's, served as configured by OGDB_LD_STORES, is named by its
 #    directory (ld_registry.py `store_name`), a Local Source's by its reference panel. The generator
@@ -40,12 +36,19 @@
 #    machines, so there is no golden query for it; test-local-ld-store.R asserts a Local Source's
 #    classes and fields for it (those of the API Source's failed Job), and test-ld-*.R the API
 #    Source's.
-#  * Clumps computed on the fly (a non-default `r2`/`kb` that the recorded Clumps don't match, an Analysis
-#    no stored Clumps cover) and a Store Release recorded at 10,000 kb have no golden query (#61). The
-#    generator follows ogquery, which clumps only with an open LD Store, and the bundled releases hold none and
-#    all record 8,000 kb. tophits-stored-clumps-kb covers the explicit setting that does match. These are
-#    covered by the fake's own tests (test-stored-clumps.R) until #59 brings an LD Store, or opengwasdb
-#    bundles a 10,000 kb release.
+#  * A Store Release recorded at 10,000 kb has no golden query. Every bundled release records its Clumps at
+#    8,000 kb (opengwasdb#566 changed the window from 10,000 kb, and ogquery still reads 10,000 kb as recorded
+#    then, CLUMPS_WRITTEN_KB), and the generator reads the bundle unchanged. A contract-bundle release written at
+#    10,000 kb would give one. test-local-stored-clumps.R covers it on a Local Source with a copy whose recorded
+#    window is edited to 10,000 kb, and test-stored-clumps.R on the API Source with the fake's.
+#  * Clumping on the fly in an ancestry's default LD resource (no `ld` on the API Source): the generator models
+#    only a named LD Store, the one a Local Source carries, so tophits-on-the-fly-settings and
+#    tophits-uncovered-analysis use the `ld` source set; test-stored-clumps.R covers the API's choice.
+#  * An Analysis no stored Clumps answer, on a Source with no LD resource: the API refuses the request at
+#    submission (main.py:994-1000, its message naming the ancestry it has no LD Store for), a Local Source after
+#    its reads (its message naming the Analyses and the LD resources it could carry). The class
+#    (opengwasr_ld_ancestry_unserved) and `analyses` agree; test-local-stored-clumps.R asserts the Local Source's,
+#    test-stored-clumps.R the API Source's.
 #  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
 #    the generator's commit) refuses it, as for any release; ogquery 0.19, which the Local Source
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
@@ -493,7 +496,6 @@ test_that("stored-Clumps parity includes the clump columns and per-Analysis prov
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("a Local Source gives the real API's answer: ", query$name), {
-    skip_if(isTRUE(query$api_only), "#61: a Local Source's top hits aren't clumped with an LD Store yet")
     skip_if_no_local()
     result <- local_run(query)
     if (query$verb == "og_analyses") {
@@ -513,7 +515,6 @@ spelling_queries <- c("associations-chr-spelling", "phewas-chr-spelling")
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("the API Source and a Local Source return the same: ", query$name), {
-    skip_if(isTRUE(query$api_only), "#61: a Local Source's top hits aren't clumped with an LD Store yet")
     skip_if_no_local()
     api <- api_run(query)
     here <- local_run(query)

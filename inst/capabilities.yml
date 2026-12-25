@@ -1231,19 +1231,19 @@
   vignette: absent
 
 - area: "Provenance"
-  capability: "og_provenance(): call, Store Releases, Jobs, total/truncated, retrieved"
+  capability: "og_provenance(): call, Store Releases, Jobs, total/truncated, retrieved; prints \"returned (truncated)\", and \"of M matching\" only when upstream counted more than it returned"
   source: "API"
   planned: "epic #1 (existing)"
   implemented: "yes"
-  tests: [test-tophits.R:19, test-tophits.R:468, test-phewas-range.R:186, test-ld.R:259]
+  tests: [test-tophits.R:19, test-tophits.R:468, test-tophits.R:473, test-tophits.R:496, test-phewas-range.R:186, test-ld.R:259]
   chunks: [opengwasr#provenance, large-queries-and-jobs#splitting]
 
 - area: "Provenance"
-  capability: "og_provenance()"
+  capability: "og_provenance(): a cut-off top-hits answer prints \"returned (truncated)\", as on the API"
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  tests: [test-local-associations.R:102, test-parity.R:339]
+  tests: [test-local-associations.R:102, test-parity.R:339, test-tophits.R:486]
   chunks: [local-source#local-tophits]
 
 - area: "Provenance"

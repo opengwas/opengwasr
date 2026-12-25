@@ -36,6 +36,7 @@ reference:
   desc: Bring your own summary statistics to CPRA.
   contents:
   - og_cpra
+  - og_byte_genome
   - og_flip
   - og_statistics
 - title: Sources and access

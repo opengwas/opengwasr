@@ -335,7 +335,9 @@ test_that("in a real Python with plain ogquery, a Genotype Store is refused by c
     sprintf("ld <- og_local(ld = %s)", deparse(example_ld_store())),
     "cat(class(e)[[1]], e$need, e$chosen_by, e$install, og_ld_resource(ld)$kind, sep = '\\n')"
   ))
-  expect_identical(utils::tail(out, 5), c(
+  # The Python's path may be spelt with either separator on Windows (as given, or as Python reports it).
+  slashes <- function(x) gsub("\\\\", "/", x)
+  expect_identical(slashes(utils::tail(out, 5)), slashes(c(
     "opengwasr_local_unavailable", "genotype_extra", "RETICULATE_PYTHON",
-    ogquery_install(plain, NULL, genotype_requirement), "ld_store"))
+    ogquery_install(plain, NULL, genotype_requirement), "ld_store")))
 })

@@ -108,7 +108,7 @@ test_that("a GWAS Store directory is searched one level down, never deeper", {
 
 test_that("a GWAS Store directory laid out as this host's resolves to its one Store Release", {
   skip_if_no_local()
-  # The layout of /data/opengwasdb/stores/OGS-00011: the Store Release in store.opengwasdb/, earlier
+  # The layout of a GWAS Store directory such as OGS-00011: the Store Release in store.opengwasdb/, earlier
   # ones under replaced/<time>/, and a build's work/, tmp/, admission, records and logs, none with a
   # manifest.json one level down, some with one deeper.
   store <- withr::local_tempdir()

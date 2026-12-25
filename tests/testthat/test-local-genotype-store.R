@@ -310,14 +310,11 @@ test_that("an LD Store never imports the genotype extra's modules", {
   expect_identical(utils::tail(out, if (extra) 2 else 1), if (extra) c("FALSE", "TRUE") else "FALSE")
 })
 
-# A Python with ogquery but not its genotype extra: OPENGWASR_PLAIN_PYTHON, else the run's own when it
-# lacks the extra (as CI's Windows Python does: pgenlib has no Windows wheel), else none.
+# A Python with ogquery but not its genotype extra: the executable OPENGWASR_PLAIN_PYTHON names, else none
+# (never the run's own Python). CI's Windows job sets it to its own, which has no pgenlib wheel.
 plain_python <- function() {
   named <- Sys.getenv("OPENGWASR_PLAIN_PYTHON")
-  if (nzchar(named) && file.exists(named)) return(named)
-  util <- reticulate::import("importlib.util")
-  if (is.null(util$find_spec("pgenlib")) || is.null(util$find_spec("threadpoolctl"))) return(local_ogquery()$info$python)
-  NULL
+  if (nzchar(named) && file.exists(named) && file.access(named, 1) == 0) named
 }
 
 test_that("in a real Python with plain ogquery, a Genotype Store is refused by class, and an LD Store still read", {

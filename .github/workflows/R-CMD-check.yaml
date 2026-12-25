@@ -101,6 +101,8 @@ jobs:
           # wheel, so Windows runs plain ogquery: its Genotype Store tests check the refusal instead.
           if [ "$RUNNER_OS" = "Windows" ]; then
             python -m pip install "ogquery>=0.24,<0.25"
+            # The plain-ogquery test runs against the Python named here: on Windows, this one.
+            echo "OPENGWASR_PLAIN_PYTHON=$(python -c 'import sys; print(sys.executable)')" >> "$GITHUB_ENV"
           else
             python -m pip install "ogquery[genotype]>=0.24,<0.25"
           fi

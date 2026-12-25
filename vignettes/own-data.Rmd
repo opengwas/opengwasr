@@ -187,20 +187,24 @@ table(aligned$status)
 
 A FASTA of another assembly, or one that lacks any of GRCh38's 25 primary contigs, is refused, with the Store Reader's reason, and nothing is written. A GRCh37 FASTA is recognised by its contig lengths. The synthetic example is refused the same way when the check is left on, because its contigs are not GRCh38's lengths:
 
-```{r byte-genome-not-grch38, eval = local_ready, error = TRUE}
-og_byte_genome(fasta, tempfile(fileext = ".bytes"))
+```{r byte-genome-not-grch38, eval = local_ready}
+refused <- tryCatch(og_byte_genome(fasta, tempfile(fileext = ".bytes")), error = identity)
+class(refused)[1]
+refused$reason
 ```
 
 and one with a single chromosome by the contigs it lacks (here, the synthetic genome's mitochondrial record, whose length is GRCh38's):
 
-```{r byte-genome-missing, eval = local_ready, error = TRUE}
+```{r byte-genome-missing, eval = local_ready}
 records <- readLines(fasta)
 mt_only <- tempfile(fileext = ".fa")
 writeLines(records[match(">MT", records):length(records)], mt_only)
-og_byte_genome(mt_only, tempfile(fileext = ".bytes"))
+refused <- tryCatch(og_byte_genome(mt_only, tempfile(fileext = ".bytes")), error = identity)
+class(refused)[1]
+refused$reason
 ```
 
-Both errors have class `opengwasr_byte_genome_refused`, with the Store Reader's reason in `e$reason` (`not_grch38`, `missing_contigs`, `repeated_contig` or `not_fasta`). The remedy is the same: a FASTA of all of GRCh38's primary contigs, plain or bgzipped. A Byte Genome of part of a genome would align some rows against nothing, so none is written. A `path` that exists is never overwritten (class `opengwasr_argument`). Building a Byte Genome reads the whole FASTA, and takes a few minutes; aligning against it afterwards is fast.
+The message of each names the FASTA and says what is wrong with it. Both errors have class `opengwasr_byte_genome_refused`, with the Store Reader's reason in `e$reason` (`not_grch38`, `missing_contigs`, `repeated_contig` or `not_fasta`). The remedy is the same: a FASTA of all of GRCh38's primary contigs, plain or bgzipped. A Byte Genome of part of a genome would align some rows against nothing, so none is written. A `path` that exists is never overwritten (class `opengwasr_argument`). Building a Byte Genome reads the whole FASTA, and takes a few minutes; aligning against it afterwards is fast.
 
 ```{r end-recordings, include = FALSE}
 end_recordings()

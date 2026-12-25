@@ -617,6 +617,7 @@
   source: "API"
   planned: "#61"
   implemented: "yes"
+  note: "the vignette chunks stay off until ogdb-api#320: on the served OGS-00011 (25 Dec) the API's per-Analysis clump metadata names the stored Clumps' LD resource by its registry label (clump_ld panukb-EUR-X-k15-cpra), where ogquery.clumped gives the name the Store Release records (Pan-UKB-EUR); opengwasr reports what each gives. Leads, counts and r2 agree"
   tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:75, test-stored-clumps.R:85, test-parity.R:383]
   chunks: [ld#default-clumping, ld#stored-clumps, ld#clumping-provenance, migrating-from-ieugwasr#workflow, migrating-from-ieugwasr#clumping-defaults]
 

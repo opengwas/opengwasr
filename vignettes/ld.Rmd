@@ -11,7 +11,7 @@ Linkage disequilibrium (LD) is how strongly two variants are inherited together,
 
 Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.html#cpra)), and the sign of r is for ALT.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`credentials`, `setup`, `end-recordings`). The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221, and the LD Resource Registry, ogdb-api#253): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket (#96's three evaluate where Python with ogquery, or PLINK, is set up: `local_ready`, `plink_ready`). The `OGL-` ids, labels, thresholds and numbers shown may change when they are recorded; the interface may not.
+> **Status.** This is the tutorial for epic #53. Each chunk stays `eval = FALSE` until the ticket named below builds what it shows and turns it on; until then its output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. The setup chunks always run (`credentials`, `setup`, `end-recordings`). An API chunk evaluates once it is recorded against a Data API that serves CPRA (ogdb-api#221, and the LD Resource Registry, ogdb-api#253): #66 recorded them on 25 December 2026, and "Recorded" below names the few that stay off. Local chunks turn on with their own ticket (#96's three evaluate where Python with ogquery, or PLINK, is set up: `local_ready`, `plink_ready`). The `OGL-` ids, labels, thresholds and numbers shown may change when they are recorded; the interface may not.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -23,9 +23,12 @@ Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.htm
 >
 > Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: #58's chunks fetch top hits unclumped (`clump = FALSE`) or name variants, so they don't need #61's stored Clumps, and the #55 chunks make their own Source and data.
 >
-> The PLINK chunks need a PLINK binary, and turn on as `eval = plink_ready`. #55's four read top hits or rsIDs from the API Source (`plink-ld-only` reads `plink-reference`'s `ld_src`), so they are API chunks, and wait for #66 like the rest. LD from a Local Source's LD Store or Genotype Store is in [Querying downloaded Store Releases](local-source.html#local-clumping).
+> The PLINK chunks need a PLINK binary, and turn on as `eval = plink_ready`. #55's four read top hits or rsIDs from the API Source (`plink-ld-only` reads `plink-reference`'s `ld_src`), so they are API chunks, recorded with the rest (below). LD from a Local Source's LD Store or Genotype Store is in [Querying downloaded Store Releases](local-source.html#local-clumping).
 >
-> **Recorded (#66).** These API chunks evaluate: `listing-ld-stores`, `ld-stores-t-far`, `ld-resource-api`, `ld-unknown`, `og-ld-resource`, `ld-resource-override`, `ld-matrices`, `ld-matrix-fill`, `ld-proxies`, `ld-reflookup`, `unassigned`, `unassigned-ld`, `tophits-unserved`. Recorded by #66 on 21 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The others read OGS-00011 and stay `eval = FALSE`: `ld-store-matching`, `ld-matrices-matched`, `default-clumping`, `clump-pins-overlap`, `stored-clumps`, `clump-on-the-fly`, `refusals`, `refusals-catch`, `og-clump`, `clumping-provenance` and the four PLINK chunks (which also need a PLINK binary). The development Data API now serves GWAS Store OGS-00011 as the Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the Reference-Completed `OGS-00011-completed` these chunks were written against, so their Imputed rows, stored Clumps, rsIDs and pinned release would not show as the text says (#72).
+> **Recorded (#66).** The API chunks were recorded on 25 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `75455395a8881fb0`, ogquery 0.16.0, as its `/api/status` reports them). It serves GWAS Store OGS-00011 as the Reference-Completed Store Release `536bf512-6b62-4ff9-9378-3e32cdb613eb`. These API chunks evaluate, with real output: `listing-ld-stores`, `ld-stores-t-far`, `ld-resource-api`, `ld-unknown`, `og-ld-resource`, `ld-resource-override`, `ld-store-matching`, `unassigned`, `unassigned-ld`, `tophits-unserved`, `ld-matrices`, `ld-matrices-matched`, `ld-matrix-fill`, `ld-proxies`, `ld-reflookup`, `clump-on-the-fly`, `refusals`, `refusals-catch`, `og-clump`, and the four PLINK chunks where PLINK is found. Four stay `eval = FALSE`:
+>
+> - `default-clumping`, `stored-clumps` and `clumping-provenance`, until ogdb-api#320: the API's per-Analysis clump metadata gives the stored Clumps' LD resource by its registry label, where `ogquery.clumped` gives the name the Store Release records, and opengwasr reports what each gives. On the served OGS-00011 the API Source's `clump_ld` is `panukb-EUR-X-k15-cpra` and a Local Source's `Pan-UKB-EUR`; the leads, counts and `r2` agree (43 leads of `OGS-00011:GCST003116`'s 2,294 top hits, 23 absent, on both Sources). Their prose still describes Clumps recorded with `hgdp1kgp-v2-EUR`, and OGS-00013's at 10,000 kb (the served Store Releases record `Pan-UKB-EUR` and 8,000 kb); it is rewritten when they turn on.
+> - `clump-pins-overlap`: the API serves one Store Release of each GWAS Store, so no two pinned Store Releases hold one Analysis.
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
@@ -289,7 +292,7 @@ If you pin two Store Releases of one GWAS Store that both hold an Analysis, a cl
 
 ```{r clump-pins-overlap, eval = FALSE, error = TRUE}
 og_tophits(src, "OGS-00011:GCST003116",
-           releases = c("OGS-00011/OGS-00011-completed", "OGS-00011/OGS-00011-b"))
+           releases = c("OGS-00011/example-release-1", "OGS-00011/example-release-2"))
 ```
 
 ```text
@@ -450,7 +453,7 @@ og_provenance(two)$clump
 ```text
 # illustrative
                       id  store_id          release_id              ld ld_choice         r2    kb  hits absent ambiguous leads clumps
-1   OGS-00011:GCST003116 OGS-00011 OGS-00011-completed hgdp1kgp-v2-EUR  recorded 0.03186544  8000  2194      9         1    49 stored
+1   OGS-00011:GCST003116 OGS-00011 example-release-001 hgdp1kgp-v2-EUR  recorded 0.03186544  8000  2194      9         1    49 stored
 2 OGS-00013:GCST90475090 OGS-00013 OGS-00013-completed hgdp1kgp-v2-AFR  recorded 0.02084932 10000   412      3         0    11 stored
 ```
 

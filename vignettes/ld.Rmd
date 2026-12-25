@@ -151,13 +151,13 @@ A Source's LD resource lives where the Source does. To take Associations from on
 With no LD resource on the API Source, opengwasr uses the default LD resource of each Analysis's **Assigned Ancestry**, the ancestry opengwasdb inferred from the Analysis's allele frequencies. Analyses of different ancestries in one call each get their own. Here, two Analyses' top hits are clumped with `og_clump()`:
 
 ```{r ld-store-matching, warning = FALSE}
-hits <- og_tophits(src, c("OGS-00011:GCST003116", "OGS-00013:GCST90475090"),
+hits <- og_tophits(src, c("OGS-00011:GCST90836770", "OGS-00013:GCST90475313"),
                    clump = FALSE, limit = 10000)
 both <- og_clump(src, hits)
 unique(both[, c("id", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb")])
 ```
 
-`OGS-00013:GCST90475090` (HbA1c, Assigned Ancestry AFR) is clumped against African LD, at that LD resource's own `t_far`. A non-European Analysis is never given European LD unless you ask for it. An LD matrix or LD proxies of a data frame of Associations use one LD resource for all its Analyses: the Source's, or, with none, the one matched from its `id` column, which needs its Analyses to share one Assigned Ancestry. `og_provenance()` records the choice in `ld` and `ld_choice`. A plain vector of variants has no ancestry to match, so `og_ld_matrix()` and `og_ld_proxies()` need the Source's LD resource when given one.
+`OGS-00011:GCST90836770` (total cholesterol, Assigned Ancestry EUR) is clumped against European LD, and `OGS-00013:GCST90475313` (ferritin, Assigned Ancestry AFR) against African LD, at that LD resource's own `t_far`. A non-European Analysis is never given European LD unless you ask for it. An LD matrix or LD proxies of a data frame of Associations use one LD resource for all its Analyses: the Source's, or, with none, the one matched from its `id` column, which needs its Analyses to share one Assigned Ancestry. `og_provenance()` records the choice in `ld` and `ld_choice`. A plain vector of variants has no ancestry to match, so `og_ld_matrix()` and `og_ld_proxies()` need the Source's LD resource when given one.
 
 ### Unassigned and mixed ancestry {#unassigned-and-mixed-ancestry}
 
@@ -329,11 +329,11 @@ ieugwasr's default, r² 0.001 within 10,000 kb, is not: beyond `near_bp` an LD r
 
 ### Limits are refused {#refusals}
 
-Pass `r2` and `kb` to clump with your own thresholds, to `og_tophits()` or `og_clump()`. If the LD resource can answer them exactly, it does. If not, the request is refused, and the error says why and what it can answer. It never clumps at something close to what you asked. Here the top hits of CAD, fetched unclumped, are clumped at ieugwasr's default:
+Pass `r2` and `kb` to clump with your own thresholds, to `og_tophits()` or `og_clump()`. If the LD resource can answer them exactly, it does. If not, the request is refused, and the error says why and what it can answer. It never clumps at something close to what you asked. Here CAD's 50 strongest top hits, fetched unclumped, are clumped at ieugwasr's default:
 
-```{r refusals, error = TRUE}
-cad_all <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 10000)
-og_clump(src_eur, cad_all, r2 = 0.001, kb = 10000)
+```{r refusals, error = TRUE, warning = FALSE}
+cad_top <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 50)
+og_clump(src_eur, cad_top, r2 = 0.001, kb = 10000)
 ```
 
 The message is the LD resource's own; the fields below hold its limits.
@@ -347,11 +347,11 @@ A Local Source's LD Store or Genotype Store refuses with the same class and fiel
 
 ```{r refusals-catch, warning = FALSE}
 cad_strict <- tryCatch(
-  og_clump(src_eur, cad_all, r2 = 0.001, kb = 10000),
+  og_clump(src_eur, cad_top, r2 = 0.001, kb = 10000),
   opengwasr_ld_refusal = function(e) {
     message("Refused (", e$reason, "); clumping at r2 = ", e$t_partner, " within ",
             e$near_bp / 1000, " kb instead.")
-    og_clump(src_eur, cad_all, r2 = e$t_partner, kb = e$near_bp / 1000)
+    og_clump(src_eur, cad_top, r2 = e$t_partner, kb = e$near_bp / 1000)
   }
 )
 ```
@@ -366,12 +366,12 @@ It needs a variant column, `cpra` or `rsid` (or both), and a score column, `z` o
 - **Each Analysis gets its own LD resource**: with none on the API Source, its Assigned Ancestry's default.
 - **The rows come back in their order in `data`**, with the [clumping columns](#clumping-provenance).
 
-To clump several Analyses together, as one set whose index variants compete, such as the instruments of a multivariable MR, pass `by_analysis = FALSE`. One LD resource answers them all: the Source's if it carries one, whatever the Analyses' ancestries; with none, the default of their shared Assigned Ancestry, so their ancestries must match. Here the top hits of BMI and of LDL cholesterol, fetched unclumped, are clumped together:
+To clump several Analyses together, as one set whose index variants compete, such as the instruments of a multivariable MR, pass `by_analysis = FALSE`. One LD resource answers them all: the Source's if it carries one, whatever the Analyses' ancestries; with none, the default of their shared Assigned Ancestry, so their ancestries must match. Here the top hits of total cholesterol and of free cholesterol, two traits that share many signals, all fetched unclumped, are clumped together:
 
 ```{r og-clump, warning = FALSE, message = FALSE}
-bmi <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 10000)
-ldl <- og_tophits(src, "OGS-00011:GCST90002412", clump = FALSE, limit = 10000)
-joint <- og_clump(src, rbind(bmi, ldl), by_analysis = FALSE)
+total <- og_tophits(src, "OGS-00011:GCST90836770", clump = FALSE, limit = 10000)
+free <- og_tophits(src, "OGS-00011:GCST90836769", clump = FALSE, limit = 10000)
+joint <- og_clump(src, rbind(total, free), by_analysis = FALSE)
 table(joint$id)
 ```
 
@@ -472,13 +472,13 @@ A **PLINK Reference** is a PLINK binary genotype fileset (`.bed`, `.bim`, `.fam`
 - `og_local(gwas = ..., bfile = prefix)`: Associations from your Store Releases, LD from your PLINK Reference ([Clumping and LD on a Local Source](local-source.html#local-clumping-plink)).
 - `og_local(bfile = prefix)`: an **LD-only Local Source**, with no Store Releases. It answers `og_clump()` and `og_ld_matrix()` for data you already have, such as top hits from the API Source.
 
-Here, the small synthetic PLINK Reference that comes with opengwasr, 300 made-up people, clumps CAD's top hits, fetched unclumped from the API Source, and reads an LD matrix of rsIDs:
+Here, the small synthetic PLINK Reference that comes with opengwasr, 300 made-up people, clumps CAD's 300 strongest top hits, fetched unclumped from the API Source, and reads an LD matrix of rsIDs. Pass `limit = 10000` to clump every top hit; 300 keeps the example small:
 
-```{r plink-reference, eval = plink_ready}
+```{r plink-reference, eval = plink_ready, warning = FALSE}
 src <- og_api()
 ld_src <- og_local(bfile = file.path(system.file("plink", package = "opengwasr"), "ref"))
 og_ld_resource(ld_src)$plink_version
-cad_hits <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 10000)
+cad_hits <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 300)
 clumped_local <- og_clump(ld_src, cad_hits, r2 = 0.001, kb = 10000)
 clumped_local[, c("id", "rsid", "cpra", "z", "clump_r2", "clump_kb", "clump_size")]
 m_local <- og_ld_matrix(ld_src, c("rs4977574", "rs2891168", "rs1333049", "rs1421085"))
@@ -493,10 +493,10 @@ round(m_local, 3)
 
 ### Top hits from the API, clumped with PLINK {#plink-api}
 
-BMI's top hits from the API Source, unclumped, then clumped with the PLINK Reference:
+BMI's 300 strongest top hits from the API Source, unclumped, then clumped with the PLINK Reference:
 
-```{r plink-api, eval = plink_ready}
-bmi_hits <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 10000)
+```{r plink-api, eval = plink_ready, warning = FALSE}
+bmi_hits <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 300)
 bmi_local <- og_clump(ld_src, bmi_hits, r2 = 0.001, kb = 10000)
 og_provenance(bmi_local)$clump[, c("ld_choice", "r2", "kb", "hits", "absent", "leads", "clumps")]
 ```

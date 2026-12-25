@@ -1,0 +1,41 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 2,
+        "total_rows": 2,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 228,
+        "total_bytes": 228,
+        "sha256": "bf2ce5168f4f7ae416eac4354cc0fda96cf1a6186dd65238eaf90d60a26fff22",
+        "page_sha256": [
+            "bf2ce5168f4f7ae416eac4354cc0fda96cf1a6186dd65238eaf90d60a26fff22"
+        ],
+        "retention_expires_at": "2026-12-25T11:57:13.105405+00:00",
+        "page_encoding": "text",
+        "job_id": "cca5648e",
+        "fingerprint": "sha256:8d3b6b3250491c7e76e2b2d089883c94cd9efeb6e0a6e83005d21c379fec4c1b",
+        "release_id": "ld:hgdp1kgp-v2-AMR-k10",
+        "releases": [
+            {
+                "store_id": "hgdp1kgp-v2-AMR-k10",
+                "release_id": "hgdp1kgp-v2-AMR-k10"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 2,
+    "byte_count": 228,
+    "sha256": "bf2ce5168f4f7ae416eac4354cc0fda96cf1a6186dd65238eaf90d60a26fff22",
+    "ndjson": "{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"r\":[1.0,0.9902152641878669],\"ref\":\"T\"}\n{\"alt\":\"G\",\"chromosome\":\"16\",\"cpra\":\"16:53772541:A:G\",\"position\":53772541,\"r\":[0.9902152641878669,1.0],\"ref\":\"A\"}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

@@ -1,3 +1,5 @@
+# Two LD resources of opengwasdb's 0.4.0 contract world: an LD Store and a Genotype Store.
+#
 # Example LD Store: ogquery's contract LD Store at format 0.4.0 of its contract world, the LD of
 # the panel `store-reader-contract-EUR` (200 people, EUR) on chromosomes 1, 2 and X, 315 variants
 # keyed by CPRA (LD Store format 0.3.0, r signed for ALT). It is the LD of the example Store
@@ -21,3 +23,35 @@ tree 71ba49e16e79af236f9b084648c09e0cf913d3c8
 #
 # Here          There (upstream)
 # ld_store/     tests/contract/0.4.0/ld/ld_store/  (without variants/cpra_mmap/)
+
+# Example Genotype Store: opengwasdb's contract Genotype Store, bundle 9 of its Store Reader contract
+# bundle at format 0.4.0, the genotypes of the same panel, `store-reader-contract-EUR` (200 people,
+# EUR), on chromosomes 1, 2, X and MT, 331 variants keyed by CPRA (Genotype Store format 0.3.0, r
+# signed for ALT). MT is read from its own sample mask of 150 people, so its Far Threshold is its
+# own (t_far 0.13986577181208054; 0.10472361809045226 on 1, 2 and X). Its LD is computed from the
+# PLINK 2 filesets it pins, in genotypes/ beside it (`../genotypes/chr*.pgen`, `.psam`, `.pvar`,
+# with the keep and conversion files its build recorded). It is the LD Store's panel: its answers on
+# 1, 2 and X are the LD Store's. ogquery v0.23.2 vendors the same two trees
+# (tests/contract/0.4.0/ld/), and opengwasdb's bundle 9 at b46d1105, which inst/stores/SOURCE names,
+# has them too.
+#
+# Copied from the commit below with
+#   git -C <opengwasdb> archive a3bfb6cc tests/store_reader_contract/0.4.0/ld/genotype_store \
+#     tests/store_reader_contract/0.4.0/ld/genotypes
+# byte for byte but for the change made to the LD Store above, for the same reason (paths under
+# 100 bytes): the optional CPRA companion index, variants/cpra_mmap/<64-character generation>/, is
+# left out, and so is the root zarr.json attribute that names it
+# (`"cpra_mmap":{"generation":"94898a02...3e211922"},`, removed from the JSON text, nothing else
+# touched). ogquery then looks keys up in variants/cpra_index, with the same answers. ogquery 0.23.2
+# opens a Genotype Store whatever its files' modification times (ogquery#63), and checks that each
+# pinned file exists with its recorded size.
+repository https://github.com/opengwas/opengwasdb.git
+commit a3bfb6cc3b9e8087e6f1cc4d828ba40375d288eb
+branch main
+path tests/store_reader_contract/0.4.0/ld/genotype_store, tests/store_reader_contract/0.4.0/ld/genotypes
+tree 06584525d1d7136aa49b6d33a0edf89a28f4895c (genotype_store), ca6aa056bfea668632f272f2830bbb73f5d60517 (genotypes)
+bundle 9
+#
+# Here             There (upstream)
+# genotype_store/  tests/store_reader_contract/0.4.0/ld/genotype_store/  (without variants/cpra_mmap/)
+# genotypes/       tests/store_reader_contract/0.4.0/ld/genotypes/

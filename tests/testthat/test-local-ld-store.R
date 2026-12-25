@@ -458,16 +458,9 @@ test_that("a missing score is sent as None, and refused before anything is read"
   expect_identical(conditionMessage(e), "scores: a list of numbers, one per variant")
 })
 
-test_that("og_local() refuses a Genotype Store until #60, a path that is no LD resource, and two kinds at once", {
+test_that("og_local() refuses a path that is no LD resource it can read, and two kinds at once", {
   skip_if_no_local()
   gwas <- example_releases("dense")
-  # A root that names itself a Genotype Store (ogquery's `open_kind`): refused before it is read.
-  geno <- withr::local_tempdir()
-  writeLines('{"attributes":{"genotype_store":{}},"node_type":"group","zarr_format":3}', file.path(geno, "zarr.json"))
-  e <- expect_error(og_local(gwas, ld = geno), class = "opengwasr_ld_resource_unavailable")
-  expect_s3_class(e, "opengwasr_local_unsupported")
-  expect_s3_class(e, "opengwasr_refusal")
-  expect_identical(e$resource, "genotype_store")
   # Not an LD resource at all.
   e <- expect_error(og_local(gwas, ld = withr::local_tempdir()), class = "opengwasr_argument")
   expect_identical(e$arg, "ld")

@@ -248,7 +248,7 @@ local_endpoints <- list(
 local_ld_request <- function(src, operation, body, call, types) {
   ref <- src$ld
   if (!is_local_ld_store(ref)) {
-    og_abort(c(paste0("A Local Source can't answer an LD ", operation, " without an LD Store."),
+    og_abort(c(paste0("A Local Source can't answer an LD ", operation, " without an LD Store or Genotype Store."),
                i = "This is a bug in opengwasr."),
              class = "opengwasr_internal", operation = operation, call = call)
   }

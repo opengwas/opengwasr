@@ -25,8 +25,7 @@ adjusting for population structure (principal components), unlike OpenGWAS LD St
 Genotype Stores, so it may be less accurate. opengwasr warns of this once per PLINK Reference in
 a session (class \code{opengwasr_plink_unadjusted}).}
 
-\item{ld}{A downloaded LD Store: its directory. Its root says what it is; a Genotype Store is
-refused until opengwasr reads one.}
+\item{ld}{A downloaded LD Store or Genotype Store: its directory. Its root says which it is.}
 
 \item{inherit}{A Local Source to build this one like, as described under "Inheriting".}
 }
@@ -93,8 +92,8 @@ automatic one, \code{py_config()} names only the automatic one, and opengwasr ca
 
 Without reticulate, \code{og_local()} offers to install it, or, when R isn't interactive, stops
 with \code{opengwasr_local_unavailable}, as it does whenever no Python with ogquery can be found.
-That error carries \code{e$need} (\code{"reticulate"}, \code{"python"}, \code{"ogquery"}, \code{"ogquery_version"} or
-\code{"chosen_python"}), \code{e$found} (for \code{"ogquery_version"}, the ogquery version found, or \code{NA} for
+That error carries \code{e$need} (\code{"reticulate"}, \code{"python"}, \code{"ogquery"}, \code{"ogquery_version"},
+\code{"chosen_python"}, or \code{"genotype_extra"} for a Genotype Store without ogquery's \code{genotype} extra), \code{e$found} (for \code{"ogquery_version"}, the ogquery version found, or \code{NA} for
 none), \code{e$required} (the ogquery versions opengwasr supports, \code{">=0.23.2,<0.24"}),
 \code{e$python}, \code{e$chosen_by} (how the Python was chosen: \code{"RETICULATE_PYTHON"},
 \code{"RETICULATE_PYTHON_ENV"}, \code{"use_python"}, \code{"VIRTUAL_ENV"}, \code{"automatic"} or \code{"reticulate"}, one
@@ -123,10 +122,22 @@ LD Store's limits; \code{opengwasr_invalid_query}). \code{\link[=og_ld_resource]
 reference panel's name, which results record as the LD used), \code{kind} (\code{"ld_store"}), \code{ancestry},
 \code{t_far}, \code{t_far_by_chromosome}, \code{t_partner}, \code{near_bp} and \code{far_bp}, and \code{ld_id} \code{NA}. A
 directory that isn't an LD Store ogquery's LD operations read (one not keyed by CPRA, for
-example) is refused (class \code{opengwasr_argument}, \code{e$arg} \code{"ld"}), and so is a Genotype Store, until
-opengwasr reads one (classes \code{opengwasr_ld_resource_unavailable} and \code{opengwasr_local_unsupported},
-with \code{e$resource} \code{"genotype_store"}). \code{\link[=og_tophits]{og_tophits()}} reads a Store Release's stored Clumps where
-they answer the request, and clumps the rest on the fly with the LD Store, as the API does.
+example) is refused (class \code{opengwasr_argument}, \code{e$arg} \code{"ld"}). \code{\link[=og_tophits]{og_tophits()}} reads a Store
+Release's stored Clumps where they answer the request, and clumps the rest on the fly with the LD
+Store, as the API does.
+
+\strong{A Genotype Store.} \code{ld} may name a downloaded Genotype Store instead: its root says so, and
+it is read as an LD Store is, through the same LD operations, with the same defaults and refusals.
+Its LD is computed from its genotypes when asked for. Its Far Threshold is each chromosome's own
+(\code{t_far_by_chromosome}: a chromosome read from fewer people, such as MT, has a higher one), and
+clumping's default \code{r2} is the \code{t_far} of each variant's chromosome; an \code{r2} below a chromosome's
+\code{t_far} is refused (\code{opengwasr_ld_refusal}, with that \code{e$chromosome} and its \code{e$t_far}).
+\code{\link[=og_ld_resource]{og_ld_resource()}} gives \code{kind} \code{"genotype_store"}. Reading one needs ogquery's \code{genotype} extra
+(\code{ogquery[genotype]}), which nothing asks for until a Genotype Store is used. In reticulate's
+automatic Python, opengwasr declares it then, with \code{py_require()}; a Python you chose is never
+changed, and if it lacks the extra the Genotype Store is refused (class
+\code{opengwasr_local_unavailable}, with \code{e$need} \code{"genotype_extra"} and, in \code{e$install}, the command
+that installs it there).
 
 \strong{A PLINK Reference.} \code{bfile} names a PLINK binary fileset (\code{.bed}, \code{.bim}, \code{.fam}) on
 your machine, and \code{plink} the PLINK binary that reads it. \code{og_local()} checks the fileset (class

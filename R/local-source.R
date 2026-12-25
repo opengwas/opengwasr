@@ -64,8 +64,8 @@
 #'
 #' Without reticulate, `og_local()` offers to install it, or, when R isn't interactive, stops
 #' with `opengwasr_local_unavailable`, as it does whenever no Python with ogquery can be found.
-#' That error carries `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"` or
-#' `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery version found, or `NA` for
+#' That error carries `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"`,
+#' `"chosen_python"`, or `"genotype_extra"` for a Genotype Store without ogquery's `genotype` extra), `e$found` (for `"ogquery_version"`, the ogquery version found, or `NA` for
 #' none), `e$required` (the ogquery versions opengwasr supports, `">=0.23.2,<0.24"`),
 #' `e$python`, `e$chosen_by` (how the Python was chosen: `"RETICULATE_PYTHON"`,
 #' `"RETICULATE_PYTHON_ENV"`, `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
@@ -92,10 +92,22 @@
 #' reference panel's name, which results record as the LD used), `kind` (`"ld_store"`), `ancestry`,
 #' `t_far`, `t_far_by_chromosome`, `t_partner`, `near_bp` and `far_bp`, and `ld_id` `NA`. A
 #' directory that isn't an LD Store ogquery's LD operations read (one not keyed by CPRA, for
-#' example) is refused (class `opengwasr_argument`, `e$arg` `"ld"`), and so is a Genotype Store, until
-#' opengwasr reads one (classes `opengwasr_ld_resource_unavailable` and `opengwasr_local_unsupported`,
-#' with `e$resource` `"genotype_store"`). [og_tophits()] reads a Store Release's stored Clumps where
-#' they answer the request, and clumps the rest on the fly with the LD Store, as the API does.
+#' example) is refused (class `opengwasr_argument`, `e$arg` `"ld"`). [og_tophits()] reads a Store
+#' Release's stored Clumps where they answer the request, and clumps the rest on the fly with the LD
+#' Store, as the API does.
+#'
+#' **A Genotype Store.** `ld` may name a downloaded Genotype Store instead: its root says so, and
+#' it is read as an LD Store is, through the same LD operations, with the same defaults and refusals.
+#' Its LD is computed from its genotypes when asked for. Its Far Threshold is each chromosome's own
+#' (`t_far_by_chromosome`: a chromosome read from fewer people, such as MT, has a higher one), and
+#' clumping's default `r2` is the `t_far` of each variant's chromosome; an `r2` below a chromosome's
+#' `t_far` is refused (`opengwasr_ld_refusal`, with that `e$chromosome` and its `e$t_far`).
+#' [og_ld_resource()] gives `kind` `"genotype_store"`. Reading one needs ogquery's `genotype` extra
+#' (`ogquery[genotype]`), which nothing asks for until a Genotype Store is used. In reticulate's
+#' automatic Python, opengwasr declares it then, with `py_require()`; a Python you chose is never
+#' changed, and if it lacks the extra the Genotype Store is refused (class
+#' `opengwasr_local_unavailable`, with `e$need` `"genotype_extra"` and, in `e$install`, the command
+#' that installs it there).
 #'
 #' **A PLINK Reference.** `bfile` names a PLINK binary fileset (`.bed`, `.bim`, `.fam`) on
 #' your machine, and `plink` the PLINK binary that reads it. `og_local()` checks the fileset (class
@@ -166,8 +178,7 @@
 #'   adjusting for population structure (principal components), unlike OpenGWAS LD Stores and
 #'   Genotype Stores, so it may be less accurate. opengwasr warns of this once per PLINK Reference in
 #'   a session (class `opengwasr_plink_unadjusted`).
-#' @param ld A downloaded LD Store: its directory. Its root says what it is; a Genotype Store is
-#'   refused until opengwasr reads one.
+#' @param ld A downloaded LD Store or Genotype Store: its directory. Its root says which it is.
 #' @param inherit A Local Source to build this one like, as described under "Inheriting".
 #' @return An `og_local_source`. Its `releases` is a data frame with one row per Store Release:
 #'   `store_id`, `release_id`, `format_version` and `path` (the Store Release's own directory), with no
@@ -273,7 +284,7 @@ format.og_local_source <- function(x, ...) {
     if (is.null(ref <- og_ld_resource(x))) {
       "\u2022 LD resource: none"
     } else if (is_local_ld_store(ref)) {
-      paste0("\u2022 LD resource: LD Store ", ref$path)
+      paste0("\u2022 LD resource: ", local_ld_kind_name(ref), " ", ref$path)
     } else {
       c(paste0("\u2022 LD resource: PLINK Reference ", ref$path), plink_binary_line(ref))
     }
@@ -304,36 +315,34 @@ local_ld_resource <- function(plink, bfile, ld, call = rlang::caller_env()) {
 }
 
 # A downloaded LD resource, as `og_local(ld = )` takes it (ADR 0006 and its clarification of 9
-# December 2026): a path, whose kind its root says (ogquery's `open_kind`). A Genotype Store is
-# refused until opengwasr reads one (#60). An LD Store is opened with ogquery's LD reader, and the
-# limits its requests are judged by are ogquery's (`ogquery.ld.operations.describe`), which refuses a
-# store the LD operations don't read (one not keyed by CPRA, r for ALT). It is carried as the API
-# lists an LD resource (og_ld_resource()): those limits, its ancestry, and its `label`, the name a
-# result records as the LD used and a refusal names it by, which is its reference panel's, as the LD
-# resource a Store Release records is. A local resource has no registry id (`ld_id` NA).
+# December 2026): a path, whose kind its root says (ogquery's `open_kind`), an LD Store or a
+# Genotype Store. A Genotype Store needs ogquery's `genotype` extra, asked for here and never before
+# (local_genotype_extra()). Either is opened with ogquery's LD reader (`ogquery.ld.open`, which reads
+# the kind again from the root), and the limits its requests are judged by are ogquery's
+# (`ogquery.ld.operations.describe`, a Genotype Store's `t_far` each chromosome's own), which refuses
+# a store the LD operations don't read (one not keyed by CPRA, r for ALT). It is carried as the API
+# lists an LD resource (og_ld_resource()): its kind, those limits, its ancestry, and its `label`, the
+# name a result records as the LD used and a refusal names it by, which is its reference panel's, as
+# the LD resource a Store Release records is. A local resource has no registry id (`ld_id` NA).
 local_ld_store <- function(ld, call = rlang::caller_env()) {
   # Kept: an R argument's type, and whether the path exists, which needs no Python.
   if (!is.character(ld) || length(ld) != 1 || is.na(ld) || !nzchar(ld)) {
-    og_abort("`ld` must be one path: the directory of a downloaded LD Store.", class = "opengwasr_argument",
+    og_abort("`ld` must be one path: the directory of a downloaded LD Store or Genotype Store.", class = "opengwasr_argument",
              arg = "ld", call = call)
   }
   path <- normalise_path(ld)
   not_ld <- function(why) {
-    og_abort(c(paste0("There is no LD Store opengwasr can read at ", ld, "."), x = why,
-               i = "`ld` names the directory of a downloaded LD Store."),
+    og_abort(c(paste0("There is no LD Store or Genotype Store opengwasr can read at ", ld, "."), x = why,
+               i = "`ld` names the directory of a downloaded LD Store or Genotype Store."),
              class = "opengwasr_argument", arg = "ld", path = ld, call = call)
   }
   if (!dir.exists(path)) not_ld("No such directory.")
   ogquery <- local_ogquery_ld(call)
   kind <- tryCatch(local_ld_kind(ogquery, path), error = identity)
   if (inherits(kind, "error")) not_ld(python_message(kind))
-  if (identical(kind, "genotype_store")) {
-    ld_resource_unavailable(
-      paste0("Reading a downloaded Genotype Store isn't available yet: ", ld, " is one."),
-      c(i = "Give an LD Store as `ld`, or a PLINK Reference as `bfile`; or clump on the API Source, `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`."),
-      resource = "genotype_store", local = TRUE, call = call)
-  }
+  if (identical(kind, "genotype_store")) local_genotype_extra(ogquery, call)
   opened <- tryCatch(local_ld_open(ogquery, path), error = identity)
+  if (inherits(opened, "ogquery.opening.GenotypeExtraMissing")) genotype_extra_missing(ogquery$info, opened, call)
   if (inherits(opened, "error")) not_ld(python_message(opened))
   # The opened store rides along until new_local_source() keeps it in the Source's handles.
   structure(c(list(path = path, ld_id = NA_character_), opened$facts), class = "og_local_ld_store",
@@ -342,7 +351,44 @@ local_ld_store <- function(ld, call = rlang::caller_env()) {
 
 is_local_ld_store <- function(x) inherits(x, "og_local_ld_store")
 
-# A Local Source's LD Store, opened, kept in the Source's handles (as its Store Releases are) under
+# What a Local Source's LD resource read with ogquery is called, by the kind its root says.
+local_ld_kind_name <- function(ref) if (identical(ref$kind, "genotype_store")) "Genotype Store" else "LD Store"
+
+# ogquery's `genotype` extra (pgenlib and threadpoolctl), which reading a Genotype Store needs, asked
+# for the first time one is used, and never before: neither a Store Release nor an LD Store needs it.
+# In reticulate's automatic Python, it is declared with py_require(), which adds it to that
+# environment, once a session. A Python the user chose is never changed: whether it has the extra is
+# ogquery's own check (`ogquery.opening.require_genotype`, which finds the modules without importing
+# them), made when the Genotype Store is opened, and without it the Genotype Store is refused
+# (genotype_extra_missing()).
+
+local_genotype_extra <- function(ogquery, call) {
+  if (identical(ogquery$info$chosen_by, "automatic") && !isTRUE(local_state$genotype_required)) {
+    local_py_require(genotype_requirement)
+    local_state$genotype_required <- TRUE
+  }
+  invisible()
+}
+
+# A Genotype Store refused for want of ogquery's `genotype` extra (`e`, ogquery's
+# GenotypeExtraMissing), with the command that installs it into the Python in use (`info`, as
+# local_ogquery() found it).
+genotype_extra_missing <- function(info, e, call) {
+  install <- ogquery_install(info$python, info$pip, genotype_requirement)
+  automatic <- identical(info$chosen_by, "automatic")
+  local_unavailable(c(paste0("Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, ",
+                             info$python, " (", info$chosen_by, "), doesn't have."),
+                      x = python_message(e),
+                      i = if (automatic) {
+                        "reticulate set this Python up automatically and couldn't add the extra: restart R with the internet available, and use the Genotype Store again."
+                      } else {
+                        paste0("Install it into that Python: `", install, "`, then restart R.")
+                      }),
+                    need = "genotype_extra", python = info$python, chosen_by = info$chosen_by,
+                    install = install, call = call)
+}
+
+# A Local Source's LD Store or Genotype Store, opened, kept in the Source's handles (as its Store Releases are) under
 # `ld:` and its path, so discarding the Source releases it: the one local_ld_store() opened, or, when
 # that handle no longer reaches Python (a Source restored from disk in a new session), opened again.
 local_ld_key <- function(path) paste0("ld:", path)
@@ -352,9 +398,11 @@ local_ld_opened <- function(src, call = rlang::caller_env()) {
   opened <- get0(local_ld_key(ref$path), envir = src$handles, inherits = FALSE)
   if (is.null(opened) || local_is_stale(opened$store)) {
     ogquery <- local_ogquery_ld(call)
+    if (identical(ref$kind, "genotype_store")) local_genotype_extra(ogquery, call)
     opened <- tryCatch(local_ld_open(ogquery, ref$path), error = identity)
+    if (inherits(opened, "ogquery.opening.GenotypeExtraMissing")) genotype_extra_missing(ogquery$info, opened, call)
     if (inherits(opened, "error")) {
-      og_abort(c(paste0("The Source's LD Store at ", ref$path, " can't be read."), x = python_message(opened)),
+      og_abort(c(paste0("The Source's ", local_ld_kind_name(ref), " at ", ref$path, " can't be read."), x = python_message(opened)),
                class = "opengwasr_argument", arg = "ld", path = ref$path, call = call)
     }
     assign(local_ld_key(ref$path), opened, envir = src$handles)
@@ -482,7 +530,7 @@ ld_only_check <- function(ld) {
 # The lines of the LD resource in og_local_check()'s report.
 ld_check_lines <- function(ld) {
   if (is.null(ld)) return(character())
-  if (is_local_ld_store(ld)) return(paste0("LD Store: ", ld$path))
+  if (is_local_ld_store(ld)) return(paste0(local_ld_kind_name(ld), ": ", ld$path))
   c(paste0("PLINK Reference: ", ld$path), plink_binary_line(ld))
 }
 
@@ -994,6 +1042,8 @@ local_state <- new.env(parent = emptyenv())
 ogquery_range <- c(lower = "0.23.2", upper = "0.24")
 ogquery_required <- paste0(">=", ogquery_range[["lower"]], ",<", ogquery_range[["upper"]])
 ogquery_requirement <- paste0("ogquery", ogquery_required)
+# The same, with ogquery's `genotype` extra, which reading a Genotype Store needs (local_genotype_extra()).
+genotype_requirement <- paste0("ogquery[genotype]", ogquery_required)
 
 # Whether an ogquery version is in ogquery_range. Only its release numbers are compared, so a
 # pre-release or development build counts as its release: "0.24.0rc1" is outside, "0.23.3.dev2" in.
@@ -1048,7 +1098,7 @@ local_ogquery <- function(call = rlang::caller_env()) {
   # The format series read are those ogquery reads that opengwasr reads too (store_formats).
   reads <- intersect(local_ogquery_reads(modules), store_formats)
   local_state$ogquery <- c(modules, list(info = list(python = python, chosen_by = chosen_by,
-                                                      ogquery = version, reads = reads)))
+                                                      ogquery = version, reads = reads, pip = found$pip)))
   local_state$ogquery
 }
 
@@ -1181,13 +1231,14 @@ ogquery_unsupported <- function(found, python, chosen_by, pip, call) {
                     install = install, call = call)
 }
 
-# The command that installs a supported ogquery into `python`: with its pip, or, for a Python
-# without pip (`pip` FALSE, such as one uv made), with uv. `pip` NULL (not known) assumes pip.
-ogquery_install <- function(python, pip) {
+# The command that installs a supported ogquery (`requirement`: ogquery, or ogquery with its
+# `genotype` extra) into `python`: with its pip, or, for a Python without pip (`pip` FALSE, such as
+# one uv made), with uv. `pip` NULL (not known) assumes pip.
+ogquery_install <- function(python, pip, requirement = ogquery_requirement) {
   if (isFALSE(pip)) {
-    paste0("uv pip install --python ", shell_word(python), " ", shell_word(ogquery_requirement))
+    paste0("uv pip install --python ", shell_word(python), " ", shell_word(requirement))
   } else {
-    paste0(shell_word(python), " -m pip install ", shell_word(ogquery_requirement))
+    paste0(shell_word(python), " -m pip install ", shell_word(requirement))
   }
 }
 
@@ -1328,7 +1379,8 @@ local_ogquery_ld <- function(call = rlang::caller_env()) {
 # is refused without the extra its reader needs: "ld_store" or "genotype_store".
 local_ld_kind <- function(ogquery, path) as.character(ogquery$ld_kind$open_kind(path, cache_bytes = 0L)$kind)
 
-# An LD Store opened (`store`), the `Limits` its requests are judged by (`limits`, ogquery's
+# An LD Store or Genotype Store opened (`store`, whose `kind` ogquery read from its root), the
+# `Limits` its requests are judged by (`limits`, ogquery's
 # `describe`, named by its label), and its facts as R values: `facts`, as og_ld_resource() gives
 # them, and `api_facts`, as the API's LD results and refusals carry them (ld_registry.py
 # `LDStoreInfo.facts`: `store` its label, `ld_id` null, the distances whole numbers).
@@ -1338,10 +1390,11 @@ local_ld_open <- function(ogquery, path) {
   limits <- ogquery$ld_operations$describe(store, name = as.character(panel$id))
   by <- limits$t_far_by_chromosome
   t_far_by_chromosome <- if (length(by)) vapply(by, as.numeric, 0) else stats::setNames(numeric(), character())
-  facts <- list(label = limits$name, kind = "ld_store", ancestry = as.character(panel$ancestry),
+  kind <- as.character(store$kind)
+  facts <- list(label = limits$name, kind = kind, ancestry = as.character(panel$ancestry),
                 t_far = limits$t_far, t_far_by_chromosome = t_far_by_chromosome, t_partner = limits$t_partner,
                 near_bp = as.numeric(limits$near_bp), far_bp = as.numeric(limits$far_bp))
-  api_facts <- list(store = limits$name, ld_id = NULL, kind = "ld_store", ancestry = facts$ancestry,
+  api_facts <- list(store = limits$name, ld_id = NULL, kind = kind, ancestry = facts$ancestry,
                     t_far = limits$t_far, t_partner = limits$t_partner, near_bp = as.integer(limits$near_bp),
                     far_bp = as.integer(limits$far_bp))
   list(store = store, limits = limits, facts = facts, api_facts = api_facts)

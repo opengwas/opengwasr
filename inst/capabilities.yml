@@ -146,7 +146,7 @@
   chunks: [local-source#local-python-hpc-shell, local-source#local-python-conda]
 
 - area: "Sources and credentials"
-  capability: "ogquery outside >=0.23.2,<0.24 refused before any read"
+  capability: "ogquery outside >=0.24,<0.25 refused before any read"
   source: "Local"
   planned: "#55"
   implemented: "yes"
@@ -192,7 +192,7 @@
   source: "Local"
   planned: "#60"
   implemented: "yes"
-  note: "kind from the store (ogquery open_kind, LDStore.kind); opened with ogquery.ld.open, needs ogquery >=0.23.2 (ogquery#63). The genotype extra: never asked for on load, for Store Releases or for an LD Store (no pgenlib import); in reticulate's automatic Python, the extra's packages from ogquery's metadata (pgenlib, threadpoolctl) the ones the running Python does not already satisfy declared with py_require() as new requirements, recorded once a Genotype Store opens (tested in a real managed Python, first, after a Store Release and after py_require('threadpoolctl'), with OPENGWASR_TEST_MANAGED_PYTHON=true); in a Python the user chose, ogquery's GenotypeExtraMissing is opengwasr_local_unavailable, need genotype_extra, with e$install. The refusal text is shown, not run, in the vignette (local-genotype-extra-shell is a shell chunk)"
+  note: "kind from the store (ogquery open_kind, LDStore.kind); opened with ogquery.ld.open, needs ogquery >=0.23.2 (ogquery#63), so in range. The genotype extra: never asked for on load, for Store Releases or for an LD Store (no pgenlib import); in reticulate's automatic Python, the extra's packages from ogquery's metadata (pgenlib, threadpoolctl) the ones the running Python does not already satisfy declared with py_require() as new requirements, recorded once a Genotype Store opens (tested in a real managed Python, first, after a Store Release and after py_require('threadpoolctl'), with OPENGWASR_TEST_MANAGED_PYTHON=true); in a Python the user chose, ogquery's GenotypeExtraMissing is opengwasr_local_unavailable, need genotype_extra, with e$install. The refusal text is shown, not run, in the vignette (local-genotype-extra-shell is a shell chunk)"
   tests: [test-local-genotype-store.R:20, test-local-genotype-store.R:39, test-local-genotype-store.R:177, test-local-genotype-store.R:211, test-local-genotype-store.R:237, test-local-genotype-store.R:249, test-local-genotype-store.R:295, test-local-genotype-store.R:323]
   chunks: [local-source#local-genotype-store, local-source#local-genotype-extra-shell]
 
@@ -1146,9 +1146,10 @@
   capability: "og_byte_genome(fasta, path): a Byte Genome from a GRCh38 FASTA"
   source: "Offline (Python)"
   planned: "#70"
-  implemented: "no"
-  note: "waits ogquery#62; not exported"
-  chunks: [own-data#byte-genome]
+  implemented: "yes"
+  note: "ogquery's write_byte_genome_from_fasta (0.24, ogquery#62); no FASTA parsing in R. check_assembly = TRUE as ogquery's; FALSE for a part of GRCh38 or a test sequence. Returns path invisibly with og_provenance()$sequence_digest. RefusedFasta is opengwasr_byte_genome_refused (opengwasr_refusal), e$reason ogquery's (not_grch38, missing_contigs, repeated_contig, not_fasta); an existing path is opengwasr_argument"
+  tests: [test-byte-genome.R:9, test-byte-genome.R:21, test-byte-genome.R:32, test-byte-genome.R:42, test-byte-genome.R:54, test-byte-genome.R:66]
+  chunks: [own-data#byte-genome, own-data#byte-genome-not-grch38, own-data#byte-genome-missing]
 
 - area: "Jobs and large queries"
   capability: "Automatic splitting (100 Analyses / 10 GWAS Stores / 100,000 rows / variants per Job), at most max_in_flight at once, rows as unsplit"

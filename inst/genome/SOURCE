@@ -5,3 +5,8 @@ repository https://github.com/opengwas/opengwasdb.git
 commit 0fc127ba231a8c044665e4f049f2f7d25c7ce5fe
 path tests/store_reader_contract/0.4.0/genome/grch38.bytes (and grch38.bytes.json)
 format_version 0.4.0
+
+# mini.fa is the same sequence as a FASTA (one record per contig, 60 bases a line), made by
+# make-mini-fa.py from grch38.bytes and its sidecar. ogquery 0.24.0's
+# write_byte_genome_from_fasta("mini.fa", path, check_assembly = False) gives back grch38.bytes
+# byte for byte; with the default check it is refused (reason "not_grch38"): the genome is synthetic.

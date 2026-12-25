@@ -162,7 +162,7 @@ local_ld_boundary <- function(kind, chosen_by, open = NULL, pip = TRUE, satisfie
   python <- "/home/me/venvs/og/bin/python"
   opened <- list(store = NULL, facts = list(label = label, kind = kind), api_facts = list())
   testthat::local_mocked_bindings(
-    local_ogquery_ld = function(call) list(info = list(python = python, chosen_by = chosen_by, ogquery = "0.23.2", pip = pip)),
+    local_ogquery_ld = function(call) list(info = list(python = python, chosen_by = chosen_by, ogquery = "0.24.0", pip = pip)),
     local_ld_kind = function(ogquery, path) kind,
     local_genotype_requirements = function(ogquery) list(requirement = genotype_packages, satisfied = satisfied),
     local_ld_open = function(ogquery, path) if (is.null(open)) opened else stop(open),
@@ -215,13 +215,13 @@ test_that("a Genotype Store in a Python without the genotype extra is refused wi
   expect_identical(e$need, "genotype_extra")
   expect_identical(e$chosen_by, "RETICULATE_PYTHON")
   expect_identical(e$python, "/home/me/venvs/og/bin/python")
-  expect_identical(e$install, '/home/me/venvs/og/bin/python -m pip install "ogquery[genotype]>=0.23.2,<0.24"')
-  expect_identical(e$required, ">=0.23.2,<0.24")
+  expect_identical(e$install, '/home/me/venvs/og/bin/python -m pip install "ogquery[genotype]>=0.24,<0.25"')
+  expect_identical(e$required, ">=0.24,<0.25")
   expect_match(conditionMessage(e), "Reading a Genotype Store needs ogquery's `genotype` extra", fixed = TRUE)
   # A Python without pip: uv installs into it.
   local_ld_boundary("genotype_store", "VIRTUAL_ENV", open = missing_extra, pip = FALSE)
   e <- expect_error(local_ld_store(path), class = "opengwasr_local_unavailable")
-  expect_identical(e$install, 'uv pip install --python /home/me/venvs/og/bin/python "ogquery[genotype]>=0.23.2,<0.24"')
+  expect_identical(e$install, 'uv pip install --python /home/me/venvs/og/bin/python "ogquery[genotype]>=0.24,<0.25"')
   # reticulate's automatic Python, where py_require() couldn't add it (offline): the same class, with
   # what reticulate said, and the py_require() call that declares the packages before Python starts.
   calls <- local_ld_boundary("genotype_store", "automatic", open = missing_extra)
@@ -310,26 +310,34 @@ test_that("an LD Store never imports the genotype extra's modules", {
   expect_identical(utils::tail(out, if (extra) 2 else 1), if (extra) c("FALSE", "TRUE") else "FALSE")
 })
 
-# A Python with ogquery but not its genotype extra: OPENGWASR_PLAIN_PYTHON, else the run's own when it
-# lacks the extra (as CI's Windows Python does: pgenlib has no Windows wheel), else none.
+# A Python with ogquery but not its genotype extra: the executable OPENGWASR_PLAIN_PYTHON names, else none
+# (never the run's own Python). CI's Windows job sets it to its own, which has no pgenlib wheel.
 plain_python <- function() {
-  named <- Sys.getenv("OPENGWASR_PLAIN_PYTHON", "/data/opengwasdb/work/orchestrate/opengwasr-53/tmp/pyenv-plain60/bin/python")
-  if (file.exists(named)) return(named)
-  util <- reticulate::import("importlib.util")
-  if (is.null(util$find_spec("pgenlib")) || is.null(util$find_spec("threadpoolctl"))) return(local_ogquery()$info$python)
-  NULL
+  named <- Sys.getenv("OPENGWASR_PLAIN_PYTHON")
+  if (nzchar(named) && file.exists(named) && !dir.exists(named) && file.access(named, 1) == 0) named
 }
+
+test_that("OPENGWASR_PLAIN_PYTHON must name an executable file: a directory, or nothing, is no Python", {
+  withr::local_envvar(OPENGWASR_PLAIN_PYTHON = withr::local_tempdir())
+  expect_null(plain_python())
+  withr::local_envvar(OPENGWASR_PLAIN_PYTHON = file.path(withr::local_tempdir(), "nope"))
+  expect_null(plain_python())
+  withr::local_envvar(OPENGWASR_PLAIN_PYTHON = NA)
+  expect_null(plain_python())
+})
 
 test_that("in a real Python with plain ogquery, a Genotype Store is refused by class, and an LD Store still read", {
   skip_if_no_local()
   plain <- plain_python()
-  skip_if(is.null(plain), "no Python with ogquery but not its genotype extra on this machine")
+  skip_if(is.null(plain), "set OPENGWASR_PLAIN_PYTHON to a Python with ogquery but not its genotype extra")
   out <- run_fresh(plain, c(
     sprintf("e <- tryCatch(og_local(ld = %s), error = identity)", deparse(example_genotype_store())),
     sprintf("ld <- og_local(ld = %s)", deparse(example_ld_store())),
     "cat(class(e)[[1]], e$need, e$chosen_by, e$install, og_ld_resource(ld)$kind, sep = '\\n')"
   ))
-  expect_identical(utils::tail(out, 5), c(
+  # The Python's path may be spelt with either separator on Windows (as given, or as Python reports it).
+  slashes <- function(x) gsub("\\\\", "/", x)
+  expect_identical(slashes(utils::tail(out, 5)), slashes(c(
     "opengwasr_local_unavailable", "genotype_extra", "RETICULATE_PYTHON",
-    ogquery_install(plain, NULL, genotype_requirement), "ld_store"))
+    ogquery_install(plain, NULL, genotype_requirement), "ld_store")))
 })

@@ -74,6 +74,9 @@ resolve_stubbed <- function(n, batch = 20) {
 }
 
 test_that("resolution takes time linear in the variants, over many lookup Jobs too", {
+  # Timing on GitHub's shared Windows runners is too noisy for a ratio; the structural test below is
+  # the guard there.
+  skip_on_os("windows")
   resolve_stubbed(200)  # untimed: loads what the first call loads
   small <- resolve_stubbed(2000)
   big <- resolve_stubbed(20000)

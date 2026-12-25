@@ -491,7 +491,7 @@ test_that("the golden set covers every verb, with refusals, truncation and pins"
   expect_setequal(vapply(Filter(function(q) q$source %in% parity_genotype_sets, parity_queries), `[[`, "", "verb"),
                   c("og_ld_matrix", "og_ld_proxies", "og_ld_reflookup", "og_clump", "og_tophits"))
   # The header names what the answers were made from.
-  expect_identical(parity_answers$header$ogquery, "0.23.2")
+  expect_identical(parity_answers$header$ogquery, "0.24.0")
   expect_identical(parity_answers$header$ogdb_api_commit, "b1cd167")
   expect_identical(parity_answers$header$bundle$commit, "b46d1105")
   expect_identical(parity_answers$header$bundle$format_version, "0.4.0")

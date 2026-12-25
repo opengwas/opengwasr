@@ -28,8 +28,9 @@
 #'   * `total`, `truncated`: `total` is upstream's own count: the Associations it matched where it
 #'     counted them (a PheWAS), the rows it returned where it stopped at `limit` (top hits), so it is
 #'     not always a count of matches. `truncated` is the reliable signal that `limit` cut any off; the
-#'     print says "N returned of M matching" only when `total` is more than `returned`, and
-#'     "N returned (truncated)" otherwise. `returned`: the rows of `x`.
+#'     print says "N returned of M matching" only when `total` is more than `returned`, and adds
+#'     "(truncated)" only when `truncated` is `TRUE`; otherwise "N returned". With a PLINK Reference,
+#'     `total` counts the index variants PLINK found before `limit`. `returned`: the rows of `x`.
 #'   * `retrieved`: when the answer was read, as a `POSIXct`.
 #'   * Clumped results: `clump`, a data frame with one row per Analysis clumped (one row, `id` `NA`,
 #'     for [og_clump()] of one set): `id`, `ld`, `ld_choice`, `r2`, `kb`, and the API's counts `hits`

@@ -491,3 +491,21 @@ test_that("the rows of a requested rsID on more than one marker of the PLINK Ref
   expect_no_warning(expect_equal(plink_match(c("rs1", "rs2"), bim2, c("1:1:G:C", "1:2:G:A"))$present, c(FALSE, TRUE)))
   expect_equal(plink_match("rs2", bim2)$present, TRUE)
 })
+
+test_that("PLINK top hits report the leads PLINK found, not the candidates it clumped, as `total`", {
+  skip_if_no_local()
+  local_plink_source()
+  reset_plink_unadjusted()
+  src <- local_source_of("dense", bfile = plink_fixture())
+  suppressMessages(suppressWarnings(top <- og_tophits(src, "contract:a", r2 = 0.001, kb = 10000, limit = 1)))
+  prov <- og_provenance(top)
+  expect_equal(nrow(top), 1L)
+  # Worked from the Dense release and the committed reference: PLINK finds 2 leads from 8 candidates.
+  expect_equal(prov$clump$leads, 2)
+  expect_equal(prov$total, 2)
+  expect_true(prov$truncated)
+  expect_match(format(prov)[grepl("Rows", format(prov))], "1 returned of 2 matching (truncated)", fixed = TRUE)
+  suppressMessages(suppressWarnings(all <- og_tophits(src, "contract:a", r2 = 0.001, kb = 10000)))
+  expect_equal(og_provenance(all)$total, nrow(all))
+  expect_false(og_provenance(all)$truncated)
+})

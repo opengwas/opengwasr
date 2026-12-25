@@ -481,7 +481,7 @@ test_api("a cut-off top-hits answer prints as truncated, never as 'of N matching
   whole <- og_tophits(src, cad, clump = FALSE, limit = 100, releases = rel)
   expect_false(og_provenance(whole)$truncated)
   expect_false(grepl("truncated|matching", paste(format(og_provenance(whole)), collapse = "\n")))
-})
+}, live = FALSE)
 
 test_that("a cut-off top-hits answer from a Local Source prints as truncated, never as 'of N matching'", {
   skip_if_no_local()

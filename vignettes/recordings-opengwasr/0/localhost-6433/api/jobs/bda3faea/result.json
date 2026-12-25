@@ -1,0 +1,45 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 10,
+        "total_rows": 10,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 4837,
+        "total_bytes": 4837,
+        "sha256": "66beb6d58fe43547273a232d154118edd26576a238b4252592cddae4c63a227e",
+        "page_sha256": [
+            "66beb6d58fe43547273a232d154118edd26576a238b4252592cddae4c63a227e"
+        ],
+        "retention_expires_at": "2026-12-25T11:57:55.418753+00:00",
+        "page_encoding": "text",
+        "job_id": "bda3faea",
+        "fingerprint": "sha256:1559cd620d82d70c5b6b5af9e9e6aac6fa6d67853196f2c6a501cfc25391ad56",
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb,OGS-00027/OGS-00027",
+        "releases": [
+            {
+                "store_id": "OGS-00011",
+                "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+            },
+            {
+                "store_id": "OGS-00027",
+                "release_id": "OGS-00027"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 10,
+    "byte_count": 4837,
+    "sha256": "66beb6d58fe43547273a232d154118edd26576a238b4252592cddae4c63a227e",
+    "ndjson": "{\"alt\":\"G\",\"analysis_id\":\"GCST003116\",\"analysis_label\":\"Coronary artery disease\",\"association_status\":\"observed\",\"beta\":0.1933591067790985,\"chromosome\":\"9\",\"cpra\":\"9:22098620:A:G\",\"eaf\":0.4881671965122223,\"effective_n\":null,\"log10_p\":-97.6389824946359,\"position\":22098620,\"pval\":2.2962412021969662e-98,\"r2_pred\":null,\"ref\":\"A\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs2891168\",\"se\":0.009185791015625,\"source_cpra\":\"9:22098620:A:G\",\"store_id\":\"OGS-00011\",\"z\":21.0498046875}\n{\"alt\":\"G\",\"analysis_id\":\"GCST003116\",\"analysis_label\":\"Coronary artery disease\",\"association_status\":\"observed\",\"beta\":0.1929105818271637,\"chromosome\":\"9\",\"cpra\":\"9:22098575:A:G\",\"eaf\":0.48865431547164917,\"effective_n\":null,\"log10_p\":-97.1921185082274,\"position\":22098575,\"pval\":6.425123676530155e-98,\"r2_pred\":null,\"ref\":\"A\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs4977574\",\"se\":0.009185791015625,\"source_cpra\":\"9:22098575:A:G\",\"store_id\":\"OGS-00011\",\"z\":21.0009765625}\n{\"alt\":\"C\",\"analysis_id\":\"GCST003116\",\"analysis_label\":\"Coronary artery disease\",\"association_status\":\"observed\",\"beta\":0.19368360936641693,\"chromosome\":\"9\",\"cpra\":\"9:22123767:A:C\",\"eaf\":0.49686557054519653,\"effective_n\":null,\"log10_p\":-95.75137544832083,\"position\":22123767,\"pval\":1.7726563538469559e-96,\"r2_pred\":null,\"ref\":\"A\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs10738610\",\"se\":0.0092926025390625,\"source_cpra\":\"9:22123767:A:C\",\"store_id\":\"OGS-00011\",\"z\":20.8427734375}\n{\"alt\":\"A\",\"analysis_id\":\"GCST003116\",\"analysis_label\":\"Coronary artery disease\",\"association_status\":\"observed\",\"beta\":0.19304361194372177,\"chromosome\":\"9\",\"cpra\":\"9:22106226:G:A\",\"eaf\":0.4940427541732788,\"effective_n\":null,\"log10_p\":-95.59196233356077,\"position\":22106226,\"pval\":2.5588078031472577e-96,\"r2_pred\":null,\"ref\":\"G\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs10757275\",\"se\":0.00926971435546875,\"source_cpra\":\"9:22106226:G:A\",\"store_id\":\"OGS-00011\",\"z\":20.8251953125}\n{\"alt\":\"A\",\"analysis_id\":\"GCST003116\",\"analysis_label\":\"Coronary artery disease\",\"association_status\":\"observed\",\"beta\":0.19322536885738373,\"chromosome\":\"9\",\"cpra\":\"9:22124124:T:A\",\"eaf\":0.49952688813209534,\"effective_n\":null,\"log10_p\":-95.45922034656141,\"position\":22124124,\"pval\":3.4735987788919958e-96,\"r2_pred\":null,\"ref\":\"T\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs1333046\",\"se\":0.00928497314453125,\"source_cpra\":\"9:22124124:T:A\",\"store_id\":\"OGS-00011\",\"z\":20.810546875}\n{\"alt\":\"A\",\"analysis_id\":\"ENSG00000000419\",\"analysis_label\":\"DPM1\",\"association_status\":\"observed\",\"beta\":-0.07416194677352905,\"chromosome\":\"20\",\"cpra\":\"20:50957273:G:A\",\"eaf\":0.38740700483322144,\"effective_n\":null,\"log10_p\":-18.615542979244704,\"n\":30895,\"position\":50957273,\"pval\":2.4235781072337835e-19,\"r2_pred\":null,\"ref\":\"G\",\"release_id\":\"OGS-00027\",\"rsid\":\"rs2426214\",\"se\":0.00824737548828125,\"source_cpra\":\"20:49573810:G:A\",\"store_id\":\"OGS-00027\",\"z\":-8.9921875}\n{\"alt\":\"T\",\"analysis_id\":\"ENSG00000000419\",\"analysis_label\":\"DPM1\",\"association_status\":\"observed\",\"beta\":-0.07185425609350204,\"chromosome\":\"20\",\"cpra\":\"20:50937815:A:T\",\"eaf\":0.39149099588394165,\"effective_n\":null,\"log10_p\":-17.464814498740747,\"n\":30694,\"position\":50937815,\"pval\":3.429142250576102e-18,\"r2_pred\":null,\"ref\":\"A\",\"release_id\":\"OGS-00027\",\"rsid\":\"rs6020858\",\"se\":0.00826263427734375,\"source_cpra\":\"20:49554352:A:T\",\"store_id\":\"OGS-00027\",\"z\":-8.6962890625}\n{\"alt\":\"C\",\"analysis_id\":\"ENSG00000000419\",\"analysis_label\":\"DPM1\",\"association_status\":\"observed\",\"beta\":-0.07136449217796326,\"chromosome\":\"20\",\"cpra\":\"20:50958797:A:C\",\"eaf\":0.39302900433540344,\"effective_n\":null,\"log10_p\":-17.17837129375633,\"n\":30508,\"position\":50958797,\"pval\":6.631758554097472e-18,\"r2_pred\":null,\"ref\":\"A\",\"release_id\":\"OGS-00027\",\"rsid\":\"rs2281282\",\"se\":0.00827789306640625,\"source_cpra\":\"20:49575334:A:C\",\"store_id\":\"OGS-00027\",\"z\":-8.62109375}\n{\"alt\":\"C\",\"analysis_id\":\"ENSG00000000419\",\"analysis_label\":\"DPM1\",\"association_status\":\"observed\",\"beta\":-0.06990902870893478,\"chromosome\":\"20\",\"cpra\":\"20:50975120:T:C\",\"eaf\":0.4159809947013855,\"effective_n\":null,\"log10_p\":-16.9311015780719,\"n\":30774,\"position\":50975120,\"pval\":1.1719212303093219e-17,\"r2_pred\":null,\"ref\":\"T\",\"release_id\":\"OGS-00027\",\"rsid\":\"rs2426226\",\"se\":0.00817108154296875,\"source_cpra\":\"20:49591657:T:C\",\"store_id\":\"OGS-00027\",\"z\":-8.5556640625}\n{\"alt\":\"C\",\"analysis_id\":\"ENSG00000000419\",\"analysis_label\":\"DPM1\",\"association_status\":\"observed\",\"beta\":-0.0693802461028099,\"chromosome\":\"20\",\"cpra\":\"20:50970428:T:C\",\"eaf\":0.42092299461364746,\"effective_n\":null,\"log10_p\":-16.747768091657395,\"n\":30773,\"position\":50970428,\"pval\":1.7874417937649317e-17,\"r2_pred\":null,\"ref\":\"T\",\"release_id\":\"OGS-00027\",\"rsid\":\"rs2426220\",\"se\":0.00815582275390625,\"source_cpra\":\"20:49586965:T:C\",\"store_id\":\"OGS-00027\",\"z\":-8.5068359375}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

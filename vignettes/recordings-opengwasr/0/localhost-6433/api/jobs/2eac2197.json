@@ -1,0 +1,60 @@
+{
+    "job_id": "2eac2197",
+    "query_hash": "sha256:f6f61c671beeb1dc8cd436a018729820b4969f822774dfa5a359c7fd375893e4",
+    "status": "succeeded",
+    "endpoint": "/api/associations/range",
+    "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+    "created_at": "2026-12-25T10:57:21.105538+00:00",
+    "started_at": "2026-12-25T10:57:21.152483+00:00",
+    "completed_at": "2026-12-25T10:57:37.517352+00:00",
+    "expires_at": "2026-12-25T11:57:37.515339+00:00",
+    "retrieved_at": null,
+    "retry_at": null,
+    "attempts": 1,
+    "error": null,
+    "error_kind": null,
+    "error_detail": null,
+    "result": {
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+        "manifest": {
+            "schema": "ogdb.result.ndjson.v1",
+            "schema_version": "ogdb-result-v1",
+            "row_count": 111,
+            "total_rows": 111,
+            "page_count": 1,
+            "page_rows": 1000,
+            "page_row_offsets": [
+                0
+            ],
+            "byte_count": 55684,
+            "total_bytes": 55684,
+            "sha256": "5a5fa7f0e529f4ace8c2b47f39f698f36be9acaf508a2b4b303274523a9e4a39",
+            "page_sha256": [
+                "5a5fa7f0e529f4ace8c2b47f39f698f36be9acaf508a2b4b303274523a9e4a39"
+            ],
+            "retention_expires_at": "2026-12-25T11:57:37.515339+00:00",
+            "page_encoding": "text",
+            "job_id": "2eac2197",
+            "fingerprint": "sha256:f6f61c671beeb1dc8cd436a018729820b4969f822774dfa5a359c7fd375893e4",
+            "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+            "releases": [
+                {
+                    "store_id": "OGS-00011",
+                    "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+                }
+            ],
+            "first_cursor": null
+        },
+        "result_url": "/api/jobs/2eac2197/result"
+    },
+    "compute": {
+        "cpu_seconds": 15.7861,
+        "run_seconds": 16.3491,
+        "queue_seconds": 0.0469,
+        "attempts": 1,
+        "rows": 111,
+        "bytes": 55684
+    },
+    "status_url": "/api/jobs/2eac2197",
+    "poll_after_seconds": 0
+}

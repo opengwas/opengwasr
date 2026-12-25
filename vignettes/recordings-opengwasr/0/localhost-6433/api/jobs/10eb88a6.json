@@ -1,14 +1,14 @@
 {
-    "job_id": "f5649b05",
+    "job_id": "10eb88a6",
     "query_hash": "sha256:6e16b930f6d2b51f67ba910c9731a2ef544974662d889df2d7431553023feb21",
     "status": "succeeded",
     "endpoint": "/api/rho",
     "release_id": "OGS-00033/OGS-00033-completed",
-    "created_at": "2026-12-21T22:47:54.470245+00:00",
-    "started_at": "2026-12-21T22:47:54.544936+00:00",
-    "completed_at": "2026-12-21T22:47:54.686430+00:00",
-    "expires_at": "2026-12-21T22:52:55.212283+00:00",
-    "retrieved_at": "2026-12-21T22:47:55.212283+00:00",
+    "created_at": "2026-12-25T10:57:49.405993+00:00",
+    "started_at": "2026-12-25T10:57:49.410977+00:00",
+    "completed_at": "2026-12-25T10:57:51.386788+00:00",
+    "expires_at": "2026-12-25T11:57:51.382564+00:00",
+    "retrieved_at": null,
     "retry_at": null,
     "attempts": 1,
     "error": null,
@@ -32,9 +32,9 @@
             "page_sha256": [
                 "cdb8dfcc323cc238c47e6af3821847d40f9b0078c1fac3b8ab71618ec380145a"
             ],
-            "retention_expires_at": "2026-12-21T22:52:55.212283+00:00",
+            "retention_expires_at": "2026-12-25T11:57:51.382564+00:00",
             "page_encoding": "text",
-            "job_id": "f5649b05",
+            "job_id": "10eb88a6",
             "fingerprint": "sha256:6e16b930f6d2b51f67ba910c9731a2ef544974662d889df2d7431553023feb21",
             "release_id": "OGS-00033/OGS-00033-completed",
             "releases": [
@@ -45,7 +45,7 @@
             ],
             "first_cursor": null
         },
-        "result_url": "/api/jobs/f5649b05/result",
+        "result_url": "/api/jobs/10eb88a6/result",
         "metadata": {
             "analyses": [
                 "GCST90002248",
@@ -256,13 +256,13 @@
         }
     },
     "compute": {
-        "cpu_seconds": 0.1385,
-        "run_seconds": 0.1347,
-        "queue_seconds": 0.0747,
+        "cpu_seconds": 1.8667,
+        "run_seconds": 1.9724,
+        "queue_seconds": 0.005,
         "attempts": 1,
         "rows": 193,
         "bytes": 935796
     },
-    "status_url": "/api/jobs/f5649b05",
+    "status_url": "/api/jobs/10eb88a6",
     "poll_after_seconds": 0
 }

@@ -497,7 +497,7 @@ out[c(1, 6:8), c("id", "n", "sample_size_kind", "ncase", "ncontrol", "effect_sca
 
 A Reference-Completed Store Release holds, beside the Associations its source reported (Observed), an Imputed Association for most variants the source didn't report. opengwasr includes them by default, and labels each Association in `association_status`. Here are BMI's 1,000 strongest top hits looked up in CAD:
 
-```{r imputed-associations, eval = FALSE}
+```{r imputed-associations}
 bmi_top <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE)
 outcome <- og_associations(src, bmi_top$cpra, "OGS-00011:GCST003116")
 table(outcome$association_status)
@@ -516,18 +516,10 @@ Every Imputed Association carries two more numbers:
 
 Both are `NA` on an Observed Association. opengwasr applies no filter on either; choose your own threshold:
 
-```{r r2-pred, eval = FALSE}
+```{r r2-pred}
 imputed <- outcome[outcome$association_status == "imputed", ]
 head(imputed[, c("cpra", "se", "n", "r2_pred", "effective_n", "association_status")], 3)
 well_predicted <- subset(outcome, association_status == "observed" | r2_pred >= 0.8)
-```
-
-```text
-# illustrative
-               cpra         se      n   r2_pred effective_n association_status
-41   1:72347625:G:A 0.01450213 184305 0.8312004   153194.39           imputed
-187 2:25017935:C:T 0.01521876 184305 0.7425193   136850.02           imputed
-402 3:61236462:C:A 0.01398820 184305 0.9006120   165987.29           imputed
 ```
 
 ### Provenance {#provenance}

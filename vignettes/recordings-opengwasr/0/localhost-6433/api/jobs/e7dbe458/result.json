@@ -1,0 +1,41 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 5,
+        "total_rows": 5,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 2489,
+        "total_bytes": 2489,
+        "sha256": "d49a547951d7575b8a0c22bbd80b1f75700658429cd0e2a983768eff61e72fd1",
+        "page_sha256": [
+            "d49a547951d7575b8a0c22bbd80b1f75700658429cd0e2a983768eff61e72fd1"
+        ],
+        "retention_expires_at": "2026-12-25T11:02:54.814736+00:00",
+        "page_encoding": "text",
+        "job_id": "e7dbe458",
+        "fingerprint": "sha256:bb0fc7140ab460972668f9845be97a301f1b29a520d41b3f7622a4e7ffb46f7b",
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+        "releases": [
+            {
+                "store_id": "OGS-00011",
+                "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 5,
+    "byte_count": 2489,
+    "sha256": "d49a547951d7575b8a0c22bbd80b1f75700658429cd0e2a983768eff61e72fd1",
+    "ndjson": "{\"alt\":\"C\",\"analysis_id\":\"GCST90624700\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.09583173878490925,\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"eaf\":0.4535543620586395,\"effective_n\":null,\"log10_p\":-206.1431073282437,\"position\":53767042,\"pval\":7.192712008091335e-207,\"r2_pred\":null,\"ref\":\"T\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs1421085\",\"se\":0.0031223297119140625,\"source_cpra\":\"16:53767042:T:C\",\"store_id\":\"OGS-00011\",\"z\":30.6923828125}\n{\"alt\":\"T\",\"analysis_id\":\"GCST90624700\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.09583173878490925,\"chromosome\":\"16\",\"cpra\":\"16:53775211:C:T\",\"eaf\":0.4537350833415985,\"effective_n\":null,\"log10_p\":-206.1431073282437,\"position\":53775211,\"pval\":7.192712008091335e-207,\"r2_pred\":null,\"ref\":\"C\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs55872725\",\"se\":0.0031223297119140625,\"source_cpra\":\"16:53775211:C:T\",\"store_id\":\"OGS-00011\",\"z\":30.6923828125}\n{\"alt\":\"T\",\"analysis_id\":\"GCST90624700\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.0958134438842535,\"chromosome\":\"16\",\"cpra\":\"16:53768582:C:T\",\"eaf\":0.45369645953178406,\"effective_n\":null,\"log10_p\":-206.06492931155628,\"position\":53768582,\"pval\":8.611339042343746e-207,\"r2_pred\":null,\"ref\":\"C\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs11642015\",\"se\":0.0031223297119140625,\"source_cpra\":\"16:53768582:C:T\",\"store_id\":\"OGS-00011\",\"z\":30.6865234375}\n{\"alt\":\"A\",\"analysis_id\":\"GCST90624700\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.0958134438842535,\"chromosome\":\"16\",\"cpra\":\"16:53769311:G:A\",\"eaf\":0.4536692202091217,\"effective_n\":null,\"log10_p\":-206.06492931155628,\"position\":53769311,\"pval\":8.611339042343746e-207,\"r2_pred\":null,\"ref\":\"G\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs62048402\",\"se\":0.0031223297119140625,\"source_cpra\":\"16:53769311:G:A\",\"store_id\":\"OGS-00011\",\"z\":30.6865234375}\n{\"alt\":\"A\",\"analysis_id\":\"GCST90624700\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.0958134438842535,\"chromosome\":\"16\",\"cpra\":\"16:53769662:T:A\",\"eaf\":0.4537345767021179,\"effective_n\":null,\"log10_p\":-206.06492931155628,\"position\":53769662,\"pval\":8.611339042343746e-207,\"r2_pred\":null,\"ref\":\"T\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs1558902\",\"se\":0.0031223297119140625,\"source_cpra\":\"16:53769662:T:A\",\"store_id\":\"OGS-00011\",\"z\":30.6865234375}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

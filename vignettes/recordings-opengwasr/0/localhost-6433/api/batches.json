@@ -1,7 +1,7 @@
 {
     "catalog": {
-        "version": "97f1fcdd64f82b49",
-        "built_at": "2026-12-16T22:12:24.405984+00:00"
+        "version": "75455395a8881fb0",
+        "built_at": "2026-12-25T10:10:14.706057+00:00"
     },
     "not_served": [
         {
@@ -790,7 +790,7 @@
             ]
         },
         {
-            "release_id": "OGS-00011-n-20261213T143225Z",
+            "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb",
             "store_id": "OGS-00011",
             "analysis_count": 3317,
             "capabilities": {
@@ -802,25 +802,62 @@
                 "phewas": true,
                 "phewas_indexed": true,
                 "phewas_scan": false,
-                "rho": false,
+                "rho": true,
                 "indexed_subsets": [
-
+                    "hm3"
                 ]
             },
             "carries": {
                 "format_version": "0.4.0",
                 "layout": "hybrid",
                 "association_coverage": "gwas",
-                "imputation_quality": false,
+                "imputation_quality": true,
                 "top_hit_thresholds": [
                     5e-08,
                     5e-06,
                     0.0005
                 ],
-                "stored_clumps": null,
-                "rho": null,
+                "stored_clumps": {
+                    "threshold": 5e-08,
+                    "configuration": "default",
+                    "kb": 8000,
+                    "score": "abs(z)",
+                    "components": [
+                        "dense",
+                        "overflow"
+                    ],
+                    "ld_stores": {
+                        "AFR": {
+                            "name": "hgdp1kgp-v2-AFR",
+                            "kind": "genotype_store",
+                            "r2": 0.0349,
+                            "k": 10,
+                            "samples_sha256": "eefae7dc92ade680e40831337923f5296d43f7fd5dcdf2167310381525d01d1c"
+                        },
+                        "EAS": {
+                            "name": "hgdp1kgp-v2-EAS",
+                            "kind": "genotype_store",
+                            "r2": 0.0292,
+                            "k": 10,
+                            "samples_sha256": "79b35b74a5a8022d95792ca1a55dc7a9f3eba0a2ea7f66f8d7c39181f8d91b18"
+                        },
+                        "EUR": {
+                            "name": "Pan-UKB-EUR",
+                            "kind": "ld_store",
+                            "r2": 0.001,
+                            "k": 15,
+                            "samples_sha256": null
+                        }
+                    }
+                },
+                "rho": {
+                    "component": "dense_component"
+                },
                 "indexed_subsets": [
-
+                    {
+                        "name": "hm3",
+                        "component": "dense_component"
+                    }
                 ]
             },
             "queued_operations": [

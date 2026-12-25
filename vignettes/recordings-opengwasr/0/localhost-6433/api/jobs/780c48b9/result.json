@@ -1,0 +1,41 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 1,
+        "total_rows": 1,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 500,
+        "total_bytes": 500,
+        "sha256": "98c0a1606189e5e8d3c35f26790ae10b5cd802a90ae4285b22a8cc5cd958787d",
+        "page_sha256": [
+            "98c0a1606189e5e8d3c35f26790ae10b5cd802a90ae4285b22a8cc5cd958787d"
+        ],
+        "retention_expires_at": "2026-12-25T10:58:35.891205+00:00",
+        "page_encoding": "text",
+        "job_id": "780c48b9",
+        "fingerprint": "sha256:b7914e13763dfffa8886fc24a1273c0a1f478f0fa48b26fe1c61da12c28d40e0",
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+        "releases": [
+            {
+                "store_id": "OGS-00011",
+                "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 1,
+    "byte_count": 500,
+    "sha256": "98c0a1606189e5e8d3c35f26790ae10b5cd802a90ae4285b22a8cc5cd958787d",
+    "ndjson": "{\"alt\":\"C\",\"analysis_id\":\"GCST003116\",\"analysis_label\":\"Coronary artery disease\",\"association_status\":\"observed\",\"beta\":0.029665306210517883,\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"eaf\":0.3790914714336395,\"effective_n\":null,\"log10_p\":-2.6855665416429484,\"position\":53767042,\"pval\":0.0020626876026514727,\"r2_pred\":null,\"ref\":\"T\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs1421085\",\"se\":0.0096282958984375,\"source_cpra\":\"16:53767042:T:C\",\"store_id\":\"OGS-00011\",\"z\":3.0810546875}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

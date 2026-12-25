@@ -26,10 +26,6 @@
 # Known differences ------------------------------------------------------------------------------
 # What the two Sources, or the real API and the fake, still do differently, each left out of the
 # golden set or asserted below:
-#  * Stored Clumps on a Local Source are #61's: a Local Source's top hits aren't clumped with an LD
-#    Store until then (refused, naming og_clump()), so tophits-stored-clumps and
-#    tophits-stored-clumps-kb are API-only: their generated answer is ogquery's stored-Clumps read
-#    and is checked against the API Source, with no Local Source comparison yet.
 #  * The LD resource's name. The LD golden queries (the source sets in `ld`) read the bundled LD
 #    Store on both Sources: the API's, served as configured by OGDB_LD_STORES, is named by its
 #    directory (ld_registry.py `store_name`), a Local Source's by its reference panel. The generator
@@ -40,12 +36,23 @@
 #    machines, so there is no golden query for it; test-local-ld-store.R asserts a Local Source's
 #    classes and fields for it (those of the API Source's failed Job), and test-ld-*.R the API
 #    Source's.
-#  * Clumps computed on the fly (a non-default `r2`/`kb` that the recorded Clumps don't match, an Analysis
-#    no stored Clumps cover) and a Store Release recorded at 10,000 kb have no golden query (#61). The
-#    generator follows ogquery, which clumps only with an open LD Store, and the bundled releases hold none and
-#    all record 8,000 kb. tophits-stored-clumps-kb covers the explicit setting that does match. These are
-#    covered by the fake's own tests (test-stored-clumps.R) until #59 brings an LD Store, or opengwasdb
-#    bundles a 10,000 kb release.
+#  * A Store Release recorded at 10,000 kb has no golden query. Every bundled release records its Clumps at
+#    8,000 kb (opengwasdb#566 changed the window from 10,000 kb, and ogquery still reads 10,000 kb as recorded
+#    then, CLUMPS_WRITTEN_KB), and the generator reads the bundle unchanged. A contract-bundle release written at
+#    10,000 kb would give one. test-local-stored-clumps.R covers it on a Local Source with a copy whose recorded
+#    window is edited to 10,000 kb, and test-stored-clumps.R on the API Source with the fake's.
+#  * A stricter threshold with the recorded window given (tophits-stored-clumps-strict-kb): ogquery.clumped, which the
+#    Local Source and the generator call, reads the stored leads; ogdb-api b1cd167, on ogquery 0.16, defers to LD
+#    and fails without it. ogquery owns these semantics now, so the golden follows it; ogdb-api#320 adopts it.
+#  * Clumping on the fly in an ancestry's default LD resource (no `ld` on the API Source): the generator models
+#    only a named LD Store, the one a Local Source carries, so tophits-on-the-fly-settings and
+#    tophits-uncovered-analysis use the `ld` source set; test-stored-clumps.R covers the API's choice.
+#  * An Analysis no stored Clumps answer, on a Source with no LD resource: the API refuses the request at
+#    submission (main.py:994-1000, its message naming the ancestry it has no LD Store for), a Local Source before
+#    any read too (ogquery.clumped's `plan`; its message naming the Analyses and the LD resources it could
+#    carry). The class
+#    (opengwasr_ld_ancestry_unserved) and `analyses` agree; test-local-stored-clumps.R asserts the Local Source's,
+#    test-stored-clumps.R the API Source's.
 #  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
 #    the generator's commit) refuses it, as for any release; ogquery 0.19, which the Local Source
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
@@ -120,14 +127,16 @@
 fake_three <- local_fake_api(n_synthetic = 0, parity = "three")
 fake_completed <- local_fake_api(n_synthetic = 0, parity = "completed")
 # The three hybrid-subset queries with an empty Analysis each get their own fake: the fake
-# reattaches a repeated request to its Job (`existing`), and they share the identities request.
+# reattaches a repeated request to its Job (`existing`), and they share the identities request. So
+# does tophits-stored-clumps-two, whose first Job is tophits-stored-clumps' one.
 # The LD golden queries' fakes list the bundled LD Store as the API's one LD resource.
 parity_fakes <- list(three = fake_three, completed = fake_completed,
                      "ld-three" = local_fake_api(n_synthetic = 0, parity = "ld-three"),
                      "ld-only" = local_fake_api(n_synthetic = 0, parity = "ld-only"),
                      "three-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
                      "three-with-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
-                     "three-empty-observed" = local_fake_api(n_synthetic = 0, parity = "three"))
+                     "three-empty-observed" = local_fake_api(n_synthetic = 0, parity = "three"),
+                     "three-clumps" = local_fake_api(n_synthetic = 0, parity = "three"))
 
 parity_dir <- fixture_file("parity")
 # Each query's arguments as R values (simplified), its requests as parsed JSON (not simplified),
@@ -199,10 +208,22 @@ local_run <- function(query) {
 # The generated answer to a query's last request (the Job whose rows the result holds), from
 # `answers` (answers.json, parsed).
 generated_answer <- function(query, answers = parity_answers) {
-  last <- query$requests[[length(query$requests)]]
-  key <- server_env$parity_key(last$endpoint, last$body)
-  for (a in answers$answers) if (identical(server_env$parity_key(a$endpoint, a$body), key)) return(a)
-  stop("answers.json has no answer for query ", query$name, "; run fixtures/parity/generate.py.")
+  find <- function(request) {
+    key <- server_env$parity_key(request$endpoint, request$body)
+    for (a in answers$answers) if (identical(server_env$parity_key(a$endpoint, a$body), key)) return(a)
+    stop("answers.json has no answer for query ", query$name, "; run fixtures/parity/generate.py.")
+  }
+  # A query's data are its last request's (earlier ones look its rsIDs up), but clumped top hits of
+  # several Analyses are one Job each: their answer is every Job's, rows in request order (one Store
+  # Release, Analyses in order), `total` summed and `truncated` if any was.
+  clumped <- vapply(query$requests, function(r) identical(r$endpoint, "/api/tophits") && !is.null(r$body$clump), NA)
+  if (length(clumped) < 2 || !all(clumped)) return(find(query$requests[[length(query$requests)]]))
+  each <- lapply(query$requests, find)
+  answer <- each[[1]]
+  answer$rows <- unlist(lapply(each, `[[`, "rows"), recursive = FALSE)
+  answer$metadata$total <- sum(vapply(each, function(a) as.numeric(a$metadata$total), 0))
+  answer$metadata$truncated <- any(vapply(each, function(a) isTRUE(a$metadata$truncated), NA))
+  answer
 }
 
 # Values compared across machines to within four ulps: log10_p is the libm's (erfc, erf, log,
@@ -451,7 +472,7 @@ test_that("the golden set covers every verb, with refusals, truncation and pins"
   keys <- vapply(parity_answers$answers, function(a) server_env$parity_key(a$endpoint, a$body), "")
   for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)
   # The header names what the answers were made from.
-  expect_identical(parity_answers$header$ogquery, "0.22.1")
+  expect_identical(parity_answers$header$ogquery, "0.23.1")
   expect_identical(parity_answers$header$ogdb_api_commit, "b1cd167")
   expect_identical(parity_answers$header$bundle$commit, "b46d1105")
   expect_identical(parity_answers$header$bundle$format_version, "0.4.0")
@@ -490,10 +511,23 @@ test_that("stored-Clumps parity includes the clump columns and per-Analysis prov
   expect_equal(prov$clump_metadata[[1]]$source, "stored")
 })
 
+test_that("each Analysis has its own clump_metadata entry on both Sources, with its own stored counts", {
+  skip_if_no_local()
+  query <- parity_queries[["tophits-stored-clumps-two"]]
+  stored <- function(result) {
+    lapply(og_provenance(result$value)$clump_metadata, function(m) {
+      unlist(m$stored[["contract/dense_completed"]][c("hits", "leads", "absent")])
+    })
+  }
+  api <- stored(api_run(query))
+  expect_length(api, 2)
+  expect_identical(stored(local_run(query)), api)
+  expect_identical(api, list(c(hits = 8L, leads = 4L, absent = 1L), c(hits = 2L, leads = 2L, absent = 0L)))
+})
+
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("a Local Source gives the real API's answer: ", query$name), {
-    skip_if(isTRUE(query$api_only), "#61: a Local Source's top hits aren't clumped with an LD Store yet")
     skip_if_no_local()
     result <- local_run(query)
     if (query$verb == "og_analyses") {
@@ -513,7 +547,6 @@ spelling_queries <- c("associations-chr-spelling", "phewas-chr-spelling")
 for (query in parity_queries) local({
   query <- query
   test_that(paste0("the API Source and a Local Source return the same: ", query$name), {
-    skip_if(isTRUE(query$api_only), "#61: a Local Source's top hits aren't clumped with an LD Store yet")
     skip_if_no_local()
     api <- api_run(query)
     here <- local_run(query)

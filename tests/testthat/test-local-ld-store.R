@@ -499,11 +499,17 @@ test_that("og_local(inherit = , ld = ) keeps the Store Releases and replaces the
   expect_s3_class(og_ld_resource(og_local(inherit = local_ld, bfile = plink_fixture())), "og_plink_reference")
 })
 
-test_that("clumping top hits on the fly with a local LD Store waits on #61, and names og_clump()", {
+test_that("og_tophits() clumps on the fly with a local LD Store as og_clump() does with its default settings (#61)", {
   skip_if_no_local()
-  e <- expect_error(og_tophits(with_ld(), bmi), class = "opengwasr_local_unsupported")
-  expect_match(conditionMessage(e), "og_clump(src, og_tophits(src, ids, clump = FALSE))", fixed = TRUE)
-  expect_equal(nrow(og_tophits(with_ld(), bmi, clump = FALSE)), 8)
+  top <- suppressWarnings(og_tophits(with_ld(), bmi))
+  expect_identical(og_provenance(top)$clump$clumps, "computed")
+  hits <- og_tophits(with_ld(), bmi, clump = FALSE)
+  expect_equal(nrow(hits), 8)
+  two_step <- suppressWarnings(og_clump(with_ld(), hits))
+  # The same index variants: ogquery's top-hits clumper and its LD clump operation, at t_far within
+  # 8,000 kb (the recorded window, and the clump operation's default).
+  expect_setequal(top$cpra, two_step$cpra)
+  expect_identical(top$clump_size[order(top$cpra)], two_step$clump_size[order(two_step$cpra)])
 })
 
 test_that("og_ld_proxies() and og_ld_reflookup() refuse a PLINK Reference, which can't answer them", {

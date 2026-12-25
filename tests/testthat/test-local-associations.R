@@ -184,10 +184,13 @@ test_that("observed_only = TRUE leaves out a local Imputed top hit", {
   expect_equal(x$cpra, all$cpra[all$association_status == "observed"])
 })
 
-# Clumping on a Local Source needs its LD resource (#34): test-local-ld.R.
-test_that("og_tophits(clump = TRUE) on a Local Source with no LD resource is refused", {
+# Clumping on a Local Source with no LD resource reads stored Clumps, and refuses what they don't
+# answer (#61): test-local-stored-clumps.R.
+test_that("og_tophits(clump = TRUE) on a Local Source with no LD resource reads stored Clumps, and refuses the rest", {
   skip_if_no_local()
-  expect_error(og_tophits(local_source_of(), "contract:a"), class = "opengwasr_ld_resource_required")
+  top <- suppressWarnings(og_tophits(local_source_of(), "contract:a"))
+  expect_identical(og_provenance(top)$clump$clumps, "stored")
+  expect_error(og_tophits(local_source_of(), "contract:c"), class = "opengwasr_ld_resource_required")
 })
 
 # PheWAS -----------------------------------------------------------------------------------------

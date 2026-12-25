@@ -1834,8 +1834,11 @@ fake_api <- function(world = fake_world()) {
     assign(job$id, job, envir = env)
     delay <- as.numeric(req$app$locals$world$mode$delay_ms) / 1000
     if (delay > 0) Sys.sleep(delay)
-    # Exact doubles, as json.dumps() sends them: the metadata carries an LD resource's thresholds.
-    res$send_json(out$body, auto_unbox = TRUE, null = "null", digits = I(17))
+    # Exact doubles, as json.dumps() sends them: the metadata carries an LD resource's thresholds. A
+    # parity Job's metadata is the generator's JSON, where a whole double keeps its decimal point (a
+    # window of 8000.0 kb), so it is sent with it, and reads back as the double the API's JSON gives.
+    res$send_json(out$body, auto_unbox = TRUE, null = "null", digits = I(17),
+                  always_decimal = isTRUE(req$app$locals$world$mode$parity))
   })
   app$delete("/api/jobs/:id", function(req, res) {
     if (!authorised(req, res) || !needs_user(req, res)) return()

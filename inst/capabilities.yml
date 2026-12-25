@@ -146,7 +146,7 @@
   chunks: [local-source#local-python-hpc-shell, local-source#local-python-conda]
 
 - area: "Sources and credentials"
-  capability: "ogquery outside >=0.22,<0.23 refused before any read"
+  capability: "ogquery outside >=0.23,<0.24 refused before any read"
   source: "Local"
   planned: "#55"
   implemented: "yes"
@@ -538,12 +538,12 @@
   vignette: prose
 
 - area: "Associations and identity"
-  capability: "Same rows from both Sources: the parity golden set (54 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho, subsets, and the LD verbs on an LD Store)"
+  capability: "Same rows from both Sources: the parity golden set (58 queries: catalogue, lookups, associations, top hits, stored and on-the-fly Clumps, PheWAS, range, misses, rho, subsets, and the LD verbs on an LD Store)"
   source: "API + Local"
   planned: "epic #2 (existing); #55; LD #59; stored Clumps #61"
-  implemented: "partial"
-  note: "stored-Clumps parity is API-only until #61's Local half (a Local Source's top hits aren't clumped with an LD Store yet); the LD verbs' 14 golden queries (#59) answer through ogquery.ld.operations, as ogdb-api would, and compare both Sources"
-  tests: [test-parity.R:455, test-parity.R:488, test-parity.R:508, test-parity.R:625]
+  implemented: "yes"
+  note: "the LD verbs' 14 golden queries (#59) answer through ogquery.ld.operations, as ogdb-api would; the clumped top hits (#61) through ogquery.clumped (ogquery 0.23, ogquery#84), stored or with the LD Store, which ogdb-api calls and whose parity table holds it to ogdb-api b1cd167. tophits-stored-clumps-strict-kb follows ogquery.clumped (stored leads at a stricter threshold with the recorded kb), where ogdb-api b1cd167 defers to LD until ogdb-api#320. No golden query for a release recorded at 10,000 kb: every bundled release records 8,000 kb (test-local-stored-clumps.R covers it on an edited copy)"
+  tests: [test-parity.R:452, test-parity.R:469, test-parity.R:500, test-parity.R:516, test-parity.R:535, test-parity.R:626]
   chunks: [local-source#local-rho-parity, local-source#local-subset-parity]
 
 - area: "Associations and identity"
@@ -620,11 +620,11 @@
   chunks: [ld#default-clumping, ld#stored-clumps, ld#clumping-provenance, migrating-from-ieugwasr#workflow, migrating-from-ieugwasr#clumping-defaults]
 
 - area: "Top hits and clumping"
-  capability: "Stored Clumps with no LD resource"
+  capability: "Stored Clumps with no LD resource (ogquery.clumped's plan: r2/kb unset or recorded, 10,000 kb as recorded before opengwasdb#566; a stricter threshold reads the 5e-8 tier, with or without the recorded kb)"
   source: "Local"
   planned: "#61"
-  implemented: "no"
-  note: "#61 (after #59); a Local Source with no LD resource refuses every clumped request"
+  implemented: "yes"
+  tests: [test-local-stored-clumps.R:32, test-local-stored-clumps.R:66, test-local-stored-clumps.R:135, test-local-stored-clumps.R:150, test-parity.R:535]
   chunks: [local-source#local-stored-clumps]
 
 - area: "Top hits and clumping"
@@ -662,11 +662,11 @@
   chunks: [local-source#local-plink-settings]
 
 - area: "Top hits and clumping"
-  capability: "Clumped on the fly via a local LD Store (non-default r2/kb)"
+  capability: "Clumped on the fly via a local LD Store (non-default r2/kb, another LD resource than the recorded, or an Analysis not clumped); its limits refused (opengwasr_ld_refusal)"
   source: "Local"
   planned: "#59, #61"
-  implemented: "no"
-  note: "#61. #59 gives the Source its LD Store; until #61, og_tophits() refuses to clump with it (opengwasr_local_unsupported, naming og_clump(); test-local-ld-store.R:502), and og_clump() of the unclumped top hits works"
+  implemented: "yes"
+  tests: [test-local-stored-clumps.R:95, test-local-stored-clumps.R:116, test-local-ld-store.R:502, test-parity.R:535]
   chunks: [local-source#local-clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -678,27 +678,27 @@
   vignette: prose
 
 - area: "Top hits and clumping"
-  capability: "Refusal when the Source has no LD resource (opengwasr_ld_resource_required, offers clump = FALSE)"
+  capability: "Refusal of the Analyses stored Clumps don't answer when the Source has no LD resource (the API's opengwasr_ld_ancestry_unserved and opengwasr_ld_resource_required, e$analyses naming every Analysis of the request, before any read, offers clump = FALSE); a threshold no stored tier answers is opengwasr_unsupported_threshold, with or without an LD Store, judged from tier metadata (a Ragged release scans); one outside (0, 1) is opengwasr_invalid_request"
   source: "Local"
   planned: "epic #2 (existing); #61 narrows it to unclumped Analyses"
-  implemented: "partial"
-  note: "refuses the whole request today; #61's per-Analysis refusal (with e$ids) waits #61"
+  implemented: "yes"
+  tests: [test-local-stored-clumps.R:66, test-local-stored-clumps.R:79, test-local-stored-clumps.R:181, test-local-stored-clumps.R:188, test-local-stored-clumps.R:222, test-local-stored-clumps.R:238, test-local-stored-clumps.R:248, test-local-ld.R:60]
   chunks: [local-source#local-clump-refused]
 
 - area: "Top hits and clumping"
   capability: "Absent and ambiguous top hits dropped, with per-Analysis warning counts (opengwasr_clump_absent; imputed/not_clumped separate)"
-  source: "API"
+  source: "API + Local"
   planned: "#58; #61 (per-Analysis counts)"
   implemented: "yes"
-  tests: [test-stored-clumps.R:85, test-stored-clumps.R:96]
+  tests: [test-stored-clumps.R:85, test-stored-clumps.R:96, test-local-stored-clumps.R:32]
   vignette: prose
 
 - area: "Top hits and clumping"
-  capability: "Clumping provenance per Analysis (counts, resource, r2/kb and sources, stored/computed) plus job-wide clump_metadata"
-  source: "API"
+  capability: "Clumping provenance per Analysis (counts, resource, r2/kb and sources, stored/computed) plus clump_metadata, one entry per Analysis on both Sources"
+  source: "API + Local"
   planned: "#58; stored vs computed #61"
   implemented: "yes"
-  tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:118, test-parity.R:375]
+  tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:118, test-parity.R:485, test-local-stored-clumps.R:32, test-local-stored-clumps.R:170, test-parity.R:500, test-parity.R:535]
   chunks: [ld#clumping-provenance, ld#stored-clumps]
 
 - area: "Top hits and clumping"

@@ -57,10 +57,11 @@ test_that("og_local(gwas, plink, bfile) holds the PLINK Reference og_local(bfile
   expect_true("• LD resource: none" %in% format(bare))
 })
 
-test_that("a Local Source with no LD resource refuses clumping, naming the LD forms and `clump = FALSE`, which works", {
+test_that("a Local Source with no LD resource refuses clumping on the fly, naming the LD forms and `clump = FALSE`, which works", {
   skip_if_no_local()
   local <- dense_bare()
-  e <- expect_error(og_tophits(local, bmi), class = "opengwasr_ld_resource_required")
+  # Its stored Clumps answer a default request (test-local-stored-clumps.R); any other needs LD.
+  e <- expect_error(og_tophits(local, bmi, r2 = 0.001, kb = 10000), class = "opengwasr_ld_resource_required")
   expect_s3_class(e, "opengwasr_refusal")
   # It names the LD forms (an LD Store or a PLINK Reference on the Source, the API's LD Stores in
   # two steps) and `clump = FALSE`.

@@ -1,10 +1,10 @@
 structure(list(method = "POST", url = "http://localhost:6433/api/tophits", 
-    status_code = 202L, headers = structure(list(date = "Mon, 21 Dec 2026 22:21:04 GMT", 
-        server = "uvicorn", location = "/api/jobs/96c2afc9", 
-        `x-ogdb-cost-estimate` = "1", `server-timing` = "queue;dur=23, run;dur=1880, cpu;dur=1821", 
-        `x-ogdb-cost` = "job=\"96c2afc9\", cpu_ms=1821, run_ms=1880, queue_ms=23, attempts=1, rows=339, bytes=160980", 
+    status_code = 202L, headers = structure(list(date = "Fri, 25 Dec 2026 10:45:06 GMT", 
+        server = "uvicorn", location = "/api/jobs/1ad4f90e", 
+        `x-ogdb-cost-estimate` = "1", `server-timing` = "queue;dur=5, run;dur=3238, cpu;dur=3205", 
+        `x-ogdb-cost` = "job=\"1ad4f90e\", cpu_ms=3205, run_ms=3238, queue_ms=5, attempts=1, rows=339, bytes=160980", 
         `content-length` = "398", `content-type` = "application/json", 
-        `x-request-id` = "3e3066f1"), class = "httr2_headers"), 
-    body = charToRaw("{\"job_id\":\"96c2afc9\",\"status_url\":\"/api/jobs/96c2afc9\",\"status\":\"succeeded\",\"request_fingerprint\":\"sha256:74af1d3ae2377f84bccabb5508fa9076e53de6c1a8c9cd51a43c6d8878e7c10d\",\"query_hash\":\"sha256:74af1d3ae2377f84bccabb5508fa9076e53de6c1a8c9cd51a43c6d8878e7c10d\",\"existing\":true,\"queue_position\":null,\"poll_after_seconds\":0,\"ignored_fields\":[]}"), 
-    timing = c(redirect = 0, namelookup = 0, connect = 0, pretransfer = 8e-05, 
-    starttransfer = 0.007775, total = 0.008032), cache = new.env(parent = emptyenv())), class = "httr2_response")
+        `x-request-id` = "e8a90a3e-86d0-4c31-a409-c0b1df14485b"), class = "httr2_headers"), 
+    body = charToRaw("{\"job_id\":\"1ad4f90e\",\"status_url\":\"/api/jobs/1ad4f90e\",\"status\":\"succeeded\",\"request_fingerprint\":\"sha256:74af1d3ae2377f84bccabb5508fa9076e53de6c1a8c9cd51a43c6d8878e7c10d\",\"query_hash\":\"sha256:74af1d3ae2377f84bccabb5508fa9076e53de6c1a8c9cd51a43c6d8878e7c10d\",\"existing\":true,\"queue_position\":null,\"poll_after_seconds\":0,\"ignored_fields\":[]}"), 
+    timing = c(redirect = 0, namelookup = 0, connect = 0, pretransfer = 0.000195, 
+    starttransfer = 0.013106, total = 0.013238), cache = new.env(parent = emptyenv())), class = "httr2_response")

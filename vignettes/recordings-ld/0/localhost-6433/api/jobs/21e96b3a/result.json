@@ -1,0 +1,77 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 10,
+        "total_rows": 10,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 1627,
+        "total_bytes": 1627,
+        "sha256": "a031c7e1f924843c6e3fcb2caa47d15425b1d737063e4fc023348a6e514dc97d",
+        "page_sha256": [
+            "a031c7e1f924843c6e3fcb2caa47d15425b1d737063e4fc023348a6e514dc97d"
+        ],
+        "retention_expires_at": "2026-12-25T11:45:26.783007+00:00",
+        "page_encoding": "text",
+        "job_id": "21e96b3a",
+        "fingerprint": "sha256:5e8a9c4d677dc6a2af45aae3f5f5e84a92213dbe499802b7b364912b211f0f66",
+        "release_id": "OGS-00006/OGS-00006-completed,OGS-00009/OGS-00009-completed,OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb,OGS-00012/OGS-00012-completed,OGS-00013/OGS-00013-completed,OGS-00014/OGS-00014-completed,OGS-00015/OGS-00015-completed,OGS-00016/OGS-00016,OGS-00017/OGS-00017-completed,OGS-00024/OGS-00024-completed",
+        "releases": [
+            {
+                "store_id": "OGS-00006",
+                "release_id": "OGS-00006-completed"
+            },
+            {
+                "store_id": "OGS-00009",
+                "release_id": "OGS-00009-completed"
+            },
+            {
+                "store_id": "OGS-00011",
+                "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+            },
+            {
+                "store_id": "OGS-00012",
+                "release_id": "OGS-00012-completed"
+            },
+            {
+                "store_id": "OGS-00013",
+                "release_id": "OGS-00013-completed"
+            },
+            {
+                "store_id": "OGS-00014",
+                "release_id": "OGS-00014-completed"
+            },
+            {
+                "store_id": "OGS-00015",
+                "release_id": "OGS-00015-completed"
+            },
+            {
+                "store_id": "OGS-00016",
+                "release_id": "OGS-00016"
+            },
+            {
+                "store_id": "OGS-00017",
+                "release_id": "OGS-00017-completed"
+            },
+            {
+                "store_id": "OGS-00024",
+                "release_id": "OGS-00024-completed"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 10,
+    "byte_count": 1627,
+    "sha256": "a031c7e1f924843c6e3fcb2caa47d15425b1d737063e4fc023348a6e514dc97d",
+    "ndjson": "{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"OGS-00006-completed\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00006\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"OGS-00009-completed\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00009\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00011\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"OGS-00012-completed\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00012\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"OGS-00013-completed\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00013\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"OGS-00014-completed\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00014\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"OGS-00015-completed\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00015\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"OGS-00016\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00016\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"OGS-00017-completed\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00017\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"OGS-00024-completed\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00024\"}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

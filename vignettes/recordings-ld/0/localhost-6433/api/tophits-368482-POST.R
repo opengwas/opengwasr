@@ -1,0 +1,10 @@
+structure(list(method = "POST", url = "http://localhost:6433/api/tophits", 
+    status_code = 202L, headers = structure(list(date = "Fri, 25 Dec 2026 10:46:33 GMT", 
+        server = "uvicorn", location = "/api/jobs/ec3dea0e", 
+        `x-ogdb-cost-estimate` = "3", `server-timing` = "queue;dur=18, run;dur=6163, cpu;dur=6081", 
+        `x-ogdb-cost` = "job=\"ec3dea0e\", cpu_ms=6081, run_ms=6163, queue_ms=18, attempts=1, rows=10000, bytes=5010628", 
+        `content-length` = "398", `content-type` = "application/json", 
+        `x-request-id` = "a5b0714d-1a34-4765-8ed6-26a9475061be"), class = "httr2_headers"), 
+    body = charToRaw("{\"job_id\":\"ec3dea0e\",\"status_url\":\"/api/jobs/ec3dea0e\",\"status\":\"succeeded\",\"request_fingerprint\":\"sha256:caa72b7683721a5469c0b3dc67ca6db6d3afbe77a4d8433cd667fe4033b4a352\",\"query_hash\":\"sha256:caa72b7683721a5469c0b3dc67ca6db6d3afbe77a4d8433cd667fe4033b4a352\",\"existing\":true,\"queue_position\":null,\"poll_after_seconds\":0,\"ignored_fields\":[]}"), 
+    timing = c(redirect = 0, namelookup = 0, connect = 0, pretransfer = 0.000137, 
+    starttransfer = 0.013981, total = 0.014117), cache = new.env(parent = emptyenv())), class = "httr2_response")

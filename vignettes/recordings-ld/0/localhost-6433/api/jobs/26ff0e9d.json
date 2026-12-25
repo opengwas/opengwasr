@@ -1,0 +1,66 @@
+{
+    "job_id": "26ff0e9d",
+    "query_hash": "sha256:53cda0b575380e5f31566e88b5cdb499a3602d5578ce6c15c891fc5100ac210b",
+    "status": "succeeded",
+    "endpoint": "/api/tophits",
+    "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+    "created_at": "2026-12-25T10:45:10.773957+00:00",
+    "started_at": "2026-12-25T10:45:13.618766+00:00",
+    "completed_at": "2026-12-25T10:45:13.714865+00:00",
+    "expires_at": "2026-12-25T11:45:13.708440+00:00",
+    "retrieved_at": null,
+    "retry_at": null,
+    "attempts": 1,
+    "error": null,
+    "error_kind": null,
+    "error_detail": null,
+    "result": {
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+        "manifest": {
+            "schema": "ogdb.result.ndjson.v1",
+            "schema_version": "ogdb-result-v1",
+            "row_count": 50,
+            "total_rows": 50,
+            "page_count": 1,
+            "page_rows": 1000,
+            "page_row_offsets": [
+                0
+            ],
+            "byte_count": 24931,
+            "total_bytes": 24931,
+            "sha256": "39ed4d23c78347bd5743df7205763c3646e37cfe6be2b991b13ad7ded915bc37",
+            "page_sha256": [
+                "39ed4d23c78347bd5743df7205763c3646e37cfe6be2b991b13ad7ded915bc37"
+            ],
+            "retention_expires_at": "2026-12-25T11:45:13.708440+00:00",
+            "page_encoding": "text",
+            "job_id": "26ff0e9d",
+            "fingerprint": "sha256:53cda0b575380e5f31566e88b5cdb499a3602d5578ce6c15c891fc5100ac210b",
+            "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+            "releases": [
+                {
+                    "store_id": "OGS-00011",
+                    "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+                }
+            ],
+            "first_cursor": null
+        },
+        "result_url": "/api/jobs/26ff0e9d/result",
+        "metadata": {
+            "threshold": 5e-08,
+            "observed_only": false,
+            "total": 50,
+            "truncated": true
+        }
+    },
+    "compute": {
+        "cpu_seconds": 0.0812,
+        "run_seconds": 0.0867,
+        "queue_seconds": 2.8448,
+        "attempts": 1,
+        "rows": 50,
+        "bytes": 24931
+    },
+    "status_url": "/api/jobs/26ff0e9d",
+    "poll_after_seconds": 0
+}

@@ -1,0 +1,10 @@
+structure(list(method = "POST", url = "http://localhost:6433/api/variants/chrpos", 
+    status_code = 202L, headers = structure(list(date = "Fri, 25 Dec 2026 10:46:36 GMT", 
+        server = "uvicorn", location = "/api/jobs/526bd259", 
+        `x-ogdb-cost-estimate` = "1", `server-timing` = "queue;dur=22, run;dur=10, cpu;dur=9", 
+        `x-ogdb-cost` = "job=\"526bd259\", cpu_ms=9, run_ms=10, queue_ms=22, attempts=1, rows=1, bytes=179", 
+        `content-length` = "398", `content-type` = "application/json", 
+        `x-request-id` = "6b93fd1d-649f-47ca-b07e-02c57f2c4c72"), class = "httr2_headers"), 
+    body = charToRaw("{\"job_id\":\"526bd259\",\"status_url\":\"/api/jobs/526bd259\",\"status\":\"succeeded\",\"request_fingerprint\":\"sha256:0a30ac5a4e6d55784050e0604f78fff358b8772289455e93c7a4c559eea660d2\",\"query_hash\":\"sha256:0a30ac5a4e6d55784050e0604f78fff358b8772289455e93c7a4c559eea660d2\",\"existing\":true,\"queue_position\":null,\"poll_after_seconds\":0,\"ignored_fields\":[]}"), 
+    timing = c(redirect = 0, namelookup = 0, connect = 0, pretransfer = 0.000183, 
+    starttransfer = 0.011998, total = 0.012065), cache = new.env(parent = emptyenv())), class = "httr2_response")

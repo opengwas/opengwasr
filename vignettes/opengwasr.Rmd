@@ -161,7 +161,7 @@ An **Analysis** is one statistical analysis of one trait. Each lives in a **GWAS
 
 ### By identifier {#analyses-by-id}
 
-```{r analyses-by-id, eval = FALSE}
+```{r analyses-by-id}
 info <- og_analyses(src, c("OGS-00011:GCST90029007", "OGS-00011:GCST003116"))
 info[, c("id", "analysis_label", "assigned_ancestry", "sample_size",
          "outcome_type", "stored_effect_scale")]
@@ -173,7 +173,7 @@ Analyses come back in the order you gave them, one per identifier. The metadata 
 
 Identifiers from **Legacy OpenGWAS**, the OpenGWAS service ieugwasr calls, are accepted where they name exactly one Analysis. The `requested_id` column shows what you asked for:
 
-```{r legacy-ids, eval = FALSE}
+```{r legacy-ids}
 og_analyses(src, c("ukb-b-19953", "ebi-a-GCST003116"))[, c("requested_id", "id", "analysis_label")]
 ```
 
@@ -195,9 +195,9 @@ The warning has class `opengwasr_legacy_successor`, and carries the identifier y
 
 Each GWAS Store is published as a series of immutable **Store Releases**. Without `releases`, opengwasr uses the one Store Release the API serves for each GWAS Store. You can pin Store Releases with `releases`, which every query function accepts: a GWAS Store id, such as `"OGS-00011"`, or `"<store_id>/<release_id>"` for a particular one. opengwasr reads only Store Releases of format 0.4.0, and the API serves only those.
 
-```{r pinning-releases, eval = FALSE}
+```{r pinning-releases}
 og_analyses(src, "OGS-00011:GCST90029007",
-            releases = "OGS-00011/OGS-00011-completed")[, c("id", "release_id")]
+            releases = "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb")[, c("id", "release_id")]
 ```
 
 To reproduce an analysis later, record the `store_id` and `release_id` columns that come back with every Association (see [Provenance](#provenance)).
@@ -232,14 +232,8 @@ opengwasr names every variant by its **CPRA**, `chromosome:position:REF:ALT`, as
 
 Every Association also carries an `rsid` where dbSNP names the variant. You can ask for variants by CPRA or by rsID, mixed. `og_variants_rsid()` gives the CPRAs an rsID names:
 
-```{r variants-by-rsid, eval = FALSE}
+```{r variants-by-rsid}
 og_variants_rsid(src, "rs1421085", releases = "OGS-00011")
-```
-
-```text
-# illustrative
-             cpra chromosome position ref alt      rsid  store_id          release_id
-1 16:53767042:T:C         16 53767042   T   C rs1421085 OGS-00011 OGS-00011-completed
 ```
 
 To bring your own summary statistics to CPRA, so that they join to OpenGWAS data, see [Your own data](own-data.html).
@@ -248,23 +242,15 @@ To bring your own summary statistics to CPRA, so that they join to OpenGWAS data
 
 `og_tophits()` returns each Analysis's Associations at or below a p-value `threshold` (default `5e-8`), strongest first. It **clumps them by default**, keeping one variant per independent signal, from the Store Release's stored Clumps where it can; the [LD operations](ld.html#clumping) vignette explains how. Here, `clump = FALSE` shows every top hit:
 
-```{r tophits-unclumped, eval = FALSE}
+```{r tophits-unclumped}
 top <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 5)
 head(top[, c("cpra", "rsid", "beta", "se", "pval", "association_status")], 3)
-```
-
-```text
-# illustrative
-              cpra      rsid       beta         se         pval association_status
-1  9:22125504:G:C rs1333049 -0.1872364 0.00894170 2.104553e-97           observed
-2  9:22098575:A:G rs4977574  0.1859110 0.00896733 2.014470e-95           observed
-3 9:22103342:A:G rs10811661 0.1803951 0.00894625 1.983011e-90           observed
 ```
 
 - `limit` (default 1,000, here 5) caps the top hits returned per Analysis. When it cuts any off, you get a warning of class `opengwasr_truncated`.
 - `threshold` must be one the GWAS Store indexes. Each GWAS Store indexes `5e-8`, `5e-6` and `5e-4`, and the API refuses anything looser:
 
-```{r tophits-threshold, eval = FALSE, error = TRUE}
+```{r tophits-threshold, error = TRUE}
 og_tophits(src, "OGS-00011:GCST003116", threshold = 1e-3, clump = FALSE, limit = 5)
 ```
 
@@ -274,24 +260,13 @@ That error has class `opengwasr_unsupported_threshold`, a kind of `opengwasr_ref
 
 `og_associations()` returns the Associations for a set of variants in a set of Analyses: for example, the outcome data for your instruments. Variants can be CPRAs or rsIDs, mixed.
 
-```{r associations, eval = FALSE}
+```{r associations}
 assoc <- og_associations(
   src,
   variants = c("rs1421085", "16:53767042:T:C", "rs6567160", "5:75701728:A:AAAAT"),
   analyses = c("OGS-00011:GCST90029007", "OGS-00011:GCST003116")
 )
 assoc[, c("id", "cpra", "rsid", "beta", "se", "pval", "association_status")]
-```
-
-```text
-# illustrative
-                      id               cpra       rsid        beta          se         pval association_status
-1 OGS-00011:GCST90029007 5:75701728:A:AAAAT rs34159589 -0.02513005 0.003208170 4.753219e-15           observed
-2 OGS-00011:GCST90029007    16:53767042:T:C  rs1421085  0.07613210 0.002897110 1.236991e-151          observed
-3 OGS-00011:GCST90029007    18:60161902:T:C  rs6567160  0.05524011 0.003501288 4.618331e-56           observed
-4   OGS-00011:GCST003116 5:75701728:A:AAAAT rs34159589  0.00102544 0.011800410 9.307522e-01           imputed
-5   OGS-00011:GCST003116    16:53767042:T:C  rs1421085  0.05893012 0.010304140 1.072219e-08           observed
-6   OGS-00011:GCST003116    18:60161902:T:C  rs6567160  0.03411109 0.012004021 4.489716e-03           observed
 ```
 
 - `rs1421085` and `16:53767042:T:C` name the same variant, so it appears once per Analysis.
@@ -316,45 +291,23 @@ Every identifier that names no row is one of these, so an empty answer always sa
 
 One warning counts the Variant Misses of a call by reason:
 
-```{r variant-misses, eval = FALSE}
+```{r variant-misses}
 assoc <- og_associations(src, c("16:53767042:C:T", "rs1421085", "rs999999999", "16:53767042:T:G"),
                          "OGS-00011:GCST003116")
 ```
 
-```text
-# illustrative
-Warning message:
-In `og_associations()`: 3 Variant Misses: 1 `swapped_alleles`, 1 `cpra_absent`, 1 `rsid_absent`.
-ℹ `og_misses()` lists them.
-```
-
 The warning has class `opengwasr_variant_misses`, with the counts, named by reason, in `w$counts`. `og_misses()` reads the full list from the result, one row per Variant Miss in each Store Release:
 
-```{r og-misses, eval = FALSE}
+```{r og-misses}
 og_misses(assoc)
-```
-
-```text
-# illustrative
-       identifier          reason  store_id          release_id
-1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed
-2     rs999999999     rsid_absent OGS-00011 OGS-00011-completed
-3 16:53767042:T:G     cpra_absent OGS-00011 OGS-00011-completed
 ```
 
 It has the `identifier` you gave, its `reason`, and the `store_id` and `release_id` of the Store Release that missed it, in the order you asked. `og_misses()` gives a data frame with no rows when a call had none. Like `og_provenance()`, it describes the rows a query function returned, so read it before you combine data frames.
 
 An rsID that dbSNP has merged into another is answered through the current one, with a message saying so. The row's `rsid` is the current rsID:
 
-```{r rsid-alias, eval = FALSE}
-og_associations(src, "rs60847828", "OGS-00011:GCST003116")[, c("cpra", "rsid")]
-```
-
-```text
-# illustrative
-rs60847828 was merged into rs1421085, and is answered by it.
-             cpra      rsid
-1 16:53767042:T:C rs1421085
+```{r rsid-alias}
+og_associations(src, "rs17817021", "OGS-00011:GCST003116")[, c("cpra", "rsid")]
 ```
 
 That message has class `opengwasr_rsid_alias`, with `m$aliases`, a data frame of the `identifier` you gave and the `rsid` that answered.
@@ -389,7 +342,7 @@ That error has class `opengwasr_sample_size_missing`, with the Analyses in `e$id
 
 `og_phewas()` returns the Associations of one or more variants (CPRAs and rsIDs) across Analyses, at p ≤ `threshold` (default `1e-8`). By default it searches every Analysis of every GWAS Store; `releases` narrows the search, and `analyses` names the Analyses to look in. Here, the Associations of `rs1421085` at p ≤ 1e-50 in one GWAS Store:
 
-```{r phewas, eval = FALSE}
+```{r phewas}
 ph <- og_phewas(src, "rs1421085", threshold = 1e-50, releases = "OGS-00011")
 head(ph[, c("id", "analysis_label", "cpra", "beta", "pval")], 3)
 ```
@@ -398,7 +351,7 @@ head(ph[, c("id", "analysis_label", "cpra", "beta", "pval")], 3)
 
 `og_range()` returns every Association in a stretch of one chromosome. Positions are on GRCh38, one-based and inclusive. A range over 10 Mb, or over more than 10 Analyses, is split into several Jobs for you:
 
-```{r range, eval = FALSE}
+```{r range}
 locus <- og_range(src, "OGS-00011:GCST003116", chromosome = "9",
                   start = 22090000, end = 22130000)
 table(locus$association_status)
@@ -406,8 +359,8 @@ table(locus$association_status)
 
 `og_variants_rsid()` and `og_variants_chrpos()` translate rsIDs and GRCh38 positions into CPRAs, using the GWAS Stores' own variant tables. You get each CPRA once for every GWAS Store that holds it:
 
-```{r variants, eval = FALSE}
-og_variants_rsid(src, "rs34159589", releases = "OGS-00011")
+```{r variants}
+og_variants_rsid(src, "rs139286076", releases = "OGS-00011")
 og_variants_chrpos(src, "16:53767042", releases = "OGS-00011")
 ```
 
@@ -454,7 +407,7 @@ Clumped top hits add the [clumping columns](ld.html#clumping-provenance).
 
 `z` and `se` are the GWAS Store's own, and `beta` = `z * se` and `pval` are the Store Reader's, so both Sources give the same numbers.
 
-```{r effects-and-p-values, eval = FALSE}
+```{r effects-and-p-values}
 top <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 3)
 top[, c("cpra", "z", "se", "beta", "pval")]
 ```
@@ -467,7 +420,7 @@ The `effect_scale` column says what `beta` and `se` mean: `"sd"`, per standard d
 
 For a continuous trait in its original units, pass `original_units = TRUE`. opengwasr multiplies `beta` and `se` by the Analysis's recorded phenotype SD (`original_sd` in `og_analyses()`), and `effect_scale` becomes `"original"`:
 
-```{r effect-scale-original, eval = FALSE, warning = FALSE}
+```{r effect-scale-original, warning = FALSE}
 per_sd <- og_tophits(src, "OGS-00011:GCST90624700", clump = FALSE, limit = 5)
 original <- og_tophits(src, "OGS-00011:GCST90624700", clump = FALSE, limit = 5,
                        original_units = TRUE)
@@ -487,7 +440,7 @@ That error has class `opengwasr_original_units_unavailable`, a kind of `opengwas
 
 `og_analyses()` returns the API's own metadata names (`sample_size`, `n_cases`, `n_controls`). Associations carry the names MR methods expect: `n`, `ncase` and `ncontrol`. `n` is the per-Association sample size where the GWAS Store holds one, and otherwise the Analysis's `sample_size`. `sample_size_kind` says what kind of count the Analysis's is: `"total"`, `"case_control"` or `"variant_level"`.
 
-```{r sample-size, eval = FALSE, warning = FALSE}
+```{r sample-size, warning = FALSE}
 out <- og_tophits(src, c("OGS-00011:GCST003116", "OGS-00027:ENSG00000000419"),
                   clump = FALSE, limit = 5)
 out[c(1, 6:8), c("id", "n", "sample_size_kind", "ncase", "ncontrol", "effect_scale")]
@@ -528,7 +481,7 @@ Every Association carries the `store_id` and `release_id` it came from, and clum
 
 `og_provenance(x)` gives the details of the call that produced `x`, which no single Association can hold: the call and its arguments, the Store Releases that answered, the Job ids, and the API's counts, including whether `limit` cut anything off (`total`, `truncated`). For clumped top hits it adds, for each Analysis, whether its Clumps were stored or computed, and with which configuration. It is attached to the data frame a query function returns and describes exactly those rows. After you combine data frames (`rbind()`, `merge()`) or subset rows, `og_provenance()` warns (class `opengwasr_provenance_stale`) and returns `NULL` when the rows no longer match, and stops with class `opengwasr_no_provenance` if the operation dropped the attribute altogether.
 
-```{r provenance, eval = FALSE}
+```{r provenance}
 og_provenance(top)
 ```
 

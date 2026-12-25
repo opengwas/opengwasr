@@ -7,7 +7,7 @@
 #'
 #' `variants` are as for [og_ld_matrix()], and the LD resource is chosen the same way: the Source's
 #' `ld` (`og_api(ld = )`), else the default of the Assigned Ancestry of the Associations' Analyses.
-#' A Local Source answers from its LD Store (`og_local(ld = )`), by the same rules; one whose LD
+#' A Local Source answers from its LD Store or Genotype Store (`og_local(ld = )`), by the same rules; one whose LD
 #' resource is a PLINK Reference, or that has none, is refused (class
 #' `opengwasr_local_unsupported`). Variants the LD resource doesn't hold
 #' have no proxies, and give a warning of class `opengwasr_ld_absent_variants`. Left out, `r2` and

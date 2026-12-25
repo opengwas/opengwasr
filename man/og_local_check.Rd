@@ -17,7 +17,7 @@ An \code{og_local_check}: a list with
 errors: \code{"RETICULATE_PYTHON"}, \code{"use_python"}, \code{"automatic"}, ...);
 \item \code{reticulate} and \code{ogquery}, their versions (\code{ogquery} is the one found, even when opengwasr
 doesn't support it);
-\item \code{ogquery_required}, the ogquery versions opengwasr supports (\code{">=0.23,<0.24"}), and
+\item \code{ogquery_required}, the ogquery versions opengwasr supports (\code{">=0.23.2,<0.24"}), and
 \code{ogquery_in_range}, whether the ogquery found is one of them (\code{NA} when none is found);
 \item \code{reads}, the format series opengwasr reads with that ogquery: \code{"0.4"} (any 0.4.x);
 \item \code{releases}, a data frame with one row per path: \code{path} (as given), \code{release_path} (the
@@ -30,14 +30,14 @@ isn't a directory), \code{store_id}, \code{release_id},
 \item \code{unavailable}, the \code{opengwasr_local_unavailable} condition \code{\link[=og_local]{og_local()}} would raise, or
 \code{NULL};
 \item \code{problems}, all of that as sentences, for printing;
-\item \code{ld}, the Local Source's LD resource, an LD Store or a PLINK Reference (as \code{\link[=og_ld_resource]{og_ld_resource()}}
+\item \code{ld}, the Local Source's LD resource, an LD Store, a Genotype Store or a PLINK Reference (as \code{\link[=og_ld_resource]{og_ld_resource()}}
 gives it), or \code{NULL} (paths given, or none).
 }
 
 Missing values are \code{NA}. An LD-only Local Source with a PLINK Reference (\code{og_local(bfile = )})
 has no Store Releases, so no Python is looked for: \code{releases} has no rows, \code{python}, \code{ogquery}
 and \code{reads} are \code{NA}, and it reports its PLINK Reference (its fileset, and the PLINK binary and
-version). One with an LD Store (\code{og_local(ld = )}) reads it through ogquery, so its Python and
+version). One with an LD Store or Genotype Store (\code{og_local(ld = )}) reads it through ogquery, so its Python and
 ogquery are reported, with no rows in \code{releases}.
 }
 \description{

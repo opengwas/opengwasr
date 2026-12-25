@@ -75,6 +75,10 @@ copy_release <- function(from, env) {
 # The example LD Store bundled with opengwasr, ogquery's contract LD Store (inst/ld/SOURCE).
 example_ld_store <- function() local_path(system.file("ld", "ld_store", package = "opengwasr", mustWork = TRUE))
 
+# The example Genotype Store bundled with opengwasr, opengwasdb's contract Genotype Store, with the
+# genotypes it pins beside it (inst/ld/SOURCE).
+example_genotype_store <- function() local_path(system.file("ld", "genotype_store", package = "opengwasr", mustWork = TRUE))
+
 # The one way tests make a Local Source: over the named example Store Releases (by default dense,
 # ragged and hyb, three GWAS Stores; or a parity source set, such as c("dense", "ragged", "hyb-c");
 # none, `character()`, for an LD-only one), with `bfile` as its PLINK Reference or `ld` as its LD
@@ -117,6 +121,15 @@ skip_if_no_local <- function() {
   invisible(found)
 }
 
+# Skip unless this session can also read a Genotype Store: its Python has ogquery's `genotype` extra
+# (pgenlib and threadpoolctl), found as ogquery finds it, without importing it.
+skip_if_no_genotype <- function() {
+  skip_if_no_local()
+  util <- reticulate::import("importlib.util")
+  have <- !is.null(util$find_spec("pgenlib")) && !is.null(util$find_spec("threadpoolctl"))
+  if (!have) testthat::skip("The Python in RETICULATE_PYTHON has no ogquery `genotype` extra.")
+}
+
 # A copy of an example Store Release in a temporary directory, its manifest's format_version set to
 # `format_version` (the one edit, made on the JSON text so nothing else changes): such as a
 # release of format 0.3.0, which opengwasr refuses whatever its files hold.
@@ -153,7 +166,7 @@ python_error <- function(classes, message) {
 # (`required`) and holding the requirements each was given (`packages`).
 mock_python <- function(started = FALSE,
                         config = list(python = "/opt/py/bin/python", forced = "PATH", ephemeral = FALSE),
-                        import = list(), ogquery = list(installed = TRUE, version = "0.23.0", release = TRUE, pip = TRUE),
+                        import = list(), ogquery = list(installed = TRUE, version = "0.23.2", release = TRUE, pip = TRUE),
                         env = parent.frame()) {
   local_fresh_python(env)
   withr::local_envvar(c(RETICULATE_PYTHON = NA, RETICULATE_PYTHON_ENV = NA, VIRTUAL_ENV = NA,

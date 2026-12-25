@@ -281,7 +281,9 @@ fake_float32_double <- function(x) {
 # naming it, so a golden query whose requests changed fails loudly rather than reading the fake's
 # own rows. `edit` changes the answers first (test-parity.R's mutation test). A set whose Sources
 # carry the bundled LD Store (`ld$sources`) lists it alone as the API's LD resources (`ld$stores`),
-# and its LD Jobs are answered from answers.json as the others are.
+# and its LD Jobs are answered from answers.json as the others are. One whose Sources carry the
+# bundled Genotype Store (`genotype$sources`) lists that alone (`genotype$stores`), and its Jobs are
+# answered from `genotype$answers` first: they share the LD Store's requests, by the same name.
 fake_parity_world <- function(world, set, edit = identity, dir = NULL) {
   if (is.null(dir)) stop("The parity world needs `parity_dir`, the directory holding answers.json.")
   answers <- edit(jsonlite::read_json(file.path(dir, "answers.json"), simplifyVector = FALSE))
@@ -294,6 +296,11 @@ fake_parity_world <- function(world, set, edit = identity, dir = NULL) {
   world$retired <- list()
   world$parity <- stats::setNames(answers$answers, vapply(answers$answers, function(a) parity_key(a$endpoint, a$body), ""))
   if (set %in% unlist(answers$ld$sources)) world$ld_stores <- answers$ld$stores
+  if (set %in% unlist(answers$genotype$sources)) {
+    world$ld_stores <- answers$genotype$stores
+    own <- answers$genotype$answers
+    world$parity[vapply(own, function(a) parity_key(a$endpoint, a$body), "")] <- own
+  }
   world$mode$parity <- TRUE
   world
 }

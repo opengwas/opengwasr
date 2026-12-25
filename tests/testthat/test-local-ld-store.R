@@ -429,6 +429,37 @@ test_that("a matrix is sized on the variants held, whatever the number absent", 
   expect_lt(max(one$bytes, two$bytes), 2e7)
 })
 
+# Every CPRA the example LD Store holds, read from its `variants/cpra` with zarr (ogquery's own).
+held_cpras <- function(path) {
+  zarr <- reticulate::py_run_string("
+def cpras(path):
+    import zarr
+    return [str(c) for c in zarr.open_group(path, mode='r')['variants/cpra'][:]]
+", local = TRUE)
+  as.character(zarr$cpras(path))
+}
+
+test_that("a matrix is converted into R once, NA where ogquery has no r, and never copied", {
+  skip_if_no_local()
+  skip_if_not(capabilities("profmem"), "R was built without memory profiling")
+  # Chromosomes 1, 2, X and MT: almost half the pairs are on two chromosomes, with no r (NaN in ogquery).
+  cpras <- held_cpras(example_ld_store())
+  src <- ld_only()
+  m <- og_ld_matrix(src, cpras)
+  bytes <- length(cpras)^2 * 8
+  log <- withr::local_tempfile()
+  utils::Rprofmem(log, threshold = bytes / 4)
+  m <- tryCatch(og_ld_matrix(src, cpras), finally = utils::Rprofmem(NULL))
+  sizes <- suppressWarnings(as.numeric(sub(" :.*", "", readLines(log))))
+  # One block the size of the matrix, reticulate's conversion: no mask, index or copy of it in R.
+  expect_identical(sum(sizes >= bytes / 4, na.rm = TRUE), 1L)
+  r <- unclass(m)
+  expect_identical(dimnames(r), list(cpras, cpras))
+  expect_gt(sum(is.na(r)), length(cpras)^2 / 3)
+  expect_false(any(is.nan(r)))
+  expect_identical(r["1:619020:A:G", "1:621022:G:A"], 0.5538160469667319)
+})
+
 test_that("og_ld_proxies()'s r2 left out is the proxies default, 0.8, not the LD Store's t_far", {
   skip_if_no_local()
   v <- "1:619020:A:G"
@@ -458,16 +489,9 @@ test_that("a missing score is sent as None, and refused before anything is read"
   expect_identical(conditionMessage(e), "scores: a list of numbers, one per variant")
 })
 
-test_that("og_local() refuses a Genotype Store until #60, a path that is no LD resource, and two kinds at once", {
+test_that("og_local() refuses a path that is no LD resource it can read, and two kinds at once", {
   skip_if_no_local()
   gwas <- example_releases("dense")
-  # A root that names itself a Genotype Store (ogquery's `open_kind`): refused before it is read.
-  geno <- withr::local_tempdir()
-  writeLines('{"attributes":{"genotype_store":{}},"node_type":"group","zarr_format":3}', file.path(geno, "zarr.json"))
-  e <- expect_error(og_local(gwas, ld = geno), class = "opengwasr_ld_resource_unavailable")
-  expect_s3_class(e, "opengwasr_local_unsupported")
-  expect_s3_class(e, "opengwasr_refusal")
-  expect_identical(e$resource, "genotype_store")
   # Not an LD resource at all.
   e <- expect_error(og_local(gwas, ld = withr::local_tempdir()), class = "opengwasr_argument")
   expect_identical(e$arg, "ld")

@@ -1,12 +1,13 @@
 """The parity fixtures' expected answers: what the real Data API would return for each golden Job.
 
-Run from the package root with a Python that has ogquery 0.23:
+Run from the package root with a Python that has ogquery 0.23.2 or later 0.23, with its `genotype`
+extra:
 
     python -I tests/testthat/fixtures/parity/generate.py
 
 It reads the golden set (queries.json, beside this file), the example Store Releases bundled in
 inst/stores (opengwasdb's Store Reader contract releases at format 0.4.0) and the example LD Store
-bundled in inst/ld (ogquery's contract LD Store, inst/ld/SOURCE), and writes answers.json
+and Genotype Store bundled in inst/ld (the contract world's, inst/ld/SOURCE), and writes answers.json
 beside this file. test-parity.R serves those answers from the fake Data API
 (`fake_world(parity = ...)` in fake-server.R) and compares them with what a Local Source returns
 for the same calls.
@@ -49,6 +50,15 @@ The LD Jobs (`/api/ld/*`) are answered as ogdb-api now answers them on ogquery 0
     main.py `submit_ld`) are left out: no golden request reaches them.
   * No golden LD Job fails in the worker: the reader's refusal of a key names the store's path,
     which differs between any two machines (test-parity.R, "Known differences").
+  * The Genotype Store's golden queries (the source sets in queries.json's `genotype`) are answered
+    as the LD Store's are, with the bundled Genotype Store as the API's one LD resource instead
+    (#60): ogdb-api routes a Genotype Store as it routes an LD Store (ld_registry.py, its kind
+    `"filesets" in provenance`), through the same `ogquery.ld.operations`, which computes its LD
+    from the genotypes it pins and gives each chromosome its own `t_far`. It is read from a link
+    named after its panel too, the name a Local Source gives it, beside a link to the genotypes it
+    pins (`../genotypes/`). Their answers are written apart (answers.json's `genotype.answers`), as
+    they answer requests the LD Store's sets make too, by the same name: the fake serves them over
+    the others for those sets alone.
 """
 
 from __future__ import annotations
@@ -172,8 +182,9 @@ def open_all() -> dict[str, Release]:
     named = {name: Release(relabelled(name, copies)) for name in LAYOUT}
     for release in named.values():
         RELEASES[(release.store_id, release.release_id)] = release
-    global LD
-    LD = LDResource(copies)
+    global LD, LD_STORE_RESOURCE, GENOTYPE_RESOURCE
+    LD_STORE_RESOURCE = LD = LDResource(copies, LD_STORE)
+    GENOTYPE_RESOURCE = LDResource(copies / "genotype", GENOTYPE_STORE)
     return named
 
 
@@ -769,6 +780,8 @@ def rho(body):
 # LD (/api/ld/*) -----------------------------------------------------------------------------------
 
 LD_STORE = ROOT / "inst" / "ld" / "ld_store"
+# The bundled Genotype Store, and the genotypes it pins, beside it (`../genotypes/`).
+GENOTYPE_STORE = ROOT / "inst" / "ld" / "genotype_store"
 # The bundled LD Store's reference panel, the name both Sources give it.
 LD_NAME = "store-reader-contract-EUR"
 
@@ -777,9 +790,13 @@ class LDResource:
     """The one LD resource, as ogdb-api's registry holds it (ld_registry.py `_info`, `LDStoreInfo`)
     and ld_jobs.py opens it, with its Limits (`ogquery.ld.operations.describe`)."""
 
-    def __init__(self, copies: Path):
+    def __init__(self, copies: Path, target: Path):
+        copies.mkdir(exist_ok=True)
         link = copies / LD_NAME
-        link.symlink_to(LD_STORE, target_is_directory=True)
+        link.symlink_to(target, target_is_directory=True)
+        pinned = target.parent / "genotypes"
+        if target == GENOTYPE_STORE:  # the genotypes its filesets name, relative to its root
+            (copies / "genotypes").symlink_to(pinned, target_is_directory=True)
         self.store = ogquery.ld.open(str(link))
         provenance = self.store.provenance
         self.name = link.name.removesuffix(".store")  # ld_registry.py `store_name`
@@ -801,7 +818,8 @@ class LDResource:
                 "ancestry": str(p["panel"]["ancestry"]), "ready": True, "panel": str(p["panel"]["id"]),
                 "n": int(p["panel"]["n"]), "k": int(p["adjustment"]["k"]), "t_far": float(p["t_far"]),
                 "t_far_by_chromosome": {str(c): float(store.t_far_of(c)) for c in store.chromosomes},
-                "chromosomes": [str(c) for c in store.chromosomes], "restricted_chromosomes": [],
+                "chromosomes": [str(c) for c in store.chromosomes],
+                "restricted_chromosomes": [str(c) for c in self.limits.restricted],
                 "x_pars_grch38": [[int(a), int(b)] for a, b in
                                   (p.get("variant_filters", {}).get("ploidy", {}).get("x_pars_grch38") or ())],
                 "t_partner": self.facts()["t_partner"], "near_bp": int(p["near_bp"]), "far_bp": int(p["far_bp"]),
@@ -809,7 +827,9 @@ class LDResource:
                 "encoding": dict(p["encoding"]), "reader_version": OGQUERY_VERSION, "ogld_version": OGQUERY_VERSION}
 
 
-LD: LDResource | None = None
+LD: LDResource | None = None  # the one served for the request being answered
+LD_STORE_RESOURCE: LDResource | None = None
+GENOTYPE_RESOURCE: LDResource | None = None
 
 
 def ld_find(body) -> LDResource:
@@ -999,16 +1019,10 @@ def compact(value) -> str:
     return json.dumps(value, ensure_ascii=True, allow_nan=False)
 
 
-def dump(out) -> str:
-    """answers.json: the header and sources indented, then one line per catalogue row, and per answer
-    its endpoint, body, metadata (or error) and one line per row, so a changed value is a one-line diff."""
-    lines = ["{", f' "header": {json.dumps(out["header"], indent=1, ensure_ascii=True, allow_nan=False)},',
-             f' "sources": {compact(out["sources"])},', f' "ld": {compact(out["ld"])},', ' "catalogue": [']
-    lines.append(",\n".join(f"  {compact(row)}" for row in out["catalogue"]))
-    lines.append(" ],")
-    lines.append(' "answers": [')
+def answer_blocks(answers) -> str:
+    """Per answer its endpoint, body, metadata (or error) and one line per row."""
     blocks = []
-    for item in out["answers"]:
+    for item in answers:
         head = [f'  {{"endpoint": {compact(item["endpoint"])},', f'   "body": {compact(item["body"])},']
         if "error" in item:
             head.append(f'   "error": {compact(item["error"])}}}')
@@ -1025,7 +1039,22 @@ def dump(out) -> str:
                 head.append(",\n".join(f"    {compact(row)}" for row in item["resolved"]))
                 head.append("   ]}")
         blocks.append("\n".join(head))
-    lines.append(",\n".join(blocks))
+    return ",\n".join(blocks)
+
+
+def dump(out) -> str:
+    """answers.json: the header and sources indented, then one line per catalogue row, and per answer
+    its endpoint, body, metadata (or error) and one line per row, so a changed value is a one-line diff;
+    the Genotype Store's sets, listing and answers (`genotype`) likewise."""
+    genotype = out["genotype"]
+    lines = ["{", f' "header": {json.dumps(out["header"], indent=1, ensure_ascii=True, allow_nan=False)},',
+             f' "sources": {compact(out["sources"])},', f' "ld": {compact(out["ld"])},',
+             f' "genotype": {{"sources": {compact(genotype["sources"])}, "stores": {compact(genotype["stores"])},',
+             '  "answers": [', answer_blocks(genotype["answers"]), ' ]},', ' "catalogue": [']
+    lines.append(",\n".join(f"  {compact(row)}" for row in out["catalogue"]))
+    lines.append(" ],")
+    lines.append(' "answers": [')
+    lines.append(answer_blocks(out["answers"]))
     lines.append(" ]")
     lines.append("}")
     return "\n".join(lines) + "\n"
@@ -1038,15 +1067,21 @@ def main() -> int:
     sources = {name: [{"store_id": named[r].store_id, "release_id": named[r].release_id} for r in held]
                for name, held in golden["sources"].items()}
     catalogue = [row for release in named.values() for row in catalogue_rows(release, shapes["analysis_row"])]
-    answers = []
+    answers, genotype_answers = [], []
     seen = set()
+    genotype_sets = golden["genotype"]["sources"]
+    global LD
     for query in golden["queries"]:
+        # A Genotype Store set's requests are answered with the Genotype Store as the one LD resource.
+        on_genotype = query["source"] in genotype_sets
+        LD = GENOTYPE_RESOURCE if on_genotype else LD_STORE_RESOURCE
         for request in query.get("requests", []):
-            key = (request["endpoint"], json.dumps(request["body"], sort_keys=True))
+            key = (on_genotype, request["endpoint"], json.dumps(request["body"], sort_keys=True))
             if key in seen:
                 continue
             seen.add(key)
-            answers.append(answer(request["endpoint"], request["body"]))
+            (genotype_answers if on_genotype else answers).append(answer(request["endpoint"], request["body"]))
+    LD = LD_STORE_RESOURCE
     bundle = (STORES / "SOURCE").read_text(encoding="utf-8")
     header = {
         "generated_by": "tests/testthat/fixtures/parity/generate.py",
@@ -1059,9 +1094,13 @@ def main() -> int:
     }
     # The source sets whose Sources carry the LD Store, and the API's listing of it (GET /api/ld/stores).
     ld = {"sources": golden["ld"]["sources"], "stores": [LD.listing()]}
-    out = {"header": header, "sources": sources, "ld": finite(plain(ld)), "catalogue": catalogue, "answers": answers}
+    # And those whose Sources carry the bundled Genotype Store, its listing, and their answers.
+    genotype = {"sources": genotype_sets, "stores": [GENOTYPE_RESOURCE.listing()], "answers": genotype_answers}
+    out = {"header": header, "sources": sources, "ld": finite(plain(ld)), "genotype": finite(plain(genotype)),
+           "catalogue": catalogue, "answers": answers}
     (HERE / "answers.json").write_text(dump(out), encoding="utf-8")
-    print(f"wrote {len(answers)} answers and {len(catalogue)} catalogue rows to {HERE / 'answers.json'}")
+    print(f"wrote {len(answers)} answers, {len(genotype_answers)} on the Genotype Store, and {len(catalogue)} "
+          f"catalogue rows to {HERE / 'answers.json'}")
     return 0
 
 

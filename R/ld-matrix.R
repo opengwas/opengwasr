@@ -92,7 +92,7 @@ ld_matrix_assemble <- function(results, ctx) {
   # Sized on the variants held: the absent are dropped before the square is made, so thousands of
   # them cost nothing (a Local Source sends every variant in one request).
   cpras <- ctx$cpras[!ctx$cpras %in% ctx$absent]
-  m <- matrix(NA_real_, length(cpras), length(cpras), dimnames = list(cpras, cpras))
+  m <- NULL
   for (res in results) {
     rows <- res$rows
     if (nrow(rows) == 0) next
@@ -101,8 +101,18 @@ ld_matrix_assemble <- function(results, ctx) {
     if (is.null(r) || anyNA(at)) {
       job_invalid("Its rows aren't a square matrix of the variants asked for.", res$job$job_id)
     }
+    # One answer of every variant held, in order (as a Local Source's is): it is the matrix, kept
+    # rather than copied into a new one, which for thousands of variants costs more than reading it.
+    if (length(results) == 1 && length(at) == length(cpras) && all(at == seq_along(at))) {
+      m <- r
+      if (!is.double(m)) storage.mode(m) <- "double"
+      if (!identical(dimnames(m), list(cpras, cpras))) dimnames(m) <- list(cpras, cpras)
+      break
+    }
+    if (is.null(m)) m <- matrix(NA_real_, length(cpras), length(cpras), dimnames = list(cpras, cpras))
     m[at, at] <- r
   }
+  if (is.null(m)) m <- matrix(NA_real_, length(cpras), length(cpras), dimnames = list(cpras, cpras))
   structure(m, class = c("og_ld_matrix", "matrix", "array"))
 }
 

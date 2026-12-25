@@ -7,9 +7,12 @@
   "three-clumps": ["dense","ragged","hyb"],
   "completed": ["dense","ragged","hyb-c"],
   "ld-three": ["dense","ragged","hyb"],
-  "ld-only": []
+  "ld-only": [],
+  "geno-three": ["dense","ragged","hyb"],
+  "geno-only": []
  },
  "ld": {"sources": ["ld-three","ld-only"]},
+ "genotype": {"sources": ["geno-three","geno-only"]},
  "queries": [
   {"name": "analyses-catalogue", "source": "three", "verb": "og_analyses",
    "args": {},
@@ -311,6 +314,41 @@
    "args": {"data":{"id":["contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a"],"cpra":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"z":[9,-7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6]},"r2":0.001,"kb":10000},
    "requests": [
     {"endpoint":"/api/ld/clump","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"scores":[9,7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6],"r2":0.001,"kb":10000}}
+   ]},
+  {"name": "geno-matrix", "source": "geno-only", "verb": "og_ld_matrix",
+   "args": {"variants":["1:621022:G:A","1:619020:A:G","MT:5005:T:C","MT:6006:G:T"]},
+   "requests": [
+    {"endpoint":"/api/ld/matrix","body":{"store":"store-reader-contract-EUR","variants":["1:621022:G:A","1:619020:A:G","MT:5005:T:C","MT:6006:G:T"]}}
+   ]},
+  {"name": "geno-proxies", "source": "geno-only", "verb": "og_ld_proxies",
+   "args": {"variants":"MT:5005:T:C","r2":0.5,"kb":10},
+   "requests": [
+    {"endpoint":"/api/ld/proxies","body":{"store":"store-reader-contract-EUR","variants":["MT:5005:T:C"],"r2":0.5,"kb":10}}
+   ]},
+  {"name": "geno-reflookup", "source": "geno-only", "verb": "og_ld_reflookup",
+   "args": {"variants":["MT:5005:T:C","1:660561:T:A","X:97828:A:C"]},
+   "requests": [
+    {"endpoint":"/api/ld/reflookup","body":{"store":"store-reader-contract-EUR","variants":["MT:5005:T:C","1:660561:T:A","X:97828:A:C"]}}
+   ]},
+  {"name": "geno-clump", "source": "geno-three", "verb": "og_clump",
+   "args": {"data":{"id":["contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a"],"cpra":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"z":[9,-7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6]}},
+   "requests": [
+    {"endpoint":"/api/ld/clump","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"scores":[9,7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6]}}
+   ]},
+  {"name": "geno-clump-settings", "source": "geno-only", "verb": "og_clump",
+   "args": {"data":{"id":["contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a"],"cpra":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"z":[9,-7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6]},"r2":0.14,"kb":3000,"by_analysis":false},
+   "requests": [
+    {"endpoint":"/api/ld/clump","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"scores":[9,7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6],"r2":0.14,"kb":3000}}
+   ]},
+  {"name": "geno-clump-below-mt-t-far", "source": "geno-only", "verb": "og_clump",
+   "args": {"data":{"id":["contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a","contract:a"],"cpra":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"z":[9,-7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6]},"r2":0.12,"kb":8000},
+   "requests": [
+    {"endpoint":"/api/ld/clump","body":{"store":"store-reader-contract-EUR","variants":["1:619020:A:G","1:621022:G:A","MT:5005:T:C","X:96827:C:T","1:660561:T:A","1:664065:T:C","X:97828:A:C","MT:6006:G:T"],"scores":[9,7.5,7.2001953125,6.7998046875,6.599609375,6.2001953125,6.099609375,6],"r2":0.12,"kb":8000}}
+   ]},
+  {"name": "geno-tophits-on-the-fly", "source": "geno-three", "verb": "og_tophits",
+   "args": {"analyses":["contract:a"],"r2":0.2,"kb":3000,"clump":true},
+   "requests": [
+    {"endpoint":"/api/tophits","body":{"analyses":["contract:a"],"threshold":5e-08,"limit":1000,"clump":{"store":"store-reader-contract-EUR","r2":0.2,"kb":3000},"observed_only":false,"releases":[{"store_id":"contract","release_id":"dense_completed"}]}}
    ]}
  ]
 }

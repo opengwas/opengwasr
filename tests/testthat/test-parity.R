@@ -30,7 +30,9 @@
 #    Store on both Sources: the API's, served as configured by OGDB_LD_STORES, is named by its
 #    directory (ld_registry.py `store_name`), a Local Source's by its reference panel. The generator
 #    reads it from a link named after the panel, so the two agree; a real deployment names its
-#    directory as it likes, and `ld` in provenance follows it.
+#    directory as it likes, and `ld` in provenance follows it. The Genotype Store's golden queries
+#    (the source sets in `genotype`) read the bundled Genotype Store the same way, under the same
+#    name, as their fakes' one LD resource.
 #  * An LD Job the reader refuses in the worker (a CPRA with REF and ALT swapped, `reason`
 #    `invalid`): ogquery's message names the store's path, which differs between any two
 #    machines, so there is no golden query for it; test-local-ld-store.R asserts a Local Source's
@@ -133,6 +135,8 @@ fake_completed <- local_fake_api(n_synthetic = 0, parity = "completed")
 parity_fakes <- list(three = fake_three, completed = fake_completed,
                      "ld-three" = local_fake_api(n_synthetic = 0, parity = "ld-three"),
                      "ld-only" = local_fake_api(n_synthetic = 0, parity = "ld-only"),
+                     "geno-three" = local_fake_api(n_synthetic = 0, parity = "geno-three"),
+                     "geno-only" = local_fake_api(n_synthetic = 0, parity = "geno-only"),
                      "three-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
                      "three-with-empty" = local_fake_api(n_synthetic = 0, parity = "three"),
                      "three-empty-observed" = local_fake_api(n_synthetic = 0, parity = "three"),
@@ -153,6 +157,9 @@ names(parity_queries) <- vapply(parity_queries, `[[`, "", "name")
 # the one the parity fakes list; on a Local Source, `og_local(ld = )`.
 parity_ld_sets <- unlist(parity_answers$ld$sources)
 parity_ld_label <- parity_answers$ld$stores[[1]]$store
+# And those whose Sources carry the bundled Genotype Store (#60): the API's one LD resource in their
+# fakes, by the same label, its answers kept apart (`genotype$answers`); `og_local(ld = )` locally.
+parity_genotype_sets <- unlist(parity_answers$genotype$sources)
 
 # The columns og_analyses() gives that only the catalogue makes (NA on a Local Source).
 catalogue_only <- c("status", "listed", "trait_class", "ancestry_category", "label_from_source")
@@ -188,7 +195,7 @@ parity_run <- function(query, src) {
 api_runs <- new.env()
 api_run <- function(query) {
   if (is.null(api_runs[[query$name]])) {
-    ld <- if (query$source %in% parity_ld_sets) parity_ld_label
+    ld <- if (query$source %in% c(parity_ld_sets, parity_genotype_sets)) parity_ld_label
     api_runs[[query$name]] <- parity_run(query, fake_source(parity_fakes[[query$source]], ld = ld))
   }
   api_runs[[query$name]]
@@ -199,7 +206,7 @@ parity_sources <- jsonlite::read_json(file.path(parity_dir, "queries.json"), sim
 local_runs <- new.env()
 local_run <- function(query) {
   if (is.null(local_runs[[query$name]])) {
-    ld <- if (query$source %in% parity_ld_sets) example_ld_store()
+    ld <- if (query$source %in% parity_ld_sets) example_ld_store() else if (query$source %in% parity_genotype_sets) example_genotype_store()
     local_runs[[query$name]] <- parity_run(query, local_source_of(as.character(unlist(parity_sources[[query$source]])), ld = ld))
   }
   local_runs[[query$name]]
@@ -208,9 +215,10 @@ local_run <- function(query) {
 # The generated answer to a query's last request (the Job whose rows the result holds), from
 # `answers` (answers.json, parsed).
 generated_answer <- function(query, answers = parity_answers) {
+  own <- if (query$source %in% parity_genotype_sets) answers$genotype$answers
   find <- function(request) {
     key <- server_env$parity_key(request$endpoint, request$body)
-    for (a in answers$answers) if (identical(server_env$parity_key(a$endpoint, a$body), key)) return(a)
+    for (a in c(own, answers$answers)) if (identical(server_env$parity_key(a$endpoint, a$body), key)) return(a)
     stop("answers.json has no answer for query ", query$name, "; run fixtures/parity/generate.py.")
   }
   # A query's data are its last request's (earlier ones look its rsIDs up), but clumped top hits of
@@ -470,9 +478,20 @@ test_that("the golden set covers every verb, with refusals, truncation and pins"
                                   "og_ld_matrix", "og_ld_proxies", "og_ld_reflookup", "og_clump"))
   # Every request of every query has a generated answer.
   keys <- vapply(parity_answers$answers, function(a) server_env$parity_key(a$endpoint, a$body), "")
-  for (q in parity_queries) for (r in q$requests) expect_true(server_env$parity_key(r$endpoint, r$body) %in% keys, info = q$name)
+  genotype_keys <- vapply(parity_answers$genotype$answers, function(a) server_env$parity_key(a$endpoint, a$body), "")
+  for (q in parity_queries) for (r in q$requests) {
+    expect_true(server_env$parity_key(r$endpoint, r$body) %in% if (q$source %in% parity_genotype_sets) genotype_keys else keys,
+                info = q$name)
+  }
+  # The Genotype Store's golden queries read it as the API's one LD resource, MT's t_far its own.
+  geno <- parity_answers$genotype$stores[[1]]
+  expect_identical(geno$kind, "genotype_store")
+  expect_identical(geno$store, parity_ld_label)
+  expect_equal(geno$t_far_by_chromosome$MT, 0.13986577181208054)
+  expect_setequal(vapply(Filter(function(q) q$source %in% parity_genotype_sets, parity_queries), `[[`, "", "verb"),
+                  c("og_ld_matrix", "og_ld_proxies", "og_ld_reflookup", "og_clump", "og_tophits"))
   # The header names what the answers were made from.
-  expect_identical(parity_answers$header$ogquery, "0.23.1")
+  expect_identical(parity_answers$header$ogquery, "0.23.2")
   expect_identical(parity_answers$header$ogdb_api_commit, "b1cd167")
   expect_identical(parity_answers$header$bundle$commit, "b46d1105")
   expect_identical(parity_answers$header$bundle$format_version, "0.4.0")
@@ -529,6 +548,7 @@ for (query in parity_queries) local({
   query <- query
   test_that(paste0("a Local Source gives the real API's answer: ", query$name), {
     skip_if_no_local()
+    if (query$source %in% parity_genotype_sets) skip_if_no_genotype()
     result <- local_run(query)
     if (query$verb == "og_analyses") {
       expect_generated_analyses(result, query)
@@ -548,6 +568,7 @@ for (query in parity_queries) local({
   query <- query
   test_that(paste0("the API Source and a Local Source return the same: ", query$name), {
     skip_if_no_local()
+    if (query$source %in% parity_genotype_sets) skip_if_no_genotype()
     api <- api_run(query)
     here <- local_run(query)
     if (query$name %in% spelling_queries) {

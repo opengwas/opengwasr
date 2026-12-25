@@ -76,7 +76,11 @@ ld_stores <- function(src, call = rlang::caller_env()) {
 #'   code, the entry is that ancestry's default. For a Local Source, its PLINK Reference, from
 #'   `og_local(bfile = , plink = )`: an `og_plink_reference`, a list of `path` (absolute, with forward
 #'   slashes on every platform), `plink_bin` (the binary's absolute path) and `plink_version` (as
-#'   PLINK reports it, such as `"1.90b6.21"` or `"2.0.0-b.1.4"`). `NULL` when the Source carries none:
+#'   PLINK reports it, such as `"1.90b6.21"` or `"2.0.0-b.1.4"`); or its downloaded LD Store or Genotype
+#'   Store, from `og_local(ld = )`: an `og_local_ld_store`, a list of `path`, `ld_id` (`NA`), `label`
+#'   (its reference panel's name), `kind` (`"ld_store"` or `"genotype_store"`), `ancestry`, `t_far`,
+#'   `t_far_by_chromosome` (a Genotype Store's each chromosome's own), `t_partner`, `near_bp` and
+#'   `far_bp`. `NULL` when the Source carries none:
 #'   the API Source then matches each Analysis's Assigned Ancestry, and a Local Source refuses
 #'   anything that needs LD. Anything that isn't a Source is refused as every query function refuses
 #'   it (class `opengwasr_source_required` for `NULL`, else `opengwasr_argument`).
@@ -123,19 +127,10 @@ ld_resource <- function(src, call = rlang::caller_env(), clumping = FALSE) {
 # The LD a Local Source can use, as a refusal names them (`forms`: "ld", "bfile", "api_two_step";
 # vignette("local-source"), "Clumping and LD").
 local_ld_forms <- c(
-  i = "Give the Source a downloaded LD Store: `og_local(inherit = src, ld = \"<path>\")` keeps its Store Releases.",
+  i = "Give the Source a downloaded LD Store or Genotype Store: `og_local(inherit = src, ld = \"<path>\")` keeps its Store Releases.",
   i = "Or a PLINK Reference: `og_local(inherit = src, bfile = \"<prefix>\")`, and `plink =` names the PLINK binary if it isn't found.",
   i = "Or, for the API's LD Stores, clump in two steps on the API Source: `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`."
 )
-
-# An LD resource whose kind opengwasr can't use yet (ADR 0006): refused, saying so, rather than left
-# out of the interface. A Local Source's are also `opengwasr_local_unsupported`. `resource`: the kind
-# ("ld_store", "geno_store"); `forms`: what the advice names, if it names them.
-ld_resource_unavailable <- function(message, advice, resource, local = FALSE, forms = NULL, call = rlang::caller_env()) {
-  og_abort(c(message, advice),
-           class = c("opengwasr_ld_resource_unavailable", if (local) "opengwasr_local_unsupported"),
-           refusal = TRUE, resource = resource, forms = forms, call = call)
-}
 
 # Kept: an R argument's type. One `OGL-` id, registry label or ancestry code, as `og_api(ld = )`
 # takes it; which exist is the registry's to say.

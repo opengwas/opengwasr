@@ -31,7 +31,7 @@ about LD itself. It never substitutes one variant's Associations for another's (
 \details{
 \code{variants} are as for \code{\link[=og_ld_matrix]{og_ld_matrix()}}, and the LD resource is chosen the same way: the Source's
 \code{ld} (\code{og_api(ld = )}), else the default of the Assigned Ancestry of the Associations' Analyses.
-A Local Source answers from its LD Store (\code{og_local(ld = )}), by the same rules; one whose LD
+A Local Source answers from its LD Store or Genotype Store (\code{og_local(ld = )}), by the same rules; one whose LD
 resource is a PLINK Reference, or that has none, is refused (class
 \code{opengwasr_local_unsupported}). Variants the LD resource doesn't hold
 have no proxies, and give a warning of class \code{opengwasr_ld_absent_variants}. Left out, \code{r2} and

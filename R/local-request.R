@@ -248,7 +248,7 @@ local_endpoints <- list(
 local_ld_request <- function(src, operation, body, call, types) {
   ref <- src$ld
   if (!is_local_ld_store(ref)) {
-    og_abort(c(paste0("A Local Source can't answer an LD ", operation, " without an LD Store."),
+    og_abort(c(paste0("A Local Source can't answer an LD ", operation, " without an LD Store or Genotype Store."),
                i = "This is a bug in opengwasr."),
              class = "opengwasr_internal", operation = operation, call = call)
   }
@@ -257,26 +257,32 @@ local_ld_request <- function(src, operation, body, call, types) {
   fields <- body[setdiff(names(body), c("store", "ancestry"))]
   answer <- local_ld_stages(local_ogquery_ld(call), opened, operation, fields)
   if (inherits(answer, "local_ld_refused")) local_ld_refuse(answer, opened, call)
-  list(rows = local_ld_rows(answer$columns, types),
+  list(rows = local_ld_rows(answer$column, types),
        metadata = c(opened$api_facts, list(chosen = "user"), answer$metadata),
        total = NA_real_, truncated = NA, canonical = answer$canonical)
 }
 
-# An answer's columns (numpy arrays, converted) as a data frame of `types`, in that order: NaN, which
-# the API writes as null, is NA; `r` of a matrix stays a rows x rows matrix (ld_matrix_assemble()).
-local_ld_rows <- function(columns, types) {
+# An answer's columns (`column`, local_ld_stages()'s: each converted when read, NaN, which the API
+# writes as null, already NA) as a data frame of `types`, in that order. `r` of a matrix stays a rows x rows matrix
+# (ld_matrix_assemble()), named by the rows' `cpra`, the variants it is the r of, in that order. A
+# matrix of 2,000 variants is 32 MB, and each copy of it costs more than reading it: its shape and
+# names are set only where they differ, and once, on the matrix as converted, before anything else
+# refers to it, so R changes it in place.
+local_ld_rows <- function(column, types) {
   as_type <- list(character = as.character, integer = as.integer, numeric = as.numeric, logical = as.logical)
-  na_for_nan <- function(x) { x[is.nan(x)] <- NA_real_; x }
   cols <- lapply(names(types), function(name) {
-    x <- columns[[name]]
     if (types[[name]] == "matrix") return(NULL)
-    x <- as_type[[types[[name]]]](as.vector(x))
-    if (is.double(x)) na_for_nan(x) else x
+    as_type[[types[[name]]]](as.vector(column(name)))
   })
   out <- data.frame(stats::setNames(cols[types != "matrix"], names(types)[types != "matrix"]), stringsAsFactors = FALSE)
   for (name in names(types)[types == "matrix"]) {
-    m <- na_for_nan(columns[[name]])
-    out[[name]] <- matrix(as.numeric(m), nrow = nrow(out))
+    m <- column(name)
+    if (!is.double(m)) storage.mode(m) <- "double"
+    n <- nrow(out)
+    shape <- as.integer(c(n, if (n > 0) length(m) %/% n else 0L))
+    names <- if (!is.null(out$cpra) && shape[2] == n) list(out$cpra, out$cpra)
+    if (!identical(dim(m), shape) || !identical(dimnames(m), names)) attributes(m) <- list(dim = shape, dimnames = names)
+    out[[name]] <- m
   }
   out
 }

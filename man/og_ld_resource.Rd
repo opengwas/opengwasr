@@ -16,7 +16,11 @@ registry entry, as \code{\link[=og_ld_stores]{og_ld_stores()}} gives it: \code{l
 code, the entry is that ancestry's default. For a Local Source, its PLINK Reference, from
 \code{og_local(bfile = , plink = )}: an \code{og_plink_reference}, a list of \code{path} (absolute, with forward
 slashes on every platform), \code{plink_bin} (the binary's absolute path) and \code{plink_version} (as
-PLINK reports it, such as \code{"1.90b6.21"} or \code{"2.0.0-b.1.4"}). \code{NULL} when the Source carries none:
+PLINK reports it, such as \code{"1.90b6.21"} or \code{"2.0.0-b.1.4"}); or its downloaded LD Store or Genotype
+Store, from \code{og_local(ld = )}: an \code{og_local_ld_store}, a list of \code{path}, \code{ld_id} (\code{NA}), \code{label}
+(its reference panel's name), \code{kind} (\code{"ld_store"} or \code{"genotype_store"}), \code{ancestry}, \code{t_far},
+\code{t_far_by_chromosome} (a Genotype Store's each chromosome's own), \code{t_partner}, \code{near_bp} and
+\code{far_bp}. \code{NULL} when the Source carries none:
 the API Source then matches each Analysis's Assigned Ancestry, and a Local Source refuses
 anything that needs LD. Anything that isn't a Source is refused as every query function refuses
 it (class \code{opengwasr_source_required} for \code{NULL}, else \code{opengwasr_argument}).

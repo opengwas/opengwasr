@@ -50,9 +50,9 @@
 #' starts a lower choice, its automatic one or one it found itself instead, `og_local()` refuses.
 #' Otherwise (and with `RETICULATE_PYTHON=managed` or `RETICULATE_USE_MANAGED_VENV=true`, which ask
 #' for it) reticulate sets one up automatically with uv
-#' (`reticulate::py_require("ogquery>=0.23,<0.24")`), which needs the internet the first time.
+#' (`reticulate::py_require("ogquery>=0.23.2,<0.24")`), which needs the internet the first time.
 #'
-#' opengwasr reads ogquery `>=0.23,<0.24`. An ogquery outside that range, or without
+#' opengwasr reads ogquery `>=0.23.2,<0.24`. An ogquery outside that range, or without
 #' `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.
 #'
 #' One gap: a `use_virtualenv()`, `use_condaenv()` or `use_python()` call can't be seen before
@@ -64,9 +64,9 @@
 #'
 #' Without reticulate, `og_local()` offers to install it, or, when R isn't interactive, stops
 #' with `opengwasr_local_unavailable`, as it does whenever no Python with ogquery can be found.
-#' That error carries `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"` or
-#' `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery version found, or `NA` for
-#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.23,<0.24"`),
+#' That error carries `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"`,
+#' `"chosen_python"`, or `"genotype_extra"` for a Genotype Store without ogquery's `genotype` extra), `e$found` (for `"ogquery_version"`, the ogquery version found, or `NA` for
+#' none), `e$required` (the ogquery versions opengwasr supports, `">=0.23.2,<0.24"`),
 #' `e$python`, `e$chosen_by` (how the Python was chosen: `"RETICULATE_PYTHON"`,
 #' `"RETICULATE_PYTHON_ENV"`, `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
 #' reticulate found itself), `e$started_by` (for `"chosen_python"`, how the Python reticulate
@@ -92,10 +92,24 @@
 #' reference panel's name, which results record as the LD used), `kind` (`"ld_store"`), `ancestry`,
 #' `t_far`, `t_far_by_chromosome`, `t_partner`, `near_bp` and `far_bp`, and `ld_id` `NA`. A
 #' directory that isn't an LD Store ogquery's LD operations read (one not keyed by CPRA, for
-#' example) is refused (class `opengwasr_argument`, `e$arg` `"ld"`), and so is a Genotype Store, until
-#' opengwasr reads one (classes `opengwasr_ld_resource_unavailable` and `opengwasr_local_unsupported`,
-#' with `e$resource` `"genotype_store"`). [og_tophits()] reads a Store Release's stored Clumps where
-#' they answer the request, and clumps the rest on the fly with the LD Store, as the API does.
+#' example) is refused (class `opengwasr_argument`, `e$arg` `"ld"`). [og_tophits()] reads a Store
+#' Release's stored Clumps where they answer the request, and clumps the rest on the fly with the LD
+#' Store, as the API does.
+#'
+#' **A Genotype Store.** `ld` may name a downloaded Genotype Store instead: its root says so, and
+#' it is read as an LD Store is, through the same LD operations, with the same defaults and refusals.
+#' Its LD is computed from its genotypes when asked for. Its Far Threshold is each chromosome's own
+#' (`t_far_by_chromosome`: a chromosome read from fewer people, such as MT, has a higher one), and
+#' clumping's default `r2` is the `t_far` of each variant's chromosome; an `r2` below a chromosome's
+#' `t_far` is refused (`opengwasr_ld_refusal`, with that `e$chromosome` and its `e$t_far`).
+#' [og_ld_resource()] gives `kind` `"genotype_store"`. Reading one needs ogquery's `genotype` extra
+#' (`ogquery[genotype]`), which nothing asks for until a Genotype Store is used. In reticulate's
+#' automatic Python, opengwasr then declares those of the extra's packages it lacks (as ogquery's
+#' metadata names them, such as `pgenlib` and `threadpoolctl`) with `py_require()`, which adds them, and
+#' needs the internet the first time. A Python you chose is never changed. Either way, without the
+#' extra the Genotype Store is refused (class `opengwasr_local_unavailable`, with `e$need`
+#' `"genotype_extra"` and, in `e$install`, the command that installs it in a Python you chose, or the
+#' `py_require()` call that declares it in the automatic one).
 #'
 #' **A PLINK Reference.** `bfile` names a PLINK binary fileset (`.bed`, `.bim`, `.fam`) on
 #' your machine, and `plink` the PLINK binary that reads it. `og_local()` checks the fileset (class
@@ -166,13 +180,13 @@
 #'   adjusting for population structure (principal components), unlike OpenGWAS LD Stores and
 #'   Genotype Stores, so it may be less accurate. opengwasr warns of this once per PLINK Reference in
 #'   a session (class `opengwasr_plink_unadjusted`).
-#' @param ld A downloaded LD Store: its directory. Its root says what it is; a Genotype Store is
-#'   refused until opengwasr reads one.
+#' @param ld A downloaded LD Store or Genotype Store: its directory. Its root says which it is.
 #' @param inherit A Local Source to build this one like, as described under "Inheriting".
 #' @return An `og_local_source`. Its `releases` is a data frame with one row per Store Release:
 #'   `store_id`, `release_id`, `format_version` and `path` (the Store Release's own directory), with no
 #'   rows for an LD-only Local Source. Its LD resource is read with [og_ld_resource()]: an
-#'   `og_local_ld_store`, an `og_plink_reference`, or `NULL`.
+#'   `og_local_ld_store` (an LD Store or a Genotype Store, its `kind` saying which), an
+#'   `og_plink_reference`, or `NULL`.
 #' @seealso [og_local_check()], [og_api()].
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
@@ -273,7 +287,7 @@ format.og_local_source <- function(x, ...) {
     if (is.null(ref <- og_ld_resource(x))) {
       "\u2022 LD resource: none"
     } else if (is_local_ld_store(ref)) {
-      paste0("\u2022 LD resource: LD Store ", ref$path)
+      paste0("\u2022 LD resource: ", local_ld_kind_name(ref), " ", ref$path)
     } else {
       c(paste0("\u2022 LD resource: PLINK Reference ", ref$path), plink_binary_line(ref))
     }
@@ -304,36 +318,32 @@ local_ld_resource <- function(plink, bfile, ld, call = rlang::caller_env()) {
 }
 
 # A downloaded LD resource, as `og_local(ld = )` takes it (ADR 0006 and its clarification of 9
-# December 2026): a path, whose kind its root says (ogquery's `open_kind`). A Genotype Store is
-# refused until opengwasr reads one (#60). An LD Store is opened with ogquery's LD reader, and the
-# limits its requests are judged by are ogquery's (`ogquery.ld.operations.describe`), which refuses a
-# store the LD operations don't read (one not keyed by CPRA, r for ALT). It is carried as the API
-# lists an LD resource (og_ld_resource()): those limits, its ancestry, and its `label`, the name a
-# result records as the LD used and a refusal names it by, which is its reference panel's, as the LD
-# resource a Store Release records is. A local resource has no registry id (`ld_id` NA).
+# December 2026): a path, whose kind its root says (ogquery's `open_kind`), an LD Store or a
+# Genotype Store. A Genotype Store needs ogquery's `genotype` extra, asked for here and never before
+# (local_genotype_extra()). Either is opened with ogquery's LD reader (`ogquery.ld.open`, which reads
+# the kind again from the root), and the limits its requests are judged by are ogquery's
+# (`ogquery.ld.operations.describe`, a Genotype Store's `t_far` each chromosome's own), which refuses
+# a store the LD operations don't read (one not keyed by CPRA, r for ALT). It is carried as the API
+# lists an LD resource (og_ld_resource()): its kind, those limits, its ancestry, and its `label`, the
+# name a result records as the LD used and a refusal names it by, which is its reference panel's, as
+# the LD resource a Store Release records is. A local resource has no registry id (`ld_id` NA).
 local_ld_store <- function(ld, call = rlang::caller_env()) {
   # Kept: an R argument's type, and whether the path exists, which needs no Python.
   if (!is.character(ld) || length(ld) != 1 || is.na(ld) || !nzchar(ld)) {
-    og_abort("`ld` must be one path: the directory of a downloaded LD Store.", class = "opengwasr_argument",
+    og_abort("`ld` must be one path: the directory of a downloaded LD Store or Genotype Store.", class = "opengwasr_argument",
              arg = "ld", call = call)
   }
   path <- normalise_path(ld)
   not_ld <- function(why) {
-    og_abort(c(paste0("There is no LD Store opengwasr can read at ", ld, "."), x = why,
-               i = "`ld` names the directory of a downloaded LD Store."),
+    og_abort(c(paste0("There is no LD Store or Genotype Store opengwasr can read at ", ld, "."), x = why,
+               i = "`ld` names the directory of a downloaded LD Store or Genotype Store."),
              class = "opengwasr_argument", arg = "ld", path = ld, call = call)
   }
   if (!dir.exists(path)) not_ld("No such directory.")
   ogquery <- local_ogquery_ld(call)
   kind <- tryCatch(local_ld_kind(ogquery, path), error = identity)
   if (inherits(kind, "error")) not_ld(python_message(kind))
-  if (identical(kind, "genotype_store")) {
-    ld_resource_unavailable(
-      paste0("Reading a downloaded Genotype Store isn't available yet: ", ld, " is one."),
-      c(i = "Give an LD Store as `ld`, or a PLINK Reference as `bfile`; or clump on the API Source, `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`."),
-      resource = "genotype_store", local = TRUE, call = call)
-  }
-  opened <- tryCatch(local_ld_open(ogquery, path), error = identity)
+  opened <- local_ld_open_kind(ogquery, path, kind, call)
   if (inherits(opened, "error")) not_ld(python_message(opened))
   # The opened store rides along until new_local_source() keeps it in the Source's handles.
   structure(c(list(path = path, ld_id = NA_character_), opened$facts), class = "og_local_ld_store",
@@ -342,7 +352,113 @@ local_ld_store <- function(ld, call = rlang::caller_env()) {
 
 is_local_ld_store <- function(x) inherits(x, "og_local_ld_store")
 
-# A Local Source's LD Store, opened, kept in the Source's handles (as its Store Releases are) under
+# What a Local Source's LD resource read with ogquery is called, by the kind its root says.
+local_ld_kind_name <- function(ref) if (identical(ref$kind, "genotype_store")) "Genotype Store" else "LD Store"
+
+# An LD resource of `kind` opened (local_ld_open()), or ogquery's error opening it, but for a Genotype
+# Store without ogquery's `genotype` extra, which is refused (genotype_extra_missing()). A Genotype
+# Store needs that extra (pgenlib and threadpoolctl), asked for the first time one is used, and never
+# before: neither a Store Release nor an LD Store needs it.
+#   * In reticulate's automatic Python, which has started by now with plain ogquery (its kind is read
+#     with it), the extra's packages are declared with py_require() as new requirements: reticulate
+#     adds new packages to a Python that has started, but refuses `ogquery[genotype]`, a change to
+#     its `ogquery`. They are what ogquery's own metadata says the extra installs, less those the
+#     running Python already satisfies (local_genotype_requirements()): reticulate refuses a batch
+#     that changes any declaration already made (`threadpoolctl` to `threadpoolctl>=3.5`), so
+#     declaring one already there would lose the rest. With none left, nothing is declared. They
+#     count as added, once a session, only when a Genotype Store then opens; what reticulate said
+#     when it couldn't add them goes in the refusal.
+#   * A Python the user chose is never changed: whether it has the extra is ogquery's own check
+#     (`ogquery.opening.require_genotype`, which finds the modules without importing them), made when
+#     the Genotype Store is opened.
+local_ld_open_kind <- function(ogquery, path, kind, call) {
+  genotype <- identical(kind, "genotype_store")
+  asked <- if (genotype) local_genotype_extra(ogquery)
+  opened <- tryCatch(local_ld_open(ogquery, path), error = identity)
+  if (inherits(opened, "ogquery.opening.GenotypeExtraMissing")) genotype_extra_missing(ogquery$info, opened, asked, call)
+  if (!is.null(asked) && !inherits(opened, "error")) local_state$genotype_required <- TRUE
+  opened
+}
+
+# The extra's packages declared in the automatic Python, unless they were this session: NULL, or
+# `packages` and what reticulate said (`said`, its warnings and error, if any).
+local_genotype_extra <- function(ogquery) {
+  if (!identical(ogquery$info$chosen_by, "automatic") || isTRUE(local_state$genotype_required)) return(NULL)
+  required <- local_genotype_requirements(ogquery)
+  packages <- required$requirement[!required$satisfied]
+  said <- character()
+  if (length(packages)) {
+    tryCatch(withCallingHandlers(local_py_require(packages), warning = function(w) {
+      said <<- c(said, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }), error = function(e) said <<- c(said, conditionMessage(e)))
+  }
+  list(packages = packages, said = said)
+}
+
+# What ogquery's `genotype` extra installs, as the installed ogquery's metadata says
+# (`Requires-Dist` entries marked `extra == "genotype"`): each `requirement` less its marker, and
+# whether the running Python `satisfied` it, its installed version (importlib.metadata) within the
+# requirement's specifier (`packaging`, which ogquery's zarr requires; without it, any installed
+# version counts, and ogquery's own check, made when the store is opened, decides).
+local_genotype_requirements <- function(ogquery) {
+  found <- reticulate::py_run_string(local_python_genotype, local = TRUE)$genotype()
+  list(requirement = as.character(unlist(found$requirement)), satisfied = as.logical(unlist(found$satisfied)))
+}
+
+local_python_genotype <- "
+def genotype():
+    import importlib.metadata, re
+    extra = re.compile(r\"extra\\s*==\\s*['\\\"]genotype['\\\"]\")
+    wanted = [r.split(';', 1)[0].strip() for r in importlib.metadata.requires('ogquery') or []
+              if ';' in r and extra.search(r.split(';', 1)[1])]
+    try:
+        from packaging.requirements import Requirement
+    except ImportError:
+        Requirement = None
+    satisfied = []
+    for text in wanted:
+        name = Requirement(text).name if Requirement else re.split(r'[\\s<>=!~;\\[(]', text, 1)[0]
+        try:
+            version = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            satisfied.append(False)
+            continue
+        satisfied.append(Requirement is None or Requirement(text).specifier.contains(version, prereleases=True))
+    return {'requirement': wanted, 'satisfied': satisfied}
+"
+
+# A Genotype Store refused for want of ogquery's `genotype` extra (`e`, ogquery's
+# GenotypeExtraMissing), with what installs it (`info`, the Python in use as local_ogquery() found
+# it): into a Python the user chose, the command that installs it; in the automatic Python, which
+# opengwasr asked to add the extra's packages (`asked`, local_genotype_extra(), NULL if it had already
+# this session), the py_require() call that declares them before Python starts.
+genotype_extra_missing <- function(info, e, asked, call) {
+  automatic <- identical(info$chosen_by, "automatic")
+  packages <- asked$packages
+  install <- if (automatic && length(packages)) {
+    paste0("reticulate::py_require(c(", paste0('"', packages, '"', collapse = ", "), "))")
+  } else {
+    ogquery_install(info$python, info$pip, genotype_requirement)
+  }
+  advice <- if (!automatic) {
+    paste0("Install it into that Python: `", install, "`, then restart R.")
+  } else if (length(packages)) {
+    paste0("reticulate set this Python up automatically and couldn't add ", paste(packages, collapse = " and "),
+           if (length(asked$said)) paste0(" (", paste(asked$said, collapse = "; "), ")"),
+           ". Check that the internet is available, then restart R and use the Genotype Store again, or run `",
+           install, "` before anything starts Python.")
+  } else {
+    "reticulate set this Python up automatically, and the extra isn't in it. Restart R and use the Genotype Store again."
+  }
+  local_unavailable(c(paste0("Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, ",
+                             info$python, " (", info$chosen_by, "), doesn't have."),
+                      x = python_message(e), i = advice),
+                    need = "genotype_extra", python = info$python, chosen_by = info$chosen_by,
+                    install = install, call = call)
+}
+
+# A Local Source's LD Store or Genotype Store, opened, kept in the Source's handles (as its Store Releases are) under
 # `ld:` and its path, so discarding the Source releases it: the one local_ld_store() opened, or, when
 # that handle no longer reaches Python (a Source restored from disk in a new session), opened again.
 local_ld_key <- function(path) paste0("ld:", path)
@@ -352,9 +468,9 @@ local_ld_opened <- function(src, call = rlang::caller_env()) {
   opened <- get0(local_ld_key(ref$path), envir = src$handles, inherits = FALSE)
   if (is.null(opened) || local_is_stale(opened$store)) {
     ogquery <- local_ogquery_ld(call)
-    opened <- tryCatch(local_ld_open(ogquery, ref$path), error = identity)
+    opened <- local_ld_open_kind(ogquery, ref$path, ref$kind, call)
     if (inherits(opened, "error")) {
-      og_abort(c(paste0("The Source's LD Store at ", ref$path, " can't be read."), x = python_message(opened)),
+      og_abort(c(paste0("The Source's ", local_ld_kind_name(ref), " at ", ref$path, " can't be read."), x = python_message(opened)),
                class = "opengwasr_argument", arg = "ld", path = ref$path, call = call)
     }
     assign(local_ld_key(ref$path), opened, envir = src$handles)
@@ -390,7 +506,7 @@ print.og_local_source <- print_formatted
 #'     errors: `"RETICULATE_PYTHON"`, `"use_python"`, `"automatic"`, ...);
 #'   * `reticulate` and `ogquery`, their versions (`ogquery` is the one found, even when opengwasr
 #'     doesn't support it);
-#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.23,<0.24"`), and
+#'   * `ogquery_required`, the ogquery versions opengwasr supports (`">=0.23.2,<0.24"`), and
 #'     `ogquery_in_range`, whether the ogquery found is one of them (`NA` when none is found);
 #'   * `reads`, the format series opengwasr reads with that ogquery: `"0.4"` (any 0.4.x);
 #'   * `releases`, a data frame with one row per path: `path` (as given), `release_path` (the
@@ -403,13 +519,13 @@ print.og_local_source <- print_formatted
 #'   * `unavailable`, the `opengwasr_local_unavailable` condition [og_local()] would raise, or
 #'     `NULL`;
 #'   * `problems`, all of that as sentences, for printing;
-#'   * `ld`, the Local Source's LD resource, an LD Store or a PLINK Reference (as [og_ld_resource()]
+#'   * `ld`, the Local Source's LD resource, an LD Store, a Genotype Store or a PLINK Reference (as [og_ld_resource()]
 #'     gives it), or `NULL` (paths given, or none).
 #'
 #'   Missing values are `NA`. An LD-only Local Source with a PLINK Reference (`og_local(bfile = )`)
 #'   has no Store Releases, so no Python is looked for: `releases` has no rows, `python`, `ogquery`
 #'   and `reads` are `NA`, and it reports its PLINK Reference (its fileset, and the PLINK binary and
-#'   version). One with an LD Store (`og_local(ld = )`) reads it through ogquery, so its Python and
+#'   version). One with an LD Store or Genotype Store (`og_local(ld = )`) reads it through ogquery, so its Python and
 #'   ogquery are reported, with no rows in `releases`.
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
@@ -482,7 +598,7 @@ ld_only_check <- function(ld) {
 # The lines of the LD resource in og_local_check()'s report.
 ld_check_lines <- function(ld) {
   if (is.null(ld)) return(character())
-  if (is_local_ld_store(ld)) return(paste0("LD Store: ", ld$path))
+  if (is_local_ld_store(ld)) return(paste0(local_ld_kind_name(ld), ": ", ld$path))
   c(paste0("PLINK Reference: ", ld$path), plink_binary_line(ld))
 }
 
@@ -614,7 +730,11 @@ check_gwas_source <- function(src, call = rlang::caller_env(), cpras = NULL) {
   if (!inherits(src, "og_local_source") || nrow(src$releases) > 0) return(invisible())
   # Its LD resource: an LD Store (`og_local(ld = )`, #59) takes CPRAs only, a PLINK Reference rsIDs.
   ld_store <- is_local_ld_store(src$ld)
-  made <- if (ld_store) "an LD Store (`og_local(ld = )`)" else "a PLINK Reference (`og_local(bfile = )`)"
+  made <- if (ld_store) {
+    paste0(if (identical(src$ld$kind, "genotype_store")) "a Genotype Store" else "an LD Store", " (`og_local(ld = )`)")
+  } else {
+    "a PLINK Reference (`og_local(bfile = )`)"
+  }
   what <- if (is.null(cpras)) {
     paste0("This Local Source holds no Store Releases: it was made with only ", made, ", for LD.")
   } else {
@@ -986,16 +1106,19 @@ local_state <- new.env(parent = emptyenv())
 # Store Releases with the top-hit and PheWAS semantics the Data API shares (ogquery#59), gives
 # every CPRA that names no row a reason (ogquery#65), answers the LD operations as the Data API
 # does (`ogquery.ld.operations`, ogquery#80), and answers clumped top hits as it does
-# (`ogquery.clumped`, ogquery#84), up to, not including, 0.24. ogquery 0.0.0, an
+# (`ogquery.clumped`, ogquery#84), from 0.23.2, which opens a Genotype Store whatever its files'
+# modification times (ogquery#63), up to, not including, 0.24. ogquery 0.0.0, an
 # early placeholder on PyPI, has no `ogquery.release`. Everything that names the range uses these: py_require(), the version
 # check, the install advice, og_local_check(); and, as text, DESCRIPTION, the CI workflows and
 # vignette("local-source"), which say it once each.
-ogquery_range <- c(lower = "0.23", upper = "0.24")
+ogquery_range <- c(lower = "0.23.2", upper = "0.24")
 ogquery_required <- paste0(">=", ogquery_range[["lower"]], ",<", ogquery_range[["upper"]])
 ogquery_requirement <- paste0("ogquery", ogquery_required)
+# The same, with ogquery's `genotype` extra, which reading a Genotype Store needs (local_genotype_extra()).
+genotype_requirement <- paste0("ogquery[genotype]", ogquery_required)
 
 # Whether an ogquery version is in ogquery_range. Only its release numbers are compared, so a
-# pre-release or development build counts as its release: "0.24.0rc1" is outside, "0.23.1.dev2" in.
+# pre-release or development build counts as its release: "0.24.0rc1" is outside, "0.23.3.dev2" in.
 # No version (NA or NULL), or one that doesn't start with a number, is outside.
 ogquery_in_range <- function(version) {
   if (!length(version) || is.na(version)) return(FALSE)
@@ -1047,7 +1170,7 @@ local_ogquery <- function(call = rlang::caller_env()) {
   # The format series read are those ogquery reads that opengwasr reads too (store_formats).
   reads <- intersect(local_ogquery_reads(modules), store_formats)
   local_state$ogquery <- c(modules, list(info = list(python = python, chosen_by = chosen_by,
-                                                      ogquery = version, reads = reads)))
+                                                      ogquery = version, reads = reads, pip = found$pip)))
   local_state$ogquery
 }
 
@@ -1180,13 +1303,14 @@ ogquery_unsupported <- function(found, python, chosen_by, pip, call) {
                     install = install, call = call)
 }
 
-# The command that installs a supported ogquery into `python`: with its pip, or, for a Python
-# without pip (`pip` FALSE, such as one uv made), with uv. `pip` NULL (not known) assumes pip.
-ogquery_install <- function(python, pip) {
+# The command that installs a supported ogquery (`requirement`: ogquery, or ogquery with its
+# `genotype` extra) into `python`: with its pip, or, for a Python without pip (`pip` FALSE, such as
+# one uv made), with uv. `pip` NULL (not known) assumes pip.
+ogquery_install <- function(python, pip, requirement = ogquery_requirement) {
   if (isFALSE(pip)) {
-    paste0("uv pip install --python ", shell_word(python), " ", shell_word(ogquery_requirement))
+    paste0("uv pip install --python ", shell_word(python), " ", shell_word(requirement))
   } else {
-    paste0(shell_word(python), " -m pip install ", shell_word(ogquery_requirement))
+    paste0(shell_word(python), " -m pip install ", shell_word(requirement))
   }
 }
 
@@ -1327,7 +1451,8 @@ local_ogquery_ld <- function(call = rlang::caller_env()) {
 # is refused without the extra its reader needs: "ld_store" or "genotype_store".
 local_ld_kind <- function(ogquery, path) as.character(ogquery$ld_kind$open_kind(path, cache_bytes = 0L)$kind)
 
-# An LD Store opened (`store`), the `Limits` its requests are judged by (`limits`, ogquery's
+# An LD Store or Genotype Store opened (`store`, whose `kind` ogquery read from its root), the
+# `Limits` its requests are judged by (`limits`, ogquery's
 # `describe`, named by its label), and its facts as R values: `facts`, as og_ld_resource() gives
 # them, and `api_facts`, as the API's LD results and refusals carry them (ld_registry.py
 # `LDStoreInfo.facts`: `store` its label, `ld_id` null, the distances whole numbers).
@@ -1337,10 +1462,11 @@ local_ld_open <- function(ogquery, path) {
   limits <- ogquery$ld_operations$describe(store, name = as.character(panel$id))
   by <- limits$t_far_by_chromosome
   t_far_by_chromosome <- if (length(by)) vapply(by, as.numeric, 0) else stats::setNames(numeric(), character())
-  facts <- list(label = limits$name, kind = "ld_store", ancestry = as.character(panel$ancestry),
+  kind <- as.character(store$kind)
+  facts <- list(label = limits$name, kind = kind, ancestry = as.character(panel$ancestry),
                 t_far = limits$t_far, t_far_by_chromosome = t_far_by_chromosome, t_partner = limits$t_partner,
                 near_bp = as.numeric(limits$near_bp), far_bp = as.numeric(limits$far_bp))
-  api_facts <- list(store = limits$name, ld_id = NULL, kind = "ld_store", ancestry = facts$ancestry,
+  api_facts <- list(store = limits$name, ld_id = NULL, kind = kind, ancestry = facts$ancestry,
                     t_far = limits$t_far, t_partner = limits$t_partner, near_bp = as.integer(limits$near_bp),
                     far_bp = as.integer(limits$far_bp))
   list(store = store, limits = limits, facts = facts, api_facts = api_facts)
@@ -1348,9 +1474,10 @@ local_ld_open <- function(ogquery, path) {
 
 # The three stages of an LD operation (`ogquery.ld.operations`), each run apart so a refusal says
 # where it was met, as the Data API's would: `validate` the request alone (`InputError`), `resolve`
-# it against the store's limits (`Refusal`), `answer` it from the store (`Refusal`). Returns the
-# answer's `columns` and `metadata`, converted, and `canonical`, the CPRA ogquery reads each variant
-# sent as; or the stage refused and its Python error.
+# it against the store's limits (`Refusal`), `answer` it from the store (`Refusal`). Returns
+# `column`, a function giving one of the answer's columns, converted each time it is called (so a
+# matrix is a new R object, which nothing else refers to), its `metadata`, converted, and
+# `canonical`, the CPRA ogquery reads each variant sent as; or the stage refused and its Python error.
 local_ld_stages <- function(ogquery, opened, operation, fields) {
   ops <- ogquery$ld_operations
   refused <- function(stage) function(e) structure(list(stage = stage, error = e), class = "local_ld_refused")
@@ -1365,14 +1492,35 @@ local_ld_stages <- function(ogquery, opened, operation, fields) {
   answer <- run("answer", ops$answer(opened$store, resolved))
   if (inherits(answer, "local_ld_refused")) return(answer)
   # `canonical`: the CPRA ogquery reads each variant sent as, in the order sent (the Request's).
-  list(columns = answer$columns, metadata = answer$metadata, canonical = as.character(unlist(request$variants)))
+  list(column = function(name) ogquery$columns$ld_column(answer, name), metadata = answer$metadata,
+       canonical = as.character(unlist(request$variants)))
 }
 
-# Two conversions done in Python, where they cost one call rather than one per row: an
-# Associations record's `analysis_index` (`analyses`), and its rows (`take(keep)` of them, 0-based,
+# Conversions done in Python, where they cost one call rather than one per row or one pass over a
+# matrix in R:
+#   * an LD answer's column (`ld_column`), a float column as R reads it: NaN, where ogquery has
+#     no value (a pair on two chromosomes, say) and the API writes null, as R's NA (the NaN whose low
+#     word is 1954, NA_real_), in column-major order, so reticulate copies it into R as it is, in
+#     one pass, and R makes no mask, index or copy of a matrix of thousands of variants. It is
+#     written into a copy of ogquery's array (column-major order is a copy of a matrix anyway),
+#     never into ogquery's own;
+#   * an Associations record's `analysis_index` (`analyses`), and its rows (`take(keep)` of them, 0-based,
 # or all), resolved with their variant identity and rsID as the Data API resolves them
 # (`resolve(..., include_variant_info=True)`), as one list per field (`resolved`).
 local_python_columns <- "
+def ld_column(answer, name):
+    import numpy as np
+    column = answer.columns.get(name)
+    if not isinstance(column, np.ndarray) or column.dtype.kind != 'f':
+        return column
+    f = np.asfortranarray(column, dtype=np.float64)
+    nan = np.isnan(f)
+    if nan.any():
+        if np.may_share_memory(f, column):
+            f = f.copy(order='F')
+        f.view(np.uint64)[nan] = 0x7FF00000000007A2
+    return f
+
 def analyses(record):
     return record['analysis_index'].tolist()
 

@@ -33,6 +33,11 @@ og_byte_genome <- function(fasta, path, check_assembly = TRUE) {
   if (!is.logical(check_assembly) || length(check_assembly) != 1 || is.na(check_assembly)) {
     og_abort("`check_assembly` must be `TRUE` or `FALSE`.", class = "opengwasr_argument", call = call)
   }
+  if (grepl("[/\\\\]$", path)) {
+    og_abort(c(paste0("`path` must be a file, but it ends in a separator: ", path),
+               i = "Name the Byte Genome's file, such as `file.path(directory, \"grch38.bytes\")`."),
+             class = "opengwasr_argument", call = call)
+  }
   fasta <- path.expand(fasta)
   path <- path.expand(path)
   if (!dir.exists(dirname(path))) {

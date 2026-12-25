@@ -314,8 +314,17 @@ test_that("an LD Store never imports the genotype extra's modules", {
 # (never the run's own Python). CI's Windows job sets it to its own, which has no pgenlib wheel.
 plain_python <- function() {
   named <- Sys.getenv("OPENGWASR_PLAIN_PYTHON")
-  if (nzchar(named) && file.exists(named) && file.access(named, 1) == 0) named
+  if (nzchar(named) && file.exists(named) && !dir.exists(named) && file.access(named, 1) == 0) named
 }
+
+test_that("OPENGWASR_PLAIN_PYTHON must name an executable file: a directory, or nothing, is no Python", {
+  withr::local_envvar(OPENGWASR_PLAIN_PYTHON = withr::local_tempdir())
+  expect_null(plain_python())
+  withr::local_envvar(OPENGWASR_PLAIN_PYTHON = file.path(withr::local_tempdir(), "nope"))
+  expect_null(plain_python())
+  withr::local_envvar(OPENGWASR_PLAIN_PYTHON = NA)
+  expect_null(plain_python())
+})
 
 test_that("in a real Python with plain ogquery, a Genotype Store is refused by class, and an LD Store still read", {
   skip_if_no_local()

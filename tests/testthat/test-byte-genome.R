@@ -86,18 +86,42 @@ g.ByteGenome.digest = _no_digest
   expect_identical(og_provenance(got)$sequence_digest, committed_digest)
 })
 
+# R on Windows caches its home at startup, so this runs in a fresh R process with HOME set.
 test_that("`~` is expanded, and the returned path opens in og_cpra()", {
   skip_if_no_local()
+  skip_if_not_installed("callr")
   home <- withr::local_tempdir()
-  withr::local_envvar(HOME = home, R_USER = home)
-  fasta <- file.path(home, "mini.fa")
-  file.copy(mini_fasta(), fasta)
-  got <- og_byte_genome("~/mini.fa", "~/x.bytes", check_assembly = FALSE)
+  file.copy(mini_fasta(), file.path(home, "mini.fa"))
+  pkg <- getNamespaceInfo("opengwasr", "path")
+  out <- callr::r(
+    function(pkg, table, genome) {
+      if (file.exists(file.path(pkg, "R", "local-source.R"))) {
+        getExportedValue("pkgload", "load_all")(pkg, helpers = FALSE, quiet = TRUE)  # a source checkout
+      } else {
+        library(opengwasr, lib.loc = dirname(pkg))
+      }
+      got <- og_byte_genome("~/mini.fa", "~/x.bytes", check_assembly = FALSE)
+      x <- utils::read.csv(table, stringsAsFactors = FALSE, na.strings = "")
+      list(
+        got = suppressWarnings(og_cpra(x, ref = "ref_allele", genome = got)),
+        want = suppressWarnings(og_cpra(x, ref = "ref_allele", genome = genome)),
+        literal_tilde = file.exists("~x.bytes"))
+    },
+    args = list(pkg, fake_data("align-table.csv"), committed_genome()),
+    env = c(callr::rcmd_safe_env(), HOME = home, R_USER = home,
+            RETICULATE_PYTHON = Sys.getenv("RETICULATE_PYTHON")))
   expect_true(file.exists(file.path(home, "x.bytes")))
-  expect_false(file.exists("~x.bytes"))
-  x <- utils::read.csv(fake_data("align-table.csv"), stringsAsFactors = FALSE, na.strings = "")
-  want <- suppressWarnings(og_cpra(x, ref = "ref_allele", genome = committed_genome()))
-  expect_equal(suppressWarnings(og_cpra(x, ref = "ref_allele", genome = got)), want, ignore_attr = TRUE)
+  expect_false(out$literal_tilde)
+  expect_equal(out$got, out$want, ignore_attr = TRUE)
+})
+
+test_that("a path ending in a separator is refused, and nothing is created", {
+  skip_if_no_local()
+  dir <- withr::local_tempdir()
+  for (path in c(paste0(dir, "/"), paste0(dir, "/sub/"), paste0(dir, "\\"))) {
+    expect_error(og_byte_genome(mini_fasta(), path, check_assembly = FALSE), class = "opengwasr_argument")
+  }
+  expect_length(list.files(dir, all.files = TRUE, no.. = TRUE), 0)
 })
 
 test_that("a missing parent directory is a classed error with a remedy, and nothing is written", {

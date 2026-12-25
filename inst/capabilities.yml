@@ -184,7 +184,7 @@
   planned: "#59"
   implemented: "yes"
   note: "opened with ogquery's LD reader, its limits ogquery.ld.operations.describe()'s (ogquery 0.22, ogquery#80); a store describe() refuses (not keyed by CPRA, no Partner Rows) is refused as opengwasr_argument, arg ld"
-  tests: [test-local-ld-store.R:20, test-local-ld-store.R:461, test-local-ld-store.R:502]
+  tests: [test-local-ld-store.R:20, test-local-ld-store.R:492, test-local-ld-store.R:533]
   chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-ld-only]
 
 - area: "Sources and credentials"
@@ -201,7 +201,7 @@
   source: "Local"
   planned: "#59 (replaced the interim `ld_store =` / `geno_store =` refusals with `ld =`)"
   implemented: "yes"
-  tests: [test-local-ld.R:19, test-local-ld-store.R:461]
+  tests: [test-local-ld.R:19, test-local-ld-store.R:492]
   vignette: absent
 
 - area: "Sources and credentials"
@@ -217,7 +217,7 @@
   source: "Local"
   planned: "#59"
   implemented: "yes"
-  tests: [test-local-ld-store.R:476, test-local-ld.R:262]
+  tests: [test-local-ld-store.R:507, test-local-ld.R:262]
   chunks: [local-source#local-ld-inherit]
 
 - area: "Sources and credentials"
@@ -667,7 +667,7 @@
   source: "Local"
   planned: "#59, #61"
   implemented: "yes"
-  tests: [test-local-stored-clumps.R:95, test-local-stored-clumps.R:116, test-local-ld-store.R:495, test-parity.R:555]
+  tests: [test-local-stored-clumps.R:95, test-local-stored-clumps.R:116, test-local-ld-store.R:526, test-parity.R:555]
   chunks: [local-source#local-clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -870,7 +870,7 @@
   planned: "#59"
   implemented: "yes"
   note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases; the matrix is sized on the variants held, so absent ones cost nothing"
-  tests: [test-local-ld-store.R:40, test-local-ld-store.R:411, test-parity.R:527]
+  tests: [test-local-ld-store.R:40, test-local-ld-store.R:411, test-local-ld-store.R:442, test-parity.R:527]
   chunks: [local-source#local-ld-verbs, local-source#local-ld-only, local-source#local-ld-inherit]
 
 - area: "LD"
@@ -904,7 +904,7 @@
   planned: "#59"
   implemented: "yes"
   note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases; r2 left out is the proxies default, 0.8, as on the API Source, not t_far"
-  tests: [test-local-ld-store.R:68, test-local-ld-store.R:432, test-parity.R:527]
+  tests: [test-local-ld-store.R:68, test-local-ld-store.R:463, test-parity.R:527]
   chunks: [local-source#local-ld-verbs]
 
 - area: "LD"
@@ -990,7 +990,7 @@
   planned: "#59"
   implemented: "yes"
   note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases. Each LD verb on a Local Source is one request (no API Job caps), and its answer is matched to the variants given through the CPRA ogquery reads each as. Known difference: a missing score is null on the API and None locally, refused as invalid_request by the API's body model and as invalid_query by ogquery (ogdb-api#318)"
-  tests: [test-local-ld-store.R:99, test-local-ld-store.R:226, test-local-ld-store.R:262, test-local-ld-store.R:442, test-local-ld-store.R:451, test-ld.R:612, test-parity.R:527]
+  tests: [test-local-ld-store.R:99, test-local-ld-store.R:226, test-local-ld-store.R:262, test-local-ld-store.R:473, test-local-ld-store.R:482, test-ld.R:612, test-parity.R:527]
   chunks: [local-source#local-ld-verbs, local-source#local-ld-limits]
 
 - area: "LD"

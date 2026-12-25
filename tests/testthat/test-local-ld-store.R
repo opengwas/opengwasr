@@ -429,6 +429,37 @@ test_that("a matrix is sized on the variants held, whatever the number absent", 
   expect_lt(max(one$bytes, two$bytes), 2e7)
 })
 
+# Every CPRA the example LD Store holds, read from its `variants/cpra` with zarr (ogquery's own).
+held_cpras <- function(path) {
+  zarr <- reticulate::py_run_string("
+def cpras(path):
+    import zarr
+    return [str(c) for c in zarr.open_group(path, mode='r')['variants/cpra'][:]]
+", local = TRUE)
+  as.character(zarr$cpras(path))
+}
+
+test_that("a matrix is converted into R once, NA where ogquery has no r, and never copied", {
+  skip_if_no_local()
+  skip_if_not(capabilities("profmem"), "R was built without memory profiling")
+  # Chromosomes 1, 2, X and MT: almost half the pairs are on two chromosomes, with no r (NaN in ogquery).
+  cpras <- held_cpras(example_ld_store())
+  src <- ld_only()
+  m <- og_ld_matrix(src, cpras)
+  bytes <- length(cpras)^2 * 8
+  log <- withr::local_tempfile()
+  utils::Rprofmem(log, threshold = bytes / 4)
+  m <- tryCatch(og_ld_matrix(src, cpras), finally = utils::Rprofmem(NULL))
+  sizes <- suppressWarnings(as.numeric(sub(" :.*", "", readLines(log))))
+  # One block the size of the matrix, reticulate's conversion: no mask, index or copy of it in R.
+  expect_identical(sum(sizes >= bytes / 4, na.rm = TRUE), 1L)
+  r <- unclass(m)
+  expect_identical(dimnames(r), list(cpras, cpras))
+  expect_gt(sum(is.na(r)), length(cpras)^2 / 3)
+  expect_false(any(is.nan(r)))
+  expect_identical(r["1:619020:A:G", "1:621022:G:A"], 0.5538160469667319)
+})
+
 test_that("og_ld_proxies()'s r2 left out is the proxies default, 0.8, not the LD Store's t_far", {
   skip_if_no_local()
   v <- "1:619020:A:G"

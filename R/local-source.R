@@ -1474,9 +1474,10 @@ local_ld_open <- function(ogquery, path) {
 
 # The three stages of an LD operation (`ogquery.ld.operations`), each run apart so a refusal says
 # where it was met, as the Data API's would: `validate` the request alone (`InputError`), `resolve`
-# it against the store's limits (`Refusal`), `answer` it from the store (`Refusal`). Returns the
-# answer's `columns` and `metadata`, converted, and `canonical`, the CPRA ogquery reads each variant
-# sent as; or the stage refused and its Python error.
+# it against the store's limits (`Refusal`), `answer` it from the store (`Refusal`). Returns
+# `column`, a function giving one of the answer's columns, converted each time it is called (so a
+# matrix is a new R object, which nothing else refers to), its `metadata`, converted, and
+# `canonical`, the CPRA ogquery reads each variant sent as; or the stage refused and its Python error.
 local_ld_stages <- function(ogquery, opened, operation, fields) {
   ops <- ogquery$ld_operations
   refused <- function(stage) function(e) structure(list(stage = stage, error = e), class = "local_ld_refused")
@@ -1491,14 +1492,35 @@ local_ld_stages <- function(ogquery, opened, operation, fields) {
   answer <- run("answer", ops$answer(opened$store, resolved))
   if (inherits(answer, "local_ld_refused")) return(answer)
   # `canonical`: the CPRA ogquery reads each variant sent as, in the order sent (the Request's).
-  list(columns = answer$columns, metadata = answer$metadata, canonical = as.character(unlist(request$variants)))
+  list(column = function(name) ogquery$columns$ld_column(answer, name), metadata = answer$metadata,
+       canonical = as.character(unlist(request$variants)))
 }
 
-# Two conversions done in Python, where they cost one call rather than one per row: an
-# Associations record's `analysis_index` (`analyses`), and its rows (`take(keep)` of them, 0-based,
+# Conversions done in Python, where they cost one call rather than one per row or one pass over a
+# matrix in R:
+#   * an LD answer's column (`ld_column`), a float column as R reads it: NaN, where ogquery has
+#     no value (a pair on two chromosomes, say) and the API writes null, as R's NA (the NaN whose low
+#     word is 1954, NA_real_), in column-major order, so reticulate copies it into R as it is, in
+#     one pass, and R makes no mask, index or copy of a matrix of thousands of variants. It is
+#     written into a copy of ogquery's array (column-major order is a copy of a matrix anyway),
+#     never into ogquery's own;
+#   * an Associations record's `analysis_index` (`analyses`), and its rows (`take(keep)` of them, 0-based,
 # or all), resolved with their variant identity and rsID as the Data API resolves them
 # (`resolve(..., include_variant_info=True)`), as one list per field (`resolved`).
 local_python_columns <- "
+def ld_column(answer, name):
+    import numpy as np
+    column = answer.columns.get(name)
+    if not isinstance(column, np.ndarray) or column.dtype.kind != 'f':
+        return column
+    f = np.asfortranarray(column, dtype=np.float64)
+    nan = np.isnan(f)
+    if nan.any():
+        if np.may_share_memory(f, column):
+            f = f.copy(order='F')
+        f.view(np.uint64)[nan] = 0x7FF00000000007A2
+    return f
+
 def analyses(record):
     return record['analysis_index'].tolist()
 

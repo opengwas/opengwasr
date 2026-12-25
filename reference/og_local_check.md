@@ -37,8 +37,8 @@ An `og_local_check`: a list with
   found, even when opengwasr doesn't support it);
 
 - `ogquery_required`, the ogquery versions opengwasr supports
-  (`">=0.23,<0.24"`), and `ogquery_in_range`, whether the ogquery found
-  is one of them (`NA` when none is found);
+  (`">=0.23.2,<0.24"`), and `ogquery_in_range`, whether the ogquery
+  found is one of them (`NA` when none is found);
 
 - `reads`, the format series opengwasr reads with that ogquery: `"0.4"`
   (any 0.4.x);
@@ -59,8 +59,8 @@ An `og_local_check`: a list with
 
 - `problems`, all of that as sentences, for printing;
 
-- `ld`, the Local Source's LD resource, an LD Store or a PLINK Reference
-  (as
+- `ld`, the Local Source's LD resource, an LD Store, a Genotype Store or
+  a PLINK Reference (as
   [`og_ld_resource()`](https://opengwas.github.io/opengwasr/reference/og_ld_resource.md)
   gives it), or `NULL` (paths given, or none).
 
@@ -68,9 +68,9 @@ Missing values are `NA`. An LD-only Local Source with a PLINK Reference
 (`og_local(bfile = )`) has no Store Releases, so no Python is looked
 for: `releases` has no rows, `python`, `ogquery` and `reads` are `NA`,
 and it reports its PLINK Reference (its fileset, and the PLINK binary
-and version). One with an LD Store (`og_local(ld = )`) reads it through
-ogquery, so its Python and ogquery are reported, with no rows in
-`releases`.
+and version). One with an LD Store or Genotype Store (`og_local(ld = )`)
+reads it through ogquery, so its Python and ogquery are reported, with
+no rows in `releases`.
 
 ## Details
 

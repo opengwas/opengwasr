@@ -116,8 +116,7 @@ a session (class <code>opengwasr_plink_unadjusted</code>).</p></dd>
 
 
 <dt id="arg-ld">ld<a class="anchor" aria-label="anchor" href="#arg-ld"></a></dt>
-<dd><p>A downloaded LD Store: its directory. Its root says what it is; a Genotype Store is
-refused until opengwasr reads one.</p></dd>
+<dd><p>A downloaded LD Store or Genotype Store: its directory. Its root says which it is.</p></dd>
 
 
 <dt id="arg-inherit">inherit<a class="anchor" aria-label="anchor" href="#arg-inherit"></a></dt>
@@ -129,7 +128,8 @@ refused until opengwasr reads one.</p></dd>
     <p>An <code>og_local_source</code>. Its <code>releases</code> is a data frame with one row per Store Release:
 <code>store_id</code>, <code>release_id</code>, <code>format_version</code> and <code>path</code> (the Store Release's own directory), with no
 rows for an LD-only Local Source. Its LD resource is read with <code><a href="og_ld_resource.html">og_ld_resource()</a></code>: an
-<code>og_local_ld_store</code>, an <code>og_plink_reference</code>, or <code>NULL</code>.</p>
+<code>og_local_ld_store</code> (an LD Store or a Genotype Store, its <code>kind</code> saying which), an
+<code>og_plink_reference</code>, or <code>NULL</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -160,8 +160,8 @@ there. opengwasr never swaps it for another: if reticulate can't start the Pytho
 starts a lower choice, its automatic one or one it found itself instead, <code>og_local()</code> refuses.
 Otherwise (and with <code>RETICULATE_PYTHON=managed</code> or <code>RETICULATE_USE_MANAGED_VENV=true</code>, which ask
 for it) reticulate sets one up automatically with uv
-(<code>reticulate::py_require("ogquery&gt;=0.23,&lt;0.24")</code>), which needs the internet the first time.</p>
-<p>opengwasr reads ogquery <code>&gt;=0.23,&lt;0.24</code>. An ogquery outside that range, or without
+(<code>reticulate::py_require("ogquery&gt;=0.23.2,&lt;0.24")</code>), which needs the internet the first time.</p>
+<p>opengwasr reads ogquery <code>&gt;=0.23.2,&lt;0.24</code>. An ogquery outside that range, or without
 <code>ogquery.release</code> (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.</p>
 <p>One gap: a <code>use_virtualenv()</code>, <code>use_condaenv()</code> or <code>use_python()</code> call can't be seen before
 Python starts, so opengwasr declares ogquery with <code>py_require()</code> as for no choice. Once Python
@@ -171,9 +171,9 @@ automatic one, <code>py_config()</code> names only the automatic one, and opengw
 <code>RETICULATE_PYTHON</code> to close the gap.</p>
 <p>Without reticulate, <code>og_local()</code> offers to install it, or, when R isn't interactive, stops
 with <code>opengwasr_local_unavailable</code>, as it does whenever no Python with ogquery can be found.
-That error carries <code>e$need</code> (<code>"reticulate"</code>, <code>"python"</code>, <code>"ogquery"</code>, <code>"ogquery_version"</code> or
-<code>"chosen_python"</code>), <code>e$found</code> (for <code>"ogquery_version"</code>, the ogquery version found, or <code>NA</code> for
-none), <code>e$required</code> (the ogquery versions opengwasr supports, <code>"&gt;=0.23,&lt;0.24"</code>),
+That error carries <code>e$need</code> (<code>"reticulate"</code>, <code>"python"</code>, <code>"ogquery"</code>, <code>"ogquery_version"</code>,
+<code>"chosen_python"</code>, or <code>"genotype_extra"</code> for a Genotype Store without ogquery's <code>genotype</code> extra), <code>e$found</code> (for <code>"ogquery_version"</code>, the ogquery version found, or <code>NA</code> for
+none), <code>e$required</code> (the ogquery versions opengwasr supports, <code>"&gt;=0.23.2,&lt;0.24"</code>),
 <code>e$python</code>, <code>e$chosen_by</code> (how the Python was chosen: <code>"RETICULATE_PYTHON"</code>,
 <code>"RETICULATE_PYTHON_ENV"</code>, <code>"use_python"</code>, <code>"VIRTUAL_ENV"</code>, <code>"automatic"</code> or <code>"reticulate"</code>, one
 reticulate found itself), <code>e$started_by</code> (for <code>"chosen_python"</code>, how the Python reticulate
@@ -201,10 +201,23 @@ LD Store's limits; <code>opengwasr_invalid_query</code>). <code><a href="og_ld_r
 reference panel's name, which results record as the LD used), <code>kind</code> (<code>"ld_store"</code>), <code>ancestry</code>,
 <code>t_far</code>, <code>t_far_by_chromosome</code>, <code>t_partner</code>, <code>near_bp</code> and <code>far_bp</code>, and <code>ld_id</code> <code>NA</code>. A
 directory that isn't an LD Store ogquery's LD operations read (one not keyed by CPRA, for
-example) is refused (class <code>opengwasr_argument</code>, <code>e$arg</code> <code>"ld"</code>), and so is a Genotype Store, until
-opengwasr reads one (classes <code>opengwasr_ld_resource_unavailable</code> and <code>opengwasr_local_unsupported</code>,
-with <code>e$resource</code> <code>"genotype_store"</code>). <code><a href="og_tophits.html">og_tophits()</a></code> reads a Store Release's stored Clumps where
-they answer the request, and clumps the rest on the fly with the LD Store, as the API does.</p>
+example) is refused (class <code>opengwasr_argument</code>, <code>e$arg</code> <code>"ld"</code>). <code><a href="og_tophits.html">og_tophits()</a></code> reads a Store
+Release's stored Clumps where they answer the request, and clumps the rest on the fly with the LD
+Store, as the API does.</p>
+<p><strong>A Genotype Store.</strong> <code>ld</code> may name a downloaded Genotype Store instead: its root says so, and
+it is read as an LD Store is, through the same LD operations, with the same defaults and refusals.
+Its LD is computed from its genotypes when asked for. Its Far Threshold is each chromosome's own
+(<code>t_far_by_chromosome</code>: a chromosome read from fewer people, such as MT, has a higher one), and
+clumping's default <code>r2</code> is the <code>t_far</code> of each variant's chromosome; an <code>r2</code> below a chromosome's
+<code>t_far</code> is refused (<code>opengwasr_ld_refusal</code>, with that <code>e$chromosome</code> and its <code>e$t_far</code>).
+<code><a href="og_ld_resource.html">og_ld_resource()</a></code> gives <code>kind</code> <code>"genotype_store"</code>. Reading one needs ogquery's <code>genotype</code> extra
+(<code>ogquery[genotype]</code>), which nothing asks for until a Genotype Store is used. In reticulate's
+automatic Python, opengwasr then declares those of the extra's packages it lacks (as ogquery's
+metadata names them, such as <code>pgenlib</code> and <code>threadpoolctl</code>) with <code>py_require()</code>, which adds them, and
+needs the internet the first time. A Python you chose is never changed. Either way, without the
+extra the Genotype Store is refused (class <code>opengwasr_local_unavailable</code>, with <code>e$need</code>
+<code>"genotype_extra"</code> and, in <code>e$install</code>, the command that installs it in a Python you chose, or the
+<code>py_require()</code> call that declares it in the automatic one).</p>
 <p><strong>A PLINK Reference.</strong> <code>bfile</code> names a PLINK binary fileset (<code>.bed</code>, <code>.bim</code>, <code>.fam</code>) on
 your machine, and <code>plink</code> the PLINK binary that reads it. <code>og_local()</code> checks the fileset (class
 <code>opengwasr_plink_reference_missing</code>, with <code>e$files</code>) and finds PLINK. <code><a href="og_tophits.html">og_tophits()</a></code> then clumps on

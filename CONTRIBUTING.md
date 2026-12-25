@@ -131,8 +131,10 @@ way round.
     bundled in the package, and evaluate wherever Python and ogquery are
     available (in CI, with `RETICULATE_PYTHON`). On CRAN they show the
     code unevaluated. Unit tests run against the fake Data API in
-    `tests/testthat`. None of these touches the network on CRAN or in
-    CI.
+    `tests/testthat`. None of these touches the network on CRAN or
+    in CI. The one test that needs it, a Genotype Store read in
+    reticulate’s automatic Python, runs only with
+    `OPENGWASR_TEST_MANAGED_PYTHON=true` (it needs uv and the internet).
 6.  Errors are classed conditions, and tests assert on the class, not on
     the message text. Comparing a condition’s message with the API’s own
     message (from `fixtures/errors.json` or the raw API) is allowed: it

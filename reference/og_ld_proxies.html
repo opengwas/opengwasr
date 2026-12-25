@@ -95,7 +95,7 @@ as asked, then by r² (strongest first).</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p><code>variants</code> are as for <code><a href="og_ld_matrix.html">og_ld_matrix()</a></code>, and the LD resource is chosen the same way: the Source's
 <code>ld</code> (<code>og_api(ld = )</code>), else the default of the Assigned Ancestry of the Associations' Analyses.
-A Local Source answers from its LD Store (<code>og_local(ld = )</code>), by the same rules; one whose LD
+A Local Source answers from its LD Store or Genotype Store (<code>og_local(ld = )</code>), by the same rules; one whose LD
 resource is a PLINK Reference, or that has none, is refused (class
 <code>opengwasr_local_unsupported</code>). Variants the LD resource doesn't hold
 have no proxies, and give a warning of class <code>opengwasr_ld_absent_variants</code>. Left out, <code>r2</code> and

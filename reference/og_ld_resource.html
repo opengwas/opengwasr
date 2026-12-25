@@ -76,7 +76,11 @@ registry entry, as <code><a href="og_ld_stores.html">og_ld_stores()</a></code> g
 code, the entry is that ancestry's default. For a Local Source, its PLINK Reference, from
 <code>og_local(bfile = , plink = )</code>: an <code>og_plink_reference</code>, a list of <code>path</code> (absolute, with forward
 slashes on every platform), <code>plink_bin</code> (the binary's absolute path) and <code>plink_version</code> (as
-PLINK reports it, such as <code>"1.90b6.21"</code> or <code>"2.0.0-b.1.4"</code>). <code>NULL</code> when the Source carries none:
+PLINK reports it, such as <code>"1.90b6.21"</code> or <code>"2.0.0-b.1.4"</code>); or its downloaded LD Store or Genotype
+Store, from <code>og_local(ld = )</code>: an <code>og_local_ld_store</code>, a list of <code>path</code>, <code>ld_id</code> (<code>NA</code>), <code>label</code>
+(its reference panel's name), <code>kind</code> (<code>"ld_store"</code> or <code>"genotype_store"</code>), <code>ancestry</code>, <code>t_far</code>,
+<code>t_far_by_chromosome</code> (a Genotype Store's each chromosome's own), <code>t_partner</code>, <code>near_bp</code> and
+<code>far_bp</code>. <code>NULL</code> when the Source carries none:
 the API Source then matches each Analysis's Assigned Ancestry, and a Local Source refuses
 anything that needs LD. Anything that isn't a Source is refused as every query function refuses
 it (class <code>opengwasr_source_required</code> for <code>NULL</code>, else <code>opengwasr_argument</code>).</p>

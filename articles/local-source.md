@@ -17,16 +17,17 @@ the Source LD of its own.
 
 > **Status.** This is the tutorial for epic \#53. Every chunk is
 > `eval = FALSE` until the ticket named below builds what it shows and
-> turns it on (as `eval = local_ready`, or `eval = plink_ready` for the
-> PLINK chunks); until then its output block is hand-written, marked
+> turns it on (as `eval = local_ready`, `eval = plink_ready` for the
+> PLINK chunks, or `eval = genotype_ready` for the Genotype Store
+> chunks); until then its output block is hand-written, marked
 > `# illustrative`, and shaped exactly as opengwasr will return it.
-> \#55’s, \#56’s, \#57’s, \#59’s, \#61’s and \#63’s chunks are on, with
-> real output, except those named below that stay off. The setup chunks
-> always run (`setup`, `library`). The examples read opengwasdb’s 0.4.0
-> contract bundle: its six Store Releases, of one GWAS Store,
-> `contract`, with Analyses `a`, `b` and `c`, which \#55 bundles with
-> the package; and its Byte Genome, LD Store and Genotype Store, which
-> the tickets that read them bundle.
+> \#55’s, \#56’s, \#57’s, \#59’s, \#60’s, \#61’s and \#63’s chunks are
+> on, with real output, except those named below that stay off. The
+> setup chunks always run (`setup`, `library`). The examples read
+> opengwasdb’s 0.4.0 contract bundle: its six Store Releases, of one
+> GWAS Store, `contract`, with Analyses `a`, `b` and `c`, which \#55
+> bundles with the package; and its Byte Genome, LD Store and Genotype
+> Store, which the tickets that read them bundle.
 >
 > | Ticket | Chunks |
 > |----|----|
@@ -43,7 +44,7 @@ the Source LD of its own.
 >
 > \#56’s `local-misses` needs ogquery 0.16, which gives every CPRA that
 > names no row a reason (`position_absent`, `cpra_absent`); \#55 set the
-> pin, `>=0.23,<0.24`. It is on, with real output. \#56’s API chunks
+> pin, `>=0.23.2,<0.24`. It is on, with real output. \#56’s API chunks
 > (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and
 > `swapped-miss`) stay off until \#66 records them against a Data API
 > (the Variant Misses and aliases are built: the API Source reads them
@@ -60,6 +61,16 @@ the Source LD of its own.
 > [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
 > on top hits fetched unclumped, so they don’t need \#61’s stored
 > Clumps.
+>
+> \#60’s chunks read the bundled Genotype Store, opengwasdb’s contract
+> Genotype Store (chromosomes 1, 2, X and MT, MT’s `t_far` its own),
+> with ogquery 0.23.2 or later, which opens a Genotype Store whatever
+> its files’ modification times (ogquery#63). They run as
+> `eval = genotype_ready`: only where the Python in `RETICULATE_PYTHON`
+> has ogquery’s `genotype` extra, as in CI, since a vignette never
+> installs anything. Its refusal without the extra is shown as text, not
+> run: it needs a second Python without the extra
+> (test-local-genotype-store.R runs it against one).
 >
 > \#62’s `local-rho` is on, with real output; its `local-rho-parity` and
 > `opengwasr.Rmd`’s `rho-matrix` call the API, so they stay off until
@@ -113,10 +124,11 @@ over the automatic setup:
 3.  **Automatic setup.** Otherwise reticulate makes an environment with
     ogquery in it, using uv.
 
-opengwasr reads **ogquery 0.23** (`"ogquery>=0.23,<0.24"`, as pip writes
-it), and every install below asks for that range. Any other ogquery is
-refused before anything is read (class `opengwasr_local_unavailable`,
-with `e$need` `"ogquery_version"` and the version found in `e$found`).
+opengwasr reads **ogquery 0.23**, from 0.23.2
+(`"ogquery>=0.23.2,<0.24"`, as pip writes it), and every install below
+asks for that range. Any other ogquery is refused before anything is
+read (class `opengwasr_local_unavailable`, with `e$need`
+`"ogquery_version"` and the version found in `e$found`).
 
 If the Python you chose doesn’t have a supported ogquery, opengwasr
 stops and says how to install one there. It never swaps your Python for
@@ -139,7 +151,7 @@ login node and tell R where it is. In a shell on the login node:
 ``` bash
 module load python/3.12
 python3 -m venv /home/me/venvs/ogquery
-/home/me/venvs/ogquery/bin/pip install "ogquery>=0.23,<0.24"
+/home/me/venvs/ogquery/bin/pip install "ogquery>=0.23.2,<0.24"
 ```
 
 Then, in your `.Renviron`, with an absolute path, because R doesn’t
@@ -154,7 +166,7 @@ If you use conda, make the environment on the login node instead:
 ``` bash
 conda create -n ogquery python=3.13
 conda activate ogquery
-pip install "ogquery>=0.23,<0.24"
+pip install "ogquery>=0.23.2,<0.24"
 ```
 
 Then either set `RETICULATE_PYTHON` to that environment’s `python` in
@@ -213,7 +225,7 @@ error of class `opengwasr_local_unavailable` that says what to do:
 # illustrative
 Error in `og_local()`:
 ! The Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), can't import ogquery.
-ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.23,<0.24"`, then restart R.
+ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.23.2,<0.24"`, then restart R.
 ```
 
 ## Opening Store Releases
@@ -382,7 +394,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-12-25 00:28:21 UTC
+    ## • Retrieved: 2026-12-25 10:37:46 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -786,7 +798,7 @@ og_tophits(local, c("contract:a", "contract:c"))
 
     ## Error in `og_tophits()`:
     ## ! `contract:c` needs clumping on the fly, and this Local Source has no LD resource: the Store Release's stored Clumps don't answer it (it didn't clump it, or `r2` or `kb` aren't the ones it records).
-    ## ℹ Give the Source a downloaded LD Store: `og_local(inherit = src, ld = "<path>")` keeps its Store Releases.
+    ## ℹ Give the Source a downloaded LD Store or Genotype Store: `og_local(inherit = src, ld = "<path>")` keeps its Store Releases.
     ## ℹ Or a PLINK Reference: `og_local(inherit = src, bfile = "<prefix>")`, and `plink =` names the PLINK binary if it isn't found.
     ## ℹ Or, for the API's LD Stores, clump in two steps on the API Source: `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`.
     ## ℹ Or pass `clump = FALSE` for every top hit, unclumped.
@@ -1009,20 +1021,25 @@ use a Genotype Store, and never before. When you manage your own Python,
 install it there:
 
 ``` bash
-/home/me/venvs/ogquery/bin/pip install "ogquery[genotype]>=0.23,<0.24"
+/home/me/venvs/ogquery/bin/pip install "ogquery[genotype]>=0.23.2,<0.24"
 ```
 
 Without it, a Genotype Store is refused, with the command:
 
 ``` text
-# illustrative
 Error in `og_local()`:
 ! Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), doesn't have.
-ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.23,<0.24"`, then restart R.
+✖ ogquery.opening.GenotypeExtraMissing: /home/me/ld/genotype_store is a Genotype Store, and reading one needs pgenlib and threadpoolctl, which ogquery installs only with its `genotype` extra: pip install 'ogquery[genotype]' (not importable: pgenlib, threadpoolctl)
+ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.23.2,<0.24"`, then restart R.
 ```
 
 That error has class `opengwasr_local_unavailable`, with `e$need`
-`"genotype_extra"`.
+`"genotype_extra"` and the command in `e$install`. In the automatic
+setup opengwasr adds the extra’s packages itself, the first time a
+Genotype Store is used; if reticulate can’t add them (offline, say), the
+error is the same, with what reticulate said, and `e$install` is the
+[`reticulate::py_require()`](https://rstudio.github.io/reticulate/reference/py_require.html)
+call that declares them.
 
 A Genotype Store’s Far Threshold differs by chromosome: each
 chromosome’s depends on how many people it holds. By default each
@@ -1034,20 +1051,36 @@ Store covers chromosomes 1, 2, X and MT, and MT’s `t_far` is higher:
 geno <- og_local(gwas = file.path(stores, "dense_c"),
                  ld = file.path(ld, "genotype_store"))
 og_ld_resource(geno)$t_far_by_chromosome
+```
+
+    ##         1         2         X        MT 
+    ## 0.1047236 0.1047236 0.1047236 0.1398658
+
+``` r
+
 clumped <- og_clump(geno, og_tophits(geno, "contract:a", clump = FALSE))
+```
+
+    ## Warning in og_clump(geno, og_tophits(geno, "contract:a", clump = FALSE)): 1
+    ## variant is not in LD resource store-reader-contract-EUR, so it was left out:
+    ## 1:660561:T:A.
+
+``` r
+
 clumped[, c("cpra", "clump_r2", "clump_kb", "clump_size")]
 ```
 
-``` text
-# illustrative
-        1         2         X        MT
-0.1047236 0.1047236 0.1047236 0.1398658
-          cpra  clump_r2 clump_kb clump_size
-1 1:619020:A:G 0.1047236     8000          2
-2 1:664065:T:C 0.1047236     8000          1
-3  X:96827:C:T 0.1047236     8000          2
-4  MT:5005:T:C 0.1398658     8000          2
-```
+    ##           cpra  clump_r2 clump_kb clump_size
+    ## 1 1:619020:A:G 0.1047236     8000          2
+    ## 2  MT:5005:T:C 0.1398658     8000          2
+    ## 3  X:96827:C:T 0.1047236     8000          2
+    ## 4 1:664065:T:C 0.1047236     8000          1
+
+opengwasr sends the clump as one request with `r2` left out, and ogquery
+uses each chromosome’s own `t_far`.
+`og_provenance(clumped)$clump$r2_by_chromosome` lists them.
+`1:660561:T:A` is left out with a warning: it sits at a multi-allelic
+site, which the Genotype Store doesn’t hold.
 
 The Genotype Store answers all four LD verbs, as an LD Store does,
 including MT, which the example LD Store doesn’t cover:
@@ -1055,24 +1088,29 @@ including MT, which the example LD Store doesn’t cover:
 ``` r
 
 round(og_ld_matrix(geno, c("MT:5005:T:C", "MT:6006:G:T")), 3)
+```
+
+    ##             MT:5005:T:C MT:6006:G:T
+    ## MT:5005:T:C       1.000       0.654
+    ## MT:6006:G:T       0.654       1.000
+
+``` r
+
 og_ld_proxies(geno, "MT:5005:T:C", r2 = 0.5, kb = 10)
+```
+
+    ##         query       proxy         r        r2 distance
+    ## 1 MT:5005:T:C MT:7257:T:C 0.7455969 0.5559147     2252
+    ## 2 MT:5005:T:C MT:3003:C:T 0.7201566 0.5186255     2002
+
+``` r
+
 og_ld_reflookup(geno, c("MT:5005:T:C", "1:660561:T:A"))
 ```
 
-``` text
-# illustrative
-            MT:5005:T:C MT:6006:G:T
-MT:5005:T:C       1.000       0.802
-MT:6006:G:T       0.802       1.000
-        query       proxy         r        r2 distance
-1 MT:5005:T:C MT:6006:G:T 0.8019532 0.6431289     1001
-          cpra rsid present
-1  MT:5005:T:C <NA>    TRUE
-2 1:660561:T:A <NA>   FALSE
-```
-
-`1:660561:T:A` is at a multi-allelic site, which the Genotype Store
-doesn’t hold.
+    ##           cpra rsid present
+    ## 1  MT:5005:T:C <NA>    TRUE
+    ## 2 1:660561:T:A <NA>   FALSE
 
 An explicit `r2` below any chromosome’s `t_far` is refused, as above,
 with that chromosome’s limits:
@@ -1081,6 +1119,14 @@ with that chromosome’s limits:
 
 og_clump(geno, og_tophits(geno, "contract:a", clump = FALSE), r2 = 0.12, kb = 8000)
 ```
+
+    ## Error in `og_clump()`:
+    ## ! chromosome MT, read from its own sample mask: r2=0.12 is below t_far=0.13986577181208054: beyond 3,000,000 bp the store holds only the Bound r² < t_far for unstored pairs, which does not decide r̂² ≥ r2
+
+Here 0.12 is above the `t_far` of chromosomes 1, 2 and X and below MT’s,
+so the refusal names MT: `e$chromosome` is `"MT"`, `e$t_far` is MT’s
+own, 0.13986577181208054, and `e$kind` is `"genotype_store"`. Leave `r2`
+out, or give one at least every chromosome’s `t_far`.
 
 ### With a PLINK Reference
 
@@ -1251,7 +1297,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned of 3 matching
-    ## • Retrieved: 2026-12-25 00:28:22 UTC
+    ## • Retrieved: 2026-12-25 10:37:49 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,

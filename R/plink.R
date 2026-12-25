@@ -518,7 +518,9 @@ plink_clump_contribution <- function(chosen, clump, info, call) {
            provenance = list(clump = summary, plink_bin = ref$plink_bin, plink_version = ref$plink_version,
                              ld_from = chosen$from),
            # `limit` cut index variants off: provenance says so, on the Jobs of those Analyses.
-           truncated = vapply(pieces, function(p) any(info$id[p$scope] %in% too_many), NA))
+           truncated = vapply(pieces, function(p) any(info$id[p$scope] %in% too_many), NA),
+           # The leads PLINK found before `limit`, not the candidates it clumped: what `total` counts.
+           total = vapply(pieces, function(p) as.numeric(sum(summary$leads[p$scope])), 0))
     }
   )
 }

@@ -469,3 +469,32 @@ test_that("og_provenance() says so when a data frame has none", {
   expect_error(og_provenance(data.frame(a = 1)), class = "opengwasr_no_provenance")
 })
 
+
+test_api("a cut-off top-hits answer prints as truncated, never as 'of N matching' (upstream's total is the rows returned)", {
+  suppressWarnings(top <- og_tophits(src, cad, clump = FALSE, limit = 2, releases = rel))
+  prov <- og_provenance(top)
+  expect_true(prov$truncated)
+  text <- paste(format(prov), collapse = "\n")
+  expect_match(text, "Rows: 2 returned (truncated)", fixed = TRUE)
+  expect_false(grepl("matching", text, fixed = TRUE))
+  # An answer that wasn't cut off is unchanged.
+  whole <- og_tophits(src, cad, clump = FALSE, limit = 100, releases = rel)
+  expect_false(og_provenance(whole)$truncated)
+  expect_false(grepl("truncated|matching", paste(format(og_provenance(whole)), collapse = "\n")))
+}, live = FALSE)
+
+test_that("a cut-off top-hits answer from a Local Source prints as truncated, never as 'of N matching'", {
+  skip_if_no_local()
+  suppressWarnings(top <- og_tophits(local_source_of(), "contract:a", clump = FALSE, limit = 1))
+  prov <- og_provenance(top)
+  expect_true(prov$truncated)
+  text <- paste(format(prov), collapse = "\n")
+  expect_match(text, "Rows: 1 returned (truncated)", fixed = TRUE)
+  expect_false(grepl("matching", text, fixed = TRUE))
+})
+
+test_that("provenance prints 'of M matching' when upstream counted more matches than it returned", {
+  made <- structure(list(query = "q", store_releases = "a/b", job_ids = character(), total = 7, truncated = TRUE,
+                         returned = 3L, retrieved = Sys.time()), class = "og_provenance")
+  expect_match(format(made)[grepl("Rows", format(made))], "3 returned of 7 matching (truncated)", fixed = TRUE)
+})

@@ -84,6 +84,8 @@ association_query <- function(src, path, analyses, observed_only, original_units
         done <- contribution$finish(shaped, results, pieces, method)
         shaped <- done$value
         for (i in which(done$truncated %||% logical())) jobs[[i]]$truncated <- TRUE
+        # `total`, one per Job: a contribution that cut the rows itself (PLINK clumping) knows its own count.
+        for (i in seq_along(done$total)) jobs[[i]]$total <- done$total[[i]]
         provenance <- c(provenance, done$provenance)
       }
       # The rsID lookup's Jobs are in provenance too.

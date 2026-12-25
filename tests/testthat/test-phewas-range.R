@@ -194,6 +194,11 @@ test_that("provenance leaves out long arguments, counts neutrally, and the warni
   text <- paste(format(og_provenance(ph)), collapse = "\n")
   expect_false(grepl("Top hits", text))
   expect_match(text, "1 returned of 2 matching \\(truncated\\)")
+  # Not cut off: "N returned", never "N returned of N matching" (total is a double, returned an integer).
+  uncut <- suppressWarnings(og_phewas(src, snv, threshold = 1, analyses = c(cad, bmi), releases = rel))
+  uncut_text <- paste(format(og_provenance(uncut)), collapse = "\n")
+  expect_match(uncut_text, "Rows: 2 returned\n", fixed = FALSE)
+  expect_false(grepl("matching|truncated", uncut_text))
   w <- tryCatch(og_phewas(src, snv, threshold = 1, analyses = c(cad, bmi), releases = rel, limit = 1),
                 warning = function(w) conditionMessage(w))
   expect_false(grepl("Job", w))

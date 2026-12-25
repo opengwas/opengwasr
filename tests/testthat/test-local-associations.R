@@ -415,3 +415,11 @@ test_that("a stored per-variant N is the row's n where the release keeps one", {
                        "contract:b")
   expect_equal(x$n, c(9100, 9200, 9800))
 })
+
+test_that("a Local Source's uncut PheWAS prints 'N returned', never 'of N matching'", {
+  skip_if_no_local()
+  x <- og_phewas(local_source_of(), "1:619020:A:G", threshold = 1e-9)
+  text <- paste(format(og_provenance(x)), collapse = "\n")
+  expect_match(text, paste0("Rows: ", nrow(x), " returned\n"))
+  expect_false(grepl("matching|truncated", text))
+})

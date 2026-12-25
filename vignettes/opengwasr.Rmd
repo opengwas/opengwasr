@@ -29,7 +29,7 @@ You never handle the API's Jobs, polling, paging or variant encodings yourself. 
 >
 > **#57.** `browsing-the-catalogue`, `imputed-associations` and `r2-pred` are on, recorded against OGS-00011's Reference-Completed Store Release. Effective N differs between the Sources until ogdb-api#316: the API Source multiplies `r2_pred` by the Analysis's sample size (ogquery 0.16), and a Local Source by the completion's reference N (`completion_reference_n`, ogquery 0.19 and later). They agree wherever the two Ns are equal, as for CAD (`OGS-00011:GCST003116`, 187,599): the 110 Imputed rows recorded here are the same on both Sources.
 >
-> **Recorded (#66, #57).** The API chunks were recorded on 25 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `75455395a8881fb0`, ogquery 0.16.0, as its `/api/status` reports them). It serves GWAS Store OGS-00011 as the Reference-Completed Store Release `536bf512-6b62-4ff9-9378-3e32cdb613eb` (Store Release ids are now UUIDs, and `pinning-releases` pins this one). Every built API chunk evaluates, with real output, except two. `identity-errors` stays off until ogdb-api#311: the API refuses `16:53767041:CT:CC` with HTTP 400 and the generic code `invalid_request` (class `opengwasr_invalid_request`), not `opengwasr_cpra_not_normal`. `provenance` stays off until opengwasr#100: the API's top-hits `total` is the number of rows returned after `limit`, not the number matching, so `og_provenance()` would print a cut-off answer as "3 returned of 3 matching". `rho-matrix` reads OGS-00033, whose Rho Matrix covers 193 Analyses.
+> **Recorded (#66, #57).** The API chunks were recorded on 25 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `75455395a8881fb0`, ogquery 0.16.0, as its `/api/status` reports them). It serves GWAS Store OGS-00011 as the Reference-Completed Store Release `536bf512-6b62-4ff9-9378-3e32cdb613eb` (Store Release ids are now UUIDs, and `pinning-releases` pins this one). Every built API chunk evaluates, with real output, except one. `identity-errors` stays off until ogdb-api#311: the API refuses `16:53767041:CT:CC` with HTTP 400 and the generic code `invalid_request` (class `opengwasr_invalid_request`), not `opengwasr_cpra_not_normal`. `rho-matrix` reads OGS-00033, whose Rho Matrix covers 193 Analyses.
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
@@ -482,7 +482,7 @@ Every Association carries the `store_id` and `release_id` it came from, and clum
 
 `og_provenance(x)` gives the details of the call that produced `x`, which no single Association can hold: the call and its arguments, the Store Releases that answered, the Job ids, and the API's counts, including whether `limit` cut anything off (`total`, `truncated`). For clumped top hits it adds, for each Analysis, whether its Clumps were stored or computed, and with which configuration. It is attached to the data frame a query function returns and describes exactly those rows. After you combine data frames (`rbind()`, `merge()`) or subset rows, `og_provenance()` warns (class `opengwasr_provenance_stale`) and returns `NULL` when the rows no longer match, and stops with class `opengwasr_no_provenance` if the operation dropped the attribute altogether.
 
-```{r provenance, eval = FALSE}
+```{r provenance}
 og_provenance(top)
 ```
 

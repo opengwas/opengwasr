@@ -17,7 +17,14 @@ A list of class \code{og_provenance}:
 \item \code{job_ids}: the API's Job ids (none for what a Local Source answered); \code{existing}: whether the
 API reattached you to a Job it already had.
 \item \code{cost_estimate}: the API's cost estimate for the Jobs, summed.
-\item \code{total}, \code{truncated}: how many Associations matched (what the API counted), and whether \code{limit} cut any off; \code{returned}: the rows of \code{x}.
+\item \code{total}, \code{truncated}: \code{total} is upstream's own count: the Associations it matched where it
+counted them (a PheWAS), the rows it returned where it stopped at \code{limit} (top hits), so it is
+not always a count of matches. \code{truncated} is the reliable signal that \code{limit} cut any off; the
+print says "N returned of M matching" only when \code{total} is more than \code{returned}, and adds
+"(truncated)" only when \code{truncated} is \code{TRUE}; otherwise "N returned". For \code{\link[=og_tophits]{og_tophits()}} with
+\code{clump = TRUE} on a PLINK Reference, \code{total} counts the index variants PLINK found before
+\code{limit}; \code{\link[=og_clump]{og_clump()}} reports its leads in \code{clump$leads}, not in \code{total}. \code{returned}: the rows
+of \code{x}.
 \item \code{retrieved}: when the answer was read, as a \code{POSIXct}.
 \item Clumped results: \code{clump}, a data frame with one row per Analysis clumped (one row, \code{id} \code{NA},
 for \code{\link[=og_clump]{og_clump()}} of one set): \code{id}, \code{ld}, \code{ld_choice}, \code{r2}, \code{kb}, and the API's counts \code{hits}
@@ -39,7 +46,7 @@ attribute, and gives the \code{opengwasr_provenance_stale} warning and \code{NUL
 }
 \description{
 \code{og_provenance(x)} says how \code{x} was produced: the call, the Store Releases that answered, the
-Job ids, and the counts, including whether \code{limit} cut any off (\code{total}, \code{truncated}). A Local
+Job ids, and the counts, including whether \code{limit} cut any off (\code{truncated}, the reliable signal) and upstream's own count (\code{total}). A Local
 Source runs no Jobs: its answers record no Job ids, and no cost estimate.
 }
 \details{

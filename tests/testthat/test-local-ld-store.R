@@ -242,8 +242,8 @@ test_that("a Local Source answers each LD verb in one request, whatever the API'
 
 test_that("on Pan-UKB, one unheld variant among the API's caps of held ones changes nothing", {
   skip_if_no_local()
-  panukb <- "/data/opengwasdb/ld-stores/panukb-EUR-X-k15-cpra-ld-0.3.0-9a85199a/panukb-EUR-X-k15-cpra.store"
-  skip_if_not(dir.exists(panukb), "the Pan-UKB LD Store isn't on this machine")
+  panukb <- Sys.getenv("OPENGWASR_TEST_PANUKB_STORE")
+  skip_if_not(nzchar(panukb) && dir.exists(panukb), "set OPENGWASR_TEST_PANUKB_STORE to the Pan-UKB LD Store")
   src <- og_local(ld = panukb)
   # Held CPRAs of chromosome 16, read from the store's variant table alone (no r is read).
   held <- as.character(reticulate::import("ogquery.ld")$open(panukb)$variants_in("16", 52300000L, 55300000L)$cpra)
@@ -365,9 +365,9 @@ test_that("under an ogquery outside the pin, an LD-only Source reports its setup
 
 test_that("restored under a real Python with ogquery 0.20, an LD-only Source reports its setup", {
   skip_if_no_local()
-  python20 <- "/data/opengwasdb/work/orchestrate/opengwasr-53/pyenv20/bin/python"
+  python20 <- Sys.getenv("OPENGWASR_PYTHON_OGQUERY20")
   source_dir <- testthat::test_path("..", "..")
-  skip_if_not(file.exists(python20), "no Python with ogquery 0.20 on this machine")
+  skip_if_not(nzchar(python20) && file.exists(python20), "set OPENGWASR_PYTHON_OGQUERY20 to a Python with ogquery 0.20")
   skip_if_not(file.exists(file.path(source_dir, "DESCRIPTION")), "needs the package source")
   saved <- withr::local_tempfile(fileext = ".rds")
   saveRDS(ld_only(), saved)

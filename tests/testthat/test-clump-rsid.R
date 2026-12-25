@@ -262,8 +262,8 @@ test_that("PLINK: the values written to PLINK's input are the original p-values 
 })
 
 test_that("PLINK: two markers with equal p-values lead as PLINK 2's --clump leads, whatever their order", {
-  plink2 <- "/home/gh13047/miniforge3/bin/plink2"
-  skip_if_not(file.exists(plink2), "plink2 isn't at the expected path")
+  plink2 <- Sys.getenv("OPENGWASR_TEST_PLINK2")
+  skip_if_not(nzchar(plink2) && file.exists(plink2), "set OPENGWASR_TEST_PLINK2 to a plink2 binary")
   src <- tryCatch(og_local(bfile = plink_fixture(), plink = plink2), error = function(e) NULL)
   skip_if(is.null(src), "plink2 isn't usable")
   suppressWarnings(rlang::warn("", .frequency = "once", .frequency_id = plink_fixture()))
@@ -329,8 +329,8 @@ test_that("a joint rsID clump chooses its LD resource from every row given: EUR 
 })
 
 test_that("PLINK is given p-values at full precision: values 1e-24 apart lead as plink2 --clump leads", {
-  plink2 <- "/home/gh13047/miniforge3/bin/plink2"
-  skip_if_not(file.exists(plink2), "plink2 isn't at the expected path")
+  plink2 <- Sys.getenv("OPENGWASR_TEST_PLINK2")
+  skip_if_not(nzchar(plink2) && file.exists(plink2), "set OPENGWASR_TEST_PLINK2 to a plink2 binary")
   src <- tryCatch(og_local(bfile = plink_fixture(), plink = plink2), error = function(e) NULL)
   skip_if(is.null(src), "plink2 isn't usable")
   suppressWarnings(rlang::warn("", .frequency = "once", .frequency_id = plink_fixture()))

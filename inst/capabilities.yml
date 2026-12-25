@@ -192,8 +192,8 @@
   source: "Local"
   planned: "#60"
   implemented: "yes"
-  note: "kind from the store (ogquery open_kind, LDStore.kind); opened with ogquery.ld.open, needs ogquery >=0.23.2 (ogquery#63). The genotype extra: never asked for on load, for Store Releases or for an LD Store (no pgenlib import); py_require('ogquery[genotype]...') once a session in reticulate's automatic Python; in a Python the user chose, ogquery's GenotypeExtraMissing is opengwasr_local_unavailable, need genotype_extra, with e$install. The refusal text is shown, not run, in the vignette (local-genotype-extra-shell is a shell chunk)"
-  tests: [test-local-genotype-store.R:20, test-local-genotype-store.R:39, test-local-genotype-store.R:172, test-local-genotype-store.R:190, test-local-genotype-store.R:225, test-local-genotype-store.R:253]
+  note: "kind from the store (ogquery open_kind, LDStore.kind); opened with ogquery.ld.open, needs ogquery >=0.23.2 (ogquery#63). The genotype extra: never asked for on load, for Store Releases or for an LD Store (no pgenlib import); in reticulate's automatic Python, the extra's packages from ogquery's metadata (pgenlib, threadpoolctl) the ones the running Python does not already satisfy declared with py_require() as new requirements, recorded once a Genotype Store opens (tested in a real managed Python, first, after a Store Release and after py_require('threadpoolctl'), with OPENGWASR_TEST_MANAGED_PYTHON=true); in a Python the user chose, ogquery's GenotypeExtraMissing is opengwasr_local_unavailable, need genotype_extra, with e$install. The refusal text is shown, not run, in the vignette (local-genotype-extra-shell is a shell chunk)"
+  tests: [test-local-genotype-store.R:20, test-local-genotype-store.R:39, test-local-genotype-store.R:177, test-local-genotype-store.R:211, test-local-genotype-store.R:237, test-local-genotype-store.R:249, test-local-genotype-store.R:295, test-local-genotype-store.R:323]
   chunks: [local-source#local-genotype-store, local-source#local-genotype-extra-shell]
 
 - area: "Sources and credentials"

@@ -406,7 +406,7 @@ Error in `og_local()`:
 ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.23.2,<0.24"`, then restart R.
 ```
 
-That error has class `opengwasr_local_unavailable`, with `e$need` `"genotype_extra"` and the command in `e$install`. In the automatic setup, if reticulate can't add the extra (offline, say), the error is the same, and says to restart R with the internet available.
+That error has class `opengwasr_local_unavailable`, with `e$need` `"genotype_extra"` and the command in `e$install`. In the automatic setup opengwasr adds the extra's packages itself, the first time a Genotype Store is used; if reticulate can't add them (offline, say), the error is the same, with what reticulate said, and `e$install` is the `reticulate::py_require()` call that declares them.
 
 A Genotype Store's Far Threshold differs by chromosome: each chromosome's depends on how many people it holds. By default each variant is clumped at its own chromosome's `t_far`. The example Genotype Store covers chromosomes 1, 2, X and MT, and MT's `t_far` is higher:
 

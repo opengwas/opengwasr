@@ -104,10 +104,12 @@
 #' `t_far` is refused (`opengwasr_ld_refusal`, with that `e$chromosome` and its `e$t_far`).
 #' [og_ld_resource()] gives `kind` `"genotype_store"`. Reading one needs ogquery's `genotype` extra
 #' (`ogquery[genotype]`), which nothing asks for until a Genotype Store is used. In reticulate's
-#' automatic Python, opengwasr declares it then, with `py_require()`; a Python you chose is never
-#' changed, and if it lacks the extra the Genotype Store is refused (class
-#' `opengwasr_local_unavailable`, with `e$need` `"genotype_extra"` and, in `e$install`, the command
-#' that installs it there).
+#' automatic Python, opengwasr then declares those of the extra's packages it lacks (as ogquery's
+#' metadata names them, such as `pgenlib` and `threadpoolctl`) with `py_require()`, which adds them, and
+#' needs the internet the first time. A Python you chose is never changed. Either way, without the
+#' extra the Genotype Store is refused (class `opengwasr_local_unavailable`, with `e$need`
+#' `"genotype_extra"` and, in `e$install`, the command that installs it in a Python you chose, or the
+#' `py_require()` call that declares it in the automatic one).
 #'
 #' **A PLINK Reference.** `bfile` names a PLINK binary fileset (`.bed`, `.bim`, `.fam`) on
 #' your machine, and `plink` the PLINK binary that reads it. `og_local()` checks the fileset (class
@@ -341,9 +343,7 @@ local_ld_store <- function(ld, call = rlang::caller_env()) {
   ogquery <- local_ogquery_ld(call)
   kind <- tryCatch(local_ld_kind(ogquery, path), error = identity)
   if (inherits(kind, "error")) not_ld(python_message(kind))
-  if (identical(kind, "genotype_store")) local_genotype_extra(ogquery, call)
-  opened <- tryCatch(local_ld_open(ogquery, path), error = identity)
-  if (inherits(opened, "ogquery.opening.GenotypeExtraMissing")) genotype_extra_missing(ogquery$info, opened, call)
+  opened <- local_ld_open_kind(ogquery, path, kind, call)
   if (inherits(opened, "error")) not_ld(python_message(opened))
   # The opened store rides along until new_local_source() keeps it in the Source's handles.
   structure(c(list(path = path, ld_id = NA_character_), opened$facts), class = "og_local_ld_store",
@@ -355,36 +355,105 @@ is_local_ld_store <- function(x) inherits(x, "og_local_ld_store")
 # What a Local Source's LD resource read with ogquery is called, by the kind its root says.
 local_ld_kind_name <- function(ref) if (identical(ref$kind, "genotype_store")) "Genotype Store" else "LD Store"
 
-# ogquery's `genotype` extra (pgenlib and threadpoolctl), which reading a Genotype Store needs, asked
-# for the first time one is used, and never before: neither a Store Release nor an LD Store needs it.
-# In reticulate's automatic Python, it is declared with py_require(), which adds it to that
-# environment, once a session. A Python the user chose is never changed: whether it has the extra is
-# ogquery's own check (`ogquery.opening.require_genotype`, which finds the modules without importing
-# them), made when the Genotype Store is opened, and without it the Genotype Store is refused
-# (genotype_extra_missing()).
-
-local_genotype_extra <- function(ogquery, call) {
-  if (identical(ogquery$info$chosen_by, "automatic") && !isTRUE(local_state$genotype_required)) {
-    local_py_require(genotype_requirement)
-    local_state$genotype_required <- TRUE
-  }
-  invisible()
+# An LD resource of `kind` opened (local_ld_open()), or ogquery's error opening it, but for a Genotype
+# Store without ogquery's `genotype` extra, which is refused (genotype_extra_missing()). A Genotype
+# Store needs that extra (pgenlib and threadpoolctl), asked for the first time one is used, and never
+# before: neither a Store Release nor an LD Store needs it.
+#   * In reticulate's automatic Python, which has started by now with plain ogquery (its kind is read
+#     with it), the extra's packages are declared with py_require() as new requirements: reticulate
+#     adds new packages to a Python that has started, but refuses `ogquery[genotype]`, a change to
+#     its `ogquery`. They are what ogquery's own metadata says the extra installs, less those the
+#     running Python already satisfies (local_genotype_requirements()): reticulate refuses a batch
+#     that changes any declaration already made (`threadpoolctl` to `threadpoolctl>=3.5`), so
+#     declaring one already there would lose the rest. With none left, nothing is declared. They
+#     count as added, once a session, only when a Genotype Store then opens; what reticulate said
+#     when it couldn't add them goes in the refusal.
+#   * A Python the user chose is never changed: whether it has the extra is ogquery's own check
+#     (`ogquery.opening.require_genotype`, which finds the modules without importing them), made when
+#     the Genotype Store is opened.
+local_ld_open_kind <- function(ogquery, path, kind, call) {
+  genotype <- identical(kind, "genotype_store")
+  asked <- if (genotype) local_genotype_extra(ogquery)
+  opened <- tryCatch(local_ld_open(ogquery, path), error = identity)
+  if (inherits(opened, "ogquery.opening.GenotypeExtraMissing")) genotype_extra_missing(ogquery$info, opened, asked, call)
+  if (!is.null(asked) && !inherits(opened, "error")) local_state$genotype_required <- TRUE
+  opened
 }
 
+# The extra's packages declared in the automatic Python, unless they were this session: NULL, or
+# `packages` and what reticulate said (`said`, its warnings and error, if any).
+local_genotype_extra <- function(ogquery) {
+  if (!identical(ogquery$info$chosen_by, "automatic") || isTRUE(local_state$genotype_required)) return(NULL)
+  required <- local_genotype_requirements(ogquery)
+  packages <- required$requirement[!required$satisfied]
+  said <- character()
+  if (length(packages)) {
+    tryCatch(withCallingHandlers(local_py_require(packages), warning = function(w) {
+      said <<- c(said, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }), error = function(e) said <<- c(said, conditionMessage(e)))
+  }
+  list(packages = packages, said = said)
+}
+
+# What ogquery's `genotype` extra installs, as the installed ogquery's metadata says
+# (`Requires-Dist` entries marked `extra == "genotype"`): each `requirement` less its marker, and
+# whether the running Python `satisfied` it, its installed version (importlib.metadata) within the
+# requirement's specifier (`packaging`, which ogquery's zarr requires; without it, any installed
+# version counts, and ogquery's own check, made when the store is opened, decides).
+local_genotype_requirements <- function(ogquery) {
+  found <- reticulate::py_run_string(local_python_genotype, local = TRUE)$genotype()
+  list(requirement = as.character(unlist(found$requirement)), satisfied = as.logical(unlist(found$satisfied)))
+}
+
+local_python_genotype <- "
+def genotype():
+    import importlib.metadata, re
+    extra = re.compile(r\"extra\\s*==\\s*['\\\"]genotype['\\\"]\")
+    wanted = [r.split(';', 1)[0].strip() for r in importlib.metadata.requires('ogquery') or []
+              if ';' in r and extra.search(r.split(';', 1)[1])]
+    try:
+        from packaging.requirements import Requirement
+    except ImportError:
+        Requirement = None
+    satisfied = []
+    for text in wanted:
+        name = Requirement(text).name if Requirement else re.split(r'[\\s<>=!~;\\[(]', text, 1)[0]
+        try:
+            version = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            satisfied.append(False)
+            continue
+        satisfied.append(Requirement is None or Requirement(text).specifier.contains(version, prereleases=True))
+    return {'requirement': wanted, 'satisfied': satisfied}
+"
+
 # A Genotype Store refused for want of ogquery's `genotype` extra (`e`, ogquery's
-# GenotypeExtraMissing), with the command that installs it into the Python in use (`info`, as
-# local_ogquery() found it).
-genotype_extra_missing <- function(info, e, call) {
-  install <- ogquery_install(info$python, info$pip, genotype_requirement)
+# GenotypeExtraMissing), with what installs it (`info`, the Python in use as local_ogquery() found
+# it): into a Python the user chose, the command that installs it; in the automatic Python, which
+# opengwasr asked to add the extra's packages (`asked`, local_genotype_extra(), NULL if it had already
+# this session), the py_require() call that declares them before Python starts.
+genotype_extra_missing <- function(info, e, asked, call) {
   automatic <- identical(info$chosen_by, "automatic")
+  packages <- asked$packages
+  install <- if (automatic && length(packages)) {
+    paste0("reticulate::py_require(c(", paste0('"', packages, '"', collapse = ", "), "))")
+  } else {
+    ogquery_install(info$python, info$pip, genotype_requirement)
+  }
+  advice <- if (!automatic) {
+    paste0("Install it into that Python: `", install, "`, then restart R.")
+  } else if (length(packages)) {
+    paste0("reticulate set this Python up automatically and couldn't add ", paste(packages, collapse = " and "),
+           if (length(asked$said)) paste0(" (", paste(asked$said, collapse = "; "), ")"),
+           ". Check that the internet is available, then restart R and use the Genotype Store again, or run `",
+           install, "` before anything starts Python.")
+  } else {
+    "reticulate set this Python up automatically, and the extra isn't in it. Restart R and use the Genotype Store again."
+  }
   local_unavailable(c(paste0("Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, ",
                              info$python, " (", info$chosen_by, "), doesn't have."),
-                      x = python_message(e),
-                      i = if (automatic) {
-                        "reticulate set this Python up automatically and couldn't add the extra: restart R with the internet available, and use the Genotype Store again."
-                      } else {
-                        paste0("Install it into that Python: `", install, "`, then restart R.")
-                      }),
+                      x = python_message(e), i = advice),
                     need = "genotype_extra", python = info$python, chosen_by = info$chosen_by,
                     install = install, call = call)
 }
@@ -399,9 +468,7 @@ local_ld_opened <- function(src, call = rlang::caller_env()) {
   opened <- get0(local_ld_key(ref$path), envir = src$handles, inherits = FALSE)
   if (is.null(opened) || local_is_stale(opened$store)) {
     ogquery <- local_ogquery_ld(call)
-    if (identical(ref$kind, "genotype_store")) local_genotype_extra(ogquery, call)
-    opened <- tryCatch(local_ld_open(ogquery, ref$path), error = identity)
-    if (inherits(opened, "ogquery.opening.GenotypeExtraMissing")) genotype_extra_missing(ogquery$info, opened, call)
+    opened <- local_ld_open_kind(ogquery, ref$path, ref$kind, call)
     if (inherits(opened, "error")) {
       og_abort(c(paste0("The Source's ", local_ld_kind_name(ref), " at ", ref$path, " can't be read."), x = python_message(opened)),
                class = "opengwasr_argument", arg = "ld", path = ref$path, call = call)

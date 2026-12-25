@@ -153,13 +153,18 @@ test_that("og_tophits() clumps with a local Genotype Store through ogquery.clump
 # Asked for when a Genotype Store is first used, and never before: the Python boundary mocked, so
 # the rule is tested whatever Python this run has (helper-local.R mock_python()).
 
-local_ld_boundary <- function(kind, chosen_by, open = NULL, pip = TRUE, env = parent.frame()) {
+# What ogquery 0.23.2's metadata says its `genotype` extra installs (`Requires-Dist`, `extra == "genotype"`).
+genotype_packages <- c("pgenlib>=0.94", "threadpoolctl>=3.5")
+
+local_ld_boundary <- function(kind, chosen_by, open = NULL, pip = TRUE, satisfied = c(FALSE, FALSE),
+                              env = parent.frame()) {
   calls <- mock_python(config = automatic_python, env = env)
   python <- "/home/me/venvs/og/bin/python"
   opened <- list(store = NULL, facts = list(label = label, kind = kind), api_facts = list())
   testthat::local_mocked_bindings(
     local_ogquery_ld = function(call) list(info = list(python = python, chosen_by = chosen_by, ogquery = "0.23.2", pip = pip)),
     local_ld_kind = function(ogquery, path) kind,
+    local_genotype_requirements = function(ogquery) list(requirement = genotype_packages, satisfied = satisfied),
     local_ld_open = function(ogquery, path) if (is.null(open)) opened else stop(open),
     .env = env
   )
@@ -175,12 +180,28 @@ test_that("nothing asks for the genotype extra but a Genotype Store, and the aut
   calls <- local_ld_boundary("ld_store", "automatic")
   local_ld_store(path)
   expect_false(genotype_requirement %in% calls$packages)
-  # A Genotype Store there: declared with py_require() on first use, and only once a session.
+  # A Genotype Store there: the extra's packages, as ogquery's metadata names them, declared with
+  # py_require() on first use as new requirements (reticulate refuses `ogquery[genotype]` once
+  # Python has started with `ogquery`), and only once a session.
   calls <- local_ld_boundary("genotype_store", "automatic")
   local_ld_store(path)
   local_ld_store(path)
-  expect_identical(calls$packages, genotype_requirement)
-  expect_identical(genotype_requirement, "ogquery[genotype]>=0.23.2,<0.24")
+  expect_identical(calls$packages, genotype_packages)
+  expect_false(any(grepl("^ogquery", calls$packages)))
+  # Declared, but the Genotype Store still refused: not recorded, so the next use asks again.
+  calls <- local_ld_boundary("genotype_store", "automatic", open = missing_extra)
+  expect_error(local_ld_store(path), class = "opengwasr_local_unavailable")
+  expect_error(local_ld_store(path), class = "opengwasr_local_unavailable")
+  expect_identical(calls$required, 2)
+  # Only what the running Python doesn't already satisfy is declared: reticulate refuses a batch
+  # that changes any declaration already made (`threadpoolctl` to `threadpoolctl>=3.5`), pgenlib with it.
+  calls <- local_ld_boundary("genotype_store", "automatic", satisfied = c(FALSE, TRUE))
+  local_ld_store(path)
+  expect_identical(calls$packages, "pgenlib>=0.94")
+  # All of it satisfied: nothing declared, the Genotype Store just opened.
+  calls <- local_ld_boundary("genotype_store", "automatic", satisfied = c(TRUE, TRUE))
+  expect_s3_class(local_ld_store(path), "og_local_ld_store")
+  expect_identical(calls$required, 0)
   # A Python the user chose is never changed.
   calls <- local_ld_boundary("genotype_store", "RETICULATE_PYTHON")
   local_ld_store(path)
@@ -201,11 +222,60 @@ test_that("a Genotype Store in a Python without the genotype extra is refused wi
   local_ld_boundary("genotype_store", "VIRTUAL_ENV", open = missing_extra, pip = FALSE)
   e <- expect_error(local_ld_store(path), class = "opengwasr_local_unavailable")
   expect_identical(e$install, 'uv pip install --python /home/me/venvs/og/bin/python "ogquery[genotype]>=0.23.2,<0.24"')
-  # reticulate's automatic Python, where py_require() couldn't add it (offline): the same class.
-  local_ld_boundary("genotype_store", "automatic", open = missing_extra)
+  # reticulate's automatic Python, where py_require() couldn't add it (offline): the same class, with
+  # what reticulate said, and the py_require() call that declares the packages before Python starts.
+  calls <- local_ld_boundary("genotype_store", "automatic", open = missing_extra)
+  testthat::local_mocked_bindings(local_py_require = function(packages) warning("uv: no network"))
   e <- expect_error(local_ld_store(path), class = "opengwasr_local_unavailable")
   expect_identical(e$need, "genotype_extra")
-  expect_match(conditionMessage(e), "restart R with the internet available", fixed = TRUE)
+  expect_identical(e$install, 'reticulate::py_require(c("pgenlib>=0.94", "threadpoolctl>=3.5"))')
+  expect_match(conditionMessage(e), "couldn't add pgenlib>=0.94 and threadpoolctl>=3.5", fixed = TRUE)
+  expect_match(conditionMessage(e), "uv: no network", fixed = TRUE)
+  expect_no_match(conditionMessage(e), "ogquery[genotype]", fixed = TRUE)
+})
+
+test_that("the genotype extra's requirements are read from ogquery's metadata, each checked against the running Python", {
+  skip_if_no_local()
+  util <- reticulate::import("importlib.util")
+  found <- vapply(c("pgenlib", "threadpoolctl"), function(m) !is.null(util$find_spec(m)), NA, USE.NAMES = FALSE)
+  expect_identical(local_genotype_requirements(local_ogquery_ld()),
+                   list(requirement = genotype_packages, satisfied = found))
+})
+
+# reticulate's automatic Python, for real, in a fresh R process (RETICULATE_PYTHON=managed): the kind
+# is read with plain ogquery, so the extra is added to a Python already running. Needs uv and the
+# internet, as the automatic Python itself does, so it runs only when asked for
+# (OPENGWASR_TEST_MANAGED_PYTHON=true), checked before anything looks for either.
+test_that("reticulate's automatic Python reads a Genotype Store first, after a Store Release, and after one of its packages", {
+  skip_if_not(identical(Sys.getenv("OPENGWASR_TEST_MANAGED_PYTHON"), "true"),
+              "reticulate's automatic Python needs the internet: set OPENGWASR_TEST_MANAGED_PYTHON=true to test it")
+  skip_on_cran()
+  skip_if_not_installed("callr")
+  skip_if_not_installed("reticulate", "1.41")
+  skip_if(is.null(tryCatch(reticulate:::uv_binary(bootstrap_install = FALSE), error = function(e) NULL)), "no uv")
+  online <- tryCatch({ con <- url("https://pypi.org/simple/pgenlib/"); open(con); close(con); TRUE },
+                     error = function(e) FALSE, warning = function(w) FALSE)
+  skip_if_not(online, "no internet")
+  run_managed <- function(release_first, declared = NULL) {
+    callr::r(function(path, geno, release, release_first, declared) {
+      if (file.exists(file.path(path, "R", "local-source.R"))) {
+        getExportedValue("pkgload", "load_all")(path, helpers = FALSE, quiet = TRUE)
+      } else {
+        library(opengwasr, lib.loc = dirname(path))
+      }
+      options(opengwasr.progress = FALSE)
+      if (!is.null(declared)) reticulate::py_require(declared)
+      if (release_first) og_tophits(og_local(release), "contract:a", clump = FALSE)
+      m <- og_ld_matrix(og_local(ld = geno), c("MT:5005:T:C", "MT:6006:G:T"))
+      unclass(m)[1, 2]
+    }, args = list(getNamespaceInfo("opengwasr", "path"), example_genotype_store(), example_releases("dense"),
+                   release_first, declared),
+    env = c(callr::rcmd_safe_env(), RETICULATE_PYTHON = "managed"))
+  }
+  expect_equal(run_managed(FALSE), 0.6536203522504892, tolerance = 1e-15)
+  expect_equal(run_managed(TRUE), 0.6536203522504892, tolerance = 1e-15)
+  # One of the extra's packages declared already, without a version: it isn't declared again.
+  expect_equal(run_managed(TRUE, declared = "threadpoolctl"), 0.6536203522504892, tolerance = 1e-15)
 })
 
 # The same through real Pythons, each in a fresh R process: the package as this run has it.

@@ -135,10 +135,12 @@ clumping's default \code{r2} is the \code{t_far} of each variant's chromosome; a
 \code{t_far} is refused (\code{opengwasr_ld_refusal}, with that \code{e$chromosome} and its \code{e$t_far}).
 \code{\link[=og_ld_resource]{og_ld_resource()}} gives \code{kind} \code{"genotype_store"}. Reading one needs ogquery's \code{genotype} extra
 (\code{ogquery[genotype]}), which nothing asks for until a Genotype Store is used. In reticulate's
-automatic Python, opengwasr declares it then, with \code{py_require()}; a Python you chose is never
-changed, and if it lacks the extra the Genotype Store is refused (class
-\code{opengwasr_local_unavailable}, with \code{e$need} \code{"genotype_extra"} and, in \code{e$install}, the command
-that installs it there).
+automatic Python, opengwasr then declares those of the extra's packages it lacks (as ogquery's
+metadata names them, such as \code{pgenlib} and \code{threadpoolctl}) with \code{py_require()}, which adds them, and
+needs the internet the first time. A Python you chose is never changed. Either way, without the
+extra the Genotype Store is refused (class \code{opengwasr_local_unavailable}, with \code{e$need}
+\code{"genotype_extra"} and, in \code{e$install}, the command that installs it in a Python you chose, or the
+\code{py_require()} call that declares it in the automatic one).
 
 \strong{A PLINK Reference.} \code{bfile} names a PLINK binary fileset (\code{.bed}, \code{.bim}, \code{.fam}) on
 your machine, and \code{plink} the PLINK binary that reads it. \code{og_local()} checks the fileset (class

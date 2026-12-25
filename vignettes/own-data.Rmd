@@ -175,11 +175,11 @@ TwoSampleMR users: TwoSampleMR 0.8.0's `align_data()` does both steps for exposu
 
 ## A Byte Genome from your own FASTA {#byte-genome}
 
-OpenGWAS may publish a Byte Genome for download; until then, build one from your own GRCh38 FASTA, plain or bgzipped, once, such as `og_byte_genome("/data/ref/GRCh38.primary_assembly.fa.gz", "/data/ref/grch38.bytes")`. `og_byte_genome(fasta, path)` writes it to `path`, and returns `path`, invisibly, with its sequence digest. Here, the small synthetic genome above, which comes with opengwasr as a FASTA too, becomes a Byte Genome with the same digest, and aligns the example table as before:
+OpenGWAS may publish a Byte Genome for download; until then, build one from your own GRCh38 FASTA, plain or bgzipped, once, such as `og_byte_genome("/data/ref/GRCh38.primary_assembly.fa.gz", "/data/ref/grch38.bytes")`. `og_byte_genome(fasta, path)` writes it to `path`, and returns `path`, invisibly, with its sequence digest. It checks that the FASTA is GRCh38 by its contigs' lengths. Here, the small synthetic genome above, which comes with opengwasr as a FASTA too, becomes a Byte Genome with the same digest, and aligns the example table as before. Its contigs are not GRCh38's lengths, so the example passes `check_assembly = FALSE`; use that only for a part of GRCh38 or your own test sequence, and keep the check for a real FASTA:
 
 ```{r byte-genome, eval = FALSE}
 fasta <- system.file("genome", "mini.fa", package = "opengwasr")
-genome <- og_byte_genome(fasta, tempfile(fileext = ".bytes"))
+genome <- og_byte_genome(fasta, tempfile(fileext = ".bytes"), check_assembly = FALSE)
 og_provenance(genome)$sequence_digest
 aligned <- og_cpra(example, ref = "ref_allele", genome = genome)
 table(aligned$status)

@@ -146,7 +146,7 @@
   chunks: [local-source#local-python-hpc-shell, local-source#local-python-conda]
 
 - area: "Sources and credentials"
-  capability: "ogquery outside >=0.23,<0.24 refused before any read"
+  capability: "ogquery outside >=0.23.2,<0.24 refused before any read"
   source: "Local"
   planned: "#55"
   implemented: "yes"

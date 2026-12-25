@@ -65,3 +65,15 @@ test_that("every tests entry names an existing test file", {
 test_that("og_alid() is not exported (capabilities.yml cites this test)", {
   expect_false("og_alid" %in% getNamespaceExports("opengwasr"))
 })
+
+test_that("every ogquery pin a vignette states is the one opengwasr requires", {
+  skip_if(is.null(vignettes_dir), "vignette sources not available")
+  pin <- paste0(">=", opengwasr:::ogquery_range[["lower"]], ",<", opengwasr:::ogquery_range[["upper"]])
+  stated <- unlist(lapply(list.files(vignettes_dir, "\\.Rmd$", full.names = TRUE), function(file) {
+    pins <- regmatches(readLines(file, warn = FALSE),
+                       gregexpr(">= ?0\\.[0-9.]+, ?< ?0\\.[0-9.]+", readLines(file, warn = FALSE)))
+    stats::setNames(gsub(" ", "", unlist(pins)), rep(basename(file), length(unlist(pins))))
+  }))
+  expect_gt(length(stated), 0)
+  expect_equal(stated[stated != pin], stats::setNames(character(), character()))
+})

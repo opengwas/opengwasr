@@ -69,3 +69,41 @@ test_that("arguments are checked", {
   expect_error(og_byte_genome("/no/such/file.fa", withr::local_tempfile()), class = "opengwasr_argument")
   expect_error(og_byte_genome(mini_fasta(), withr::local_tempfile(), check_assembly = NA), class = "opengwasr_argument")
 })
+
+test_that("the digest is the one ogquery recorded as it wrote: the output is not read through again", {
+  skip_if_no_local()
+  py <- reticulate::import("ogquery.genome")
+  reticulate::py_run_string("
+import ogquery.genome as g
+_original_digest = g.ByteGenome.digest
+def _no_digest(self):
+    raise AssertionError('ByteGenome.digest() rescanned the output')
+g.ByteGenome.digest = _no_digest
+")
+  withr::defer(reticulate::py_run_string("import ogquery.genome as g\ng.ByteGenome.digest = _original_digest"))
+  path <- withr::local_tempfile(fileext = ".bytes")
+  got <- og_byte_genome(mini_fasta(), path, check_assembly = FALSE)
+  expect_identical(og_provenance(got)$sequence_digest, committed_digest)
+})
+
+test_that("`~` is expanded, and the returned path opens in og_cpra()", {
+  skip_if_no_local()
+  home <- withr::local_tempdir()
+  withr::local_envvar(HOME = home, R_USER = home)
+  fasta <- file.path(home, "mini.fa")
+  file.copy(mini_fasta(), fasta)
+  got <- og_byte_genome("~/mini.fa", "~/x.bytes", check_assembly = FALSE)
+  expect_true(file.exists(file.path(home, "x.bytes")))
+  expect_false(file.exists("~x.bytes"))
+  x <- utils::read.csv(fake_data("align-table.csv"), stringsAsFactors = FALSE, na.strings = "")
+  want <- suppressWarnings(og_cpra(x, ref = "ref_allele", genome = committed_genome()))
+  expect_equal(suppressWarnings(og_cpra(x, ref = "ref_allele", genome = got)), want, ignore_attr = TRUE)
+})
+
+test_that("a missing parent directory is a classed error with a remedy, and nothing is written", {
+  skip_if_no_local()
+  path <- file.path(withr::local_tempdir(), "no", "such", "dir", "x.bytes")
+  e <- expect_error(og_byte_genome(mini_fasta(), path, check_assembly = FALSE), class = "opengwasr_argument")
+  expect_match(conditionMessage(e), "directory", fixed = TRUE)
+  expect_false(file.exists(path))
+})

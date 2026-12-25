@@ -33,30 +33,42 @@ og_byte_genome <- function(fasta, path, check_assembly = TRUE) {
   if (!is.logical(check_assembly) || length(check_assembly) != 1 || is.na(check_assembly)) {
     og_abort("`check_assembly` must be `TRUE` or `FALSE`.", class = "opengwasr_argument", call = call)
   }
+  fasta <- path.expand(fasta)
+  path <- path.expand(path)
+  if (!dir.exists(dirname(path))) {
+    og_abort(c(paste0("The directory of `path` doesn't exist: ", dirname(path), "."),
+               i = "Create the directory first, or choose a `path` in one that exists."),
+             class = "opengwasr_argument", call = call)
+  }
   ogquery <- local_ogquery(call)
-  genome <- ogquery$genome
   tryCatch(
-    genome$write_byte_genome_from_fasta(normalise_path(fasta), normalise_path(path, resolve = FALSE),
-                                        check_assembly = check_assembly),
+    ogquery$genome$write_byte_genome_from_fasta(normalise_path(fasta), normalise_path(path, resolve = FALSE),
+                                                check_assembly = check_assembly),
     python.builtin.FileExistsError = function(e) {
       og_abort(c(paste0("`path` already exists, or its sidecar does: ", path, "."),
                  i = "A Byte Genome is never overwritten. Choose a new `path`, or delete the old files."),
                class = "opengwasr_argument", call = call)
     },
+    python.builtin.OSError = function(e) {
+      og_abort(c(paste0("The Byte Genome can't be written to `path`: ", byte_genome_first_line(e), "."),
+                 i = "Choose a `path` in a directory you can write to, with room for the genome (about twice its size while it is built)."),
+               class = "opengwasr_argument", call = call)
+    },
     ogquery.genome.RefusedFasta = function(e) {
-      og_abort(c(byte_genome_refusal_text(e),
+      og_abort(c(byte_genome_first_line(e),
                  i = "Build the Byte Genome from a complete GRCh38 FASTA. `check_assembly = FALSE` accepts a part of GRCh38 or your own test sequence."),
                class = "opengwasr_byte_genome_refused", reason = as.character(e$reason), refusal = TRUE, call = call)
     }
   )
-  handle <- ogquery$genome$ByteGenome$open(normalise_path(path, resolve = FALSE))
-  on.exit(handle$close(), add = TRUE)
+  # ogquery computed the digest as it wrote, and recorded it in the sidecar it wrote: read that,
+  # not the genome's 3 GB again.
+  sidecar <- jsonlite::read_json(normalise_path(paste0(path, ".json"), resolve = FALSE))
   invisible(attach_provenance(path, "og_byte_genome()",
                               list(fasta = fasta, path = path, check_assembly = check_assembly),
-                              list(), sequence_digest = as.character(handle$digest())))
+                              list(), sequence_digest = sidecar$sequence_digest))
 }
 
-# ogquery's message, without its class prefix: "<path>: <problem>".
-byte_genome_refusal_text <- function(e) {
-  sub("^ogquery\\.genome\\.\\w+: ", "", strsplit(conditionMessage(e), "\n", fixed = TRUE)[[1]][1])
+# The first line of a Python error's message, without its class prefix: "<path>: <problem>".
+byte_genome_first_line <- function(e) {
+  sub("^[A-Za-z_.]+: ", "", strsplit(conditionMessage(e), "\n", fixed = TRUE)[[1]][1])
 }

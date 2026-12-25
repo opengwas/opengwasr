@@ -476,7 +476,7 @@
   source: "API"
   planned: "#57"
   implemented: "yes"
-  note: "the real API, on ogquery 0.16, states effective_n from the Analysis's sample_size; ogquery 0.19 uses the completion's completion_reference_n (a Local Source gives that; the API follows at ogdb-api#316). Also differing until then: at a threshold at the float32 edge 0.16 keeps an Association 0.19 drops (contract:b 1:619020:A:G, 1.2441921024124357e-15), and 0.16 refuses bundle 9's Hybrid releases that 0.19 reads"
+  note: "the real API, on ogquery 0.16, states effective_n from the Analysis's sample_size; ogquery 0.19 uses the completion's completion_reference_n (a Local Source gives that; the API follows at ogdb-api#316). On the dev Data API (ogdb-api a2eedc11, ogquery 0.16.0, 25 Dec) the API Source multiplies r2_pred by the Analysis's sample size and a Local Source by the completion's reference N; they agree where the two are equal, as for the recorded CAD rows (opengwasr#imputed-associations). Also differing until then: at a threshold at the float32 edge 0.16 keeps an Association 0.19 drops (contract:b 1:619020:A:G, 1.2441921024124357e-15), and 0.16 refuses bundle 9's Hybrid releases that 0.19 reads"
   tests: [test-associations.R:49-52, test-tophits.R:316, test-parity.R:339]
   chunks: [opengwasr#r2-pred]
 
@@ -617,6 +617,7 @@
   source: "API"
   planned: "#61"
   implemented: "yes"
+  note: "the vignette chunks stay off until ogdb-api#320: on the served OGS-00011 (25 Dec) the API's per-Analysis clump metadata names the stored Clumps' LD resource by its registry label (clump_ld panukb-EUR-X-k15-cpra), where ogquery.clumped gives the name the Store Release records (Pan-UKB-EUR); opengwasr reports what each gives. Leads, counts and r2 agree"
   tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:75, test-stored-clumps.R:85, test-parity.R:383]
   chunks: [ld#default-clumping, ld#stored-clumps, ld#clumping-provenance, migrating-from-ieugwasr#workflow, migrating-from-ieugwasr#clumping-defaults]
 

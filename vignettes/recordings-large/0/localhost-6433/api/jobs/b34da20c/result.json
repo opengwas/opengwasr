@@ -1,0 +1,41 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 5,
+        "total_rows": 5,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 2403,
+        "total_bytes": 2403,
+        "sha256": "d41e6e535fca139cc853e7515b2a6b4aa1d37febc50c3a07e187a091c4aecdc4",
+        "page_sha256": [
+            "d41e6e535fca139cc853e7515b2a6b4aa1d37febc50c3a07e187a091c4aecdc4"
+        ],
+        "retention_expires_at": "2026-12-25T11:44:59.300511+00:00",
+        "page_encoding": "text",
+        "job_id": "b34da20c",
+        "fingerprint": "sha256:9e625dc4ec4d436582b7ea7115d432adf98ab6aaa8a8902515717cb11cb76b08",
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+        "releases": [
+            {
+                "store_id": "OGS-00011",
+                "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 5,
+    "byte_count": 2403,
+    "sha256": "d41e6e535fca139cc853e7515b2a6b4aa1d37febc50c3a07e187a091c4aecdc4",
+    "ndjson": "{\"alt\":\"G\",\"analysis_id\":\"GCST90029007\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.07585010718321428,\"chromosome\":\"16\",\"cpra\":\"16:53772541:A:G\",\"eaf\":0.40432900190353394,\"effective_n\":null,\"log10_p\":-324.1228927169177,\"position\":53772541,\"pval\":0.0,\"r2_pred\":null,\"ref\":\"A\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs56094641\",\"se\":0.0019683837890625,\"source_cpra\":\"16:53772541:A:G\",\"store_id\":\"OGS-00011\",\"z\":38.53420639038086}\n{\"alt\":\"T\",\"analysis_id\":\"GCST90029007\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.07584705110639334,\"chromosome\":\"16\",\"cpra\":\"16:53768582:C:T\",\"eaf\":0.4036039710044861,\"effective_n\":null,\"log10_p\":-324.09689300916585,\"position\":53768582,\"pval\":0.0,\"r2_pred\":null,\"ref\":\"C\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs11642015\",\"se\":0.0019683837890625,\"source_cpra\":\"16:53768582:C:T\",\"store_id\":\"OGS-00011\",\"z\":38.53265380859375}\n{\"alt\":\"A\",\"analysis_id\":\"GCST90029007\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.07583644869737327,\"chromosome\":\"16\",\"cpra\":\"16:53769311:G:A\",\"eaf\":0.4035775065422058,\"effective_n\":null,\"log10_p\":-324.00670065940983,\"position\":53769311,\"pval\":0.0,\"r2_pred\":null,\"ref\":\"G\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs62048402\",\"se\":0.0019683837890625,\"source_cpra\":\"16:53769311:G:A\",\"store_id\":\"OGS-00011\",\"z\":38.52726745605469}\n{\"alt\":\"C\",\"analysis_id\":\"GCST90029007\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.07583438378060237,\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"eaf\":0.40346598625183105,\"effective_n\":null,\"log10_p\":-323.98913633388884,\"position\":53767042,\"pval\":0.0,\"r2_pred\":null,\"ref\":\"T\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs1421085\",\"se\":0.0019683837890625,\"source_cpra\":\"16:53767042:T:C\",\"store_id\":\"OGS-00011\",\"z\":38.52621841430664}\n{\"alt\":\"A\",\"analysis_id\":\"GCST90029007\",\"analysis_label\":\"Body mass index\",\"association_status\":\"observed\",\"beta\":0.07582544832257554,\"chromosome\":\"16\",\"cpra\":\"16:53769662:T:A\",\"eaf\":0.4036409854888916,\"effective_n\":null,\"log10_p\":-323.9131362122184,\"position\":53769662,\"pval\":0.0,\"r2_pred\":null,\"ref\":\"T\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs1558902\",\"se\":0.0019683837890625,\"source_cpra\":\"16:53769662:T:A\",\"store_id\":\"OGS-00011\",\"z\":38.52167892456055}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

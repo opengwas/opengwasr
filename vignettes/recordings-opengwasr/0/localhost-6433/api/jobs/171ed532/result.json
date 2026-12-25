@@ -1,0 +1,41 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 2,
+        "total_rows": 2,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 374,
+        "total_bytes": 374,
+        "sha256": "c5863981eea5572eaee9dd105d14db125e292191cde35cc83ac3acce48028c8b",
+        "page_sha256": [
+            "c5863981eea5572eaee9dd105d14db125e292191cde35cc83ac3acce48028c8b"
+        ],
+        "retention_expires_at": "2026-12-25T11:57:47.330207+00:00",
+        "page_encoding": "text",
+        "job_id": "171ed532",
+        "fingerprint": "sha256:e4587e3a42a360ba85dd4c124145168b302ac52c52ef02d89219f8eeb0299a4f",
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+        "releases": [
+            {
+                "store_id": "OGS-00011",
+                "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 2,
+    "byte_count": 374,
+    "sha256": "c5863981eea5572eaee9dd105d14db125e292191cde35cc83ac3acce48028c8b",
+    "ndjson": "{\"alt\":\"AAAAT\",\"chromosome\":\"5\",\"cpra\":\"5:75701728:A:AAAAT\",\"position\":75701728,\"ref\":\"A\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs139286076\",\"store_id\":\"OGS-00011\"}\n{\"alt\":\"A\",\"chromosome\":\"5\",\"cpra\":\"5:75701728:AAAAT:A\",\"position\":75701728,\"ref\":\"AAAAT\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs139286076\",\"store_id\":\"OGS-00011\"}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

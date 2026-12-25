@@ -1,0 +1,70 @@
+{
+    "job_id": "d345e612",
+    "query_hash": "sha256:4b438a77ccaeea65407293733e228107a7e986d9d58b535bf9edd8a4cee3574b",
+    "status": "succeeded",
+    "endpoint": "/api/tophits",
+    "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb,OGS-00013/OGS-00013-completed",
+    "created_at": "2026-12-25T10:57:13.788922+00:00",
+    "started_at": "2026-12-25T10:57:13.809542+00:00",
+    "completed_at": "2026-12-25T10:57:18.226616+00:00",
+    "expires_at": "2026-12-25T11:57:18.224604+00:00",
+    "retrieved_at": null,
+    "retry_at": null,
+    "attempts": 1,
+    "error": null,
+    "error_kind": null,
+    "error_detail": null,
+    "result": {
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb,OGS-00013/OGS-00013-completed",
+        "manifest": {
+            "schema": "ogdb.result.ndjson.v1",
+            "schema_version": "ogdb-result-v1",
+            "row_count": 274,
+            "total_rows": 274,
+            "page_count": 1,
+            "page_rows": 1000,
+            "page_row_offsets": [
+                0
+            ],
+            "byte_count": 133768,
+            "total_bytes": 133768,
+            "sha256": "9740afbc1e5b5a58d5c7a74c6873b8d9d3e155602836b2f834969dda69b32abb",
+            "page_sha256": [
+                "9740afbc1e5b5a58d5c7a74c6873b8d9d3e155602836b2f834969dda69b32abb"
+            ],
+            "retention_expires_at": "2026-12-25T11:57:18.224604+00:00",
+            "page_encoding": "text",
+            "job_id": "d345e612",
+            "fingerprint": "sha256:4b438a77ccaeea65407293733e228107a7e986d9d58b535bf9edd8a4cee3574b",
+            "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb,OGS-00013/OGS-00013-completed",
+            "releases": [
+                {
+                    "store_id": "OGS-00011",
+                    "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+                },
+                {
+                    "store_id": "OGS-00013",
+                    "release_id": "OGS-00013-completed"
+                }
+            ],
+            "first_cursor": null
+        },
+        "result_url": "/api/jobs/d345e612/result",
+        "metadata": {
+            "threshold": 5e-08,
+            "observed_only": false,
+            "total": 274,
+            "truncated": false
+        }
+    },
+    "compute": {
+        "cpu_seconds": 4.3983,
+        "run_seconds": 4.4077,
+        "queue_seconds": 0.0206,
+        "attempts": 1,
+        "rows": 274,
+        "bytes": 133768
+    },
+    "status_url": "/api/jobs/d345e612",
+    "poll_after_seconds": 0
+}

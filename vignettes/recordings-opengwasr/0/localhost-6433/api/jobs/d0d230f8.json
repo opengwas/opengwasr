@@ -1,0 +1,76 @@
+{
+    "job_id": "d0d230f8",
+    "query_hash": "sha256:9d16b780220ddbb3dd80e28d29d32e27d997a67d11cda01267ec56348e226e43",
+    "status": "succeeded",
+    "endpoint": "/api/variants/rsid",
+    "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+    "created_at": "2026-12-25T10:57:18.158129+00:00",
+    "started_at": "2026-12-25T10:57:18.194120+00:00",
+    "completed_at": "2026-12-25T10:57:18.384622+00:00",
+    "expires_at": "2026-12-25T11:57:18.383214+00:00",
+    "retrieved_at": null,
+    "retry_at": null,
+    "attempts": 1,
+    "error": null,
+    "error_kind": null,
+    "error_detail": null,
+    "result": {
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+        "manifest": {
+            "schema": "ogdb.result.ndjson.v1",
+            "schema_version": "ogdb-result-v1",
+            "row_count": 1,
+            "total_rows": 1,
+            "page_count": 1,
+            "page_rows": 1000,
+            "page_row_offsets": [
+                0
+            ],
+            "byte_count": 179,
+            "total_bytes": 179,
+            "sha256": "1f47389328a9b307eb9d13b686d560e4efe91eb72ff0b148f272706dda96dad0",
+            "page_sha256": [
+                "1f47389328a9b307eb9d13b686d560e4efe91eb72ff0b148f272706dda96dad0"
+            ],
+            "retention_expires_at": "2026-12-25T11:57:18.383214+00:00",
+            "page_encoding": "text",
+            "job_id": "d0d230f8",
+            "fingerprint": "sha256:9d16b780220ddbb3dd80e28d29d32e27d997a67d11cda01267ec56348e226e43",
+            "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+            "releases": [
+                {
+                    "store_id": "OGS-00011",
+                    "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+                }
+            ],
+            "first_cursor": null
+        },
+        "result_url": "/api/jobs/d0d230f8/result",
+        "metadata": {
+            "misses": [
+                {
+                    "identifier": "rs999999999",
+                    "reason": "rsid_absent",
+                    "cpra": null,
+                    "store_id": "OGS-00011",
+                    "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+                }
+            ],
+            "misses_total": 1,
+            "aliases": [
+
+            ],
+            "aliases_total": 0
+        }
+    },
+    "compute": {
+        "cpu_seconds": 0.1882,
+        "run_seconds": 0.1868,
+        "queue_seconds": 0.036,
+        "attempts": 1,
+        "rows": 1,
+        "bytes": 179
+    },
+    "status_url": "/api/jobs/d0d230f8",
+    "poll_after_seconds": 0
+}

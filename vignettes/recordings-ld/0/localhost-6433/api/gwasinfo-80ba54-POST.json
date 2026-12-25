@@ -38,6 +38,11 @@
             "publication_pmid": null,
             "consortium": null,
             "first_author": null,
+            "completion_observed_maf_floor": null,
+            "completion_n_below_floor_total": 0,
+            "observed_maf_floor": null,
+            "n_loci_5e8": 16,
+            "n_unclumped_5e8": 15,
             "outcome_type": "continuous",
             "trait_class": "phenotype",
             "ancestry_category": null,
@@ -48,7 +53,7 @@
     "not_found": [
 
     ],
-    "catalog_version": "97f1fcdd64f82b49",
+    "catalog_version": "75455395a8881fb0",
     "retired": [
 
     ]

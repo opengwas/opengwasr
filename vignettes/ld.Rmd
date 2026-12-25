@@ -11,7 +11,7 @@ Linkage disequilibrium (LD) is how strongly two variants are inherited together,
 
 Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.html#cpra)), and the sign of r is for ALT.
 
-> **Status.** This is the tutorial for epic #53. Every chunk is `eval = FALSE` until the ticket named below builds what it shows and turns it on, and every output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. Only the setup chunks run (`credentials`, `setup`, `end-recordings`). The API chunks evaluate only once they are recorded against a Data API that serves CPRA (ogdb-api#221, and the LD Resource Registry, ogdb-api#253): #66 records them, or a ticket that lands after the API serves them. Until then a ticket's API chunks stay `eval = FALSE`, even when its code is merged. Local chunks turn on with their own ticket (#96's three evaluate where Python with ogquery, or PLINK, is set up: `local_ready`, `plink_ready`). The `OGL-` ids, labels, thresholds and numbers shown may change when they are recorded; the interface may not.
+> **Status.** This is the tutorial for epic #53. Each chunk stays `eval = FALSE` until the ticket named below builds what it shows and turns it on; until then its output block is hand-written, marked `# illustrative`, and shaped exactly as opengwasr will return it. The setup chunks always run (`credentials`, `setup`, `end-recordings`). An API chunk evaluates once it is recorded against a Data API that serves CPRA (ogdb-api#221, and the LD Resource Registry, ogdb-api#253): #66 recorded them on 25 December 2026, and "Recorded" below names the few that stay off. Local chunks turn on with their own ticket (#96's three evaluate where Python with ogquery, or PLINK, is set up: `local_ready`, `plink_ready`). The `OGL-` ids, labels, thresholds and numbers shown may change when they are recorded; the interface may not.
 >
 > | Ticket | Chunks |
 > |---|---|
@@ -23,9 +23,12 @@ Variants are named by CPRA, as everywhere in opengwasr (see [CPRA](opengwasr.htm
 >
 > Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: #58's chunks fetch top hits unclumped (`clump = FALSE`) or name variants, so they don't need #61's stored Clumps, and the #55 chunks make their own Source and data.
 >
-> The PLINK chunks need a PLINK binary, and turn on as `eval = plink_ready`. #55's four read top hits or rsIDs from the API Source (`plink-ld-only` reads `plink-reference`'s `ld_src`), so they are API chunks, and wait for #66 like the rest. LD from a Local Source's LD Store or Genotype Store is in [Querying downloaded Store Releases](local-source.html#local-clumping).
+> The PLINK chunks need a PLINK binary, and turn on as `eval = plink_ready`. #55's four read top hits or rsIDs from the API Source (`plink-ld-only` reads `plink-reference`'s `ld_src`), so they are API chunks, recorded with the rest (below). LD from a Local Source's LD Store or Genotype Store is in [Querying downloaded Store Releases](local-source.html#local-clumping).
 >
-> **Recorded (#66).** These API chunks evaluate: `listing-ld-stores`, `ld-stores-t-far`, `ld-resource-api`, `ld-unknown`, `og-ld-resource`, `ld-resource-override`, `ld-matrices`, `ld-matrix-fill`, `ld-proxies`, `ld-reflookup`, `unassigned`, `unassigned-ld`, `tophits-unserved`. Recorded by #66 on 21 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The others read OGS-00011 and stay `eval = FALSE`: `ld-store-matching`, `ld-matrices-matched`, `default-clumping`, `clump-pins-overlap`, `stored-clumps`, `clump-on-the-fly`, `refusals`, `refusals-catch`, `og-clump`, `clumping-provenance` and the four PLINK chunks (which also need a PLINK binary). The development Data API now serves GWAS Store OGS-00011 as the Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the Reference-Completed `OGS-00011-completed` these chunks were written against, so their Imputed rows, stored Clumps, rsIDs and pinned release would not show as the text says (#72).
+> **Recorded (#66).** The API chunks were recorded on 25 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `75455395a8881fb0`, ogquery 0.16.0, as its `/api/status` reports them). It serves GWAS Store OGS-00011 as the Reference-Completed Store Release `536bf512-6b62-4ff9-9378-3e32cdb613eb`. These API chunks evaluate, with real output: `listing-ld-stores`, `ld-stores-t-far`, `ld-resource-api`, `ld-unknown`, `og-ld-resource`, `ld-resource-override`, `ld-store-matching`, `unassigned`, `unassigned-ld`, `tophits-unserved`, `ld-matrices`, `ld-matrices-matched`, `ld-matrix-fill`, `ld-proxies`, `ld-reflookup`, `clump-on-the-fly`, `refusals`, `refusals-catch`, `og-clump`, and the four PLINK chunks where PLINK is found. Four stay `eval = FALSE`:
+>
+> - `default-clumping`, `stored-clumps` and `clumping-provenance`, until ogdb-api#320: the API's per-Analysis clump metadata gives the stored Clumps' LD resource by its registry label, where `ogquery.clumped` gives the name the Store Release records, and opengwasr reports what each gives. On the served OGS-00011 the API Source's `clump_ld` is `panukb-EUR-X-k15-cpra` and a Local Source's `Pan-UKB-EUR`; the leads, counts and `r2` agree (43 leads of `OGS-00011:GCST003116`'s 2,294 top hits, 23 absent, on both Sources). Their prose still describes Clumps recorded with `hgdp1kgp-v2-EUR`, and OGS-00013's at 10,000 kb (the served Store Releases record `Pan-UKB-EUR` and 8,000 kb); it is rewritten when they turn on.
+> - `clump-pins-overlap`: the API serves one Store Release of each GWAS Store, so no two pinned Store Releases hold one Analysis.
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
@@ -147,21 +150,14 @@ A Source's LD resource lives where the Source does. To take Associations from on
 
 With no LD resource on the API Source, opengwasr uses the default LD resource of each Analysis's **Assigned Ancestry**, the ancestry opengwasdb inferred from the Analysis's allele frequencies. Analyses of different ancestries in one call each get their own. Here, two Analyses' top hits are clumped with `og_clump()`:
 
-```{r ld-store-matching, eval = FALSE, warning = FALSE}
-hits <- og_tophits(src, c("OGS-00011:GCST003116", "OGS-00013:GCST90475090"),
+```{r ld-store-matching, warning = FALSE}
+hits <- og_tophits(src, c("OGS-00011:GCST90836770", "OGS-00013:GCST90475313"),
                    clump = FALSE, limit = 10000)
 both <- og_clump(src, hits)
 unique(both[, c("id", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb")])
 ```
 
-```text
-# illustrative
-                      id              clump_ld clump_ld_choice   clump_r2 clump_kb
-1   OGS-00011:GCST003116 panukb-EUR-X-k15-cpra         matched 0.00100000     8000
-2 OGS-00013:GCST90475090   hgdp1kgp-v2-AFR-k10         matched 0.03490787     8000
-```
-
-`OGS-00013:GCST90475090` (HbA1c, Assigned Ancestry AFR) is clumped against African LD, at that LD resource's own `t_far`. A non-European Analysis is never given European LD unless you ask for it. An LD matrix or LD proxies of a data frame of Associations use one LD resource for all its Analyses: the Source's, or, with none, the one matched from its `id` column, which needs its Analyses to share one Assigned Ancestry. `og_provenance()` records the choice in `ld` and `ld_choice`. A plain vector of variants has no ancestry to match, so `og_ld_matrix()` and `og_ld_proxies()` need the Source's LD resource when given one.
+`OGS-00011:GCST90836770` (total cholesterol, Assigned Ancestry EUR) is clumped against European LD, and `OGS-00013:GCST90475313` (ferritin, Assigned Ancestry AFR) against African LD, at that LD resource's own `t_far`. A non-European Analysis is never given European LD unless you ask for it. An LD matrix or LD proxies of a data frame of Associations use one LD resource for all its Analyses: the Source's, or, with none, the one matched from its `id` column, which needs its Analyses to share one Assigned Ancestry. `og_provenance()` records the choice in `ld` and `ld_choice`. A plain vector of variants has no ancestry to match, so `og_ld_matrix()` and `og_ld_proxies()` need the Source's LD resource when given one.
 
 ### Unassigned and mixed ancestry {#unassigned-and-mixed-ancestry}
 
@@ -209,7 +205,7 @@ round(m, 3)
 
 Given a data frame of Associations, `og_ld_matrix()` matches the LD resource by the Analyses' Assigned Ancestry:
 
-```{r ld-matrices-matched, eval = FALSE, warning = FALSE}
+```{r ld-matrices-matched, warning = FALSE}
 cad_hits <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 50)
 m <- og_ld_matrix(src, cad_hits)
 og_provenance(m)$ld
@@ -296,7 +292,7 @@ If you pin two Store Releases of one GWAS Store that both hold an Analysis, a cl
 
 ```{r clump-pins-overlap, eval = FALSE, error = TRUE}
 og_tophits(src, "OGS-00011:GCST003116",
-           releases = c("OGS-00011/OGS-00011-completed", "OGS-00011/OGS-00011-b"))
+           releases = c("OGS-00011/example-release-1", "OGS-00011/example-release-2"))
 ```
 
 ```text
@@ -318,15 +314,9 @@ og_provenance(cad)$clump
 1 OGS-00011:GCST003116 hgdp1kgp-v2-EUR  recorded 0.03186544 8000  2194      9         1    49 stored
 ```
 
-```{r clump-on-the-fly, eval = FALSE}
+```{r clump-on-the-fly}
 cad_strict <- og_tophits(src_eur, "OGS-00011:GCST003116", r2 = 0.05, kb = 3000)
 og_provenance(cad_strict)$clump[, c("id", "ld", "ld_choice", "r2", "kb", "leads", "clumps")]
-```
-
-```text
-# illustrative
-                    id                    ld        ld_choice   r2   kb leads   clumps
-1 OGS-00011:GCST003116 panukb-EUR-X-k15-cpra ancestry_default 0.05 3000    63 computed
 ```
 
 Top hits the LD resource doesn't hold, absent from it or ambiguous in it, are dropped from clumped results, stored or computed, and never made index variants of their own. A warning (class `opengwasr_clump_absent`) counts them for each Analysis, in `w$counts` (`id`, `absent`, `ambiguous`).
@@ -339,17 +329,11 @@ ieugwasr's default, r² 0.001 within 10,000 kb, is not: beyond `near_bp` an LD r
 
 ### Limits are refused {#refusals}
 
-Pass `r2` and `kb` to clump with your own thresholds, to `og_tophits()` or `og_clump()`. If the LD resource can answer them exactly, it does. If not, the request is refused, and the error says why and what it can answer. It never clumps at something close to what you asked. Here the top hits of CAD, fetched unclumped, are clumped at ieugwasr's default:
+Pass `r2` and `kb` to clump with your own thresholds, to `og_tophits()` or `og_clump()`. If the LD resource can answer them exactly, it does. If not, the request is refused, and the error says why and what it can answer. It never clumps at something close to what you asked. Here CAD's 50 strongest top hits, fetched unclumped, are clumped at ieugwasr's default:
 
-```{r refusals, eval = FALSE, error = TRUE}
-cad_all <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 10000)
-og_clump(src_eur, cad_all, r2 = 0.001, kb = 10000)
-```
-
-```text
-# illustrative
-Error in `og_clump()`:
-! a 10,000,000 bp window reaches past 8,032,456 bp, where pairs are Not Measured
+```{r refusals, error = TRUE, warning = FALSE}
+cad_top <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 50)
+og_clump(src_eur, cad_top, r2 = 0.001, kb = 10000)
 ```
 
 The message is the LD resource's own; the fields below hold its limits.
@@ -361,13 +345,13 @@ The error has class `opengwasr_ld_refusal`, a kind of `opengwasr_refusal`. It ca
 
 A Local Source's LD Store or Genotype Store refuses with the same class and fields. `og_tophits()` and `og_ld_proxies()` refuse in the same way. Here, the retry asks for the smallest `r2` the LD resource holds within its near reach, which it always answers:
 
-```{r refusals-catch, eval = FALSE, warning = FALSE}
+```{r refusals-catch, warning = FALSE}
 cad_strict <- tryCatch(
-  og_clump(src_eur, cad_all, r2 = 0.001, kb = 10000),
+  og_clump(src_eur, cad_top, r2 = 0.001, kb = 10000),
   opengwasr_ld_refusal = function(e) {
     message("Refused (", e$reason, "); clumping at r2 = ", e$t_partner, " within ",
             e$near_bp / 1000, " kb instead.")
-    og_clump(src_eur, cad_all, r2 = e$t_partner, kb = e$near_bp / 1000)
+    og_clump(src_eur, cad_top, r2 = e$t_partner, kb = e$near_bp / 1000)
   }
 )
 ```
@@ -382,12 +366,12 @@ It needs a variant column, `cpra` or `rsid` (or both), and a score column, `z` o
 - **Each Analysis gets its own LD resource**: with none on the API Source, its Assigned Ancestry's default.
 - **The rows come back in their order in `data`**, with the [clumping columns](#clumping-provenance).
 
-To clump several Analyses together, as one set whose index variants compete, such as the instruments of a multivariable MR, pass `by_analysis = FALSE`. One LD resource answers them all: the Source's if it carries one, whatever the Analyses' ancestries; with none, the default of their shared Assigned Ancestry, so their ancestries must match. Here the top hits of BMI and of LDL cholesterol, fetched unclumped, are clumped together:
+To clump several Analyses together, as one set whose index variants compete, such as the instruments of a multivariable MR, pass `by_analysis = FALSE`. One LD resource answers them all: the Source's if it carries one, whatever the Analyses' ancestries; with none, the default of their shared Assigned Ancestry, so their ancestries must match. Here the top hits of total cholesterol and of free cholesterol, two traits that share many signals, all fetched unclumped, are clumped together:
 
-```{r og-clump, eval = FALSE, warning = FALSE, message = FALSE}
-bmi <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 10000)
-ldl <- og_tophits(src, "OGS-00011:GCST90002412", clump = FALSE, limit = 10000)
-joint <- og_clump(src, rbind(bmi, ldl), by_analysis = FALSE)
+```{r og-clump, warning = FALSE, message = FALSE}
+total <- og_tophits(src, "OGS-00011:GCST90836770", clump = FALSE, limit = 10000)
+free <- og_tophits(src, "OGS-00011:GCST90836769", clump = FALSE, limit = 10000)
+joint <- og_clump(src, rbind(total, free), by_analysis = FALSE)
 table(joint$id)
 ```
 
@@ -469,7 +453,7 @@ og_provenance(two)$clump
 ```text
 # illustrative
                       id  store_id          release_id              ld ld_choice         r2    kb  hits absent ambiguous leads clumps
-1   OGS-00011:GCST003116 OGS-00011 OGS-00011-completed hgdp1kgp-v2-EUR  recorded 0.03186544  8000  2194      9         1    49 stored
+1   OGS-00011:GCST003116 OGS-00011 example-release-001 hgdp1kgp-v2-EUR  recorded 0.03186544  8000  2194      9         1    49 stored
 2 OGS-00013:GCST90475090 OGS-00013 OGS-00013-completed hgdp1kgp-v2-AFR  recorded 0.02084932 10000   412      3         0    11 stored
 ```
 
@@ -488,13 +472,13 @@ A **PLINK Reference** is a PLINK binary genotype fileset (`.bed`, `.bim`, `.fam`
 - `og_local(gwas = ..., bfile = prefix)`: Associations from your Store Releases, LD from your PLINK Reference ([Clumping and LD on a Local Source](local-source.html#local-clumping-plink)).
 - `og_local(bfile = prefix)`: an **LD-only Local Source**, with no Store Releases. It answers `og_clump()` and `og_ld_matrix()` for data you already have, such as top hits from the API Source.
 
-Here, the small synthetic PLINK Reference that comes with opengwasr, 300 made-up people, clumps CAD's top hits, fetched unclumped from the API Source, and reads an LD matrix of rsIDs:
+Here, the small synthetic PLINK Reference that comes with opengwasr, 300 made-up people, clumps CAD's 300 strongest top hits, fetched unclumped from the API Source, and reads an LD matrix of rsIDs. Pass `limit = 10000` to clump every top hit; 300 keeps the example small:
 
-```{r plink-reference, eval = FALSE}
+```{r plink-reference, eval = plink_ready, warning = FALSE}
 src <- og_api()
 ld_src <- og_local(bfile = file.path(system.file("plink", package = "opengwasr"), "ref"))
 og_ld_resource(ld_src)$plink_version
-cad_hits <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 10000)
+cad_hits <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 300)
 clumped_local <- og_clump(ld_src, cad_hits, r2 = 0.001, kb = 10000)
 clumped_local[, c("id", "rsid", "cpra", "z", "clump_r2", "clump_kb", "clump_size")]
 m_local <- og_ld_matrix(ld_src, c("rs4977574", "rs2891168", "rs1333049", "rs1421085"))
@@ -509,10 +493,10 @@ round(m_local, 3)
 
 ### Top hits from the API, clumped with PLINK {#plink-api}
 
-BMI's top hits from the API Source, unclumped, then clumped with the PLINK Reference:
+BMI's 300 strongest top hits from the API Source, unclumped, then clumped with the PLINK Reference:
 
-```{r plink-api, eval = FALSE}
-bmi_hits <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 10000)
+```{r plink-api, eval = plink_ready, warning = FALSE}
+bmi_hits <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 300)
 bmi_local <- og_clump(ld_src, bmi_hits, r2 = 0.001, kb = 10000)
 og_provenance(bmi_local)$clump[, c("ld_choice", "r2", "kb", "hits", "absent", "leads", "clumps")]
 ```
@@ -521,14 +505,14 @@ og_provenance(bmi_local)$clump[, c("ld_choice", "r2", "kb", "hits", "absent", "l
 
 An LD-only Local Source with a PLINK Reference has no Store Releases, so it has nothing to look a CPRA's rsID up in, and never calls the API. Give it variants it can match by rsID: a data frame with an `rsid` column, such as any top hits or Associations, or rsIDs. CPRAs alone are refused (class `opengwasr_gwas_store_required`, with the CPRAs in `e$cpras`), and the error names the ways round, in `e$forms`: give the Source the Store Releases that hold them (`"gwas"`); pass a data frame with an `rsid` column (`"rsid_column"`); or look their rsIDs up on the API first (`"api_rsids"`). Every verb that reads Associations refuses it with the same class:
 
-```{r plink-ld-only, eval = FALSE, error = TRUE}
+```{r plink-ld-only, eval = plink_ready, error = TRUE}
 og_ld_matrix(ld_src, c("9:22125504:G:C", "9:22098575:A:G"))
 og_tophits(ld_src, "OGS-00011:GCST003116")
 ```
 
 To look the rsIDs up on the API, ask `og_variants_chrpos()` for the CPRAs' positions, and take the `rsid` of each CPRA; then read the LD matrix of those rsIDs from the PLINK Reference:
 
-```{r plink-cpra-rsids, eval = FALSE}
+```{r plink-cpra-rsids, eval = plink_ready}
 cpras <- c("16:53767042:T:C")
 positions <- sub(":[^:]+:[^:]+$", "", cpras)   # chromosome:position
 found <- og_variants_chrpos(src, positions, releases = "OGS-00011")

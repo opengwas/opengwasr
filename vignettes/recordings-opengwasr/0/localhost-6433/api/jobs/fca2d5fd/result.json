@@ -1,0 +1,41 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 2,
+        "total_rows": 2,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 358,
+        "total_bytes": 358,
+        "sha256": "3ca3ed188d7f6d92d870a5aceddbfd6f96b35e1cf08bef823e9e6c4b43487ae2",
+        "page_sha256": [
+            "3ca3ed188d7f6d92d870a5aceddbfd6f96b35e1cf08bef823e9e6c4b43487ae2"
+        ],
+        "retention_expires_at": "2026-12-25T11:57:16.574926+00:00",
+        "page_encoding": "text",
+        "job_id": "fca2d5fd",
+        "fingerprint": "sha256:fedd21fecea16f21a1287758cfe3ae020412f04bdeb60ebfb750b2e14051eee3",
+        "release_id": "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb",
+        "releases": [
+            {
+                "store_id": "OGS-00011",
+                "release_id": "536bf512-6b62-4ff9-9378-3e32cdb613eb"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 2,
+    "byte_count": 358,
+    "sha256": "3ca3ed188d7f6d92d870a5aceddbfd6f96b35e1cf08bef823e9e6c4b43487ae2",
+    "ndjson": "{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"ref\":\"T\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs1421085\",\"store_id\":\"OGS-00011\"}\n{\"alt\":\"C\",\"chromosome\":\"18\",\"cpra\":\"18:60161902:T:C\",\"position\":60161902,\"ref\":\"T\",\"release_id\":\"536bf512-6b62-4ff9-9378-3e32cdb613eb\",\"rsid\":\"rs6567160\",\"store_id\":\"OGS-00011\"}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

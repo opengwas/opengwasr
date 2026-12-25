@@ -1,0 +1,41 @@
+{
+    "schema": "ogdb.result.ndjson.v1",
+    "manifest": {
+        "schema": "ogdb.result.ndjson.v1",
+        "schema_version": "ogdb-result-v1",
+        "row_count": 4,
+        "total_rows": 4,
+        "page_count": 1,
+        "page_rows": 1000,
+        "page_row_offsets": [
+            0
+        ],
+        "byte_count": 466,
+        "total_bytes": 466,
+        "sha256": "c4ac6ee13a113f33eccb89c2da16ddff28db30fc1d313910246f8f72c8154edf",
+        "page_sha256": [
+            "c4ac6ee13a113f33eccb89c2da16ddff28db30fc1d313910246f8f72c8154edf"
+        ],
+        "retention_expires_at": "2026-12-25T11:57:33.897702+00:00",
+        "page_encoding": "text",
+        "job_id": "45b93f30",
+        "fingerprint": "sha256:56f4de513ec54cef8bdf5021fd22d7bd96335b417a6913749abd2defc305e9da",
+        "release_id": "ld:panukb-EUR-X-k15-cpra",
+        "releases": [
+            {
+                "store_id": "panukb-EUR-X-k15-cpra",
+                "release_id": "panukb-EUR-X-k15-cpra"
+            }
+        ],
+        "first_cursor": null
+    },
+    "page_index": 0,
+    "row_offset": 0,
+    "row_count": 4,
+    "byte_count": 466,
+    "sha256": "c4ac6ee13a113f33eccb89c2da16ddff28db30fc1d313910246f8f72c8154edf",
+    "ndjson": "{\"alt\":\"C\",\"chromosome\":\"18\",\"cpra\":\"18:60161902:T:C\",\"position\":60161902,\"r\":[1.0,null,null,null],\"ref\":\"T\"}\n{\"alt\":\"C\",\"chromosome\":\"16\",\"cpra\":\"16:53767042:T:C\",\"position\":53767042,\"r\":[null,1.0,0.9975574010747436,null],\"ref\":\"T\"}\n{\"alt\":\"G\",\"chromosome\":\"16\",\"cpra\":\"16:53772541:A:G\",\"position\":53772541,\"r\":[null,0.9975574010747436,1.0,null],\"ref\":\"A\"}\n{\"alt\":\"T\",\"chromosome\":\"5\",\"cpra\":\"5:75701701:C:T\",\"position\":75701701,\"r\":[null,null,null,1.0],\"ref\":\"C\"}\n",
+    "cursor": null,
+    "next_cursor": null,
+    "final": true
+}

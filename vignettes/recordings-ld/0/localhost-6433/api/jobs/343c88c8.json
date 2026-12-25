@@ -1,0 +1,95 @@
+{
+    "job_id": "343c88c8",
+    "query_hash": "sha256:48aae86bc7bbc0073c060efd98bbc7bdd48f2a01ad8e533355531b353da2f5d2",
+    "status": "succeeded",
+    "endpoint": "/api/ld/clump",
+    "release_id": "ld:hgdp1kgp-v2-AFR-k10",
+    "created_at": "2026-12-25T10:57:18.631623+00:00",
+    "started_at": "2026-12-25T10:57:18.707441+00:00",
+    "completed_at": "2026-12-25T10:57:19.671235+00:00",
+    "expires_at": "2026-12-25T11:57:19.668674+00:00",
+    "retrieved_at": null,
+    "retry_at": null,
+    "attempts": 1,
+    "error": null,
+    "error_kind": null,
+    "error_detail": null,
+    "result": {
+        "release_id": "ld:hgdp1kgp-v2-AFR-k10",
+        "manifest": {
+            "schema": "ogdb.result.ndjson.v1",
+            "schema_version": "ogdb-result-v1",
+            "row_count": 143,
+            "total_rows": 143,
+            "page_count": 1,
+            "page_rows": 1000,
+            "page_row_offsets": [
+                0
+            ],
+            "byte_count": 18991,
+            "total_bytes": 18991,
+            "sha256": "9c318ad8a4ba4b630abacd90dc808cd3b501b665625cba02bf2082bc8e8086d8",
+            "page_sha256": [
+                "9c318ad8a4ba4b630abacd90dc808cd3b501b665625cba02bf2082bc8e8086d8"
+            ],
+            "retention_expires_at": "2026-12-25T11:57:19.668674+00:00",
+            "page_encoding": "text",
+            "job_id": "343c88c8",
+            "fingerprint": "sha256:48aae86bc7bbc0073c060efd98bbc7bdd48f2a01ad8e533355531b353da2f5d2",
+            "release_id": "ld:hgdp1kgp-v2-AFR-k10",
+            "releases": [
+                {
+                    "store_id": "hgdp1kgp-v2-AFR-k10",
+                    "release_id": "hgdp1kgp-v2-AFR-k10"
+                }
+            ],
+            "first_cursor": null
+        },
+        "result_url": "/api/jobs/343c88c8/result",
+        "metadata": {
+            "store": "hgdp1kgp-v2-AFR-k10",
+            "ld_id": "OGL-00002",
+            "kind": "genotype_store",
+            "ancestry": "AFR",
+            "t_far": 0.0349,
+            "t_partner": 0.01,
+            "near_bp": 3000000,
+            "far_bp": 10000000,
+            "chosen": "ancestry_default",
+            "absent": [
+                "2:189732575:C:T",
+                "2:189745060:G:A",
+                "5:168254979:A:G",
+                "2:189638281:C:T",
+                "2:189638050:T:C",
+                "2:189639235:G:A",
+                "5:168253676:C:T",
+                "8:105585662:T:C",
+                "5:168256506:G:A"
+            ],
+            "r2": 0.0349,
+            "r2_source": "default",
+            "kb": 8000,
+            "kb_source": "default",
+            "window_bp": 8000000,
+            "leads": 4,
+            "variants": 143,
+            "r2_by_chromosome": {
+                "12": 0.0349,
+                "2": 0.0349,
+                "5": 0.0349,
+                "8": 0.0349
+            }
+        }
+    },
+    "compute": {
+        "cpu_seconds": 1.0064,
+        "run_seconds": 0.9577,
+        "queue_seconds": 0.0758,
+        "attempts": 1,
+        "rows": 143,
+        "bytes": 18991
+    },
+    "status_url": "/api/jobs/343c88c8",
+    "poll_after_seconds": 0
+}

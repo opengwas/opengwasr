@@ -26,7 +26,7 @@ opengwasr is not a drop-in replacement for ieugwasr. Its functions are named aft
 >
 > Each ticket's chunks run with only that ticket and the tickets it is blocked by merged: the #55 chunks fetch their own top hits, unclumped, rather than read `workflow`'s stored Clumps (#61).
 >
-> **Recorded (#66).** `ld-by-ancestry` evaluates. Recorded by #66 on 21 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The other API chunks read OGS-00011, directly or through `ebi-a-GCST003116`, and stay `eval = FALSE`. The development Data API now serves GWAS Store OGS-00011 as the Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the Reference-Completed `OGS-00011-completed` these chunks were written against, so their Imputed rows, stored Clumps, rsIDs and pinned release would not show as the text says (#72). `saved-table-to-cpra` also needs `/api/align`, which the development Data API reports unavailable (`OGDB_GENOME is not set`).
+> **Recorded (#66).** `ld-by-ancestry` evaluates. Recorded by #66 on 21 December 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The other API chunks read OGS-00011, directly or through `ebi-a-GCST003116`, and stay `eval = FALSE`. On 21 December 2026 the development Data API served GWAS Store OGS-00011 as the Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the Reference-Completed release these chunks were written against, so their Imputed rows, stored Clumps, rsIDs and pinned release would not have shown as the text says (#72). Since 25 December it serves the Reference-Completed Store Release `536bf512-6b62-4ff9-9378-3e32cdb613eb`; these chunks are not re-recorded against it yet. `saved-table-to-cpra` also needs `/api/align`, which the development Data API reports unavailable (`OGDB_GENOME is not set`).
 >
 > *Developer note:* The API responses in this vignette are recorded against the development Data API, directly, with a developer key (see `vignettes/recordings.R`). The Gateway is now live (#18): re-recording through it, so the vignettes show the access users have, is #66's.
 
@@ -152,8 +152,8 @@ Warning message:
 In `og_associations()`: 2 Variant Misses: 2 `swapped_alleles`.
 ℹ `og_misses()` lists them.
        identifier          reason  store_id          release_id
-1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed
-2 18:60161902:C:T swapped_alleles OGS-00011 OGS-00011-completed
+1 16:53767042:C:T swapped_alleles OGS-00011 example-release-001
+2 18:60161902:C:T swapped_alleles OGS-00011 example-release-001
 ```
 
 An ALID that misses for another reason has its own: `position_absent` or `cpra_absent` for an SNV the Store Release doesn't hold in either spelling, `indel_absent` for an indel ([Variant Misses](opengwasr.html#variant-misses)).

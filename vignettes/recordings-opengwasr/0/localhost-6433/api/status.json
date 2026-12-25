@@ -118,7 +118,7 @@
     "release_ids": [
         "OGS-00006-completed",
         "OGS-00009-completed",
-        "OGS-00011-n-20261213T143225Z",
+        "536bf512-6b62-4ff9-9378-3e32cdb613eb",
         "OGS-00012-completed",
         "OGS-00013-completed",
         "OGS-00014-completed",
@@ -133,15 +133,15 @@
         "OGS-00033-completed"
     ],
     "catalog": {
-        "version": "97f1fcdd64f82b49",
-        "built_at": "2026-12-16T22:12:24.405984+00:00",
+        "version": "75455395a8881fb0",
+        "built_at": "2026-12-25T10:10:14.706057+00:00",
         "reload": {
             "requested": {
-                "version": "97f1fcdd64f82b49",
-                "requested_at": "2026-12-17T11:13:36.238840+00:00"
+                "version": "75455395a8881fb0",
+                "requested_at": "2026-12-25T10:31:56.816138+00:00"
             },
             "serving": {
-                "97f1fcdd64f82b49": 65
+                "75455395a8881fb0": 65
             },
             "errors": [
 
@@ -193,7 +193,7 @@
         "queue_capacity": 1000,
         "principal_queue_capacity": 100,
         "shared": true,
-        "global_used": 0,
+        "global_used": 1,
         "queued": 0
     },
     "dependencies": {
@@ -206,8 +206,8 @@
     },
     "results_cache": {
         "state": "available",
-        "bytes": 2366124,
-        "results": 17,
+        "bytes": 699060,
+        "results": 5,
         "max_bytes": 4294967296,
         "max_age_seconds": 86400,
         "grace_seconds": 300,
@@ -277,7 +277,7 @@
         "retiring": 0,
         "restarts": 0
     },
-    "jobs_running": 0,
+    "jobs_running": 1,
     "store_queries": {
         "running": 0,
         "stalled": 0,

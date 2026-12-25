@@ -75,18 +75,27 @@ end_recordings <- function() {
 }
 
 # Rewrite every Job id (a UUID) in the recordings `dir` to its first 8 characters, in file names
-# and contents alike, so paths stay under the tarball's 100-byte portable limit.
+# and contents alike, so paths stay under the tarball's 100-byte portable limit. Only the UUIDs that
+# name a recorded Job's file (`jobs/<uuid>`) are rewritten: Store Release ids are UUIDs too, and
+# requests carry them, so a shortened one would no longer match its recording.
 shorten_job_ids <- function(dir) {
-  uuid <- "([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-  files <- list.files(dir, recursive = TRUE, full.names = TRUE)
-  for (f in files) {
-    text <- readLines(f, warn = FALSE)
-    if (any(grepl(uuid, text))) writeLines(gsub(uuid, "\\1", text), f)
-  }
+  uuid <- "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
   paths <- list.files(dir, recursive = TRUE, include.dirs = TRUE, full.names = TRUE)
+  in_jobs <- basename(dirname(paths)) == "jobs"
+  jobs <- unique(regmatches(basename(paths[in_jobs]), regexpr(uuid, basename(paths[in_jobs]))))
+  if (!length(jobs)) return(invisible())
+  short <- function(x) {
+    for (job in jobs) x <- gsub(job, substr(job, 1, 8), x, fixed = TRUE)
+    x
+  }
+  for (f in list.files(dir, recursive = TRUE, full.names = TRUE)) {
+    text <- readLines(f, warn = FALSE)
+    new <- short(text)
+    if (!identical(new, text)) writeLines(new, f)
+  }
   # Deepest first, so a directory is renamed after what is in it.
   for (path in rev(paths[order(nchar(paths))])) {
-    new <- file.path(dirname(path), gsub(uuid, "\\1", basename(path)))
+    new <- file.path(dirname(path), short(basename(path)))
     if (new != path) file.rename(path, new)
   }
   invisible()

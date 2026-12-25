@@ -37,7 +37,7 @@ An `og_local_check`: a list with
   found, even when opengwasr doesn't support it);
 
 - `ogquery_required`, the ogquery versions opengwasr supports
-  (`">=0.22,<0.23"`), and `ogquery_in_range`, whether the ogquery found
+  (`">=0.23,<0.24"`), and `ogquery_in_range`, whether the ogquery found
   is one of them (`NA` when none is found);
 
 - `reads`, the format series opengwasr reads with that ogquery: `"0.4"`
@@ -87,7 +87,7 @@ og_local_check(file.path(stores, c("dense_c", "ragged_c")))
 #> <og_local_check>
 #> Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)
 #> reticulate: 1.48.0
-#> ogquery:    0.22.1, reads format 0.4.x
+#> ogquery:    0.23.2, reads format 0.4.x
 #> 
 #> Store Releases:
 #>   /home/runner/work/_temp/Library/opengwasr/stores/dense_c

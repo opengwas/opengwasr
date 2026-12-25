@@ -20,8 +20,8 @@ the Source LD of its own.
 > turns it on (as `eval = local_ready`, or `eval = plink_ready` for the
 > PLINK chunks); until then its output block is hand-written, marked
 > `# illustrative`, and shaped exactly as opengwasr will return it.
-> \#55’s, \#56’s, \#57’s, \#59’s and \#63’s chunks are on, with real
-> output, except those named below that stay off. The setup chunks
+> \#55’s, \#56’s, \#57’s, \#59’s, \#61’s and \#63’s chunks are on, with
+> real output, except those named below that stay off. The setup chunks
 > always run (`setup`, `library`). The examples read opengwasdb’s 0.4.0
 > contract bundle: its six Store Releases, of one GWAS Store,
 > `contract`, with Analyses `a`, `b` and `c`, which \#55 bundles with
@@ -36,24 +36,14 @@ the Source LD of its own.
 > | \#58, `og_api(ld = )` | `local-ld-api` |
 > | \#59, `og_local(ld = <LD Store>)` | `local-ld-store`, `local-ld-verbs`, `local-ld-only`, `local-ld-limits`, `local-ld-inherit` |
 > | \#60, `og_local(ld = <Genotype Store>)` | `local-genotype-store`, `local-genotype-verbs`, `local-genotype-limits`, `local-genotype-extra-shell` |
-> | \#61, stored Clumps | `local-stored-clumps`, `local-clump-refused`, `local-clump-on-the-fly` |
+> | \#61, stored Clumps (ogquery 0.23’s `ogquery.clumped`) | `local-stored-clumps`, `local-clump-refused`, `local-clump-on-the-fly` |
 > | \#62, [`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md) | `local-rho`, `local-rho-parity` |
 > | \#63, [`og_variant_subset()`](https://opengwas.github.io/opengwasr/reference/og_variant_subset.md) | `local-variant-subset`, `local-subset-parity` |
 > | Setup, always evaluated | `setup`, `library` |
 >
-> \#59’s `local-clump-on-the-fly` stays off, pending \#61: until then
-> [`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
-> refuses to clump on the fly with a Local Source’s LD Store
-> (`opengwasr_local_unsupported`, naming
-> [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)),
-> and its output is illustrative. Clumping with the LD Store works in
-> two steps, `og_tophits(clump = FALSE)` and then
-> [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md),
-> which `local-ld-verbs` runs.
->
 > \#56’s `local-misses` needs ogquery 0.16, which gives every CPRA that
 > names no row a reason (`position_absent`, `cpra_absent`); \#55 set the
-> pin, `>=0.22,<0.23`. It is on, with real output. \#56’s API chunks
+> pin, `>=0.23,<0.24`. It is on, with real output. \#56’s API chunks
 > (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and
 > `swapped-miss`) stay off until \#66 records them against a Data API
 > (the Variant Misses and aliases are built: the API Source reads them
@@ -123,7 +113,7 @@ over the automatic setup:
 3.  **Automatic setup.** Otherwise reticulate makes an environment with
     ogquery in it, using uv.
 
-opengwasr reads **ogquery 0.22** (`"ogquery>=0.22,<0.23"`, as pip writes
+opengwasr reads **ogquery 0.23** (`"ogquery>=0.23,<0.24"`, as pip writes
 it), and every install below asks for that range. Any other ogquery is
 refused before anything is read (class `opengwasr_local_unavailable`,
 with `e$need` `"ogquery_version"` and the version found in `e$found`).
@@ -149,7 +139,7 @@ login node and tell R where it is. In a shell on the login node:
 ``` bash
 module load python/3.12
 python3 -m venv /home/me/venvs/ogquery
-/home/me/venvs/ogquery/bin/pip install "ogquery>=0.22,<0.23"
+/home/me/venvs/ogquery/bin/pip install "ogquery>=0.23,<0.24"
 ```
 
 Then, in your `.Renviron`, with an absolute path, because R doesn’t
@@ -164,7 +154,7 @@ If you use conda, make the environment on the login node instead:
 ``` bash
 conda create -n ogquery python=3.13
 conda activate ogquery
-pip install "ogquery>=0.22,<0.23"
+pip install "ogquery>=0.23,<0.24"
 ```
 
 Then either set `RETICULATE_PYTHON` to that environment’s `python` in
@@ -206,7 +196,7 @@ og_local_check(file.path(stores, c("dense_c", "ragged_c")))
     ## <og_local_check>
     ## Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)
     ## reticulate: 1.48.0
-    ## ogquery:    0.22.1, reads format 0.4.x
+    ## ogquery:    0.23.2, reads format 0.4.x
     ## 
     ## Store Releases:
     ##   /home/runner/work/_temp/Library/opengwasr/stores/dense_c
@@ -223,7 +213,7 @@ error of class `opengwasr_local_unavailable` that says what to do:
 # illustrative
 Error in `og_local()`:
 ! The Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), can't import ogquery.
-ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.22,<0.23"`, then restart R.
+ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery>=0.23,<0.24"`, then restart R.
 ```
 
 ## Opening Store Releases
@@ -392,7 +382,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned of 5 matching (truncated)
-    ## • Retrieved: 2026-12-24 19:13:24 UTC
+    ## • Retrieved: 2026-12-25 00:28:21 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -726,23 +716,39 @@ no LD resource:
 ``` r
 
 top <- og_tophits(local, "contract:a")
+```
+
+    ## Warning in og_tophits(local, "contract:a"): 1 of the 8 top hits of contract:a
+    ## are absent or ambiguous in LD resource store-reader-contract-EUR, so they can't
+    ## be clumped and were left out.
+
+``` r
+
 top[, c("cpra", "rsid", "z", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb", "clump_size")]
+```
+
+    ##           cpra    rsid        z                  clump_ld clump_ld_choice
+    ## 1 1:619020:A:G rs10020 9.000000 store-reader-contract-EUR        recorded
+    ## 2  MT:5005:T:C rs10254 7.200195 store-reader-contract-EUR        recorded
+    ## 3  X:96827:C:T rs10213 6.799805 store-reader-contract-EUR        recorded
+    ## 4 1:664065:T:C rs10070 6.200195 store-reader-contract-EUR        recorded
+    ##    clump_r2 clump_kb clump_size
+    ## 1 0.1047236     8000          2
+    ## 2 0.1398658     8000          2
+    ## 3 0.1047236     8000          2
+    ## 4 0.1047236     8000          1
+
+``` r
+
 og_provenance(top)$clump
 ```
 
-``` text
-# illustrative
-Warning message:
-In `og_tophits()`: 1 top hit of 1 Analysis isn't held by its LD resource, so it was left out of the clumped results.
-ℹ `og_provenance(x)$clump` gives the counts for each Analysis.
-          cpra    rsid        z                  clump_ld clump_ld_choice  clump_r2 clump_kb clump_size
-1 1:619020:A:G rs10020 9.000000 store-reader-contract-EUR        recorded 0.1047236     8000          2
-2 1:664065:T:C rs10070 6.200195 store-reader-contract-EUR        recorded 0.1047236     8000          1
-3  X:96827:C:T rs10213 6.799805 store-reader-contract-EUR        recorded 0.1047236     8000          2
-4  MT:5005:T:C rs10254 7.200195 store-reader-contract-EUR        recorded 0.1398658     8000          2
-          id                        ld  ld_choice r2   kb hits absent ambiguous leads clumps
-1 contract:a store-reader-contract-EUR   recorded NA 8000    8      1         0     4 stored
-```
+    ##           id store_id      release_id                        ld ld_choice r2
+    ## 1 contract:a contract dense_completed store-reader-contract-EUR  recorded NA
+    ##     kb hits absent ambiguous leads clumps imputed not_clumped ld_id r2_source
+    ## 1 8000    8      1         0     4 stored       0           0  <NA>  recorded
+    ##   kb_source r2_by_chromosome
+    ## 1  recorded        0.1398658
 
 - The Clumps are the Store Release’s own, made with the LD resource it
   records, here a Genotype Store whose panel is named
@@ -778,16 +784,20 @@ the fly, it is refused, naming the Analyses, and offering
 og_tophits(local, c("contract:a", "contract:c"))
 ```
 
-``` text
-# illustrative
-Error in `og_tophits()`:
-! The Store Release didn't clump contract:c, and the Source has no LD resource to clump it with.
-ℹ Give the Source an LD resource: `og_local(inherit = src, ld = "<path>")`, or `bfile =` for a PLINK Reference.
-ℹ Or pass `clump = FALSE` for every top hit, unclumped.
-```
+    ## Error in `og_tophits()`:
+    ## ! `contract:c` needs clumping on the fly, and this Local Source has no LD resource: the Store Release's stored Clumps don't answer it (it didn't clump it, or `r2` or `kb` aren't the ones it records).
+    ## ℹ Give the Source a downloaded LD Store: `og_local(inherit = src, ld = "<path>")` keeps its Store Releases.
+    ## ℹ Or a PLINK Reference: `og_local(inherit = src, bfile = "<prefix>")`, and `plink =` names the PLINK binary if it isn't found.
+    ## ℹ Or, for the API's LD Stores, clump in two steps on the API Source: `og_clump(og_api(), og_tophits(src, ids, clump = FALSE))`.
+    ## ℹ Or pass `clump = FALSE` for every top hit, unclumped.
 
-The error has class `opengwasr_ld_resource_required`, a kind of
-`opengwasr_refusal`, with the Analyses in `e$ids`.
+The error has the API Source’s class for the same refusal,
+`opengwasr_ld_ancestry_unserved`, a kind of `opengwasr_ld_unmatched` and
+of `opengwasr_refusal`, and also `opengwasr_ld_resource_required`, the
+class of every Local Source refusal for want of an LD resource.
+`e$analyses` lists each Analysis with the ancestry it was refused for,
+as on the API Source:
+`list(analysis = "contract:c", ancestry = "Unassigned")`.
 
 ### With an LD Store
 
@@ -818,31 +828,42 @@ og_ld_resource(with_ld)[c("kind", "path", "t_far", "near_bp", "far_bp")]
     ## $far_bp
     ## [1] 1e+07
 
-Once \#61 is built, any request other than the recorded configuration
-will clump on the fly with it. Its default `r2` will be the LD Store’s
-own `t_far`, and its default window the one the Store Release records.
-Until then this call is refused (`opengwasr_local_unsupported`), and the
-output below is illustrative:
+Now any request other than the recorded configuration is clumped on the
+fly with it, as the API clumps with an LD Store you name. Its default
+`r2` is the LD Store’s own `t_far`, and its default window the one the
+Store Release records, or the LD Store’s far reach where that is less:
 
 ``` r
 
 top <- og_tophits(with_ld, c("contract:a", "contract:c"), r2 = 0.2, kb = 3000)
+```
+
+    ## Warning in og_tophits(with_ld, c("contract:a", "contract:c"), r2 = 0.2, : 3 of
+    ## the 8 top hits of contract:a are absent or ambiguous in LD resource
+    ## store-reader-contract-EUR, so they can't be clumped and were left out.
+
+``` r
+
 og_provenance(top)$clump[, c("id", "ld", "ld_choice", "r2", "kb", "hits", "absent", "leads", "clumps")]
 ```
 
-``` text
-# illustrative
-          id                        ld ld_choice  r2   kb hits absent leads   clumps
-1 contract:a store-reader-contract-EUR      user 0.2 3000    8      3     3 computed
-2 contract:c store-reader-contract-EUR      user 0.2 3000    1      0     1 computed
-```
+    ##           id                        ld ld_choice  r2   kb hits absent leads
+    ## 1 contract:a store-reader-contract-EUR      user 0.2 3000    8      3     3
+    ## 2 contract:c store-reader-contract-EUR      user 0.2 3000    1      0     1
+    ##     clumps
+    ## 1 computed
+    ## 2 computed
 
-`contract:c`, which the Store Release didn’t clump, will be clumped on
-the fly too. The LD Store doesn’t cover MT, so `contract:a`’s MT top
-hits are among the `absent`.
+`contract:c`, which the Store Release didn’t clump, is clumped on the
+fly too. The LD Store doesn’t cover MT, so `contract:a`’s MT top hits
+are among the `absent`, and the warning counts them. Even the default
+call clumps on the fly here: the Store Release’s Clumps were made with a
+Genotype Store, and an LD Store of the same panel is a different LD
+resource, so they aren’t its stored Clumps (`ld_choice` is `"user"`, and
+`clumps` `"computed"`).
 
-Clumping with the LD Store works today in two steps: take the top hits
-unclumped, `og_tophits(clump = FALSE)`, and clump them with
+You can also clump in two steps: take the top hits unclumped,
+`og_tophits(clump = FALSE)`, and clump them with
 [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md),
 as the last line below does.
 [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
@@ -988,7 +1009,7 @@ use a Genotype Store, and never before. When you manage your own Python,
 install it there:
 
 ``` bash
-/home/me/venvs/ogquery/bin/pip install "ogquery[genotype]>=0.22,<0.23"
+/home/me/venvs/ogquery/bin/pip install "ogquery[genotype]>=0.23,<0.24"
 ```
 
 Without it, a Genotype Store is refused, with the command:
@@ -997,7 +1018,7 @@ Without it, a Genotype Store is refused, with the command:
 # illustrative
 Error in `og_local()`:
 ! Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), doesn't have.
-ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.22,<0.23"`, then restart R.
+ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]>=0.23,<0.24"`, then restart R.
 ```
 
 That error has class `opengwasr_local_unavailable`, with `e$need`
@@ -1230,7 +1251,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned of 3 matching
-    ## • Retrieved: 2026-12-24 19:13:26 UTC
+    ## • Retrieved: 2026-12-25 00:28:22 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,

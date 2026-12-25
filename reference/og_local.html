@@ -160,8 +160,8 @@ there. opengwasr never swaps it for another: if reticulate can't start the Pytho
 starts a lower choice, its automatic one or one it found itself instead, <code>og_local()</code> refuses.
 Otherwise (and with <code>RETICULATE_PYTHON=managed</code> or <code>RETICULATE_USE_MANAGED_VENV=true</code>, which ask
 for it) reticulate sets one up automatically with uv
-(<code>reticulate::py_require("ogquery&gt;=0.22,&lt;0.23")</code>), which needs the internet the first time.</p>
-<p>opengwasr reads ogquery <code>&gt;=0.22,&lt;0.23</code>. An ogquery outside that range, or without
+(<code>reticulate::py_require("ogquery&gt;=0.23,&lt;0.24")</code>), which needs the internet the first time.</p>
+<p>opengwasr reads ogquery <code>&gt;=0.23,&lt;0.24</code>. An ogquery outside that range, or without
 <code>ogquery.release</code> (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.</p>
 <p>One gap: a <code>use_virtualenv()</code>, <code>use_condaenv()</code> or <code>use_python()</code> call can't be seen before
 Python starts, so opengwasr declares ogquery with <code>py_require()</code> as for no choice. Once Python
@@ -173,7 +173,7 @@ automatic one, <code>py_config()</code> names only the automatic one, and opengw
 with <code>opengwasr_local_unavailable</code>, as it does whenever no Python with ogquery can be found.
 That error carries <code>e$need</code> (<code>"reticulate"</code>, <code>"python"</code>, <code>"ogquery"</code>, <code>"ogquery_version"</code> or
 <code>"chosen_python"</code>), <code>e$found</code> (for <code>"ogquery_version"</code>, the ogquery version found, or <code>NA</code> for
-none), <code>e$required</code> (the ogquery versions opengwasr supports, <code>"&gt;=0.22,&lt;0.23"</code>),
+none), <code>e$required</code> (the ogquery versions opengwasr supports, <code>"&gt;=0.23,&lt;0.24"</code>),
 <code>e$python</code>, <code>e$chosen_by</code> (how the Python was chosen: <code>"RETICULATE_PYTHON"</code>,
 <code>"RETICULATE_PYTHON_ENV"</code>, <code>"use_python"</code>, <code>"VIRTUAL_ENV"</code>, <code>"automatic"</code> or <code>"reticulate"</code>, one
 reticulate found itself), <code>e$started_by</code> (for <code>"chosen_python"</code>, how the Python reticulate
@@ -203,17 +203,17 @@ reference panel's name, which results record as the LD used), <code>kind</code> 
 directory that isn't an LD Store ogquery's LD operations read (one not keyed by CPRA, for
 example) is refused (class <code>opengwasr_argument</code>, <code>e$arg</code> <code>"ld"</code>), and so is a Genotype Store, until
 opengwasr reads one (classes <code>opengwasr_ld_resource_unavailable</code> and <code>opengwasr_local_unsupported</code>,
-with <code>e$resource</code> <code>"genotype_store"</code>). <code><a href="og_tophits.html">og_tophits()</a></code> doesn't clump with an LD Store yet (class
-<code>opengwasr_local_unsupported</code>): clump in two steps, <code>og_clump(src, og_tophits(src, ids, clump = FALSE))</code>.</p>
+with <code>e$resource</code> <code>"genotype_store"</code>). <code><a href="og_tophits.html">og_tophits()</a></code> reads a Store Release's stored Clumps where
+they answer the request, and clumps the rest on the fly with the LD Store, as the API does.</p>
 <p><strong>A PLINK Reference.</strong> <code>bfile</code> names a PLINK binary fileset (<code>.bed</code>, <code>.bim</code>, <code>.fam</code>) on
 your machine, and <code>plink</code> the PLINK binary that reads it. <code>og_local()</code> checks the fileset (class
 <code>opengwasr_plink_reference_missing</code>, with <code>e$files</code>) and finds PLINK. <code><a href="og_tophits.html">og_tophits()</a></code> then clumps on
 the fly with it (<code>r2</code> and <code>kb</code> are required: a PLINK Reference has no recorded defaults, class
 <code>opengwasr_plink_settings_required</code>), and <code><a href="og_clump.html">og_clump()</a></code> and <code><a href="og_ld_matrix.html">og_ld_matrix()</a></code> read it. Without an LD
-resource, anything that needs LD is refused (class <code>opengwasr_ld_resource_required</code>), naming the
-LD resources in <code>e$forms</code> (<code>"ld"</code>, <code>"bfile"</code> and <code>"api_two_step"</code>: the API's LD Stores, by clumping on an
-API Source you name, <code>og_clump(og_api(), og_tophits(src, ids, clump = FALSE))</code>) and, when
-clumping, <code>clump = FALSE</code> (<code>e$clump_false</code>): a Local Source never calls the API itself.</p>
+resource, <code><a href="og_tophits.html">og_tophits()</a></code> reads the stored Clumps, and anything else that needs LD is refused (class
+<code>opengwasr_ld_resource_required</code>), naming the LD resources in <code>e$forms</code> (<code>"ld"</code>, <code>"bfile"</code> and
+<code>"api_two_step"</code>: the API's LD Stores, by clumping on an API Source you name, <code>og_clump(og_api(), og_tophits(src, ids, clump = FALSE))</code>) and, when clumping, <code>clump = FALSE</code> (<code>e$clump_false</code>): a
+Local Source never calls the API itself.</p>
 <p>Variants are matched to a PLINK Reference by rsID, because PLINK References are usually on GRCh37
 while CPRAs are on GRCh38: from a data frame's <code>rsid</code> column, else looked up in the Source's Store
 Releases. A variant with no rsID, or whose rsID isn't in the <code>.bim</code>, is left out, and a message

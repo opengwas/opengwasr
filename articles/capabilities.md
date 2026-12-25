@@ -24,8 +24,8 @@ pull request, and a test keeps it honest.
 † needs Python with ogquery (`local_ready`) or a PLINK binary
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
-**162 capabilities.** Built: 141 yes, 5 partial, 1 untested, 15 no.
-Vignettes: 60 run, 13 partly run, 56 shown but not run, 22 in prose
+**162 capabilities.** Built: 145 yes, 3 partial, 1 untested, 13 no.
+Vignettes: 63 run, 13 partly run, 53 shown but not run, 22 in prose
 only, 11 not shown.
 
 ## Sources and credentials
@@ -49,7 +49,7 @@ only, 11 not shown.
 | og_local() refuses two Store Releases of one GWAS Store, and a directory holding several | Local | epic \#2 (existing) | yes | runs † |
 | A pre-0.4.0 Store Release is refused, naming its format version | Local | \#55 | yes | shown, not run |
 | Python found on first use: automatic py_require(), or the user’s RETICULATE_PYTHON / conda / virtualenv | Local | epic \#2 (existing) | yes | shown, not run |
-| ogquery outside \>=0.22,\<0.23 refused before any read | Local | \#55 | yes | prose only |
+| ogquery outside \>=0.23,\<0.24 refused before any read | Local | \#55 | yes | prose only |
 | og_local_check(): Python, versions and each Store Release found, raising nothing | Local | epic \#2 (existing) | yes: opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery’s reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e\$file`, from a query or a reopened saved Source; a manifest.json that is not JSON or UTF-8 is the same, naming manifest.json (test-local-source.R:178, :193, :207; \#84); og_rho() and og_analyses() too (local_reading()) | runs † |
 | og_local(gwas, bfile =, plink =): a PLINK Reference as the Local Source’s LD resource | Local | epic \#2 (existing); \#53 story 31 | yes | runs † |
 | og_local(bfile =) with no gwas: an LD-only Local Source, no Python, no credentials | Local | existing (epic \#2) | yes | shown, not run |
@@ -107,7 +107,7 @@ only, 11 not shown.
 | n, sample_size_kind, ncase, ncontrol | Local | epic \#2 (existing) | yes: n is the stored per-variant N where the release keeps one (ogquery 0.19). Decided by the owner, 21 December (#81): ogquery’s n_basis is not an Association column on either Source for now | runs † |
 | Row order: the API’s row_key (GWAS Store, Release, Analysis, genome order by ogquery genome_key), whatever the Job split | API | \#55 | yes | prose only |
 | Row order by ogquery genome_key | Local | \#55 | yes | prose only |
-| Same rows from both Sources: the parity golden set (54 queries: catalogue, lookups, associations, top hits, PheWAS, range, misses, rho, subsets, and the LD verbs on an LD Store) | API + Local | epic \#2 (existing); \#55; LD \#59; stored Clumps \#61 | partial: stored-Clumps parity is API-only until \#61’s Local half (a Local Source’s top hits aren’t clumped with an LD Store yet); the LD verbs’ 14 golden queries (#59) answer through ogquery.ld.operations, as ogdb-api would, and compare both Sources | shown, not run |
+| Same rows from both Sources: the parity golden set (58 queries: catalogue, lookups, associations, top hits, stored and on-the-fly Clumps, PheWAS, range, misses, rho, subsets, and the LD verbs on an LD Store) | API + Local | epic \#2 (existing); \#55; LD \#59; stored Clumps \#61 | yes: the LD verbs’ 14 golden queries (#59) answer through ogquery.ld.operations, as ogdb-api would; the clumped top hits (#61) through ogquery.clumped (ogquery 0.23, ogquery#84), stored or with the LD Store, which ogdb-api calls and whose parity table holds it to ogdb-api b1cd167. tophits-stored-clumps-strict-kb follows ogquery.clumped (stored leads at a stricter threshold with the recorded kb), where ogdb-api b1cd167 defers to LD until ogdb-api#320. No golden query for a release recorded at 10,000 kb: every bundled release records 8,000 kb (test-local-stored-clumps.R covers it on an edited copy) | shown, not run |
 | og_alid() and the canonical-ALID check removed | API + Local | \#55 | yes: asserted by an exports test: og_alid is not exported | prose only |
 
 ## Top hits and clumping
@@ -122,16 +122,16 @@ only, 11 not shown.
 | Unassigned or unserved ancestry refused (opengwasr_ld_unmatched; API 422 ld_ancestry_unserved with e\$analyses and Source ld advice) | API | \#58; \#72 (ld_ancestry_unserved) | yes | runs |
 | Clumped top hits are refused when pinned Store Releases overlap on an Analysis (opengwasr_clump_pins_overlap; waits on ogdb-api#315) | API | \#61 | yes | shown, not run |
 | Stored Clumps by default (`clump: {}`), mixed per-Analysis jobs, recorded-window matching; provenance says stored/computed | API | \#61 | yes | shown, not run |
-| Stored Clumps with no LD resource | Local | \#61 | no: \#61 (after \#59); a Local Source with no LD resource refuses every clumped request | shown, not run |
+| Stored Clumps with no LD resource (ogquery.clumped’s plan: r2/kb unset or recorded, 10,000 kb as recorded before opengwasdb#566; a stricter threshold reads the 5e-8 tier, with or without the recorded kb) | Local | \#61 | yes | runs † |
 | Clumped via PLINK Reference (top hits fetched unclumped, matched by rsID, PLINK clumps; r2/kb required) | Local | epic \#2 (existing) | yes: an rsID match also needs the CPRA row’s REF/ALT to be the marker’s A1/A2, either order, else the row is left out as absent (rsID-only variants match by rsID alone; test-plink.R:411, :443; \#87); the rows of an rsID on more than one .bim marker are left out, with a warning, before PLINK runs (opengwasr_plink_duplicate_rsid, rsids, count; test-plink.R:455; ld#plink-reference; \#87) | partly run † |
 | og_clump() of rsid + pval (or z) with no cpra column, on an LD Store: rsIDs resolved to CPRAs like og_ld_matrix()’s, scored &#124;z&#124; (z wins) else -log10(pval); the rows of an rsID naming several CPRAs left out with a warning (opengwasr_clump_rsid_ambiguous, rsids, count; a cpra column keeps them); a repeated rsid keeps its strongest row (opengwasr_clump_duplicates) | API, Local | \#96 | yes: Owner’s decision (24 Dec): ambiguous rows are dropped with a warning, not chosen by MAF (the Data API has no frequency lookup); \#96. An LD-only Local Source with an LD Store refuses rsID-only data (opengwasr_gwas_store_required). The API path is tested on the fake with rsIDs added to its variant table; not yet recorded against the dev Data API | runs † |
 | og_clump() of rsid + pval (or z) with no cpra column, on a PLINK Reference: rows go to PLINK by rsID, with no Store Release needed (an LD-only Local Source will do); with only `pval`, PLINK is given the p-values themselves (the smallest per marker) and breaks ties as `plink2 --clump` does | Local | \#96 | yes | runs † |
 | PLINK clumping without r2 and kb refused (opengwasr_plink_settings_required) | Local | existing (epic \#2) | yes | runs † |
-| Clumped on the fly via a local LD Store (non-default r2/kb) | Local | \#59, \#61 | no: \#61. \#59 gives the Source its LD Store; until \#61, og_tophits() refuses to clump with it (opengwasr_local_unsupported, naming og_clump(); test-local-ld-store.R:502), and og_clump() of the unclumped top hits works | shown, not run |
+| Clumped on the fly via a local LD Store (non-default r2/kb, another LD resource than the recorded, or an Analysis not clumped); its limits refused (opengwasr_ld_refusal) | Local | \#59, \#61 | yes | runs † |
 | Clumped on the fly via a local Genotype Store | Local | \#60, \#61 | no: ogquery#60 is in 0.19 (#81); waits \#60, then \#61 | prose only |
-| Refusal when the Source has no LD resource (opengwasr_ld_resource_required, offers clump = FALSE) | Local | epic \#2 (existing); \#61 narrows it to unclumped Analyses | partial: refuses the whole request today; \#61’s per-Analysis refusal (with e\$ids) waits \#61 | shown, not run |
-| Absent and ambiguous top hits dropped, with per-Analysis warning counts (opengwasr_clump_absent; imputed/not_clumped separate) | API | \#58; \#61 (per-Analysis counts) | yes | prose only |
-| Clumping provenance per Analysis (counts, resource, r2/kb and sources, stored/computed) plus job-wide clump_metadata | API | \#58; stored vs computed \#61 | yes | shown, not run |
+| Refusal of the Analyses stored Clumps don’t answer when the Source has no LD resource (the API’s opengwasr_ld_ancestry_unserved and opengwasr_ld_resource_required, e\$analyses naming every Analysis of the request, before any read, offers clump = FALSE); a threshold no stored tier answers is opengwasr_unsupported_threshold, with or without an LD Store, judged from tier metadata (a Ragged release scans); one outside (0, 1) is opengwasr_invalid_request | Local | epic \#2 (existing); \#61 narrows it to unclumped Analyses | yes | runs † |
+| Absent and ambiguous top hits dropped, with per-Analysis warning counts (opengwasr_clump_absent; imputed/not_clumped separate) | API + Local | \#58; \#61 (per-Analysis counts) | yes | prose only |
+| Clumping provenance per Analysis (counts, resource, r2/kb and sources, stored/computed) plus clump_metadata, one entry per Analysis on both Sources | API + Local | \#58; stored vs computed \#61 | yes | shown, not run |
 | PLINK clumping provenance (reference path, r2, kb, hits, absent, leads) | Local | existing (epic \#2) | yes | shown, not run |
 
 ## PheWAS, range and variant lookups

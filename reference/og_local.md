@@ -115,10 +115,10 @@ automatic one or one it found itself instead, `og_local()` refuses.
 Otherwise (and with `RETICULATE_PYTHON=managed` or
 `RETICULATE_USE_MANAGED_VENV=true`, which ask for it) reticulate sets
 one up automatically with uv
-(`reticulate::py_require("ogquery>=0.22,<0.23")`), which needs the
+(`reticulate::py_require("ogquery>=0.23,<0.24")`), which needs the
 internet the first time.
 
-opengwasr reads ogquery `>=0.22,<0.23`. An ogquery outside that range,
+opengwasr reads ogquery `>=0.23,<0.24`. An ogquery outside that range,
 or without `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is
 refused before anything is read.
 
@@ -137,7 +137,7 @@ whenever no Python with ogquery can be found. That error carries
 `e$need` (`"reticulate"`, `"python"`, `"ogquery"`, `"ogquery_version"`
 or `"chosen_python"`), `e$found` (for `"ogquery_version"`, the ogquery
 version found, or `NA` for none), `e$required` (the ogquery versions
-opengwasr supports, `">=0.22,<0.23"`), `e$python`, `e$chosen_by` (how
+opengwasr supports, `">=0.23,<0.24"`), `e$python`, `e$chosen_by` (how
 the Python was chosen: `"RETICULATE_PYTHON"`, `"RETICULATE_PYTHON_ENV"`,
 `"use_python"`, `"VIRTUAL_ENV"`, `"automatic"` or `"reticulate"`, one
 reticulate found itself), `e$started_by` (for `"chosen_python"`, how the
@@ -182,9 +182,8 @@ record as the LD used), `kind` (`"ld_store"`), `ancestry`, `t_far`,
 opengwasr reads one (classes `opengwasr_ld_resource_unavailable` and
 `opengwasr_local_unsupported`, with `e$resource` `"genotype_store"`).
 [`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
-doesn't clump with an LD Store yet (class
-`opengwasr_local_unsupported`): clump in two steps,
-`og_clump(src, og_tophits(src, ids, clump = FALSE))`.
+reads a Store Release's stored Clumps where they answer the request, and
+clumps the rest on the fly with the LD Store, as the API does.
 
 **A PLINK Reference.** `bfile` names a PLINK binary fileset (`.bed`,
 `.bim`, `.fam`) on your machine, and `plink` the PLINK binary that reads
@@ -197,7 +196,9 @@ Reference has no recorded defaults, class
 [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
 and
 [`og_ld_matrix()`](https://opengwas.github.io/opengwasr/reference/og_ld_matrix.md)
-read it. Without an LD resource, anything that needs LD is refused
+read it. Without an LD resource,
+[`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
+reads the stored Clumps, and anything else that needs LD is refused
 (class `opengwasr_ld_resource_required`), naming the LD resources in
 `e$forms` (`"ld"`, `"bfile"` and `"api_two_step"`: the API's LD Stores,
 by clumping on an API Source you name,

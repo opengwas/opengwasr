@@ -49,7 +49,7 @@ a different answer.
 > blocked by merged, so no chunk reads an object made in a chunk of a
 > later ticket. \#56’s chunks need ogquery 0.16, which gives every CPRA
 > that names no row a reason (`position_absent`, `cpra_absent`); \#55
-> sets the pin, `>=0.22,<0.23`. On the API Source, Variant Misses and
+> sets the pin, `>=0.23,<0.24`. On the API Source, Variant Misses and
 > rsID aliases (`variant-misses`, `og-misses`, `rsid-alias`) are built:
 > ogdb-api#251 is done and the API Source reads them from the Job’s
 > metadata, as a Local Source reads them from the Store Reader

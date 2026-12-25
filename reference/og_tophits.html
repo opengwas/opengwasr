@@ -143,11 +143,14 @@ Clumped rows add <code>clump_ld</code>, <code>clump_ld_choice</code>, <code>clum
 <code>og_provenance(x)$clump</code> has each Analysis's counts, resource, settings and <code>"stored"</code> or
 <code>"computed"</code> origin; <code>og_provenance(x)$clump_metadata</code> keeps the job-wide source, configurations
 and stored-release details. Pass <code>clump = FALSE</code> for every top hit.</p>
-<p>The LD is the Source's LD resource (<code>og_api(ld = )</code>, <code>og_local(bfile = )</code>), and nothing
-else: for other LD, pass another Source, such as <code>og_api(inherit = src, ld = "EUR")</code>. A
-Local Source with none is refused (<code>opengwasr_ld_resource_required</code>), naming the LD resources and
-<code>clump = FALSE</code>: Store Releases have no stored Clumps yet, so clumping is computed on the fly, and
-<code>og_provenance(x)$clump$clumps</code> is <code>"computed"</code>. An LD-only Local Source (<code>og_local(bfile = )</code>
+<p>The LD is the Source's LD resource (<code>og_api(ld = )</code>, <code>og_local(ld = )</code>, <code>og_local(bfile = )</code>), and
+nothing else: for other LD, pass another Source, such as <code>og_api(inherit = src, ld = "EUR")</code>. A
+Local Source answers as the API does, through the same Store Reader (<code>ogquery.clumped</code>): its stored Clumps where they
+answer (with no LD resource, or with the recorded one), and with its LD Store on the fly otherwise.
+With none, the Analyses its stored Clumps don't answer (one the Store Release didn't clump, or a
+request other than the recorded <code>r2</code> and <code>kb</code>) are refused before anything is read, all of them
+together, with the API Source's class, <code>opengwasr_ld_ancestry_unserved</code> (and <code>opengwasr_ld_resource_required</code>), naming
+them in <code>analyses</code> and offering <code>clump = FALSE</code>. An LD-only Local Source (<code>og_local(bfile = )</code>
 with no <code>gwas</code>) holds no Associations, so it is refused (<code>opengwasr_gwas_store_required</code>).</p>
 <p>With a PLINK Reference as a Local Source's LD resource (<code>og_local(gwas = , bfile = )</code>) the
 clumping is local: each Analysis's

@@ -106,8 +106,8 @@ it.</li>
 <p>† needs Python with ogquery (<code>local_ready</code>) or a PLINK
 binary (<code>plink_ready</code>); on a machine without them the chunk
 is shown, not run.</p>
-<p><strong>162 capabilities.</strong> Built: 153 yes, 2 partial, 1
-untested, 6 no. Vignettes: 105 run, 10 partly run, 14 shown but not run,
+<p><strong>162 capabilities.</strong> Built: 154 yes, 2 partial, 1
+untested, 5 no. Vignettes: 106 run, 10 partly run, 13 shown but not run,
 22 in prose only, 11 not shown.</p>
 <div class="section level2">
 <h2 id="sources-and-credentials">Sources and credentials<a class="anchor" aria-label="anchor" href="#sources-and-credentials"></a>
@@ -262,7 +262,7 @@ the user’s RETICULATE_PYTHON / conda / virtualenv</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
-<td align="left">ogquery outside &gt;=0.23.2,&lt;0.24 refused before any
+<td align="left">ogquery outside &gt;=0.24,&lt;0.25 refused before any
 read</td>
 <td align="left">Local</td>
 <td align="left">#55</td>
@@ -321,13 +321,13 @@ with the install command</td>
 <td align="left">#60</td>
 <td align="left">yes: kind from the store (ogquery open_kind,
 LDStore.kind); opened with ogquery.ld.open, needs ogquery &gt;=0.23.2
-(ogquery#63). The genotype extra: never asked for on load, for Store
-Releases or for an LD Store (no pgenlib import); in reticulate’s
-automatic Python, the extra’s packages from ogquery’s metadata (pgenlib,
-threadpoolctl) the ones the running Python does not already satisfy
-declared with py_require() as new requirements, recorded once a Genotype
-Store opens (tested in a real managed Python, first, after a Store
-Release and after py_require(‘threadpoolctl’), with
+(ogquery#63), so in range. The genotype extra: never asked for on load,
+for Store Releases or for an LD Store (no pgenlib import); in
+reticulate’s automatic Python, the extra’s packages from ogquery’s
+metadata (pgenlib, threadpoolctl) the ones the running Python does not
+already satisfy declared with py_require() as new requirements, recorded
+once a Genotype Store opens (tested in a real managed Python, first,
+after a Store Release and after py_require(‘threadpoolctl’), with
 OPENGWASR_TEST_MANAGED_PYTHON=true); in a Python the user chose,
 ogquery’s GenotypeExtraMissing is opengwasr_local_unavailable, need
 genotype_extra, with e$install. The refusal text is shown, not run, in
@@ -1553,8 +1553,14 @@ by cpra</td>
 GRCh38 FASTA</td>
 <td align="left">Offline (Python)</td>
 <td align="left">#70</td>
-<td align="left">no: waits ogquery#62; not exported</td>
-<td align="left">shown, not run</td>
+<td align="left">yes: ogquery’s write_byte_genome_from_fasta (0.24,
+ogquery#62); no FASTA parsing in R. check_assembly = TRUE as ogquery’s;
+FALSE for a part of GRCh38 or a test sequence. Returns path invisibly
+with og_provenance()$sequence_digest. RefusedFasta is
+opengwasr_byte_genome_refused (opengwasr_refusal), e$reason ogquery’s
+(not_grch38, missing_contigs, repeated_contig, not_fasta); an existing
+path is opengwasr_argument</td>
+<td align="left">runs †</td>
 </tr>
 </tbody>
 </table>

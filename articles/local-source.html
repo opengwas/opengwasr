@@ -196,7 +196,7 @@ which the tickets that read them bundle.</p>
 <p>#56’s <code>local-misses</code> needs ogquery 0.16, which gives every
 CPRA that names no row a reason (<code>position_absent</code>,
 <code>cpra_absent</code>); #55 set the pin,
-<code>&gt;=0.23.2,&lt;0.24</code>. It is on, with real output. #56’s API
+<code>&gt;=0.24,&lt;0.25</code>. It is on, with real output. #56’s API
 chunks (<code>variant-misses</code>, <code>og-misses</code>,
 <code>rsid-alias</code>, <code>identity-errors</code> and
 <code>swapped-miss</code>) stay off until #66 records them against a
@@ -283,12 +283,12 @@ in this R session.</li>
 <strong>Automatic setup.</strong> Otherwise reticulate makes an
 environment with ogquery in it, using uv.</li>
 </ol>
-<p>opengwasr reads <strong>ogquery 0.23</strong>, from 0.23.2
-(<code>"ogquery&gt;=0.23.2,&lt;0.24"</code>, as pip writes it), and
-every install below asks for that range. Any other ogquery is refused
-before anything is read (class <code>opengwasr_local_unavailable</code>,
-with <code>e$need</code> <code>"ogquery_version"</code> and the version
-found in <code>e$found</code>).</p>
+<p>opengwasr reads <strong>ogquery 0.24</strong>
+(<code>"ogquery&gt;=0.24,&lt;0.25"</code>, as pip writes it), and every
+install below asks for that range. Any other ogquery is refused before
+anything is read (class <code>opengwasr_local_unavailable</code>, with
+<code>e$need</code> <code>"ogquery_version"</code> and the version found
+in <code>e$found</code>).</p>
 <p>If the Python you chose doesn’t have a supported ogquery, opengwasr
 stops and says how to install one there. It never swaps your Python for
 the automatic one.</p>
@@ -308,14 +308,14 @@ do.</p>
 login node and tell R where it is. In a shell on the login node:</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="ex">module</span> load python/3.12</span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-m</span> venv /home/me/venvs/ogquery</span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery&gt;=0.23.2,&lt;0.24"</span></span></code></pre></div>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery&gt;=0.24,&lt;0.25"</span></span></code></pre></div>
 <p>Then, in your <code>.Renviron</code>, with an absolute path, because
 R doesn’t expand <code>~</code> there:</p>
 <pre class="text"><code>RETICULATE_PYTHON=/home/me/venvs/ogquery/bin/python</code></pre>
 <p>If you use conda, make the environment on the login node instead:</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="ex">conda</span> create <span class="at">-n</span> ogquery python=3.13</span>
 <span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="ex">conda</span> activate ogquery</span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"ogquery&gt;=0.23.2,&lt;0.24"</span></span></code></pre></div>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"ogquery&gt;=0.24,&lt;0.25"</span></span></code></pre></div>
 <p>Then either set <code>RETICULATE_PYTHON</code> to that environment’s
 <code>python</code> in <code>.Renviron</code>, as above, or name the
 environment in R before the first <code><a href="../reference/og_local.html">og_local()</a></code> call:</p>
@@ -344,7 +344,7 @@ one GWAS Store directory. This vignette uses them:</p>
 <pre><code><span><span class="co">## &lt;og_local_check&gt;</span></span>
 <span><span class="co">## Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)</span></span>
 <span><span class="co">## reticulate: 1.48.0</span></span>
-<span><span class="co">## ogquery:    0.23.2, reads format 0.4.x</span></span>
+<span><span class="co">## ogquery:    0.24.0, reads format 0.4.x</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## Store Releases:</span></span>
 <span><span class="co">##   /home/runner/work/_temp/Library/opengwasr/stores/dense_c</span></span>
@@ -359,7 +359,7 @@ what to do:</p>
 <pre class="text"><code># illustrative
 Error in `og_local()`:
 ! The Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), can't import ogquery.
-ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery&gt;=0.23.2,&lt;0.24"`, then restart R.</code></pre>
+ℹ Install ogquery into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery&gt;=0.24,&lt;0.25"`, then restart R.</code></pre>
 </div>
 </div>
 <div class="section level2">
@@ -484,7 +484,7 @@ warning the API Source gives (<code>opengwasr_truncated</code>):</p>
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 5 returned (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-25 15:39:39 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-25 15:42:38 UTC</span></span></code></pre>
 <p>A local result’s provenance names the Store Releases read, and no
 Jobs: a Local Source answers at once.</p>
 <p>The other verbs work the same way. The Associations of variants in
@@ -1030,12 +1030,12 @@ one needs ogquery’s <code>genotype</code> extra. When reticulate manages
 your Python (the automatic setup), opengwasr asks for it the first time
 you use a Genotype Store, and never before. When you manage your own
 Python, install it there:</p>
-<div class="sourceCode" id="cb86"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb86-1"><a href="#cb86-1" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery[genotype]&gt;=0.23.2,&lt;0.24"</span></span></code></pre></div>
+<div class="sourceCode" id="cb86"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb86-1"><a href="#cb86-1" tabindex="-1"></a><span class="ex">/home/me/venvs/ogquery/bin/pip</span> install <span class="st">"ogquery[genotype]&gt;=0.24,&lt;0.25"</span></span></code></pre></div>
 <p>Without it, a Genotype Store is refused, with the command:</p>
 <pre class="text"><code>Error in `og_local()`:
 ! Reading a Genotype Store needs ogquery's `genotype` extra, which the Python in use, /home/me/venvs/ogquery/bin/python (RETICULATE_PYTHON), doesn't have.
 ✖ ogquery.opening.GenotypeExtraMissing: /home/me/ld/genotype_store is a Genotype Store, and reading one needs pgenlib and threadpoolctl, which ogquery installs only with its `genotype` extra: pip install 'ogquery[genotype]' (not importable: pgenlib, threadpoolctl)
-ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]&gt;=0.23.2,&lt;0.24"`, then restart R.</code></pre>
+ℹ Install it into that Python: `/home/me/venvs/ogquery/bin/python -m pip install "ogquery[genotype]&gt;=0.24,&lt;0.25"`, then restart R.</code></pre>
 <p>That error has class <code>opengwasr_local_unavailable</code>, with
 <code>e$need</code> <code>"genotype_extra"</code> and the command in
 <code>e$install</code>. In the automatic setup opengwasr adds the
@@ -1230,7 +1230,7 @@ Store Release carries a Rho Matrix and an Indexed Variant Subset named
 <span><span class="co">## • Store Releases: contract/dense_completed</span></span>
 <span><span class="co">## • Jobs: none</span></span>
 <span><span class="co">## • Rows: 3 returned</span></span>
-<span><span class="co">## • Retrieved: 2026-12-25 15:39:42 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-25 15:42:41 UTC</span></span></code></pre>
 <p><code><a href="../reference/og_provenance.html">og_provenance()</a></code> of the matrix gives the Store Release it
 came from, <code>contract/dense_completed</code>, and
 <code>n_null</code>, how many null variants supported each pair.</p>

@@ -24,8 +24,8 @@ pull request, and a test keeps it honest.
 † needs Python with ogquery (`local_ready`) or a PLINK binary
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
-**162 capabilities.** Built: 153 yes, 2 partial, 1 untested, 6 no.
-Vignettes: 105 run, 10 partly run, 14 shown but not run, 22 in prose
+**162 capabilities.** Built: 154 yes, 2 partial, 1 untested, 5 no.
+Vignettes: 106 run, 10 partly run, 13 shown but not run, 22 in prose
 only, 11 not shown.
 
 ## Sources and credentials
@@ -49,12 +49,12 @@ only, 11 not shown.
 | og_local() refuses two Store Releases of one GWAS Store, and a directory holding several | Local | epic \#2 (existing) | yes | runs † |
 | A pre-0.4.0 Store Release is refused, naming its format version | Local | \#55 | yes | shown, not run |
 | Python found on first use: automatic py_require(), or the user’s RETICULATE_PYTHON / conda / virtualenv | Local | epic \#2 (existing) | yes | shown, not run |
-| ogquery outside \>=0.23.2,\<0.24 refused before any read | Local | \#55 | yes | prose only |
+| ogquery outside \>=0.24,\<0.25 refused before any read | Local | \#55 | yes | prose only |
 | og_local_check(): Python, versions and each Store Release found, raising nothing | Local | epic \#2 (existing) | yes: opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery’s reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e\$file`, from a query or a reopened saved Source; a manifest.json that is not JSON or UTF-8 is the same, naming manifest.json (test-local-source.R:178, :193, :207; \#84); og_rho() and og_analyses() too (local_reading()) | runs † |
 | og_local(gwas, bfile =, plink =): a PLINK Reference as the Local Source’s LD resource | Local | epic \#2 (existing); \#53 story 31 | yes | runs † |
 | og_local(bfile =) with no gwas: an LD-only Local Source, no Python, no credentials | Local | existing (epic \#2) | yes | runs † |
 | og_local(ld = \<LD Store path\>), kind read from the manifest | Local | \#59 | yes: opened with ogquery’s LD reader, its limits ogquery.ld.operations.describe()’s (ogquery 0.22, ogquery#80); a store describe() refuses (not keyed by CPRA, no Partner Rows) is refused as opengwasr_argument, arg ld | runs † |
-| og_local(ld = \<Genotype Store path\>); ogquery `genotype` extra requested on first use, or a classed error with the install command | Local | \#60 | yes: kind from the store (ogquery open_kind, LDStore.kind); opened with ogquery.ld.open, needs ogquery \>=0.23.2 (ogquery#63). The genotype extra: never asked for on load, for Store Releases or for an LD Store (no pgenlib import); in reticulate’s automatic Python, the extra’s packages from ogquery’s metadata (pgenlib, threadpoolctl) the ones the running Python does not already satisfy declared with py_require() as new requirements, recorded once a Genotype Store opens (tested in a real managed Python, first, after a Store Release and after py_require(‘threadpoolctl’), with OPENGWASR_TEST_MANAGED_PYTHON=true); in a Python the user chose, ogquery’s GenotypeExtraMissing is opengwasr_local_unavailable, need genotype_extra, with e\$install. The refusal text is shown, not run, in the vignette (local-genotype-extra-shell is a shell chunk) | partly run |
+| og_local(ld = \<Genotype Store path\>); ogquery `genotype` extra requested on first use, or a classed error with the install command | Local | \#60 | yes: kind from the store (ogquery open_kind, LDStore.kind); opened with ogquery.ld.open, needs ogquery \>=0.23.2 (ogquery#63), so in range. The genotype extra: never asked for on load, for Store Releases or for an LD Store (no pgenlib import); in reticulate’s automatic Python, the extra’s packages from ogquery’s metadata (pgenlib, threadpoolctl) the ones the running Python does not already satisfy declared with py_require() as new requirements, recorded once a Genotype Store opens (tested in a real managed Python, first, after a Store Release and after py_require(‘threadpoolctl’), with OPENGWASR_TEST_MANAGED_PYTHON=true); in a Python the user chose, ogquery’s GenotypeExtraMissing is opengwasr_local_unavailable, need genotype_extra, with e\$install. The refusal text is shown, not run, in the vignette (local-genotype-extra-shell is a shell chunk) | partly run |
 | Two LD kinds at once (`ld` with `bfile` or `plink`) refused (opengwasr_ld_resource_mixed); an `ld` that is no LD resource refused (opengwasr_argument) | Local | \#59 (replaced the interim `ld_store =` / `geno_store =` refusals with `ld =`) | yes | not shown |
 | og_local(inherit = src, …): keep Store Releases and swap the PLINK Reference, or drop gwas for LD-only | Local | epic \#2 (existing); \#53 story 34 | yes | runs † |
 | og_local(inherit = src, ld = \<path\>) | Local | \#59 | yes | runs † |
@@ -210,7 +210,7 @@ only, 11 not shown.
 | og_cpra() with a missing position | API + Offline | \#64 | partial: offline (ogquery 0.20; \#84) the row is kept with status position_missing and no CPRA, as missing chr/a1/a2 are (test-cpra.R:208). Through the API a missing position is refused before any request, opengwasr_argument (test-cpra.R:143, :150), because the API runs ogquery 0.16, which has no position_missing (ogdb-api#316); a missing chr/a1/a2 still fails the whole API call, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312) | prose only |
 | og_flip(data, flip, beta, z, eaf, a1, a2): re-sign where flip is TRUE; NA untouched; NULL column skipped | Any data frame | \#64 | yes | partly run † |
 | Aligned table joined to a Store Release’s Associations by cpra | Local | \#64 | yes | runs † |
-| og_byte_genome(fasta, path): a Byte Genome from a GRCh38 FASTA | Offline (Python) | \#70 | no: waits ogquery#62; not exported | shown, not run |
+| og_byte_genome(fasta, path): a Byte Genome from a GRCh38 FASTA | Offline (Python) | \#70 | yes: ogquery’s write_byte_genome_from_fasta (0.24, ogquery#62); no FASTA parsing in R. check_assembly = TRUE as ogquery’s; FALSE for a part of GRCh38 or a test sequence. Returns path invisibly with og_provenance()\$sequence_digest. RefusedFasta is opengwasr_byte_genome_refused (opengwasr_refusal), e\$reason ogquery’s (not_grch38, missing_contigs, repeated_contig, not_fasta); an existing path is opengwasr_argument | runs † |
 
 ## Jobs and large queries
 

@@ -172,12 +172,13 @@ the same <code><a href="../reference/og_rho.html">og_rho()</a></code> runs on a 
 blocked by merged, so no chunk reads an object made in a chunk of a
 later ticket. #56’s chunks need ogquery 0.16, which gives every CPRA
 that names no row a reason (<code>position_absent</code>,
-<code>cpra_absent</code>); #55 set the pin and #60 raised it:
-<code>&gt;=0.23.2,&lt;0.24</code>. On the API Source, Variant Misses and
-rsID aliases (<code>variant-misses</code>, <code>og-misses</code>,
-<code>rsid-alias</code>) are built: ogdb-api#251 is done and the API
-Source reads them from the Job’s metadata, as a Local Source reads them
-from the Store Reader (<code>local-misses</code> of <a href="local-source.html#local-misses">Querying downloaded Store
+<code>cpra_absent</code>); #55 set the pin and #60 raised it, and #70
+raised it again: <code>&gt;=0.24,&lt;0.25</code>. On the API Source,
+Variant Misses and rsID aliases (<code>variant-misses</code>,
+<code>og-misses</code>, <code>rsid-alias</code>) are built: ogdb-api#251
+is done and the API Source reads them from the Job’s metadata, as a
+Local Source reads them from the Store Reader (<code>local-misses</code>
+of <a href="local-source.html#local-misses">Querying downloaded Store
 Releases</a>). <code>variant-misses</code>, <code>og-misses</code> and
 <code>rsid-alias</code> are recorded and on. <code>rsid-alias</code>
 asks for <code>rs17817021</code>, which dbSNP merged into
@@ -1144,7 +1145,7 @@ attribute altogether.</p>
 <span><span class="co">## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb</span></span>
 <span><span class="co">## • Jobs: 916a3f79</span></span>
 <span><span class="co">## • Rows: 3 returned (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-25 15:39:55 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-25 15:42:53 UTC</span></span></code></pre>
 <p>Record the Store Releases alongside your analysis. They identify
 exactly which data answered.</p>
 </div>

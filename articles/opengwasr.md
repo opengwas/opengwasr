@@ -47,11 +47,12 @@ a different answer.
 > blocked by merged, so no chunk reads an object made in a chunk of a
 > later ticket. \#56’s chunks need ogquery 0.16, which gives every CPRA
 > that names no row a reason (`position_absent`, `cpra_absent`); \#55
-> set the pin and \#60 raised it: `>=0.23.2,<0.24`. On the API Source,
-> Variant Misses and rsID aliases (`variant-misses`, `og-misses`,
-> `rsid-alias`) are built: ogdb-api#251 is done and the API Source reads
-> them from the Job’s metadata, as a Local Source reads them from the
-> Store Reader (`local-misses` of [Querying downloaded Store
+> set the pin and \#60 raised it, and \#70 raised it again:
+> `>=0.24,<0.25`. On the API Source, Variant Misses and rsID aliases
+> (`variant-misses`, `og-misses`, `rsid-alias`) are built: ogdb-api#251
+> is done and the API Source reads them from the Job’s metadata, as a
+> Local Source reads them from the Store Reader (`local-misses` of
+> [Querying downloaded Store
 > Releases](https://opengwas.github.io/opengwasr/articles/local-source.html#local-misses)).
 > `variant-misses`, `og-misses` and `rsid-alias` are recorded and on.
 > `rsid-alias` asks for `rs17817021`, which dbSNP merged into
@@ -1112,7 +1113,7 @@ og_provenance(top)
     ## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb
     ## • Jobs: 916a3f79
     ## • Rows: 3 returned (truncated)
-    ## • Retrieved: 2026-12-25 15:39:55 UTC
+    ## • Retrieved: 2026-12-25 15:42:53 UTC
 
 Record the Store Releases alongside your analysis. They identify exactly
 which data answered.

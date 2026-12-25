@@ -99,7 +99,9 @@ what it shows and turns it on, and every output block is hand-written,
 marked <code># illustrative</code>, and shaped exactly as opengwasr will
 return it, except that the four chunks #64 turned on
 (<code>cpra-offline</code>, <code>cpra-column-clash</code>,
-<code>cpra-flip</code>, <code>cpra-join</code>) show real output;
+<code>cpra-flip</code>, <code>cpra-join</code>) and the three #70 turned
+on (<code>byte-genome</code>, <code>byte-genome-not-grch38</code>,
+<code>byte-genome-missing</code>) show real output;
 <code>cpra-join</code>’s includes the Variant Miss warning #56 added.
 Only the setup chunks run, and the chunks a ticket has turned on (as
 <code>eval = local_ready</code>, with real output). The offline chunks
@@ -136,9 +138,12 @@ chunks turn on with their own ticket.</p>
 </td>
 </tr>
 <tr class="odd">
-<td>#70, <code>og_byte_genome()</code>
+<td>#70, <code><a href="../reference/og_byte_genome.html">og_byte_genome()</a></code>
 </td>
-<td><code>byte-genome</code></td>
+<td>
+<code>byte-genome</code>, <code>byte-genome-not-grch38</code>,
+<code>byte-genome-missing</code>
+</td>
 </tr>
 <tr class="even">
 <td>Setup, always evaluated</td>
@@ -158,7 +163,8 @@ chunks turn on with their own ticket.</p>
 blocked by merged: <code>byte-genome</code> (#70) reads the table
 <code>cpra-offline</code> (#64) makes. It builds a Byte Genome from
 <code>inst/genome/mini.fa</code>, which #70 bundles: the example Byte
-Genome’s sequence as a FASTA, so the chunk evaluates.
+Genome’s sequence as a FASTA, so the chunk evaluates (the synthetic
+genome needs <code>check_assembly = FALSE</code>).
 <code>cpra-join</code> (#64) reads the example Store Release through
 #55’s reader (#55 blocks #64), and its output shows the Variant Miss
 warning for its last row (#56, on ogquery 0.16).</p>
@@ -464,41 +470,66 @@ the CPRA.</p>
 one from your own GRCh38 FASTA, plain or bgzipped, once, such as
 <code>og_byte_genome("/data/ref/GRCh38.primary_assembly.fa.gz", "/data/ref/grch38.bytes")</code>.
 <code>og_byte_genome(fasta, path)</code> writes it to <code>path</code>,
-and returns <code>path</code>, invisibly, with its sequence digest.
-Here, the small synthetic genome above, which comes with opengwasr as a
-FASTA too, becomes a Byte Genome with the same digest, and aligns the
-example table as before:</p>
+and returns <code>path</code>, invisibly, with its sequence digest. It
+checks that the FASTA is GRCh38 by its contigs’ lengths. Here, the small
+synthetic genome above, which comes with opengwasr as a FASTA too,
+becomes a Byte Genome with the same digest, and aligns the example table
+as before. Its contigs are not GRCh38’s lengths, so the example passes
+<code>check_assembly = FALSE</code>; use that only for a part of GRCh38
+or your own test sequence, and keep the check for a real FASTA:</p>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fasta</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"genome"</span>, <span class="st">"mini.fa"</span>, package <span class="op">=</span> <span class="st">"opengwasr"</span><span class="op">)</span></span>
-<span><span class="va">genome</span> <span class="op">&lt;-</span> <span class="fu">og_byte_genome</span><span class="op">(</span><span class="va">fasta</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".bytes"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">genome</span><span class="op">)</span><span class="op">$</span><span class="va">sequence_digest</span></span>
-<span><span class="va">aligned</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_cpra.html">og_cpra</a></span><span class="op">(</span><span class="va">example</span>, ref <span class="op">=</span> <span class="st">"ref_allele"</span>, genome <span class="op">=</span> <span class="va">genome</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">aligned</span><span class="op">$</span><span class="va">status</span><span class="op">)</span></span></code></pre></div>
-<pre class="text"><code># illustrative
-[1] "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
-
- allele_not_reference   contig_not_primary     indel_unresolved       invalid_allele 
-                    1                    1                    1                    1 
-         off_sequence                   ok         ref_mismatch 
-                    1                    5                    1 </code></pre>
+<span><span class="va">genome</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_byte_genome.html">og_byte_genome</a></span><span class="op">(</span><span class="va">fasta</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".bytes"</span><span class="op">)</span>, check_assembly <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">genome</span><span class="op">)</span><span class="op">$</span><span class="va">sequence_digest</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"</span></span></code></pre>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">aligned</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_cpra.html">og_cpra</a></span><span class="op">(</span><span class="va">example</span>, ref <span class="op">=</span> <span class="st">"ref_allele"</span>, genome <span class="op">=</span> <span class="va">genome</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Warning in og_cpra(example, ref = "ref_allele", genome = genome): 6 of 11 rows weren't aligned: 1 `ref_mismatch`, 1 `allele_not_reference`, 1 `indel_unresolved`, 1 `off_sequence`, 1 `contig_not_primary`, 1 `invalid_allele`.</span></span>
+<span><span class="co">## <span style="color: #0000BB;">ℹ</span> Their `cpra`, `ref`, `alt` and `effect_is_alt` are `NA`; `status` says why.</span></span></code></pre>
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">aligned</span><span class="op">$</span><span class="va">status</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## </span></span>
+<span><span class="co">## allele_not_reference   contig_not_primary     indel_unresolved </span></span>
+<span><span class="co">##                    1                    1                    1 </span></span>
+<span><span class="co">##       invalid_allele         off_sequence                   ok </span></span>
+<span><span class="co">##                    1                    1                    5 </span></span>
+<span><span class="co">##         ref_mismatch </span></span>
+<span><span class="co">##                    1</span></span></code></pre>
 <p>A FASTA of another assembly, or one that lacks any of GRCh38’s 25
 primary contigs, is refused, with the Store Reader’s reason, and nothing
-is written. A GRCh37 FASTA is recognised by its contig lengths:</p>
-<pre class="text"><code># illustrative
-Error in `og_byte_genome()`:
-! /data/ref/hg19.fa is GRCh37, not GRCh38: its chromosome 1 is 249,250,621 bases long, GRCh37's length; GRCh38's is 248,956,422.
-ℹ Build the Byte Genome from a complete GRCh38 FASTA, such as GRCh38's primary assembly.</code></pre>
-<p>and one with a single chromosome by the contigs it lacks:</p>
-<pre class="text"><code># illustrative
-Error in `og_byte_genome()`:
-! /data/ref/chr1.fa lacks 24 of GRCh38's 25 primary contigs: 2, 3, 4, 5, 6, 7, 8, 9, 10, …, MT.
-ℹ Build the Byte Genome from a complete GRCh38 FASTA, such as GRCh38's primary assembly.</code></pre>
-<p>Both errors have class <code>opengwasr_byte_genome_refused</code>,
-with the Store Reader’s reason in <code>e$reason</code>. The remedy is
+is written. A GRCh37 FASTA is recognised by its contig lengths. The
+synthetic example is refused the same way when the check is left on,
+because its contigs are not GRCh38’s lengths:</p>
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">refused</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_byte_genome.html">og_byte_genome</a></span><span class="op">(</span><span class="va">fasta</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".bytes"</span><span class="op">)</span><span class="op">)</span>, error <span class="op">=</span> <span class="va">identity</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">refused</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] "opengwasr_byte_genome_refused"</span></span></code></pre>
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">refused</span><span class="op">$</span><span class="va">reason</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] "not_grch38"</span></span></code></pre>
+<p>and one with a single chromosome by the contigs it lacks (here, the
+synthetic genome’s mitochondrial record, whose length is GRCh38’s):</p>
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">records</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">fasta</span><span class="op">)</span></span>
+<span><span class="va">mt_only</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".fa"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="va">records</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="st">"&gt;MT"</span>, <span class="va">records</span><span class="op">)</span><span class="op">:</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">records</span><span class="op">)</span><span class="op">]</span>, <span class="va">mt_only</span><span class="op">)</span></span>
+<span><span class="va">refused</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_byte_genome.html">og_byte_genome</a></span><span class="op">(</span><span class="va">mt_only</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".bytes"</span><span class="op">)</span><span class="op">)</span>, error <span class="op">=</span> <span class="va">identity</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">refused</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] "opengwasr_byte_genome_refused"</span></span></code></pre>
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">refused</span><span class="op">$</span><span class="va">reason</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] "missing_contigs"</span></span></code></pre>
+<p>The message of each names the FASTA and says what is wrong with it.
+Both errors have class <code>opengwasr_byte_genome_refused</code>, with
+the Store Reader’s reason in <code>e$reason</code>
+(<code>not_grch38</code>, <code>missing_contigs</code>,
+<code>repeated_contig</code> or <code>not_fasta</code>). The remedy is
 the same: a FASTA of all of GRCh38’s primary contigs, plain or bgzipped.
 A Byte Genome of part of a genome would align some rows against nothing,
-so none is written. Building a Byte Genome reads the whole FASTA, and
-takes a few minutes; aligning against it afterwards is fast.</p>
+so none is written. A <code>path</code> that exists is never overwritten
+(class <code>opengwasr_argument</code>). Building a Byte Genome reads
+the whole FASTA, and takes a few minutes; aligning against it afterwards
+is fast.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

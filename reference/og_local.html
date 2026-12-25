@@ -160,8 +160,8 @@ there. opengwasr never swaps it for another: if reticulate can't start the Pytho
 starts a lower choice, its automatic one or one it found itself instead, <code>og_local()</code> refuses.
 Otherwise (and with <code>RETICULATE_PYTHON=managed</code> or <code>RETICULATE_USE_MANAGED_VENV=true</code>, which ask
 for it) reticulate sets one up automatically with uv
-(<code>reticulate::py_require("ogquery&gt;=0.23.2,&lt;0.24")</code>), which needs the internet the first time.</p>
-<p>opengwasr reads ogquery <code>&gt;=0.23.2,&lt;0.24</code>. An ogquery outside that range, or without
+(<code>reticulate::py_require("ogquery&gt;=0.24,&lt;0.25")</code>), which needs the internet the first time.</p>
+<p>opengwasr reads ogquery <code>&gt;=0.24,&lt;0.25</code>. An ogquery outside that range, or without
 <code>ogquery.release</code> (such as the placeholder 0.0.0 on PyPI), is refused before anything is read.</p>
 <p>One gap: a <code>use_virtualenv()</code>, <code>use_condaenv()</code> or <code>use_python()</code> call can't be seen before
 Python starts, so opengwasr declares ogquery with <code>py_require()</code> as for no choice. Once Python
@@ -173,7 +173,7 @@ automatic one, <code>py_config()</code> names only the automatic one, and opengw
 with <code>opengwasr_local_unavailable</code>, as it does whenever no Python with ogquery can be found.
 That error carries <code>e$need</code> (<code>"reticulate"</code>, <code>"python"</code>, <code>"ogquery"</code>, <code>"ogquery_version"</code>,
 <code>"chosen_python"</code>, or <code>"genotype_extra"</code> for a Genotype Store without ogquery's <code>genotype</code> extra), <code>e$found</code> (for <code>"ogquery_version"</code>, the ogquery version found, or <code>NA</code> for
-none), <code>e$required</code> (the ogquery versions opengwasr supports, <code>"&gt;=0.23.2,&lt;0.24"</code>),
+none), <code>e$required</code> (the ogquery versions opengwasr supports, <code>"&gt;=0.24,&lt;0.25"</code>),
 <code>e$python</code>, <code>e$chosen_by</code> (how the Python was chosen: <code>"RETICULATE_PYTHON"</code>,
 <code>"RETICULATE_PYTHON_ENV"</code>, <code>"use_python"</code>, <code>"VIRTUAL_ENV"</code>, <code>"automatic"</code> or <code>"reticulate"</code>, one
 reticulate found itself), <code>e$started_by</code> (for <code>"chosen_python"</code>, how the Python reticulate

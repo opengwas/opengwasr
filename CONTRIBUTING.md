@@ -135,6 +135,12 @@ way round.
     in CI. The one test that needs it, a Genotype Store read in
     reticulate’s automatic Python, runs only with
     `OPENGWASR_TEST_MANAGED_PYTHON=true` (it needs uv and the internet).
+    Tests that need something of the machine skip, naming the variable,
+    unless it is set: `OPENGWASR_PLAIN_PYTHON` (an executable Python
+    with ogquery but not its `genotype` extra; CI’s Windows job sets it
+    to its own), `OPENGWASR_TEST_PLINK2`, `OPENGWASR_PYTHON_OGQUERY20`
+    and `OPENGWASR_TEST_PANUKB_STORE`. Never commit a path from your
+    machine.
 6.  Errors are classed conditions, and tests assert on the class, not on
     the message text. Comparing a condition’s message with the API’s own
     message (from `fixtures/errors.json` or the raw API) is allowed: it

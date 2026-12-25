@@ -25,23 +25,25 @@ the effects, and join the result to a GWAS Store.
 > turns it on, and every output block is hand-written, marked
 > `# illustrative`, and shaped exactly as opengwasr will return it,
 > except that the four chunks \#64 turned on (`cpra-offline`,
-> `cpra-column-clash`, `cpra-flip`, `cpra-join`) show real output;
-> `cpra-join`’s includes the Variant Miss warning \#56 added. Only the
-> setup chunks run, and the chunks a ticket has turned on (as
-> `eval = local_ready`, with real output). The offline chunks read the
-> Byte Genome of opengwasdb’s 0.4.0 contract bundle, which comes with
-> the package: a small synthetic genome, so the offline example’s
-> positions are made up. The API chunks (`cpra-api`, `cpra-api-ref`)
-> evaluate only once they are recorded against a Data API that serves
-> `/align` (ogdb-api#217): \#66 records them, or a ticket that lands
-> after the API serves it. Until then they stay `eval = FALSE`, even
-> when \#65 is merged. The offline chunks turn on with their own ticket.
+> `cpra-column-clash`, `cpra-flip`, `cpra-join`) and the three \#70
+> turned on (`byte-genome`, `byte-genome-not-grch38`,
+> `byte-genome-missing`) show real output; `cpra-join`’s includes the
+> Variant Miss warning \#56 added. Only the setup chunks run, and the
+> chunks a ticket has turned on (as `eval = local_ready`, with real
+> output). The offline chunks read the Byte Genome of opengwasdb’s 0.4.0
+> contract bundle, which comes with the package: a small synthetic
+> genome, so the offline example’s positions are made up. The API chunks
+> (`cpra-api`, `cpra-api-ref`) evaluate only once they are recorded
+> against a Data API that serves `/align` (ogdb-api#217): \#66 records
+> them, or a ticket that lands after the API serves it. Until then they
+> stay `eval = FALSE`, even when \#65 is merged. The offline chunks turn
+> on with their own ticket.
 >
 > | Ticket | Chunks |
 > |----|----|
 > | \#64, [`og_cpra()`](https://opengwas.github.io/opengwasr/reference/og_cpra.md) offline, and [`og_flip()`](https://opengwas.github.io/opengwasr/reference/og_flip.md) | `cpra-offline`, `cpra-column-clash`, `cpra-flip`, `cpra-join` |
 > | \#65, [`og_cpra()`](https://opengwas.github.io/opengwasr/reference/og_cpra.md) through the API | `cpra-api`, `cpra-api-ref` |
-> | \#70, `og_byte_genome()` | `byte-genome` |
+> | \#70, [`og_byte_genome()`](https://opengwas.github.io/opengwasr/reference/og_byte_genome.md) | `byte-genome`, `byte-genome-not-grch38`, `byte-genome-missing` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
 > **Not recorded yet (#66).** `cpra-api` and `cpra-api-ref` stay
@@ -53,9 +55,10 @@ the effects, and join the result to a GWAS Store.
 > blocked by merged: `byte-genome` (#70) reads the table `cpra-offline`
 > (#64) makes. It builds a Byte Genome from `inst/genome/mini.fa`, which
 > \#70 bundles: the example Byte Genome’s sequence as a FASTA, so the
-> chunk evaluates. `cpra-join` (#64) reads the example Store Release
-> through \#55’s reader (#55 blocks \#64), and its output shows the
-> Variant Miss warning for its last row (#56, on ogquery 0.16).
+> chunk evaluates (the synthetic genome needs `check_assembly = FALSE`).
+> `cpra-join` (#64) reads the example Store Release through \#55’s
+> reader (#55 blocks \#64), and its output shows the Variant Miss
+> warning for its last row (#56, on ogquery 0.16).
 
 ``` r
 
@@ -362,52 +365,92 @@ OpenGWAS may publish a Byte Genome for download; until then, build one
 from your own GRCh38 FASTA, plain or bgzipped, once, such as
 `og_byte_genome("/data/ref/GRCh38.primary_assembly.fa.gz", "/data/ref/grch38.bytes")`.
 `og_byte_genome(fasta, path)` writes it to `path`, and returns `path`,
-invisibly, with its sequence digest. Here, the small synthetic genome
-above, which comes with opengwasr as a FASTA too, becomes a Byte Genome
-with the same digest, and aligns the example table as before:
+invisibly, with its sequence digest. It checks that the FASTA is GRCh38
+by its contigs’ lengths. Here, the small synthetic genome above, which
+comes with opengwasr as a FASTA too, becomes a Byte Genome with the same
+digest, and aligns the example table as before. Its contigs are not
+GRCh38’s lengths, so the example passes `check_assembly = FALSE`; use
+that only for a part of GRCh38 or your own test sequence, and keep the
+check for a real FASTA:
 
 ``` r
 
 fasta <- system.file("genome", "mini.fa", package = "opengwasr")
-genome <- og_byte_genome(fasta, tempfile(fileext = ".bytes"))
+genome <- og_byte_genome(fasta, tempfile(fileext = ".bytes"), check_assembly = FALSE)
 og_provenance(genome)$sequence_digest
+```
+
+    ## [1] "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
+
+``` r
+
 aligned <- og_cpra(example, ref = "ref_allele", genome = genome)
+```
+
+    ## Warning in og_cpra(example, ref = "ref_allele", genome = genome): 6 of 11 rows weren't aligned: 1 `ref_mismatch`, 1 `allele_not_reference`, 1 `indel_unresolved`, 1 `off_sequence`, 1 `contig_not_primary`, 1 `invalid_allele`.
+    ## ℹ Their `cpra`, `ref`, `alt` and `effect_is_alt` are `NA`; `status` says why.
+
+``` r
+
 table(aligned$status)
 ```
 
-``` text
-# illustrative
-[1] "de4cc2da34ccd27c9d3f81f4b39df7439d5f88566d4ce49fc9bb9748d9b36032"
-
- allele_not_reference   contig_not_primary     indel_unresolved       invalid_allele 
-                    1                    1                    1                    1 
-         off_sequence                   ok         ref_mismatch 
-                    1                    5                    1 
-```
+    ## 
+    ## allele_not_reference   contig_not_primary     indel_unresolved 
+    ##                    1                    1                    1 
+    ##       invalid_allele         off_sequence                   ok 
+    ##                    1                    1                    5 
+    ##         ref_mismatch 
+    ##                    1
 
 A FASTA of another assembly, or one that lacks any of GRCh38’s 25
 primary contigs, is refused, with the Store Reader’s reason, and nothing
-is written. A GRCh37 FASTA is recognised by its contig lengths:
+is written. A GRCh37 FASTA is recognised by its contig lengths. The
+synthetic example is refused the same way when the check is left on,
+because its contigs are not GRCh38’s lengths:
 
-``` text
-# illustrative
-Error in `og_byte_genome()`:
-! /data/ref/hg19.fa is GRCh37, not GRCh38: its chromosome 1 is 249,250,621 bases long, GRCh37's length; GRCh38's is 248,956,422.
-ℹ Build the Byte Genome from a complete GRCh38 FASTA, such as GRCh38's primary assembly.
+``` r
+
+refused <- tryCatch(og_byte_genome(fasta, tempfile(fileext = ".bytes")), error = identity)
+class(refused)[1]
 ```
 
-and one with a single chromosome by the contigs it lacks:
+    ## [1] "opengwasr_byte_genome_refused"
 
-``` text
-# illustrative
-Error in `og_byte_genome()`:
-! /data/ref/chr1.fa lacks 24 of GRCh38's 25 primary contigs: 2, 3, 4, 5, 6, 7, 8, 9, 10, …, MT.
-ℹ Build the Byte Genome from a complete GRCh38 FASTA, such as GRCh38's primary assembly.
+``` r
+
+refused$reason
 ```
 
-Both errors have class `opengwasr_byte_genome_refused`, with the Store
-Reader’s reason in `e$reason`. The remedy is the same: a FASTA of all of
-GRCh38’s primary contigs, plain or bgzipped. A Byte Genome of part of a
-genome would align some rows against nothing, so none is written.
-Building a Byte Genome reads the whole FASTA, and takes a few minutes;
-aligning against it afterwards is fast.
+    ## [1] "not_grch38"
+
+and one with a single chromosome by the contigs it lacks (here, the
+synthetic genome’s mitochondrial record, whose length is GRCh38’s):
+
+``` r
+
+records <- readLines(fasta)
+mt_only <- tempfile(fileext = ".fa")
+writeLines(records[match(">MT", records):length(records)], mt_only)
+refused <- tryCatch(og_byte_genome(mt_only, tempfile(fileext = ".bytes")), error = identity)
+class(refused)[1]
+```
+
+    ## [1] "opengwasr_byte_genome_refused"
+
+``` r
+
+refused$reason
+```
+
+    ## [1] "missing_contigs"
+
+The message of each names the FASTA and says what is wrong with it. Both
+errors have class `opengwasr_byte_genome_refused`, with the Store
+Reader’s reason in `e$reason` (`not_grch38`, `missing_contigs`,
+`repeated_contig` or `not_fasta`). The remedy is the same: a FASTA of
+all of GRCh38’s primary contigs, plain or bgzipped. A Byte Genome of
+part of a genome would align some rows against nothing, so none is
+written. A `path` that exists is never overwritten (class
+`opengwasr_argument`). Building a Byte Genome reads the whole FASTA, and
+takes a few minutes; aligning against it afterwards is fast.

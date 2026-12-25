@@ -90,6 +90,9 @@ Bring your own summary statistics to CPRA.
 - [`og_cpra()`](https://opengwas.github.io/opengwasr/reference/og_cpra.md)
   : Find each row's CPRA
 
+- [`og_byte_genome()`](https://opengwas.github.io/opengwasr/reference/og_byte_genome.md)
+  : Build a Byte Genome from your own GRCh38 FASTA
+
 - [`og_flip()`](https://opengwas.github.io/opengwasr/reference/og_flip.md)
   : Re-sign rows for the other allele
 

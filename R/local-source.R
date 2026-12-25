@@ -183,7 +183,8 @@
 #' @return An `og_local_source`. Its `releases` is a data frame with one row per Store Release:
 #'   `store_id`, `release_id`, `format_version` and `path` (the Store Release's own directory), with no
 #'   rows for an LD-only Local Source. Its LD resource is read with [og_ld_resource()]: an
-#'   `og_local_ld_store`, an `og_plink_reference`, or `NULL`.
+#'   `og_local_ld_store` (an LD Store or a Genotype Store, its `kind` saying which), an
+#'   `og_plink_reference`, or `NULL`.
 #' @seealso [og_local_check()], [og_api()].
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
@@ -451,13 +452,13 @@ print.og_local_source <- print_formatted
 #'   * `unavailable`, the `opengwasr_local_unavailable` condition [og_local()] would raise, or
 #'     `NULL`;
 #'   * `problems`, all of that as sentences, for printing;
-#'   * `ld`, the Local Source's LD resource, an LD Store or a PLINK Reference (as [og_ld_resource()]
+#'   * `ld`, the Local Source's LD resource, an LD Store, a Genotype Store or a PLINK Reference (as [og_ld_resource()]
 #'     gives it), or `NULL` (paths given, or none).
 #'
 #'   Missing values are `NA`. An LD-only Local Source with a PLINK Reference (`og_local(bfile = )`)
 #'   has no Store Releases, so no Python is looked for: `releases` has no rows, `python`, `ogquery`
 #'   and `reads` are `NA`, and it reports its PLINK Reference (its fileset, and the PLINK binary and
-#'   version). One with an LD Store (`og_local(ld = )`) reads it through ogquery, so its Python and
+#'   version). One with an LD Store or Genotype Store (`og_local(ld = )`) reads it through ogquery, so its Python and
 #'   ogquery are reported, with no rows in `releases`.
 #' @examplesIf nzchar(Sys.getenv("RETICULATE_PYTHON")) && rlang::is_installed("reticulate")
 #' stores <- system.file("stores", package = "opengwasr")
@@ -662,7 +663,11 @@ check_gwas_source <- function(src, call = rlang::caller_env(), cpras = NULL) {
   if (!inherits(src, "og_local_source") || nrow(src$releases) > 0) return(invisible())
   # Its LD resource: an LD Store (`og_local(ld = )`, #59) takes CPRAs only, a PLINK Reference rsIDs.
   ld_store <- is_local_ld_store(src$ld)
-  made <- if (ld_store) "an LD Store (`og_local(ld = )`)" else "a PLINK Reference (`og_local(bfile = )`)"
+  made <- if (ld_store) {
+    paste0(if (identical(src$ld$kind, "genotype_store")) "a Genotype Store" else "an LD Store", " (`og_local(ld = )`)")
+  } else {
+    "a PLINK Reference (`og_local(bfile = )`)"
+  }
   what <- if (is.null(cpras)) {
     paste0("This Local Source holds no Store Releases: it was made with only ", made, ", for LD.")
   } else {

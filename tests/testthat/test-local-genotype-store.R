@@ -69,6 +69,9 @@ test_that("the four LD verbs answer from the Genotype Store, MT included, with a
   }
   # rsIDs are looked up in the Source's Store Releases, as for an LD Store: rs10020 is 1:619020:A:G.
   expect_equal(unclass(og_ld_matrix(with_geno(), c("rs10020", "1:621022:G:A")))[1, 2], r, tolerance = 1e-15)
+  # An LD-only one has nothing to look an rsID up in, and says what it was made with.
+  e <- expect_error(og_ld_matrix(geno_only(), c("rs10020", "1:621022:G:A")), class = "opengwasr_gwas_store_required")
+  expect_match(conditionMessage(e), "made with only a Genotype Store (`og_local(ld = )`)", fixed = TRUE)
 })
 
 test_that("og_clump() clumps each variant at its own chromosome's t_far, in one request with r2 left to ogquery", {
@@ -220,24 +223,37 @@ run_fresh <- function(python, lines) {
 }
 
 test_that("an LD Store never imports the genotype extra's modules", {
-  skip_if_no_genotype()
+  skip_if_no_local()
+  util <- reticulate::import("importlib.util")
+  extra <- !is.null(util$find_spec("pgenlib")) && !is.null(util$find_spec("threadpoolctl"))
   out <- run_fresh(Sys.getenv("RETICULATE_PYTHON"), c(
     sprintf("src <- og_local(ld = %s)", deparse(example_ld_store())),
     "m <- og_ld_matrix(src, c('1:619020:A:G', '1:621022:G:A'))",
     "cl <- og_clump(src, data.frame(id = 'contract:a', cpra = c('1:619020:A:G', '1:621022:G:A'), z = c(9, 8)))",
     "modules <- names(reticulate::import('sys')$modules)",
     "cat(any(c('pgenlib', 'threadpoolctl', 'ogquery.ld.genotypes') %in% modules), sep = '\\n')",
-    sprintf("geno <- og_local(ld = %s)", deparse(example_genotype_store())),
-    "m <- og_ld_matrix(geno, c('MT:5005:T:C', 'MT:6006:G:T'))",
-    "cat('pgenlib' %in% names(reticulate::import('sys')$modules), sep = '\\n')"
+    # Where the extra is there, a Genotype Store's first use imports it.
+    if (extra) c(sprintf("geno <- og_local(ld = %s)", deparse(example_genotype_store())),
+                 "m <- og_ld_matrix(geno, c('MT:5005:T:C', 'MT:6006:G:T'))",
+                 "cat('pgenlib' %in% names(reticulate::import('sys')$modules), sep = '\\n')")
   ))
-  expect_identical(utils::tail(out, 2), c("FALSE", "TRUE"))
+  expect_identical(utils::tail(out, if (extra) 2 else 1), if (extra) c("FALSE", "TRUE") else "FALSE")
 })
+
+# A Python with ogquery but not its genotype extra: OPENGWASR_PLAIN_PYTHON, else the run's own when it
+# lacks the extra (as CI's Windows Python does: pgenlib has no Windows wheel), else none.
+plain_python <- function() {
+  named <- Sys.getenv("OPENGWASR_PLAIN_PYTHON", "/data/opengwasdb/work/orchestrate/opengwasr-53/tmp/pyenv-plain60/bin/python")
+  if (file.exists(named)) return(named)
+  util <- reticulate::import("importlib.util")
+  if (is.null(util$find_spec("pgenlib")) || is.null(util$find_spec("threadpoolctl"))) return(local_ogquery()$info$python)
+  NULL
+}
 
 test_that("in a real Python with plain ogquery, a Genotype Store is refused by class, and an LD Store still read", {
   skip_if_no_local()
-  plain <- Sys.getenv("OPENGWASR_PLAIN_PYTHON", "/data/opengwasdb/work/orchestrate/opengwasr-53/tmp/pyenv-plain60/bin/python")
-  skip_if_not(file.exists(plain), "no Python with ogquery but not its genotype extra on this machine")
+  plain <- plain_python()
+  skip_if(is.null(plain), "no Python with ogquery but not its genotype extra on this machine")
   out <- run_fresh(plain, c(
     sprintf("e <- tryCatch(og_local(ld = %s), error = identity)", deparse(example_genotype_store())),
     sprintf("ld <- og_local(ld = %s)", deparse(example_ld_store())),
@@ -245,5 +261,5 @@ test_that("in a real Python with plain ogquery, a Genotype Store is refused by c
   ))
   expect_identical(utils::tail(out, 5), c(
     "opengwasr_local_unavailable", "genotype_extra", "RETICULATE_PYTHON",
-    paste0(plain, ' -m pip install "ogquery[genotype]>=0.23.2,<0.24"'), "ld_store"))
+    ogquery_install(plain, NULL, genotype_requirement), "ld_store"))
 })

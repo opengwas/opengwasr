@@ -97,7 +97,13 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "ogquery>=0.23.2,<0.24"
+          # The genotype extra (pgenlib) reads the bundled Genotype Store. pgenlib has no Windows
+          # wheel, so Windows runs plain ogquery: its Genotype Store tests check the refusal instead.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            python -m pip install "ogquery>=0.23.2,<0.24"
+          else
+            python -m pip install "ogquery[genotype]>=0.23.2,<0.24"
+          fi
           python -c "import ogquery.release, ogquery.version; print(ogquery.version.__version__)"
           echo "RETICULATE_PYTHON=$(python -c 'import sys; print(sys.executable)')" >> "$GITHUB_ENV"
 

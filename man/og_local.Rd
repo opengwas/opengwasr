@@ -33,7 +33,8 @@ a session (class \code{opengwasr_plink_unadjusted}).}
 An \code{og_local_source}. Its \code{releases} is a data frame with one row per Store Release:
 \code{store_id}, \code{release_id}, \code{format_version} and \code{path} (the Store Release's own directory), with no
 rows for an LD-only Local Source. Its LD resource is read with \code{\link[=og_ld_resource]{og_ld_resource()}}: an
-\code{og_local_ld_store}, an \code{og_plink_reference}, or \code{NULL}.
+\code{og_local_ld_store} (an LD Store or a Genotype Store, its \code{kind} saying which), an
+\code{og_plink_reference}, or \code{NULL}.
 }
 \description{
 A Local Source answers queries from Store Releases downloaded to this machine, through

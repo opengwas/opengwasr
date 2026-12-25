@@ -8,17 +8,15 @@ want to know what happens underneath, or to take control of it: big
 queries, many queries at once, long waits, interruptions, and queries
 too large for the API.
 
-> **Status.** This is the tutorial for epic \#53. Every chunk is
-> `eval = FALSE` until the ticket named below turns it on. Only the
-> setup chunks run. The API chunks evaluate only once they are recorded
-> against a Data API that serves CPRA (ogdb-api#221): \#66 records them,
-> or a ticket that lands after the API serves them. Until then a
-> ticket’s API chunks stay `eval = FALSE`, even when its code is merged.
-> Output blocks are hand-written and marked `# illustrative`; besides
-> the ones the tickets replace, some can never be produced on demand,
-> and say why: the interactive progress display, the timeout and
-> interrupt errors, a busy API, an expired result, and a query that is
-> too large.
+> **Status.** This is the tutorial for epic \#53. Each chunk stays
+> `eval = FALSE` until the ticket named below turns it on. The setup
+> chunks always run. An API chunk evaluates once it is recorded against
+> a Data API that serves CPRA (ogdb-api#221): \#66 recorded \#55’s on 25
+> December 2026 (below). Output blocks are hand-written and marked
+> `# illustrative`; besides the ones the tickets replace, some can never
+> be produced on demand, and say why: the interactive progress display,
+> the timeout and interrupt errors, a busy API, an expired result, and a
+> query that is too large.
 >
 > | Ticket | Chunks |
 > |----|----|
@@ -29,29 +27,30 @@ too large for the API.
 > `too-large` stays `eval = FALSE`: the API’s cost refusal can’t be
 > provoked on the development Data API.
 >
-> `variant-subsets` and `variant-subset-statistics` stay `eval = FALSE`
-> until \#66 records them against the Data API. The API Source answers
+> `variant-subsets` and `variant-subset-statistics` stay `eval = FALSE`:
+> their recording is too large to ship (below). The API Source answers
 > with the same columns as a Local Source; its lean subset payload
 > doesn’t send `beta` or `pval`, so those columns are `NA`. The separate
 > [`og_statistics()`](https://opengwas.github.io/opengwasr/reference/og_statistics.md)
 > helper fills them with ogquery’s own derivation when the user asks.
 >
-> **Not recorded yet (#66).** Every API chunk stays `eval = FALSE`.
-> \#55’s read OGS-00011. The development Data API now serves GWAS Store
-> OGS-00011 as the Observed-Only Store Release
-> `OGS-00011-n-20261213T143225Z`, not the Reference-Completed
-> `OGS-00011-completed` these chunks were written against, so their
-> Imputed rows, stored Clumps, rsIDs and pinned release would not show
-> as the text says (#72). \#63’s `variant-subsets` and
-> `variant-subset-statistics` use the Source the setup chunk makes, not
-> OGS-00011, but their recording is too large to ship:
-> OGS-00013:GCST90475090’s HapMap3 subset is 1,212,404 Associations,
-> recorded on 21 December 2026 as 153 MB of Job pages. Every Indexed
-> Variant Subset the development Data API serves is `hm3`, of about 1.2
-> million variants, and a Dense Analysis holds all of them, so no
-> smaller one shows the same thing. Their output blocks are the first
-> rows the development Data API returned on 21 December 2026, still
-> marked `# illustrative` because they are not replayed.
+> **Recorded (#66).** \#55’s chunks read OGS-00011, and were recorded on
+> 25 December 2026 against the development Data API (ogdb-api
+> `a2eedc11`, catalogue `75455395a8881fb0`, ogquery 0.16.0, as its
+> `/api/status` reports them), which serves it as the
+> Reference-Completed Store Release
+> `536bf512-6b62-4ff9-9378-3e32cdb613eb`. These evaluate, with real
+> output: `splitting`, `waiting`, `job-functions-submit`,
+> `job-functions-collect`, `interrupting` and `cancelling`. \#63’s
+> `variant-subsets` and `variant-subset-statistics` use the Source the
+> setup chunk makes, not OGS-00011, but their recording is too large to
+> ship: OGS-00013:GCST90475090’s HapMap3 subset is 1,212,404
+> Associations, recorded on 21 December 2026 as 153 MB of Job pages.
+> Every Indexed Variant Subset the development Data API serves is `hm3`,
+> of about 1.2 million variants, and a Dense Analysis holds all of them,
+> so no smaller one shows the same thing. Their output blocks are the
+> first rows the development Data API returned on 21 December 2026,
+> still marked `# illustrative` because they are not replayed.
 >
 > *Developer note:* The API responses in this vignette were recorded
 > against the development Data API, directly, with a developer key (see
@@ -91,6 +90,8 @@ bmi_ids <- c("OGS-00011:GCST90029007", "OGS-00011:GCST90025994")
 outcome <- og_associations(src, ldl$cpra, bmi_ids)
 length(og_provenance(outcome)$job_ids)
 ```
+
+    ## [1] 2
 
 The 1,100 variants went in two Jobs, of 1,000 and 100 variants, and
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
@@ -155,6 +156,9 @@ src_quick <- og_api(timeout = 60)
 top <- og_tophits(src_quick, "OGS-00011:GCST90029007", clump = FALSE, limit = 5)
 ```
 
+    ## Warning in og_tophits(src_quick, "OGS-00011:GCST90029007", clump = FALSE, : OGS-00011:GCST90029007 has more than 5 top hits at p <= 5e-08; only the strongest 5 were returned.
+    ## ℹ Raise `limit` (at most 10,000) for more.
+
 The timeout can’t be provoked on demand, so this error is illustrative,
 not recorded:
 
@@ -206,6 +210,10 @@ jobs <- lapply(ids, function(id) og_submit(src, og_tophits, id, clump = FALSE))
 jobs[[2]]
 ```
 
+    ## <og_jobs> 1 Job for og_tophits("OGS-00011:GCST003116", clump = FALSE)
+    ##    job_id status
+    ##  0ec450e5 queued
+
 [`og_job_status()`](https://opengwas.github.io/opengwasr/reference/og_submit.md)
 checks on them without waiting, and
 [`og_job_result()`](https://opengwas.github.io/opengwasr/reference/og_submit.md)
@@ -218,9 +226,18 @@ does; the warnings are hidden here):
 ``` r
 
 og_job_status(src, jobs[[2]])
+```
+
+    ##     job_id    status queue_position
+    ## 1 0ec450e5 succeeded             NA
+
+``` r
+
 tophits <- lapply(jobs, function(job) og_job_result(src, job))
 vapply(tophits, nrow, 1L)
 ```
+
+    ## [1] 1000 1000
 
 Any query function works the same way. It does its checks and lookups of
 Analyses when you submit, and what the answer is shaped from is fixed
@@ -264,8 +281,16 @@ says so, and names the same Job:
 first <- og_tophits(src, ids[[1]], clump = FALSE, limit = 100)
 again <- og_tophits(src, ids[[1]], clump = FALSE, limit = 100)
 og_provenance(again)$existing
+```
+
+    ## [1] TRUE
+
+``` r
+
 identical(og_provenance(first)$job_ids, og_provenance(again)$job_ids)
 ```
+
+    ## [1] TRUE
 
 ## Cancelling
 
@@ -277,6 +302,8 @@ queue:
 unwanted <- og_submit(src, og_tophits, ids[[1]], clump = FALSE, limit = 7)
 og_job_cancel(src, unwanted)
 ```
+
+    ## ✔ Cancelled Job a22a9f52.
 
 A Job that has already finished is returned as it is, and the message
 says so.

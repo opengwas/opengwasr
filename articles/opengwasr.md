@@ -16,19 +16,18 @@ opengwasr stops with an error that says why. It never quietly gives you
 a different answer.
 
 > **Status.** This is the tutorial for epic \#53: CPRA, 0.4.0 Store
-> Releases and the new LD resources. Every chunk is `eval = FALSE` until
-> the ticket named below builds what it shows and turns it on, and every
-> output block is hand-written, marked `# illustrative`, and shaped
-> exactly as opengwasr will return it. Only the setup chunks run
-> (`recordings`, `library`, `end-recordings`); they set up replay and
-> load the package. The API chunks evaluate only once they are recorded
-> against a Data API that serves CPRA (ogdb-api#221): \#66 records them,
-> or a ticket that lands after the API serves them. Until then a
-> ticket’s API chunks stay `eval = FALSE`, even when its code is merged.
-> Local chunks turn on with their own ticket: \#55’s
-> `sources-local-plink` and \#59’s `sources-local` are on, and \#55’s
-> API chunks wait for \#66. The Analyses and numbers shown may change
-> when they are recorded; the interface may not.
+> Releases and the new LD resources. Each chunk stays `eval = FALSE`
+> until the ticket named below builds what it shows and turns it on;
+> until then its output block is hand-written, marked `# illustrative`,
+> and shaped exactly as opengwasr will return it. The setup chunks
+> always run (`recordings`, `library`, `end-recordings`); they set up
+> replay and load the package. An API chunk evaluates once it is
+> recorded against a Data API that serves CPRA (ogdb-api#221): \#66
+> recorded them on 25 December 2026 (below), and the paragraphs below
+> name the few that stay off. Local chunks turn on with their own
+> ticket: \#55’s `sources-local-plink` and \#59’s `sources-local` are
+> on. The Analyses and numbers shown may change when they are
+> re-recorded; the interface may not.
 >
 > | Ticket | Chunks |
 > |----|----|
@@ -40,8 +39,7 @@ a different answer.
 > | \#62, [`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md) | `rho-matrix` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
-> \#62’s `rho-matrix` calls the API, so it stays off until \#66 records
-> it; the same
+> \#62’s `rho-matrix` calls the API, and is recorded (below); the same
 > [`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md)
 > runs on a Local Source in `local-source.Rmd` (`local-rho`, on).
 >
@@ -55,33 +53,41 @@ a different answer.
 > them from the Job’s metadata, as a Local Source reads them from the
 > Store Reader (`local-misses` of [Querying downloaded Store
 > Releases](https://opengwas.github.io/opengwasr/articles/local-source.html#local-misses)).
-> These chunks stay off only until \#66 records them against a Data API.
-> `identity-errors` waits on more: the API sends every identity refusal
-> as a generic `400 invalid_query`, and a missing sample size as null,
-> until ogdb-api#311 gives them codes; its API handling is unchanged.
+> `variant-misses`, `og-misses` and `rsid-alias` are recorded and on.
+> `rsid-alias` asks for `rs17817021`, which dbSNP merged into
+> `rs1421085`: the served OGS-00011 records the merge
+> (`variant_rsid_alias_merged.npy`), and both Sources answer it through
+> `rs1421085` with the same alias report. `identity-errors` waits on
+> more: the API sends every identity refusal as a generic
+> `400 invalid_query`, and a missing sample size as null, until
+> ogdb-api#311 gives them codes; its API handling is unchanged.
 >
-> **\#57.** `browsing-the-catalogue` is \#57’s API half and is on.
-> `imputed-associations` and `r2-pred` stay `eval = FALSE`: they wait
-> for the Data API to serve OGS-00011’s Reference-Completed Store
-> Release (it serves the Observed-Only one today), and \#57 stays open
-> for them.
+> **\#57.** `browsing-the-catalogue`, `imputed-associations` and
+> `r2-pred` are on, recorded against OGS-00011’s Reference-Completed
+> Store Release. Effective N differs between the Sources until
+> ogdb-api#316: the API Source multiplies `r2_pred` by the Analysis’s
+> sample size (ogquery 0.16), and a Local Source by the completion’s
+> reference N (`completion_reference_n`, ogquery 0.19 and later). They
+> agree wherever the two Ns are equal, as for CAD
+> (`OGS-00011:GCST003116`, 187,599): the 110 Imputed rows recorded here
+> are the same on both Sources.
 >
-> **Recorded (#66, \#57).** These API chunks evaluate: `sources-api`,
-> `browsing-the-catalogue` (#57 recorded it on 22 December 2026, against
-> catalogue `cceb39c4088ca423`, which serves opengwasdb-stores#616’s
-> columns; its output is real), `og-api`, `og-api-options`, `og-status`,
-> `legacy-unknown`, `legacy-successor`, `original-units-refused`,
-> `errors`, `rho-matrix` (on OGS-00033, whose Rho Matrix covers 193
-> Analyses). Recorded by \#66 on 21 December 2026 against the
-> development Data API (ogdb-api `a2eedc11`, catalogue
-> `97f1fcdd64f82b49`, ogquery 0.16.0); they show real output. The other
-> built API chunks read OGS-00011 and stay `eval = FALSE`. The
-> development Data API now serves GWAS Store OGS-00011 as the
-> Observed-Only Store Release `OGS-00011-n-20261213T143225Z`, not the
-> Reference-Completed `OGS-00011-completed` these chunks were written
-> against, so their Imputed rows, stored Clumps, rsIDs and pinned
-> release would not show as the text says (#72). `identity-errors` waits
-> on ogdb-api#311.
+> **Recorded (#66, \#57).** The API chunks were recorded on 25 December
+> 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue
+> `75455395a8881fb0`, ogquery 0.16.0, as its `/api/status` reports
+> them). It serves GWAS Store OGS-00011 as the Reference-Completed Store
+> Release `536bf512-6b62-4ff9-9378-3e32cdb613eb` (Store Release ids are
+> now UUIDs, and `pinning-releases` pins this one). Every built API
+> chunk evaluates, with real output, except two. `identity-errors` stays
+> off until ogdb-api#311: the API refuses `16:53767041:CT:CC` with HTTP
+> 400 and the generic code `invalid_request` (class
+> `opengwasr_invalid_request`), not `opengwasr_cpra_not_normal`.
+> `provenance` stays off until opengwasr#100: the API’s top-hits `total`
+> is the number of rows returned after `limit`, not the number matching,
+> so
+> [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
+> would print a cut-off answer as “3 returned of 3 matching”.
+> `rho-matrix` reads OGS-00033, whose Rho Matrix covers 193 Analyses.
 >
 > *Developer note:* The API responses in this vignette are recorded
 > against the development Data API, directly, with a developer key (see
@@ -328,6 +334,13 @@ info[, c("id", "analysis_label", "assigned_ancestry", "sample_size",
          "outcome_type", "stored_effect_scale")]
 ```
 
+    ##                       id          analysis_label assigned_ancestry sample_size
+    ## 1 OGS-00011:GCST90029007         Body mass index               EUR      532396
+    ## 2   OGS-00011:GCST003116 Coronary artery disease               EUR      187599
+    ##   outcome_type stored_effect_scale
+    ## 1   continuous                  sd
+    ## 2       binary              log_or
+
 Analyses come back in the order you gave them, one per identifier. The
 metadata includes the trait (`analysis_label`, `trait_ontology_id`), the
 Assigned Ancestry, sample sizes (`sample_size`, `sample_size_kind`,
@@ -344,6 +357,10 @@ calls, are accepted where they name exactly one Analysis. The
 
 og_analyses(src, c("ukb-b-19953", "ebi-a-GCST003116"))[, c("requested_id", "id", "analysis_label")]
 ```
+
+    ##       requested_id                    id          analysis_label
+    ## 1      ukb-b-19953 OGS-00009:ukb-b-19953   Body mass index (BMI)
+    ## 2 ebi-a-GCST003116  OGS-00011:GCST003116 Coronary artery disease
 
 An identifier that names no Analysis is an error, of class
 `opengwasr_analysis_not_found`. Where the API gives a reason, as it does
@@ -395,8 +412,11 @@ only those.
 ``` r
 
 og_analyses(src, "OGS-00011:GCST90029007",
-            releases = "OGS-00011/OGS-00011-completed")[, c("id", "release_id")]
+            releases = "OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb")[, c("id", "release_id")]
 ```
+
+    ##                       id                           release_id
+    ## 1 OGS-00011:GCST90029007 536bf512-6b62-4ff9-9378-3e32cdb613eb
 
 To reproduce an analysis later, record the `store_id` and `release_id`
 columns that come back with every Association (see
@@ -442,10 +462,9 @@ variants fell below it (`completion_observed_maf_floor`,
 build’s own floor), and the counts of the 5e-8 top hits: `n_loci_5e8`
 (their Clumps) and `n_unclumped_5e8` (those the LD resource didn’t
 hold). A value the catalogue doesn’t know is `NA`: here
-`observed_maf_floor` is `NA` for every Analysis, and
-`OGS-00011:GCST90029007` has no counts yet. `n_hits_5e8`, `n_hits_5e6`
-and `n_hits_5e4` are Local-only: a Local Source reads them from each
-Store Release’s `analyses.tsv` ([Naming
+`observed_maf_floor` is `NA` for every Analysis. `n_hits_5e8`,
+`n_hits_5e6` and `n_hits_5e4` are Local-only: a Local Source reads them
+from each Store Release’s `analyses.tsv` ([Naming
 Analyses](https://opengwas.github.io/opengwasr/articles/local-source.html#local-names)),
 and the API’s catalogue doesn’t carry them, so don’t select them on an
 API Source.
@@ -485,11 +504,10 @@ gives the CPRAs an rsID names:
 og_variants_rsid(src, "rs1421085", releases = "OGS-00011")
 ```
 
-``` text
-# illustrative
-             cpra chromosome position ref alt      rsid  store_id          release_id
-1 16:53767042:T:C         16 53767042   T   C rs1421085 OGS-00011 OGS-00011-completed
-```
+    ##   alt chromosome            cpra position ref
+    ## 1   C         16 16:53767042:T:C 53767042   T
+    ##                             release_id      rsid  store_id
+    ## 1 536bf512-6b62-4ff9-9378-3e32cdb613eb rs1421085 OGS-00011
 
 To bring your own summary statistics to CPRA, so that they join to
 OpenGWAS data, see [Your own
@@ -508,16 +526,24 @@ vignette explains how. Here, `clump = FALSE` shows every top hit:
 ``` r
 
 top <- og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 5)
+```
+
+    ## Warning in og_tophits(src, "OGS-00011:GCST003116", clump = FALSE, limit = 5): OGS-00011:GCST003116 has more than 5 top hits at p <= 5e-08; only the strongest 5 were returned.
+    ## ℹ Raise `limit` (at most 10,000) for more.
+
+``` r
+
 head(top[, c("cpra", "rsid", "beta", "se", "pval", "association_status")], 3)
 ```
 
-``` text
-# illustrative
-              cpra      rsid       beta         se         pval association_status
-1  9:22125504:G:C rs1333049 -0.1872364 0.00894170 2.104553e-97           observed
-2  9:22098575:A:G rs4977574  0.1859110 0.00896733 2.014470e-95           observed
-3 9:22103342:A:G rs10811661 0.1803951 0.00894625 1.983011e-90           observed
-```
+    ##             cpra       rsid      beta          se         pval
+    ## 1 9:22098620:A:G  rs2891168 0.1933591 0.009185791 2.296241e-98
+    ## 2 9:22098575:A:G  rs4977574 0.1929106 0.009185791 6.425124e-98
+    ## 3 9:22123767:A:C rs10738610 0.1936836 0.009292603 1.772656e-96
+    ##   association_status
+    ## 1           observed
+    ## 2           observed
+    ## 3           observed
 
 - `limit` (default 1,000, here 5) caps the top hits returned per
   Analysis. When it cuts any off, you get a warning of class
@@ -530,6 +556,9 @@ head(top[, c("cpra", "rsid", "beta", "se", "pval", "association_status")], 3)
 
 og_tophits(src, "OGS-00011:GCST003116", threshold = 1e-3, clump = FALSE, limit = 5)
 ```
+
+    ## Error in `og_tophits()`:
+    ## ! threshold must be at most 0.0005, the loosest p-value the Top-Hit Index of OGS-00011 holds
 
 That error has class `opengwasr_unsupported_threshold`, a kind of
 `opengwasr_refusal`, and carries the thresholds the GWAS Store indexes,
@@ -552,19 +581,22 @@ assoc <- og_associations(
 assoc[, c("id", "cpra", "rsid", "beta", "se", "pval", "association_status")]
 ```
 
-``` text
-# illustrative
-                      id               cpra       rsid        beta          se         pval association_status
-1 OGS-00011:GCST90029007 5:75701728:A:AAAAT rs34159589 -0.02513005 0.003208170 4.753219e-15           observed
-2 OGS-00011:GCST90029007    16:53767042:T:C  rs1421085  0.07613210 0.002897110 1.236991e-151          observed
-3 OGS-00011:GCST90029007    18:60161902:T:C  rs6567160  0.05524011 0.003501288 4.618331e-56           observed
-4   OGS-00011:GCST003116 5:75701728:A:AAAAT rs34159589  0.00102544 0.011800410 9.307522e-01           imputed
-5   OGS-00011:GCST003116    16:53767042:T:C  rs1421085  0.05893012 0.010304140 1.072219e-08           observed
-6   OGS-00011:GCST003116    18:60161902:T:C  rs6567160  0.03411109 0.012004021 4.489716e-03           observed
-```
+    ##                       id            cpra      rsid       beta          se
+    ## 1   OGS-00011:GCST003116 16:53767042:T:C rs1421085 0.02966531 0.009628296
+    ## 2   OGS-00011:GCST003116 18:60161902:T:C rs6567160 0.05773467 0.010559082
+    ## 3 OGS-00011:GCST90029007 16:53767042:T:C rs1421085 0.07583438 0.001968384
+    ## 4 OGS-00011:GCST90029007 18:60161902:T:C rs6567160 0.05465825 0.002292633
+    ##            pval association_status
+    ## 1  2.062688e-03           observed
+    ## 2  4.557239e-08           observed
+    ## 3  0.000000e+00           observed
+    ## 4 1.260915e-125           observed
 
 - `rs1421085` and `16:53767042:T:C` name the same variant, so it appears
   once per Analysis.
+- `5:75701728:A:AAAAT` has no row. The Store Release holds the variant,
+  but neither Analysis has an Association for it, Observed or Imputed.
+  It isn’t a Variant Miss either, so no warning is given.
 - An rsID can name several CPRAs, and opengwasr asks for every one of
   them. It never picks one for you.
 - Every Association has a `cpra`, so you can always join by it. It has
@@ -621,12 +653,8 @@ assoc <- og_associations(src, c("16:53767042:C:T", "rs1421085", "rs999999999", "
                          "OGS-00011:GCST003116")
 ```
 
-``` text
-# illustrative
-Warning message:
-In `og_associations()`: 3 Variant Misses: 1 `swapped_alleles`, 1 `cpra_absent`, 1 `rsid_absent`.
-ℹ `og_misses()` lists them.
-```
+    ## Warning in og_associations(src, c("16:53767042:C:T", "rs1421085", "rs999999999", : 3 Variant Misses: 1 `swapped_alleles`, 1 `cpra_absent`, 1 `rsid_absent`.
+    ## ℹ `og_misses()` lists them.
 
 The warning has class `opengwasr_variant_misses`, with the counts, named
 by reason, in `w$counts`.
@@ -639,13 +667,14 @@ Store Release:
 og_misses(assoc)
 ```
 
-``` text
-# illustrative
-       identifier          reason  store_id          release_id
-1 16:53767042:C:T swapped_alleles OGS-00011 OGS-00011-completed
-2     rs999999999     rsid_absent OGS-00011 OGS-00011-completed
-3 16:53767042:T:G     cpra_absent OGS-00011 OGS-00011-completed
-```
+    ##        identifier          reason  store_id
+    ## 1 16:53767042:C:T swapped_alleles OGS-00011
+    ## 2     rs999999999     rsid_absent OGS-00011
+    ## 3 16:53767042:T:G     cpra_absent OGS-00011
+    ##                             release_id
+    ## 1 536bf512-6b62-4ff9-9378-3e32cdb613eb
+    ## 2 536bf512-6b62-4ff9-9378-3e32cdb613eb
+    ## 3 536bf512-6b62-4ff9-9378-3e32cdb613eb
 
 It has the `identifier` you gave, its `reason`, and the `store_id` and
 `release_id` of the Store Release that missed it, in the order you
@@ -662,15 +691,13 @@ rsID:
 
 ``` r
 
-og_associations(src, "rs60847828", "OGS-00011:GCST003116")[, c("cpra", "rsid")]
+og_associations(src, "rs17817021", "OGS-00011:GCST003116")[, c("cpra", "rsid")]
 ```
 
-``` text
-# illustrative
-rs60847828 was merged into rs1421085, and is answered by it.
-             cpra      rsid
-1 16:53767042:T:C rs1421085
-```
+    ## rs17817021 was merged into rs1421085, and is answered by it.
+
+    ##              cpra      rsid
+    ## 1 16:53767042:T:C rs1421085
 
 That message has class `opengwasr_rsid_alias`, with `m$aliases`, a data
 frame of the `identifier` you gave and the `rsid` that answered.
@@ -709,7 +736,7 @@ rather than give `effective_n` as `NA`, naming the Analyses:
 # illustrative
 Error in `og_associations()`:
 ! OGS-00011:GCST003116 has Imputed Associations but records no sample size, so their `effective_n` can't be given.
-ℹ The Store Release OGS-00011-completed is damaged: report it to OpenGWAS, and pass `observed_only = TRUE` meanwhile.
+ℹ The Store Release OGS-00011/example-damaged-release is damaged: report it to OpenGWAS, and pass `observed_only = TRUE` meanwhile.
 ```
 
 That error has class `opengwasr_sample_size_missing`, with the Analyses
@@ -731,6 +758,15 @@ ph <- og_phewas(src, "rs1421085", threshold = 1e-50, releases = "OGS-00011")
 head(ph[, c("id", "analysis_label", "cpra", "beta", "pval")], 3)
 ```
 
+    ##                       id       analysis_label            cpra       beta
+    ## 1 OGS-00011:GCST90025994      Body mass index 16:53767042:T:C 0.08162382
+    ## 2 OGS-00011:GCST90029007      Body mass index 16:53767042:T:C 0.07583438
+    ## 3 OGS-00011:GCST90029025 Basal metabolic rate 16:53767042:T:C 0.06529874
+    ##            pval
+    ## 1 2.766768e-322
+    ## 2  0.000000e+00
+    ## 3 8.830158e-242
+
 `pval` is 0 where it underflows; `z` stays exact. `limit` (default
 1,000, at most 10,000) applies to each variant. When it cuts a PheWAS
 off you get a warning, as for top hits.
@@ -747,6 +783,10 @@ locus <- og_range(src, "OGS-00011:GCST003116", chromosome = "9",
 table(locus$association_status)
 ```
 
+    ## 
+    ##  imputed observed 
+    ##       26       85
+
 [`og_variants_rsid()`](https://opengwas.github.io/opengwasr/reference/og_variants_rsid.md)
 and
 [`og_variants_chrpos()`](https://opengwas.github.io/opengwasr/reference/og_variants_rsid.md)
@@ -756,9 +796,25 @@ holds it:
 
 ``` r
 
-og_variants_rsid(src, "rs34159589", releases = "OGS-00011")
+og_variants_rsid(src, "rs139286076", releases = "OGS-00011")
+```
+
+    ##     alt chromosome               cpra position   ref
+    ## 1 AAAAT          5 5:75701728:A:AAAAT 75701728     A
+    ## 2     A          5 5:75701728:AAAAT:A 75701728 AAAAT
+    ##                             release_id        rsid  store_id
+    ## 1 536bf512-6b62-4ff9-9378-3e32cdb613eb rs139286076 OGS-00011
+    ## 2 536bf512-6b62-4ff9-9378-3e32cdb613eb rs139286076 OGS-00011
+
+``` r
+
 og_variants_chrpos(src, "16:53767042", releases = "OGS-00011")
 ```
+
+    ##   alt chromosome            cpra position ref
+    ## 1   C         16 16:53767042:T:C 53767042   T
+    ##                             release_id      rsid  store_id
+    ## 1 536bf512-6b62-4ff9-9378-3e32cdb613eb rs1421085 OGS-00011
 
 Both return `cpra`, `chromosome`, `position`, `ref`, `alt`, `rsid`,
 `store_id` and `release_id`. Every match is returned: one position can
@@ -853,8 +909,20 @@ are the Store Reader’s, so both Sources give the same numbers.
 ``` r
 
 top <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 3)
+```
+
+    ## Warning in og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE, limit = 3): OGS-00011:GCST90029007 has more than 3 top hits at p <= 5e-08; only the strongest 3 were returned.
+    ## ℹ Raise `limit` (at most 10,000) for more.
+
+``` r
+
 top[, c("cpra", "z", "se", "beta", "pval")]
 ```
+
+    ##              cpra        z          se       beta pval
+    ## 1 16:53772541:A:G 38.53421 0.001968384 0.07585011    0
+    ## 2 16:53768582:C:T 38.53265 0.001968384 0.07584705    0
+    ## 3 16:53769311:G:A 38.52727 0.001968384 0.07583645    0
 
 When \|z\| is above about 38.5, the p-value is smaller than R can
 represent (about 1e-323), so `pval` underflows to 0. `z` stays exact, so
@@ -881,8 +949,22 @@ per_sd <- og_tophits(src, "OGS-00011:GCST90624700", clump = FALSE, limit = 5)
 original <- og_tophits(src, "OGS-00011:GCST90624700", clump = FALSE, limit = 5,
                        original_units = TRUE)
 head(per_sd[, c("cpra", "beta", "se", "effect_scale")], 3)
+```
+
+    ##              cpra       beta         se effect_scale
+    ## 1 16:53767042:T:C 0.09583174 0.00312233           sd
+    ## 2 16:53775211:C:T 0.09583174 0.00312233           sd
+    ## 3 16:53768582:C:T 0.09581344 0.00312233           sd
+
+``` r
+
 head(original[, c("cpra", "beta", "se", "effect_scale")], 3)
 ```
+
+    ##              cpra      beta       se effect_scale
+    ## 1 16:53767042:T:C 0.4667082 0.015206     original
+    ## 2 16:53775211:C:T 0.4667082 0.015206     original
+    ## 3 16:53768582:C:T 0.4666191 0.015206     original
 
 When an Analysis stored per SD isn’t a continuous trait with a recorded
 phenotype SD, opengwasr refuses rather than guess:
@@ -922,6 +1004,12 @@ out <- og_tophits(src, c("OGS-00011:GCST003116", "OGS-00027:ENSG00000000419"),
 out[c(1, 6:8), c("id", "n", "sample_size_kind", "ncase", "ncontrol", "effect_scale")]
 ```
 
+    ##                          id      n sample_size_kind ncase ncontrol effect_scale
+    ## 1      OGS-00011:GCST003116 187599     case_control 61289   126310       log_or
+    ## 6 OGS-00027:ENSG00000000419  30895    variant_level    NA       NA           sd
+    ## 7 OGS-00027:ENSG00000000419  30694    variant_level    NA       NA           sd
+    ## 8 OGS-00027:ENSG00000000419  30508    variant_level    NA       NA           sd
+
 ### Imputed Associations
 
 A Reference-Completed Store Release holds, beside the Associations its
@@ -933,13 +1021,29 @@ top hits looked up in CAD:
 ``` r
 
 bmi_top <- og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE)
+```
+
+    ## Warning in og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE): OGS-00011:GCST90029007 has more than 1,000 top hits at p <= 5e-08; only the strongest 1,000 were returned.
+    ## ℹ Raise `limit` (at most 10,000) for more.
+
+``` r
+
 outcome <- og_associations(src, bmi_top$cpra, "OGS-00011:GCST003116")
 table(outcome$association_status)
+```
+
+    ## 
+    ##  imputed observed 
+    ##      110      890
+
+``` r
 
 observed <- og_associations(src, bmi_top$cpra, "OGS-00011:GCST003116",
                             observed_only = TRUE)
 nrow(observed)
 ```
+
+    ## [1] 890
 
 Report how many of the Associations you used were Imputed.
 
@@ -955,7 +1059,8 @@ Every Imputed Association carries two more numbers:
   Analysis’s sample size. It is not a count of participants. Until the
   Data API moves to ogquery 0.19 (ogdb-api#316), the API Source still
   gives the Analysis’s sample size times `r2_pred`, as ogquery 0.16 did;
-  a Local Source gives the completion’s reference N.
+  a Local Source gives the completion’s reference N. For CAD the two are
+  the same, 187,599, so both Sources give the numbers below.
 
 Both are `NA` on an Observed Association. opengwasr applies no filter on
 either; choose your own threshold:
@@ -964,15 +1069,20 @@ either; choose your own threshold:
 
 imputed <- outcome[outcome$association_status == "imputed", ]
 head(imputed[, c("cpra", "se", "n", "r2_pred", "effective_n", "association_status")], 3)
-well_predicted <- subset(outcome, association_status == "observed" | r2_pred >= 0.8)
 ```
 
-``` text
-# illustrative
-               cpra         se      n   r2_pred effective_n association_status
-41   1:72347625:G:A 0.01450213 184305 0.8312004   153194.39           imputed
-187 2:25017935:C:T 0.01521876 184305 0.7425193   136850.02           imputed
-402 3:61236462:C:A 0.01398820 184305 0.9006120   165987.29           imputed
+    ##                  cpra         se      n   r2_pred effective_n
+    ## 21 1:177906824:GCTA:G 0.01155853 187599 0.9724409    182428.9
+    ## 50       2:605176:T:A 0.01291656 187599 0.9212598    172827.4
+    ## 53     2:613046:C:CAT 0.01255798 187599 0.9606299    180213.2
+    ##    association_status
+    ## 21            imputed
+    ## 50            imputed
+    ## 53            imputed
+
+``` r
+
+well_predicted <- subset(outcome, association_status == "observed" | r2_pred >= 0.8)
 ```
 
 ### Provenance

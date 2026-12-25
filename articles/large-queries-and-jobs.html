@@ -80,17 +80,15 @@ when you want to know what happens underneath, or to take control of it:
 big queries, many queries at once, long waits, interruptions, and
 queries too large for the API.</p>
 <blockquote>
-<p><strong>Status.</strong> This is the tutorial for epic #53. Every
-chunk is <code>eval = FALSE</code> until the ticket named below turns it
-on. Only the setup chunks run. The API chunks evaluate only once they
-are recorded against a Data API that serves CPRA (ogdb-api#221): #66
-records them, or a ticket that lands after the API serves them. Until
-then a ticket’s API chunks stay <code>eval = FALSE</code>, even when its
-code is merged. Output blocks are hand-written and marked
-<code># illustrative</code>; besides the ones the tickets replace, some
-can never be produced on demand, and say why: the interactive progress
-display, the timeout and interrupt errors, a busy API, an expired
-result, and a query that is too large.</p>
+<p><strong>Status.</strong> This is the tutorial for epic #53. Each
+chunk stays <code>eval = FALSE</code> until the ticket named below turns
+it on. The setup chunks always run. An API chunk evaluates once it is
+recorded against a Data API that serves CPRA (ogdb-api#221): #66
+recorded #55’s on 25 December 2026 (below). Output blocks are
+hand-written and marked <code># illustrative</code>; besides the ones
+the tickets replace, some can never be produced on demand, and say why:
+the interactive progress display, the timeout and interrupt errors, a
+busy API, an expired result, and a query that is too large.</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -131,28 +129,32 @@ result, and a query that is too large.</p>
 <p><code>too-large</code> stays <code>eval = FALSE</code>: the API’s
 cost refusal can’t be provoked on the development Data API.</p>
 <p><code>variant-subsets</code> and
-<code>variant-subset-statistics</code> stay <code>eval = FALSE</code>
-until #66 records them against the Data API. The API Source answers with
-the same columns as a Local Source; its lean subset payload doesn’t send
-<code>beta</code> or <code>pval</code>, so those columns are
+<code>variant-subset-statistics</code> stay <code>eval = FALSE</code>:
+their recording is too large to ship (below). The API Source answers
+with the same columns as a Local Source; its lean subset payload doesn’t
+send <code>beta</code> or <code>pval</code>, so those columns are
 <code>NA</code>. The separate <code><a href="../reference/og_statistics.html">og_statistics()</a></code> helper fills
 them with ogquery’s own derivation when the user asks.</p>
-<p><strong>Not recorded yet (#66).</strong> Every API chunk stays
-<code>eval = FALSE</code>. #55’s read OGS-00011. The development Data
-API now serves GWAS Store OGS-00011 as the Observed-Only Store Release
-<code>OGS-00011-n-20261213T143225Z</code>, not the Reference-Completed
-<code>OGS-00011-completed</code> these chunks were written against, so
-their Imputed rows, stored Clumps, rsIDs and pinned release would not
-show as the text says (#72). #63’s <code>variant-subsets</code> and
-<code>variant-subset-statistics</code> use the Source the setup chunk
-makes, not OGS-00011, but their recording is too large to ship:
-OGS-00013:GCST90475090’s HapMap3 subset is 1,212,404 Associations,
-recorded on 21 December 2026 as 153 MB of Job pages. Every Indexed
-Variant Subset the development Data API serves is <code>hm3</code>, of
-about 1.2 million variants, and a Dense Analysis holds all of them, so
-no smaller one shows the same thing. Their output blocks are the first
-rows the development Data API returned on 21 December 2026, still marked
-<code># illustrative</code> because they are not replayed.</p>
+<p><strong>Recorded (#66).</strong> #55’s chunks read OGS-00011, and
+were recorded on 25 December 2026 against the development Data API
+(ogdb-api <code>a2eedc11</code>, catalogue
+<code>75455395a8881fb0</code>, ogquery 0.16.0, as its
+<code>/api/status</code> reports them), which serves it as the
+Reference-Completed Store Release
+<code>536bf512-6b62-4ff9-9378-3e32cdb613eb</code>. These evaluate, with
+real output: <code>splitting</code>, <code>waiting</code>,
+<code>job-functions-submit</code>, <code>job-functions-collect</code>,
+<code>interrupting</code> and <code>cancelling</code>. #63’s
+<code>variant-subsets</code> and <code>variant-subset-statistics</code>
+use the Source the setup chunk makes, not OGS-00011, but their recording
+is too large to ship: OGS-00013:GCST90475090’s HapMap3 subset is
+1,212,404 Associations, recorded on 21 December 2026 as 153 MB of Job
+pages. Every Indexed Variant Subset the development Data API serves is
+<code>hm3</code>, of about 1.2 million variants, and a Dense Analysis
+holds all of them, so no smaller one shows the same thing. Their output
+blocks are the first rows the development Data API returned on 21
+December 2026, still marked <code># illustrative</code> because they are
+not replayed.</p>
 <p><em>Developer note:</em> The API responses in this vignette were
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). The Gateway is now live
@@ -213,6 +215,7 @@ Analyses:</p>
 <span><span class="va">bmi_ids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OGS-00011:GCST90029007"</span>, <span class="st">"OGS-00011:GCST90025994"</span><span class="op">)</span></span>
 <span><span class="va">outcome</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">ldl</span><span class="op">$</span><span class="va">cpra</span>, <span class="va">bmi_ids</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">outcome</span><span class="op">)</span><span class="op">$</span><span class="va">job_ids</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] 2</span></span></code></pre>
 <p>The 1,100 variants went in two Jobs, of 1,000 and 100 variants, and
 <code><a href="../reference/og_provenance.html">og_provenance()</a></code> lists both. While it runs, an interactive
 session shows:</p>
@@ -259,9 +262,11 @@ call again to reattach to it, collect it with
 <code>og_jobs</code> object), or cancel it with
 <code><a href="../reference/og_submit.html">og_job_cancel()</a></code> (see <a href="#job-functions">Running many
 Jobs yourself</a>).</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">src_quick</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_api.html">og_api</a></span><span class="op">(</span>timeout <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span>
 <span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src_quick</span>, <span class="st">"OGS-00011:GCST90029007"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Warning in og_tophits(src_quick, "OGS-00011:GCST90029007", clump = FALSE, : OGS-00011:GCST90029007 has more than 5 top hits at p &lt;= 5e-08; only the strongest 5 were returned.</span></span>
+<span><span class="co">## <span style="color: #0000BB;">ℹ</span> Raise `limit` (at most 10,000) for more.</span></span></code></pre>
 <p>The timeout can’t be provoked on demand, so this error is
 illustrative, not recorded:</p>
 <pre class="text"><code># illustrative
@@ -300,20 +305,27 @@ code in <code>e$api_error</code> and its wait in
 <p>To run many queries at once and collect them yourself, submit them
 without waiting. <code><a href="../reference/og_submit.html">og_submit()</a></code> takes a query function and its
 arguments, and returns as soon as the API has accepted its Jobs:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OGS-00011:GCST90029007"</span>, <span class="st">"OGS-00011:GCST003116"</span><span class="op">)</span></span>
 <span><span class="va">jobs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">ids</span>, <span class="kw">function</span><span class="op">(</span><span class="va">id</span><span class="op">)</span> <span class="fu"><a href="../reference/og_submit.html">og_submit</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">og_tophits</span>, <span class="va">id</span>, clump <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">jobs</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">## &lt;og_jobs&gt; 1 Job for og_tophits("OGS-00011:GCST003116", clump = FALSE)</span></span>
+<span><span class="co">##    job_id status</span></span>
+<span><span class="co">##  0ec450e5 queued</span></span></code></pre>
 <p><code><a href="../reference/og_submit.html">og_job_status()</a></code> checks on them without waiting, and
 <code><a href="../reference/og_submit.html">og_job_result()</a></code> waits for them and returns the same data
 frame, with the same provenance, the query function would have returned
 (these Analyses have more top hits than the default <code>limit</code>,
 so each call would also warn, as <code><a href="../reference/og_tophits.html">og_tophits()</a></code> does; the
 warnings are hidden here):</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_submit.html">og_job_status</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">jobs</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="va">tophits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">jobs</span>, <span class="kw">function</span><span class="op">(</span><span class="va">job</span><span class="op">)</span> <span class="fu"><a href="../reference/og_submit.html">og_job_result</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">job</span><span class="op">)</span><span class="op">)</span></span>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/og_submit.html">og_job_status</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">jobs</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##     job_id    status queue_position</span></span>
+<span><span class="co">## 1 0ec450e5 succeeded             NA</span></span></code></pre>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tophits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">jobs</span>, <span class="kw">function</span><span class="op">(</span><span class="va">job</span><span class="op">)</span> <span class="fu"><a href="../reference/og_submit.html">og_job_result</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">job</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">tophits</span>, <span class="va">nrow</span>, <span class="fl">1L</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] 1000 1000</span></span></code></pre>
 <p>Any query function works the same way. It does its checks and lookups
 of Analyses when you submit, and what the answer is shaped from is fixed
 then, so collecting later gives the same answer. A query bigger than one
@@ -344,20 +356,24 @@ be shown here (illustrative, not recorded):</p>
 identical query and reattaches you to the Job it already has, so nothing
 is computed twice. <code><a href="../reference/og_provenance.html">og_provenance()</a></code> says so, and names the
 same Job:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">first</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">ids</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
 <span><span class="va">again</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">ids</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">again</span><span class="op">)</span><span class="op">$</span><span class="va">existing</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">first</span><span class="op">)</span><span class="op">$</span><span class="va">job_ids</span>, <span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">again</span><span class="op">)</span><span class="op">$</span><span class="va">job_ids</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">again</span><span class="op">)</span><span class="op">$</span><span class="va">existing</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] TRUE</span></span></code></pre>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">first</span><span class="op">)</span><span class="op">$</span><span class="va">job_ids</span>, <span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">again</span><span class="op">)</span><span class="op">$</span><span class="va">job_ids</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] TRUE</span></span></code></pre>
 </div>
 <div class="section level2">
 <h2 id="cancelling">Cancelling<a class="anchor" aria-label="anchor" href="#cancelling"></a>
 </h2>
 <p>Cancel Jobs you no longer want, so they stop using your share of the
 queue:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">unwanted</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_submit.html">og_submit</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">og_tophits</span>, <span class="va">ids</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">7</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/og_submit.html">og_job_cancel</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">unwanted</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## <span style="color: #00BB00;">✔</span> Cancelled Job a22a9f52.</span></span></code></pre>
 <p>A Job that has already finished is returned as it is, and the message
 says so.</p>
 </div>
@@ -391,7 +407,7 @@ Store can hold such a set as an <strong>Indexed Variant Subset</strong>:
 every Analysis’s Associations at those variants, stored so that one
 Analysis’s can be read quickly.
 <code>og_variant_subset(src, analyses, subset)</code> fetches them:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hm3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_variant_subset.html">og_variant_subset</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00013:GCST90475090"</span>, subset <span class="op">=</span> <span class="st">"hm3"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"pval"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
@@ -404,7 +420,7 @@ Analysis’s can be read quickly.
 <code><a href="../reference/og_statistics.html">og_statistics()</a></code> to fill those two missing columns with
 ogquery’s own derivation. It leaves values already present untouched and
 computes nothing else:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hm3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_statistics.html">og_statistics</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">hm3</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"rsid"</span>, <span class="st">"beta"</span>, <span class="st">"se"</span>, <span class="st">"pval"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre class="text"><code># illustrative
@@ -452,7 +468,7 @@ split query is refused, the pieces already submitted are cancelled
 (<code>e$cancelled</code> lists them) and the call stops. This is what
 the refusal looks like, for a hypothetical query over many large
 Analyses:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">region</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/og_range.html">og_range</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">many_bmi_ids</span>, chromosome <span class="op">=</span> <span class="st">"16"</span>, start <span class="op">=</span> <span class="fl">1</span>, end <span class="op">=</span> <span class="fl">90000000</span><span class="op">)</span>,</span>
 <span>  opengwasr_request_too_large <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="op">{</span></span>

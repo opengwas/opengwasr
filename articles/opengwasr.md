@@ -78,15 +78,10 @@ a different answer.
 > them). It serves GWAS Store OGS-00011 as the Reference-Completed Store
 > Release `536bf512-6b62-4ff9-9378-3e32cdb613eb` (Store Release ids are
 > now UUIDs, and `pinning-releases` pins this one). Every built API
-> chunk evaluates, with real output, except two. `identity-errors` stays
+> chunk evaluates, with real output, except one. `identity-errors` stays
 > off until ogdb-api#311: the API refuses `16:53767041:CT:CC` with HTTP
 > 400 and the generic code `invalid_request` (class
 > `opengwasr_invalid_request`), not `opengwasr_cpra_not_normal`.
-> `provenance` stays off until opengwasr#100: the API’s top-hits `total`
-> is the number of rows returned after `limit`, not the number matching,
-> so
-> [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
-> would print a cut-off answer as “3 returned of 3 matching”.
 > `rho-matrix` reads OGS-00033, whose Rho Matrix covers 193 Analyses.
 >
 > *Developer note:* The API responses in this vignette are recorded
@@ -1111,6 +1106,13 @@ the operation dropped the attribute altogether.
 
 og_provenance(top)
 ```
+
+    ## ── opengwasr provenance ─────────────────
+    ## • Query: og_tophits(threshold = 5e-08, limit = 3, observed_only = FALSE, clump = FALSE, original_units = FALSE)
+    ## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb
+    ## • Jobs: 916a3f79
+    ## • Rows: 3 returned (truncated)
+    ## • Retrieved: 2026-12-25 15:39:55 UTC
 
 Record the Store Releases alongside your analysis. They identify exactly
 which data answered.

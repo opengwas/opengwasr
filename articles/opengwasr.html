@@ -205,17 +205,13 @@ recorded here are the same on both Sources.</p>
 Store OGS-00011 as the Reference-Completed Store Release
 <code>536bf512-6b62-4ff9-9378-3e32cdb613eb</code> (Store Release ids are
 now UUIDs, and <code>pinning-releases</code> pins this one). Every built
-API chunk evaluates, with real output, except two.
+API chunk evaluates, with real output, except one.
 <code>identity-errors</code> stays off until ogdb-api#311: the API
 refuses <code>16:53767041:CT:CC</code> with HTTP 400 and the generic
 code <code>invalid_request</code> (class
 <code>opengwasr_invalid_request</code>), not
-<code>opengwasr_cpra_not_normal</code>. <code>provenance</code> stays
-off until opengwasr#100: the API’s top-hits <code>total</code> is the
-number of rows returned after <code>limit</code>, not the number
-matching, so <code><a href="../reference/og_provenance.html">og_provenance()</a></code> would print a cut-off answer
-as “3 returned of 3 matching”. <code>rho-matrix</code> reads OGS-00033,
-whose Rho Matrix covers 193 Analyses.</p>
+<code>opengwasr_cpra_not_normal</code>. <code>rho-matrix</code> reads
+OGS-00033, whose Rho Matrix covers 193 Analyses.</p>
 <p><em>Developer note:</em> The API responses in this vignette are
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). The Gateway is now live
@@ -1143,6 +1139,12 @@ when the rows no longer match, and stops with class
 attribute altogether.</p>
 <div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">top</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## ── opengwasr provenance ─────────────────</span></span>
+<span><span class="co">## • Query: og_tophits(threshold = 5e-08, limit = 3, observed_only = FALSE, clump = FALSE, original_units = FALSE)</span></span>
+<span><span class="co">## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb</span></span>
+<span><span class="co">## • Jobs: 916a3f79</span></span>
+<span><span class="co">## • Rows: 3 returned (truncated)</span></span>
+<span><span class="co">## • Retrieved: 2026-12-25 15:39:55 UTC</span></span></code></pre>
 <p>Record the Store Releases alongside your analysis. They identify
 exactly which data answered.</p>
 </div>
@@ -1322,7 +1324,7 @@ message), or you interrupted the wait (<a href="large-queries-and-jobs.html">Lar
 </table>
 <p>All of them also have class <code>opengwasr_error</code>. Catch one
 by its class:</p>
-<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb84"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">info</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/og_analyses.html">og_analyses</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ukb-b-19953"</span>, <span class="st">"ieu-a-2"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  opengwasr_analysis_not_found <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="op">{</span></span>

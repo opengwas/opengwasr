@@ -2,8 +2,9 @@
 
 `og_provenance(x)` says how `x` was produced: the call, the Store
 Releases that answered, the Job ids, and the counts, including whether
-`limit` cut any off (`total`, `truncated`). A Local Source runs no Jobs:
-its answers record no Job ids, and no cost estimate.
+`limit` cut any off (`truncated`, the reliable signal) and upstream's
+own count (`total`). A Local Source runs no Jobs: its answers record no
+Job ids, and no cost estimate.
 
 ## Usage
 
@@ -33,9 +34,19 @@ A list of class `og_provenance`:
 
 - `cost_estimate`: the API's cost estimate for the Jobs, summed.
 
-- `total`, `truncated`: how many Associations matched (what the API
-  counted), and whether `limit` cut any off; `returned`: the rows of
-  `x`.
+- `total`, `truncated`: `total` is upstream's own count: the
+  Associations it matched where it counted them (a PheWAS), the rows it
+  returned where it stopped at `limit` (top hits), so it is not always a
+  count of matches. `truncated` is the reliable signal that `limit` cut
+  any off; the print says "N returned of M matching" only when `total`
+  is more than `returned`, and adds "(truncated)" only when `truncated`
+  is `TRUE`; otherwise "N returned". For
+  [`og_tophits()`](https://opengwas.github.io/opengwasr/reference/og_tophits.md)
+  with `clump = TRUE` on a PLINK Reference, `total` counts the index
+  variants PLINK found before `limit`;
+  [`og_clump()`](https://opengwas.github.io/opengwasr/reference/og_clump.md)
+  reports its leads in `clump$leads`, not in `total`. `returned`: the
+  rows of `x`.
 
 - `retrieved`: when the answer was read, as a `POSIXct`.
 

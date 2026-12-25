@@ -25,7 +25,7 @@ pull request, and a test keeps it honest.
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
 **162 capabilities.** Built: 153 yes, 2 partial, 1 untested, 6 no.
-Vignettes: 103 run, 11 partly run, 15 shown but not run, 22 in prose
+Vignettes: 105 run, 10 partly run, 14 shown but not run, 22 in prose
 only, 11 not shown.
 
 ## Sources and credentials
@@ -231,9 +231,9 @@ only, 11 not shown.
 
 | Capability | Source | Planned | Built | Vignette |
 |:---|:---|:---|:---|:---|
-| og_provenance(): call, Store Releases, Jobs, total/truncated, retrieved | API | epic \#1 (existing) | yes | partly run |
-| og_provenance() | Local | epic \#2 (existing) | yes | runs † |
-| og_provenance() of a changed data frame warns (opengwasr_provenance_stale); none attached stops (opengwasr_no_provenance) | API + Local | epic \#1 (existing) | yes | shown, not run |
+| og_provenance(): call, Store Releases, Jobs, total/truncated, retrieved; prints “returned (truncated)”, and “of M matching” only when upstream counted more than it returned | API | epic \#1 (existing) | yes | runs |
+| og_provenance(): a cut-off top-hits answer prints “returned (truncated)”, as on the API | Local | epic \#2 (existing) | yes | runs † |
+| og_provenance() of a changed data frame warns (opengwasr_provenance_stale); none attached stops (opengwasr_no_provenance) | API + Local | epic \#1 (existing) | yes | runs |
 
 ## Status and account
 

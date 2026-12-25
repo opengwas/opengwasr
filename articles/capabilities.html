@@ -107,7 +107,7 @@ it.</li>
 binary (<code>plink_ready</code>); on a machine without them the chunk
 is shown, not run.</p>
 <p><strong>162 capabilities.</strong> Built: 153 yes, 2 partial, 1
-untested, 6 no. Vignettes: 103 run, 11 partly run, 15 shown but not run,
+untested, 6 no. Vignettes: 105 run, 10 partly run, 14 shown but not run,
 22 in prose only, 11 not shown.</p>
 <div class="section level2">
 <h2 id="sources-and-credentials">Sources and credentials<a class="anchor" aria-label="anchor" href="#sources-and-credentials"></a>
@@ -1665,11 +1665,11 @@ opengwasr_job_invalid)</td>
 </h2>
 <table class="table">
 <colgroup>
-<col width="70%">
-<col width="6%">
-<col width="10%">
-<col width="3%">
+<col width="78%">
+<col width="5%">
 <col width="8%">
+<col width="2%">
+<col width="4%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Capability</th>
@@ -1681,14 +1681,16 @@ opengwasr_job_invalid)</td>
 <tbody>
 <tr class="odd">
 <td align="left">og_provenance(): call, Store Releases, Jobs,
-total/truncated, retrieved</td>
+total/truncated, retrieved; prints “returned (truncated)”, and “of M
+matching” only when upstream counted more than it returned</td>
 <td align="left">API</td>
 <td align="left">epic #1 (existing)</td>
 <td align="left">yes</td>
-<td align="left">partly run</td>
+<td align="left">runs</td>
 </tr>
 <tr class="even">
-<td align="left">og_provenance()</td>
+<td align="left">og_provenance(): a cut-off top-hits answer prints
+“returned (truncated)”, as on the API</td>
 <td align="left">Local</td>
 <td align="left">epic #2 (existing)</td>
 <td align="left">yes</td>
@@ -1701,7 +1703,7 @@ total/truncated, retrieved</td>
 <td align="left">API + Local</td>
 <td align="left">epic #1 (existing)</td>
 <td align="left">yes</td>
-<td align="left">shown, not run</td>
+<td align="left">runs</td>
 </tr>
 </tbody>
 </table>

@@ -113,6 +113,7 @@ attach_provenance <- function(x, query, args, jobs, ...) {
 # describes from other rows.
 provenance_fingerprint <- function(x) {
   if (is.matrix(x)) return(rlang::hash(list(dim(x), dimnames(x))))  # an LD matrix: named by CPRA
+  if (is.character(x)) return(rlang::hash(as.vector(x)))  # a path (og_byte_genome())
   # Without a `cpra` (og_clump() of rsID-only rows), the rsID names the variant.
   rlang::hash(list(nrow(x), x[["id"]], x[["cpra"]] %||% x[["rsid"]]))
 }

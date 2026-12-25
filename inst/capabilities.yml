@@ -1146,9 +1146,10 @@
   capability: "og_byte_genome(fasta, path): a Byte Genome from a GRCh38 FASTA"
   source: "Offline (Python)"
   planned: "#70"
-  implemented: "no"
-  note: "waits ogquery#62; not exported"
-  chunks: [own-data#byte-genome]
+  implemented: "yes"
+  note: "ogquery's write_byte_genome_from_fasta (0.24, ogquery#62); no FASTA parsing in R. check_assembly = TRUE as ogquery's; FALSE for a part of GRCh38 or a test sequence. Returns path invisibly with og_provenance()$sequence_digest. RefusedFasta is opengwasr_byte_genome_refused (opengwasr_refusal), e$reason ogquery's (not_grch38, missing_contigs, repeated_contig, not_fasta); an existing path is opengwasr_argument"
+  tests: [test-byte-genome.R:9, test-byte-genome.R:21, test-byte-genome.R:32, test-byte-genome.R:42, test-byte-genome.R:54, test-byte-genome.R:66]
+  chunks: [own-data#byte-genome, own-data#byte-genome-not-grch38, own-data#byte-genome-missing]
 
 - area: "Jobs and large queries"
   capability: "Automatic splitting (100 Analyses / 10 GWAS Stores / 100,000 rows / variants per Job), at most max_in_flight at once, rows as unsplit"

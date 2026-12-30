@@ -60,6 +60,14 @@ local_endpoints <- list(
   # query_operations.py `variants_by_rsid`), an rsID is matched whole, never as a CPRA.
   "api/variants/rsid" = function(src, body, releases, call) {
     wanted <- as.character(unlist(body$rsids))
+    # rsIDs only, as the API's endpoint (ogdb-api schemas.py `check_rsids`): ogquery's `variants()` would
+    # read a CPRA too, whose row the filter below then drops without a word.
+    other <- wanted[!grepl("^rs[0-9]+$", wanted)]
+    if (length(other) > 0) {
+      og_abort(paste0("'", other[[1]], "' is not an rsID (rs and digits, such as rs123)"),
+               class = api_error_class("identity_malformed", 400L), api_error = "identity_malformed",
+               identifier = other[[1]], call = call)
+    }
     diagnostics <- local_diagnostics_keeper()
     answer <- local_variant_lookup(src, releases, call, function(facade, release) {
       read <- local_read_variants(facade, wanted, call)

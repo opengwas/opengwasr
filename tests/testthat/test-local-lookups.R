@@ -375,8 +375,8 @@ test_that("og_variants_chrpos() on a Local Source returns the API Source's rows"
 test_that("a Local Source spells chromosomes as ogquery normalises them: `chr` in any case, `23` for X", {
   skip_if_no_local()
   # ogquery.identity.normalise_chromosome() gives "1" for "CHR1" and "X" for "23"; the expected rows
-  # are ogquery's `variants_in_range()` at 1:619020 and X:99830 of dense_completed. (The API, at
-  # ogdb-api#221, strips only a lowercase `chr`: test-parity.R's known differences.)
+  # are ogquery's `variants_in_range()` at 1:619020 and X:99830 of dense_completed. The API
+  # spells them the same way (ogdb-api#221; test-api-misses.R).
   x <- og_variants_chrpos(local_source_of(), c("CHR1:619020", "23:99830", "chrX:94825"), releases = "contract")
   expect_equal(x$cpra, c("1:619020:A:G", "X:94825:T:A", "X:99830:G:T"))
   expect_identical(x$rsid, c("rs10020", NA, "rs10216"))

@@ -52,10 +52,6 @@
 #    carry). The class
 #    (opengwasr_ld_ancestry_unserved) and `analyses` agree; test-local-stored-clumps.R asserts the Local Source's,
 #    test-stored-clumps.R the API Source's.
-#  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
-#    the generator's commit) refuses it, as for any release; ogquery 0.19, which the Local Source
-#    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
-#    resolves it (the owner's comment of 12 December 2026 there asks the API to follow ogquery).
 #  * `n_basis`. The API and ogquery send it with every row (ogdb-api#316); opengwasr's row schema doesn't carry it
 #    (the owner's ruling of 21 December on #81), so it is dropped from the generated rows.
 #  * What an identity error or a missing sample size says (#56, ogdb-api#311). Both Sources give the same classes
@@ -83,11 +79,6 @@
 #    and none is planned: a Ragged Store Release is published with its index, so only a damaged
 #    copy lacks it. Left out: the example releases have theirs; test-local-associations.R covers the
 #    local refusal.
-#  * Chromosome spelling in og_variants_chrpos(). A Local Source spells a chromosome as ogquery's
-#    `identity.normalise_chromosome()` does: `chr` dropped in any case, aliases such as `23` for X.
-#    ogdb-api#221 drops only a lowercase `chr` (query_operations.py `removeprefix("chr")`), so
-#    `CHR1:619020` or `23:99830` names no variant there. Left out: variants-chrpos-prefix asks only
-#    lowercase `chr`, where the two agree; test-local-lookups.R covers the rest on a Local Source.
 #  * og_analyses(). The catalogue's own columns (status, listed, trait_class, ancestry_category,
 #    label_from_source) are NA on a Local Source (#32's ruling): compared only on the shared
 #    columns, and those five asserted NA. The five columns opengwasdb-stores#616 added
@@ -606,9 +597,9 @@ test_that("both Sources refuse an identifier they can't read with the same class
   }
 })
 
-test_that("both Sources refuse an rsID dbSNP doesn't spell with the same classes and fields", {
+test_that("og_variants_rsid() refuses all but an rsID dbSNP spells on both Sources, with the same classes and fields", {
   skip_if_no_local()
-  for (rsid in c("rs0000001", "rs0")) {
+  for (rsid in list("rs0000001", "rs0", "1:619020:A:G", "1:619020:AT:AC", c("rs10020", "1:619020:A:G"))) {
     ours <- tryCatch(og_variants_rsid(local_source_of("dense"), rsid), error = identity)
     theirs <- tryCatch(og_variants_rsid(fake_source(fake_three), rsid, releases = "contract"), error = identity)
     expect_s3_class(theirs, "opengwasr_identity_malformed")

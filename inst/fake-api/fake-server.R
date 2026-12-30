@@ -369,7 +369,7 @@ fake_identity <- function(value) {
     return(list(rsid = TRUE, code = if (grepl("^rs0", value)) "identity_malformed"))
   }
   malformed <- list(rsid = FALSE, code = "identity_malformed")
-  parts <- regmatches(value, regexec("^\\s*(?:chr)?([0-9]{1,2}|X|Y|M|MT)\\s*:([1-9][0-9]*):([ACGT]+):([ACGT]+)$", value,
+  parts <- regmatches(value, regexec("^\\s*(?:chr)?([0-9]{1,2}|X|Y|M|MT)\\s*:([1-9][0-9]*):\\s*([ACGT]+)\\s*:\\s*([ACGT]+)\\s*$", value,
                                      perl = TRUE, ignore.case = TRUE))[[1]]
   if (length(parts) == 0) return(malformed)
   chromosome <- toupper(parts[[2]])
@@ -396,6 +396,12 @@ fake_identity <- function(value) {
   trimmed <- spell(position, ref, alt)
   if (trimmed != cpra) return(list(rsid = FALSE, code = "cpra_not_normal", trimmed = trimmed))
   list(rsid = FALSE, cpra = cpra)
+}
+
+# `values` as the API reads them, each once (schemas.py `check_variants`): a CPRA canonical, an rsID, or
+# anything it would refuse, as it is.
+fake_canonical <- function(values) {
+  unique(vapply(as.character(unlist(values)), function(v) fake_identity(v)$cpra %||% v, "", USE.NAMES = FALSE))
 }
 
 # The first of `values` ogdb-api 791a2fd refuses where it takes `takes`: a `variant` (an rsID or a CPRA,
@@ -893,14 +899,7 @@ fake_diagnostics <- function(world, identifiers, releases, cap = 1000L) {
                              vapply(Filter(function(h) same(h, r), hits), `[[`, "", "cpra")
                            }))))
     where <- list(store_id = r$store_id, release_id = r$release_id)
-    # A CPRA is named as the API canonicalises it (schemas.py `check_variant`: `chr` dropped, alleles upper case).
-    canonical <- function(id) {
-      if (grepl("^rs[0-9]+$", id)) return(id)
-      p <- strsplit(id, ":", fixed = TRUE)[[1]]
-      if (length(p) != 4) return(id)
-      paste(c(toupper(sub("^chr", "", p[[1]], ignore.case = TRUE)), p[[2]], toupper(p[3:4])), collapse = ":")
-    }
-    for (id in unique(vapply(as.character(identifiers), canonical, ""))) {
+    for (id in fake_canonical(identifiers)) {
       if (grepl("^rs[0-9]+$", id)) {
         current <- world$merged[[id]]
         if (id %in% held_rsids) next
@@ -1599,7 +1598,8 @@ fake_api <- function(world = fake_world()) {
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     # The real API also expands rsIDs. The fake does not, so a client that skips resolving them gets
     # no rows (and the tests that look at the submitted body see CPRAs only).
-    cpras <- unlist(body$variants)
+    cpras <- fake_canonical(body$variants)
+    body$variants <- as.list(cpras)
     rows <- list()
     for (id in unique(unlist(body$analyses %||% body$ids))) {
       hits <- Filter(function(h) h$cpra %in% cpras, world$associations[[id]] %||% list())
@@ -1879,6 +1879,7 @@ fake_api <- function(world = fake_world()) {
     if (parity_job(req, res, "/api/phewas", body)) return()
     problems <- body_problems(req, body, "/api/phewas")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
+    body$variant <- fake_canonical(body$variant)
     threshold <- body$threshold %||% 1e-8
     limit <- body$limit %||% 1000L
     held <- world$associations[unique(unlist(body$analyses)) %||% names(world$associations)]
@@ -1940,8 +1941,10 @@ fake_api <- function(world = fake_world()) {
     problems <- body_problems(req, body, "/api/variants/chrpos")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")
-    # A lowercase `chr` is dropped, as the API's endpoint drops it (query_operations.py `run_operation`).
-    positions <- sub("^chr", "", unlist(body$positions))
+    # The chromosome as ogquery spells it (query_operations.py `canonical_position`, ogdb-api#221).
+    positions <- vapply(as.character(unlist(body$positions)), function(p) {
+      sub(":A:C$", "", fake_identity(paste0(p, ":A:C"))$cpra %||% p)
+    }, "", USE.NAMES = FALSE)
     rows <- Filter(function(v) paste0(v$chromosome, ":", v$position) %in% positions &&
                      paste0(v$store_id, "/", v$release_id) %in% wanted, world$variants)
     submit_job(req, res, "/api/variants/chrpos", body, rows, NULL)

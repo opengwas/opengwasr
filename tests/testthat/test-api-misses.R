@@ -271,6 +271,15 @@ test_api("the API reads a CPRA's chromosome, position and alleles as ogquery doe
   for (variant in c("CHR1:5:a:c", "x:5:A:C", "23:5:A:C")) {
     expect_equal(og_ld_reflookup(eur, variant)$cpra, variant)
   }
+  # A held Association is found however its CPRA is spelt.
+  for (spelt in c("CHR16:53767042:t:c", "16:53767042:T:C ")) {
+    expect_equal(og_associations(src, spelt, bmi)$cpra, "16:53767042:T:C")
+    expect_equal(og_phewas(src, spelt, releases = "OGS-00011")$id, og_phewas(src, "16:53767042:T:C", releases = "OGS-00011")$id)
+  }
+  # A position's chromosome is read by the same aliases (ogdb-api#221).
+  at <- og_variants_chrpos(src, "16:53767042", releases = "OGS-00011")
+  expect_true("16:53767042:T:C" %in% at$cpra)
+  expect_equal(og_variants_chrpos(src, "CHR16:53767042", releases = "OGS-00011"), at, ignore_attr = TRUE)
 })
 
 test_that("the fake's /api/variants/rsid takes rsIDs only, as the API does", {

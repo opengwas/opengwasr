@@ -27,7 +27,7 @@ fake <- og_fake_api(n_synthetic = 1, env = environment())
 fake$url()
 ```
 
-    ## [1] "http://127.0.0.1:43147/"
+    ## [1] "http://127.0.0.1:41589/"
 
 In a test file write `env = testthat::teardown_env()`. `n_synthetic` is
 how many synthetic Analyses to add to the recorded ones (1001 by
@@ -89,14 +89,18 @@ head(og_analyses(src), 3)
     ## 1       Loh PR                            NA                             NA
     ## 2     Nikpay M                            NA                             NA
     ## 3 Ben Elsworth                  0.0009920839                        7006298
-    ##   observed_maf_floor n_loci_5e8 n_unclumped_5e8 outcome_type trait_class
-    ## 1                 NA         NA              NA   continuous   phenotype
-    ## 2                 NA         NA              NA       binary   phenotype
-    ## 3                 NA        715             243   continuous   phenotype
-    ##   ancestry_category label_from_source          release_id
-    ## 1               EUR                 0 OGS-00011-completed
-    ## 2               EUR                 0 OGS-00011-completed
-    ## 3               EUR                 0 OGS-00009-completed
+    ##   observed_maf_floor n_loci_5e8 n_unclumped_5e8 effect_unit effect_type
+    ## 1                 NA         NA              NA        <NA>        <NA>
+    ## 2                 NA         NA              NA        <NA>        <NA>
+    ## 3                 NA        715             243        <NA>        <NA>
+    ##   effect_exposure effect_exposure_unit effect_derivation outcome_type
+    ## 1            <NA>                 <NA>              <NA>   continuous
+    ## 2            <NA>                 <NA>              <NA>       binary
+    ## 3            <NA>                 <NA>              <NA>   continuous
+    ##   trait_class ancestry_category label_from_source          release_id
+    ## 1   phenotype               EUR                 0 OGS-00011-completed
+    ## 2   phenotype               EUR                 0 OGS-00011-completed
+    ## 3   phenotype               EUR                 0 OGS-00009-completed
 
 ## The data it ships
 

@@ -141,15 +141,23 @@ clumping on the server (an API Source's LD Store) has no such cap.
 The columns are those the vignette section "What the columns mean"
 lists: the Analysis `id`, the variant (`cpra`, `chromosome`, `position`,
 `ref`, `alt` and `rsid`), `eaf`, `beta`, `se`, `z` and `pval`, all for
-ALT, `effect_scale` (`"sd"` or `"log_or"` from the Analysis's stored
-effect scale, or `"original"` with `original_units = TRUE`), `n`,
-`sample_size_kind`, `ncase` and `ncontrol`, `r2_pred` and `effective_n`
-(NA unless Imputed), `association_status` and the `store_id` and
-`release_id` each Association came from. `n` is the Association's own
-sample size where the API sends one, otherwise the Analysis's
-`sample_size`; the other three describe the Analysis. `pval` underflows
-to 0 when `|z|` is above about 38.5; `z` stays exact, so rank the
-strongest signals by `abs(z)`.
+ALT, `effect_scale` (`"sd"`, `"log_or"`, `"log_hazard"` or
+`"source_units"` from the Analysis's stored effect scale, or
+`"original"` with `original_units = TRUE`), `effect_unit` (the unit, for
+`"source_units"`), `effect_type` and `effect_exposure` (NA where not
+recorded), `n`, `sample_size_kind`, `ncase` and `ncontrol`, `r2_pred`
+and `effective_n` (NA unless Imputed), `association_status` and the
+`store_id` and `release_id` each Association came from. `n` is the
+Association's own sample size where the API sends one, otherwise the
+Analysis's `sample_size`; the other three describe the Analysis. `pval`
+underflows to 0 when `|z|` is above about 38.5; `z` stays exact, so rank
+the strongest signals by `abs(z)`.
+
+When the Analyses returned don't all have the same `effect_scale`,
+`effect_unit` and `effect_type`, one message of class
+`opengwasr_effects_differ` says so, with the number of Analyses of each
+in `counts`: compare `z` or `pval` between them, not `beta`. No row is
+left out.
 
 One Job takes at most 100 Analyses from 10 GWAS Stores, and at most
 100,000 rows (`limit` times its Analyses). A larger request is split

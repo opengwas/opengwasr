@@ -116,10 +116,10 @@ automatic one or one it found itself instead, `og_local()` refuses.
 Otherwise (and with `RETICULATE_PYTHON=managed` or
 `RETICULATE_USE_MANAGED_VENV=true`, which ask for it) reticulate sets
 one up automatically with uv
-(`reticulate::py_require("ogquery>=0.24,<0.25")`), which needs the
+(`reticulate::py_require("ogquery>=0.25,<0.26")`), which needs the
 internet the first time.
 
-opengwasr reads ogquery `>=0.24,<0.25`. An ogquery outside that range,
+opengwasr reads ogquery `>=0.25,<0.26`. An ogquery outside that range,
 or without `ogquery.release` (such as the placeholder 0.0.0 on PyPI), is
 refused before anything is read.
 
@@ -139,7 +139,7 @@ whenever no Python with ogquery can be found. That error carries
 `"chosen_python"`, or `"genotype_extra"` for a Genotype Store without
 ogquery's `genotype` extra), `e$found` (for `"ogquery_version"`, the
 ogquery version found, or `NA` for none), `e$required` (the ogquery
-versions opengwasr supports, `">=0.24,<0.25"`), `e$python`,
+versions opengwasr supports, `">=0.25,<0.26"`), `e$python`,
 `e$chosen_by` (how the Python was chosen: `"RETICULATE_PYTHON"`,
 `"RETICULATE_PYTHON_ENV"`, `"use_python"`, `"VIRTUAL_ENV"`,
 `"automatic"` or `"reticulate"`, one reticulate found itself),
@@ -323,12 +323,12 @@ if (!is.null(ld_only)) {
 #>   position ref alt    rsid    eaf      beta         se        z         pval
 #> 1   619020   A   G rs10020 0.3364 0.4493542 0.04992825 9.000000 2.257177e-19
 #> 2    96827   C   T rs10213 0.5511 0.2380830 0.03501321 6.799805 1.047611e-11
-#>   effect_scale     n sample_size_kind ncase ncontrol r2_pred effective_n
-#> 1           sd 10000             <NA>    NA       NA      NA          NA
-#> 2           sd 10000             <NA>    NA       NA      NA          NA
-#>   association_status      release_id
-#> 1           observed dense_completed
-#> 2           observed dense_completed
+#>   effect_scale effect_unit effect_type effect_exposure     n sample_size_kind
+#> 1           sd        <NA>        <NA>            <NA> 10000             <NA>
+#> 2           sd        <NA>        <NA>            <NA> 10000             <NA>
+#>   ncase ncontrol r2_pred effective_n association_status      release_id
+#> 1    NA       NA      NA          NA           observed dense_completed
+#> 2    NA       NA      NA          NA           observed dense_completed
 #>                                              clump_ld clump_ld_choice clump_r2
 #> 1 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001
 #> 2 /home/runner/work/_temp/Library/opengwasr/plink/ref            user    0.001

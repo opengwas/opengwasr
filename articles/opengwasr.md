@@ -37,7 +37,7 @@ a different answer.
 > | \#58, `og_api(ld = )` | `sources-api` |
 > | \#59, `og_local(ld = <LD Store>)` | `sources-local` |
 > | \#62, [`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md) | `rho-matrix` |
-> | Effect labels, off until the Data API serves the columns | `effect-meaning`, `effect-meaning-filter` |
+> | Effect labels, off until a recording has the columns | `effect-meaning`, `effect-meaning-filter` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
 > \#62’s `rho-matrix` calls the API, and is recorded (below); the same
@@ -49,7 +49,7 @@ a different answer.
 > later ticket. \#56’s chunks need ogquery 0.16, which gives every CPRA
 > that names no row a reason (`position_absent`, `cpra_absent`); \#55
 > set the pin and \#60 raised it, and \#70 raised it again:
-> `>=0.24,<0.25`. On the API Source, Variant Misses and rsID aliases
+> `>=0.25,<0.26`. On the API Source, Variant Misses and rsID aliases
 > (`variant-misses`, `og-misses`, `rsid-alias`) are built: ogdb-api#251
 > is done and the API Source reads them from the Job’s metadata, as a
 > Local Source reads them from the Store Reader (`local-misses` of
@@ -578,6 +578,15 @@ assoc <- og_associations(
   variants = c("rs1421085", "16:53767042:T:C", "rs6567160", "5:75701728:A:AAAAT"),
   analyses = c("OGS-00011:GCST90029007", "OGS-00011:GCST003116")
 )
+```
+
+    ## These Analyses' effects aren't all of one kind, so compare `z` or `pval` between them, not `beta`.
+    ## • 1 Analysis: log_or, effect type not recorded
+    ## • 1 Analysis: sd, effect type not recorded
+    ## ℹ See `effect_scale`, `effect_unit` and `effect_type`. No row is left out.
+
+``` r
+
 assoc[, c("id", "cpra", "rsid", "beta", "se", "pval", "association_status")]
 ```
 
@@ -1023,14 +1032,18 @@ between Analyses with the same scale, unit and type. When an answer
 mixes them, opengwasr says so once, with a message of class
 `opengwasr_effects_differ` that counts the Analyses of each scale, unit
 and type. Its `counts` field holds the same table. No row is left out.
-To leave them out yourself:
+To leave out the ones recorded as something other than an additive
+effect, or in their source’s unit:
 
 ``` r
 
 hits <- og_phewas(src, "16:53767042:T:C")
-additive <- hits[!hits$effect_type %in% c("interaction", "main_effect_in_interaction_model") &
-                   !hits$effect_scale %in% "source_units", ]
+kept <- hits[!hits$effect_type %in% c("interaction", "main_effect_in_interaction_model") &
+               !hits$effect_scale %in% "source_units", ]
 ```
+
+This keeps the Analyses whose `effect_type` is `NA`, which is most of
+them.
 
 With `original_units = TRUE`, an Analysis in source units comes back as
 it is: its `beta` is already in the source’s unit, and `effect_scale`
@@ -1050,6 +1063,15 @@ GWAS Store holds one, and otherwise the Analysis’s `sample_size`.
 
 out <- og_tophits(src, c("OGS-00011:GCST003116", "OGS-00027:ENSG00000000419"),
                   clump = FALSE, limit = 5)
+```
+
+    ## These Analyses' effects aren't all of one kind, so compare `z` or `pval` between them, not `beta`.
+    ## • 1 Analysis: log_or, effect type not recorded
+    ## • 1 Analysis: sd, effect type not recorded
+    ## ℹ See `effect_scale`, `effect_unit` and `effect_type`. No row is left out.
+
+``` r
+
 out[c(1, 6:8), c("id", "n", "sample_size_kind", "ncase", "ncontrol", "effect_scale")]
 ```
 
@@ -1166,7 +1188,7 @@ og_provenance(top)
     ## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb
     ## • Jobs: 916a3f79
     ## • Rows: 3 returned (truncated)
-    ## • Retrieved: 2026-12-30 18:41:33 UTC
+    ## • Retrieved: 2026-12-30 22:12:27 UTC
 
 Record the Store Releases alongside your analysis. They identify exactly
 which data answered.

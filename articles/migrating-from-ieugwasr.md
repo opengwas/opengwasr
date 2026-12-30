@@ -28,7 +28,7 @@ Familiar names that quietly behaved differently would be worse.
 > ticket’s API chunks stay `eval = FALSE`, even when its code is merged.
 > \#56’s `swapped-miss` needs ogquery 0.16, which gives every CPRA that
 > names no row a reason; \#55 set the pin and \#60 raised it, and \#70
-> raised it again: `>=0.24,<0.25`. The API Source reports Variant Misses
+> raised it again: `>=0.25,<0.26`. The API Source reports Variant Misses
 > now (ogdb-api#251 is done; \#56 built it); it stays off until \#66
 > records it against a Data API. Output blocks are hand-written, marked
 > `# illustrative`, and shaped exactly as opengwasr will return them.
@@ -310,10 +310,12 @@ nrow(observed)
 
 ieugwasr returned effects on whatever scale each source published.
 opengwasr returns continuous traits **per SD** by default, so effects
-are comparable across Analyses, and says so in `effect_scale` on every
-Association. For natural units, pass `original_units = TRUE`. opengwasr
-rescales by the Analysis’s recorded phenotype SD, and refuses when there
-isn’t one.
+are comparable across Analyses. `effect_scale` on every Association says
+which scale its `beta` is on: check it, because an Analysis whose SD
+nobody knows stays in its source’s unit (`"source_units"`, with the unit
+in `effect_unit`). For natural units, pass `original_units = TRUE`.
+opengwasr rescales by the Analysis’s recorded phenotype SD, and refuses
+when there isn’t one.
 
 ``` r
 

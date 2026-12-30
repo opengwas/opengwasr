@@ -101,7 +101,7 @@ records them, or a ticket that lands after the API serves them. Until
 then a ticket’s API chunks stay <code>eval = FALSE</code>, even when its
 code is merged. #56’s <code>swapped-miss</code> needs ogquery 0.16,
 which gives every CPRA that names no row a reason; #55 set the pin and
-#60 raised it, and #70 raised it again: <code>&gt;=0.24,&lt;0.25</code>.
+#60 raised it, and #70 raised it again: <code>&gt;=0.25,&lt;0.26</code>.
 The API Source reports Variant Misses now (ogdb-api#251 is done; #56
 built it); it stays off until #66 records it against a Data API. Output
 blocks are hand-written, marked <code># illustrative</code>, and shaped
@@ -561,8 +561,11 @@ your outcome Associations were Imputed.</p>
 </h3>
 <p>ieugwasr returned effects on whatever scale each source published.
 opengwasr returns continuous traits <strong>per SD</strong> by default,
-so effects are comparable across Analyses, and says so in
-<code>effect_scale</code> on every Association. For natural units, pass
+so effects are comparable across Analyses. <code>effect_scale</code> on
+every Association says which scale its <code>beta</code> is on: check
+it, because an Analysis whose SD nobody knows stays in its source’s unit
+(<code>"source_units"</code>, with the unit in
+<code>effect_unit</code>). For natural units, pass
 <code>original_units = TRUE</code>. opengwasr rescales by the Analysis’s
 recorded phenotype SD, and refuses when there isn’t one.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">

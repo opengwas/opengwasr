@@ -87,6 +87,11 @@ gives them: the counts (`n_hits_5e8`, `n_hits_5e6`, `n_hits_5e4`,
 double, as is each `ancestry_prop_<population>` (a proportion, from 0 to
 1); `eaf_scope`, `completed_against` and `eaf_orientation` text.
 
+`effect_unit`, `effect_type`, `effect_exposure`, `effect_exposure_unit`
+and `effect_derivation` say what the Analysis's effects describe
+([`vignette("opengwasr")`](https://opengwas.github.io/opengwasr/articles/opengwasr.md),
+"What an effect describes"), and are NA where nothing is recorded.
+
 `effect_consistency` is the build's check of each stored z against its
 source's p-value: `"passed"` or `"skipped"`. A skip says why in
 `effect_consistency_reason` (`"no_source_p_value"`,

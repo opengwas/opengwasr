@@ -163,11 +163,15 @@ to its index variants. If the API cut an Analysis's top hits off at 10,000, you 
 API Source's LD Store) has no such cap. <code>og_provenance(x)$clump</code> names the reference's path and the <code>r2</code>
 and <code>kb</code>.</p>
 <p>The columns are those the vignette section "What the columns mean" lists: the Analysis <code>id</code>, the variant (<code>cpra</code>, <code>chromosome</code>, <code>position</code>, <code>ref</code>, <code>alt</code> and <code>rsid</code>), <code>eaf</code>, <code>beta</code>, <code>se</code>, <code>z</code> and <code>pval</code>, all for ALT, <code>effect_scale</code>
-(<code>"sd"</code> or <code>"log_or"</code> from the Analysis's stored effect scale, or <code>"original"</code> with
-<code>original_units = TRUE</code>), <code>n</code>, <code>sample_size_kind</code>, <code>ncase</code> and <code>ncontrol</code>, <code>r2_pred</code> and <code>effective_n</code> (NA unless Imputed), <code>association_status</code> and
+(<code>"sd"</code>, <code>"log_or"</code>, <code>"log_hazard"</code> or <code>"source_units"</code> from the Analysis's stored effect scale, or
+<code>"original"</code> with <code>original_units = TRUE</code>), <code>effect_unit</code> (the unit, for <code>"source_units"</code>),
+<code>effect_type</code> and <code>effect_exposure</code> (NA where not recorded), <code>n</code>, <code>sample_size_kind</code>, <code>ncase</code> and <code>ncontrol</code>, <code>r2_pred</code> and <code>effective_n</code> (NA unless Imputed), <code>association_status</code> and
 the <code>store_id</code> and <code>release_id</code> each Association came from. <code>n</code> is the Association's own sample size
 where the API sends one, otherwise the Analysis's <code>sample_size</code>; the other three describe the Analysis. <code>pval</code> underflows to 0 when <code>|z|</code> is
 above about 38.5; <code>z</code> stays exact, so rank the strongest signals by <code>abs(z)</code>.</p>
+<p>When the Analyses returned don't all have the same <code>effect_scale</code>, <code>effect_unit</code> and
+<code>effect_type</code>, one message of class <code>opengwasr_effects_differ</code> says so, with the number of
+Analyses of each in <code>counts</code>: compare <code>z</code> or <code>pval</code> between them, not <code>beta</code>. No row is left out.</p>
 <p>One Job takes at most 100 Analyses from 10 GWAS Stores, and at most 100,000 rows (<code>limit</code> times its
 Analyses). A larger request is split into several Jobs,
 run a few at a time (<code>og_api(max_in_flight = )</code>) and put back together: you get the rows an unsplit

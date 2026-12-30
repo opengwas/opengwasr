@@ -106,8 +106,8 @@ it.</li>
 <p>† needs Python with ogquery (<code>local_ready</code>) or a PLINK
 binary (<code>plink_ready</code>); on a machine without them the chunk
 is shown, not run.</p>
-<p><strong>163 capabilities.</strong> Built: 154 yes, 2 partial, 1
-untested, 6 no. Vignettes: 106 run, 10 partly run, 14 shown but not run,
+<p><strong>163 capabilities.</strong> Built: 155 yes, 2 partial, 1
+untested, 5 no. Vignettes: 106 run, 10 partly run, 14 shown but not run,
 22 in prose only, 11 not shown.</p>
 <div class="section level2">
 <h2 id="sources-and-credentials">Sources and credentials<a class="anchor" aria-label="anchor" href="#sources-and-credentials"></a>
@@ -262,7 +262,7 @@ the user’s RETICULATE_PYTHON / conda / virtualenv</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="even">
-<td align="left">ogquery outside &gt;=0.24,&lt;0.25 refused before any
+<td align="left">ogquery outside &gt;=0.25,&lt;0.26 refused before any
 read</td>
 <td align="left">Local</td>
 <td align="left">#55</td>
@@ -688,8 +688,10 @@ Association row, and one message (opengwasr_effects_differ) when an
 answer mixes scales, units or effect types; no row is left out</td>
 <td align="left">API + Local</td>
 <td align="left">after ogquery#92 (<a href="https://github.com/opengwas/ogquery/pull/92" class="external-link uri">https://github.com/opengwas/ogquery/pull/92</a>)</td>
-<td align="left">no: the vignette comes first; waits for the Data API’s
-catalogue and ogquery to serve the label columns</td>
+<td align="left">yes: the labels come from the Analysis’s metadata: the
+Data API’s catalogue, or a Store Release’s analyses.tsv. NA until the
+catalogue served and the Store Releases carry them. The vignette’s
+chunks stay off until a recording has them</td>
 <td align="left">shown, not run</td>
 </tr>
 <tr class="odd">

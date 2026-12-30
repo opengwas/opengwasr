@@ -24,7 +24,7 @@ pull request, and a test keeps it honest.
 † needs Python with ogquery (`local_ready`) or a PLINK binary
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
-**163 capabilities.** Built: 154 yes, 2 partial, 1 untested, 6 no.
+**163 capabilities.** Built: 155 yes, 2 partial, 1 untested, 5 no.
 Vignettes: 106 run, 10 partly run, 14 shown but not run, 22 in prose
 only, 11 not shown.
 
@@ -49,7 +49,7 @@ only, 11 not shown.
 | og_local() refuses two Store Releases of one GWAS Store, and a directory holding several | Local | epic \#2 (existing) | yes | runs † |
 | A pre-0.4.0 Store Release is refused, naming its format version | Local | \#55 | yes | shown, not run |
 | Python found on first use: automatic py_require(), or the user’s RETICULATE_PYTHON / conda / virtualenv | Local | epic \#2 (existing) | yes | shown, not run |
-| ogquery outside \>=0.24,\<0.25 refused before any read | Local | \#55 | yes | prose only |
+| ogquery outside \>=0.25,\<0.26 refused before any read | Local | \#55 | yes | prose only |
 | og_local_check(): Python, versions and each Store Release found, raising nothing | Local | epic \#2 (existing) | yes: opens the query facade too (#81), so a release ogquery 0.20 refuses (a blank sample_size_scope) is not readable here, and og_local() refuses it as opengwasr_not_store_release with ogquery’s reason. A damaged release (ogquery 0.20: UnreadableRelease, e.g. a truncated .npy sidecar) is not readable the same way, with the file named, at open and, as opengwasr_not_store_release with `e\$file`, from a query or a reopened saved Source; a manifest.json that is not JSON or UTF-8 is the same, naming manifest.json (test-local-source.R:178, :193, :207; \#84); og_rho() and og_analyses() too (local_reading()) | runs † |
 | og_local(gwas, bfile =, plink =): a PLINK Reference as the Local Source’s LD resource | Local | epic \#2 (existing); \#53 story 31 | yes | runs † |
 | og_local(bfile =) with no gwas: an LD-only Local Source, no Python, no credentials | Local | existing (epic \#2) | yes | runs † |
@@ -101,7 +101,7 @@ only, 11 not shown.
 | observed_only = TRUE | Local | epic \#2 (existing) | yes | not shown |
 | r2_pred and effective_n on every row, before association_status, NA unless Imputed | API | \#57 | yes: the real API, on ogquery 0.16, states effective_n from the Analysis’s sample_size; ogquery 0.19 uses the completion’s completion_reference_n (a Local Source gives that; the API follows at ogdb-api#316). On the dev Data API (ogdb-api a2eedc11, ogquery 0.16.0, 25 Dec) the API Source multiplies r2_pred by the Analysis’s sample size and a Local Source by the completion’s reference N; they agree where the two are equal, as for the recorded CAD rows (opengwasr#imputed-associations). Also differing until then: at a threshold at the float32 edge 0.16 keeps an Association 0.19 drops (contract:b 1:619020:A:G, 1.2441921024124357e-15), and 0.16 refuses bundle 9’s Hybrid releases that 0.19 reads | runs |
 | r2_pred and effective_n | Local | \#57 | yes: effective_n is r2_pred x the completion’s completion_reference_n, not sample_size (ogquery 0.19, ogquery#66; \#81). Known limitation: ogquery 0.19’s phewas() and range_phewas() take no Analysis selection, so an unrequested Analysis with no reference N refuses a query for another (test-local-misses.R; ogquery#76) | runs † |
-| effect_unit, effect_type and effect_exposure on every Association row, and one message (opengwasr_effects_differ) when an answer mixes scales, units or effect types; no row is left out | API + Local | after ogquery#92 (<https://github.com/opengwas/ogquery/pull/92>) | no: the vignette comes first; waits for the Data API’s catalogue and ogquery to serve the label columns | shown, not run |
+| effect_unit, effect_type and effect_exposure on every Association row, and one message (opengwasr_effects_differ) when an answer mixes scales, units or effect types; no row is left out | API + Local | after ogquery#92 (<https://github.com/opengwas/ogquery/pull/92>) | yes: the labels come from the Analysis’s metadata: the Data API’s catalogue, or a Store Release’s analyses.tsv. NA until the catalogue served and the Store Releases carry them. The vignette’s chunks stay off until a recording has them | shown, not run |
 | original_units = TRUE rescales per-SD continuous Analyses; refused otherwise (opengwasr_original_units_unavailable) | API | epic \#1 (existing) | yes | partly run |
 | original_units = TRUE | Local | epic \#2 (existing) | yes | not shown |
 | n, sample_size_kind, ncase, ncontrol on every row | API | epic \#1 (existing) | yes | runs |

@@ -60,6 +60,10 @@ The other columns of \code{analyses.tsv} follow, of the types opengwasdb gives t
 \code{original_sd_dispersion} double, as is each \verb{ancestry_prop_<population>} (a proportion, from 0
 to 1); \code{eaf_scope}, \code{completed_against} and \code{eaf_orientation} text.
 
+\code{effect_unit}, \code{effect_type}, \code{effect_exposure}, \code{effect_exposure_unit} and \code{effect_derivation} say
+what the Analysis's effects describe (\code{vignette("opengwasr")}, "What an effect describes"), and are
+NA where nothing is recorded.
+
 \code{effect_consistency} is the build's check of each stored z against its source's p-value:
 \code{"passed"} or \code{"skipped"}. A skip says why in \code{effect_consistency_reason} (\code{"no_source_p_value"},
 \code{"all_se_from_p_value"}, \code{"too_few_rows"} or \code{"joint_test_p_value"}; NA on a pass); a pass carries

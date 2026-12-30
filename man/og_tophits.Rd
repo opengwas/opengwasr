@@ -94,11 +94,16 @@ API Source's LD Store) has no such cap. \code{og_provenance(x)$clump} names the 
 and \code{kb}.
 
 The columns are those the vignette section "What the columns mean" lists: the Analysis \code{id}, the variant (\code{cpra}, \code{chromosome}, \code{position}, \code{ref}, \code{alt} and \code{rsid}), \code{eaf}, \code{beta}, \code{se}, \code{z} and \code{pval}, all for ALT, \code{effect_scale}
-(\code{"sd"} or \code{"log_or"} from the Analysis's stored effect scale, or \code{"original"} with
-\code{original_units = TRUE}), \code{n}, \code{sample_size_kind}, \code{ncase} and \code{ncontrol}, \code{r2_pred} and \code{effective_n} (NA unless Imputed), \code{association_status} and
+(\code{"sd"}, \code{"log_or"}, \code{"log_hazard"} or \code{"source_units"} from the Analysis's stored effect scale, or
+\code{"original"} with \code{original_units = TRUE}), \code{effect_unit} (the unit, for \code{"source_units"}),
+\code{effect_type} and \code{effect_exposure} (NA where not recorded), \code{n}, \code{sample_size_kind}, \code{ncase} and \code{ncontrol}, \code{r2_pred} and \code{effective_n} (NA unless Imputed), \code{association_status} and
 the \code{store_id} and \code{release_id} each Association came from. \code{n} is the Association's own sample size
 where the API sends one, otherwise the Analysis's \code{sample_size}; the other three describe the Analysis. \code{pval} underflows to 0 when \verb{|z|} is
 above about 38.5; \code{z} stays exact, so rank the strongest signals by \code{abs(z)}.
+
+When the Analyses returned don't all have the same \code{effect_scale}, \code{effect_unit} and
+\code{effect_type}, one message of class \code{opengwasr_effects_differ} says so, with the number of
+Analyses of each in \code{counts}: compare \code{z} or \code{pval} between them, not \code{beta}. No row is left out.
 
 One Job takes at most 100 Analyses from 10 GWAS Stores, and at most 100,000 rows (\code{limit} times its
 Analyses). A larger request is split into several Jobs,

@@ -15,7 +15,8 @@
 # The column layout every Association-returning function shares (vignette: What the columns mean),
 # with `r2_pred` and `effective_n` before `association_status` (#57).
 local_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "chromosome", "position",
-                   "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "n",
+                   "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale",
+                      "effect_unit", "effect_type", "effect_exposure", "n",
                    "sample_size_kind", "ncase", "ncontrol", "r2_pred", "effective_n", "association_status",
                    "release_id")
 

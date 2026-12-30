@@ -98,6 +98,7 @@ api_subset_query <- function(src, analyses, subset, observed_only, original_unit
       shaped <- shape_associations(rows, info, original_units, method)
       # Even one Analysis has an identities Job beside it: this also puts one subset in genome order.
       shaped <- merge_jobs(src, shaped, "genome", method)
+      inform_effects_differ(shaped)
       list(value = shaped, jobs = jobs)
     })
   })

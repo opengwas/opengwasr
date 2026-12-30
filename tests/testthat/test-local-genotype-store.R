@@ -162,7 +162,7 @@ local_ld_boundary <- function(kind, chosen_by, open = NULL, pip = TRUE, satisfie
   python <- "/home/me/venvs/og/bin/python"
   opened <- list(store = NULL, facts = list(label = label, kind = kind), api_facts = list())
   testthat::local_mocked_bindings(
-    local_ogquery_ld = function(call) list(info = list(python = python, chosen_by = chosen_by, ogquery = "0.24.0", pip = pip)),
+    local_ogquery_ld = function(call) list(info = list(python = python, chosen_by = chosen_by, ogquery = "0.25.0", pip = pip)),
     local_ld_kind = function(ogquery, path) kind,
     local_genotype_requirements = function(ogquery) list(requirement = genotype_packages, satisfied = satisfied),
     local_ld_open = function(ogquery, path) if (is.null(open)) opened else stop(open),
@@ -215,13 +215,13 @@ test_that("a Genotype Store in a Python without the genotype extra is refused wi
   expect_identical(e$need, "genotype_extra")
   expect_identical(e$chosen_by, "RETICULATE_PYTHON")
   expect_identical(e$python, "/home/me/venvs/og/bin/python")
-  expect_identical(e$install, '/home/me/venvs/og/bin/python -m pip install "ogquery[genotype]>=0.24,<0.25"')
-  expect_identical(e$required, ">=0.24,<0.25")
+  expect_identical(e$install, '/home/me/venvs/og/bin/python -m pip install "ogquery[genotype]>=0.25,<0.26"')
+  expect_identical(e$required, ">=0.25,<0.26")
   expect_match(conditionMessage(e), "Reading a Genotype Store needs ogquery's `genotype` extra", fixed = TRUE)
   # A Python without pip: uv installs into it.
   local_ld_boundary("genotype_store", "VIRTUAL_ENV", open = missing_extra, pip = FALSE)
   e <- expect_error(local_ld_store(path), class = "opengwasr_local_unavailable")
-  expect_identical(e$install, 'uv pip install --python /home/me/venvs/og/bin/python "ogquery[genotype]>=0.24,<0.25"')
+  expect_identical(e$install, 'uv pip install --python /home/me/venvs/og/bin/python "ogquery[genotype]>=0.25,<0.26"')
   # reticulate's automatic Python, where py_require() couldn't add it (offline): the same class, with
   # what reticulate said, and the py_require() call that declares the packages before Python starts.
   calls <- local_ld_boundary("genotype_store", "automatic", open = missing_extra)

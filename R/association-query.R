@@ -88,6 +88,7 @@ association_query <- function(src, path, analyses, observed_only, original_units
         for (i in seq_along(done$total)) jobs[[i]]$total <- done$total[[i]]
         provenance <- c(provenance, done$provenance)
       }
+      inform_effects_differ(shaped)
       # The rsID lookup's Jobs are in provenance too.
       # What the Store Reader said of the identifiers: reported once, and kept beside provenance.
       shaped <- attach_misses(shaped, report_diagnostics(found, method))

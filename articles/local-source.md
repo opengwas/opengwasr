@@ -207,7 +207,7 @@ og_local_check(file.path(stores, c("dense_c", "ragged_c")))
     ## <og_local_check>
     ## Python:     /opt/hostedtoolcache/Python/3.13.18/x64/bin/python (chosen by RETICULATE_PYTHON)
     ## reticulate: 1.48.0
-    ## ogquery:    0.24.0, reads format 0.4.x
+    ## ogquery:    0.24.1, reads format 0.4.x
     ## 
     ## Store Releases:
     ##   /home/runner/work/_temp/Library/opengwasr/stores/dense_c
@@ -393,7 +393,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned (truncated)
-    ## • Retrieved: 2026-12-25 15:42:38 UTC
+    ## • Retrieved: 2026-12-30 18:41:21 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -1296,7 +1296,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned
-    ## • Retrieved: 2026-12-25 15:42:41 UTC
+    ## • Retrieved: 2026-12-30 18:41:23 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,

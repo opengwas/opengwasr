@@ -24,8 +24,8 @@ pull request, and a test keeps it honest.
 † needs Python with ogquery (`local_ready`) or a PLINK binary
 (`plink_ready`); on a machine without them the chunk is shown, not run.
 
-**162 capabilities.** Built: 154 yes, 2 partial, 1 untested, 5 no.
-Vignettes: 106 run, 10 partly run, 13 shown but not run, 22 in prose
+**163 capabilities.** Built: 154 yes, 2 partial, 1 untested, 6 no.
+Vignettes: 106 run, 10 partly run, 14 shown but not run, 22 in prose
 only, 11 not shown.
 
 ## Sources and credentials
@@ -101,6 +101,7 @@ only, 11 not shown.
 | observed_only = TRUE | Local | epic \#2 (existing) | yes | not shown |
 | r2_pred and effective_n on every row, before association_status, NA unless Imputed | API | \#57 | yes: the real API, on ogquery 0.16, states effective_n from the Analysis’s sample_size; ogquery 0.19 uses the completion’s completion_reference_n (a Local Source gives that; the API follows at ogdb-api#316). On the dev Data API (ogdb-api a2eedc11, ogquery 0.16.0, 25 Dec) the API Source multiplies r2_pred by the Analysis’s sample size and a Local Source by the completion’s reference N; they agree where the two are equal, as for the recorded CAD rows (opengwasr#imputed-associations). Also differing until then: at a threshold at the float32 edge 0.16 keeps an Association 0.19 drops (contract:b 1:619020:A:G, 1.2441921024124357e-15), and 0.16 refuses bundle 9’s Hybrid releases that 0.19 reads | runs |
 | r2_pred and effective_n | Local | \#57 | yes: effective_n is r2_pred x the completion’s completion_reference_n, not sample_size (ogquery 0.19, ogquery#66; \#81). Known limitation: ogquery 0.19’s phewas() and range_phewas() take no Analysis selection, so an unrequested Analysis with no reference N refuses a query for another (test-local-misses.R; ogquery#76) | runs † |
+| effect_unit, effect_type and effect_exposure on every Association row, and one message (opengwasr_effects_differ) when an answer mixes scales, units or effect types; no row is left out | API + Local | after ogquery#92 (<https://github.com/opengwas/ogquery/pull/92>) | no: the vignette comes first; waits for the Data API’s catalogue and ogquery to serve the label columns | shown, not run |
 | original_units = TRUE rescales per-SD continuous Analyses; refused otherwise (opengwasr_original_units_unavailable) | API | epic \#1 (existing) | yes | partly run |
 | original_units = TRUE | Local | epic \#2 (existing) | yes | not shown |
 | n, sample_size_kind, ncase, ncontrol on every row | API | epic \#1 (existing) | yes | runs |

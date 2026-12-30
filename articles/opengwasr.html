@@ -157,6 +157,12 @@ re-recorded; the interface may not.</p>
 <td><code>rho-matrix</code></td>
 </tr>
 <tr class="odd">
+<td>Effect labels, off until the Data API serves the columns</td>
+<td>
+<code>effect-meaning</code>, <code>effect-meaning-filter</code>
+</td>
+</tr>
+<tr class="even">
 <td>Setup, always evaluated</td>
 <td>
 <code>recordings</code>, <code>library</code>,
@@ -425,7 +431,10 @@ The metadata includes the trait (<code>analysis_label</code>,
 (<code>sample_size</code>, <code>sample_size_kind</code>,
 <code>n_cases</code>, <code>n_controls</code>), how effects are scaled
 (<code>stored_effect_scale</code>, <code>original_sd</code>,
-<code>original_sd_method</code>), the publication and the licence.</p>
+<code>original_sd_method</code>), <a href="#effect-meaning">what they
+describe</a> (<code>effect_unit</code>, <code>effect_type</code>,
+<code>effect_exposure</code>, <code>effect_exposure_unit</code>,
+<code>effect_derivation</code>), the publication and the licence.</p>
 </div>
 <div class="section level3">
 <h3 id="legacy-ids">Legacy OpenGWAS identifiers<a class="anchor" aria-label="anchor" href="#legacy-ids"></a>
@@ -937,9 +946,24 @@ trait</td>
 <tr class="even">
 <td><code>effect_scale</code></td>
 <td>The scale <code>beta</code> and <code>se</code> are on:
-<code>"sd"</code>, <code>"log_or"</code>, or <code>"original"</code>
-when you ask for <code>original_units = TRUE</code>
+<code>"sd"</code>, <code>"log_or"</code>, <code>"log_hazard"</code>,
+<code>"source_units"</code>, or <code>"original"</code> when you ask for
+<code>original_units = TRUE</code>
 </td>
+</tr>
+<tr class="odd">
+<td><code>effect_unit</code></td>
+<td>For <code>"source_units"</code>, the unit, such as
+<code>"mmHg"</code>; <code>NA</code> on any other scale</td>
+</tr>
+<tr class="even">
+<td>
+<code>effect_type</code>, <code>effect_exposure</code>
+</td>
+<td>What <code>beta</code> describes: <code>"additive"</code>,
+<code>"interaction"</code> or
+<code>"main_effect_in_interaction_model"</code>, and the exposure of an
+interaction. <code>NA</code> is not known (see <a href="#effect-meaning">What an effect describes</a>)</td>
 </tr>
 <tr class="odd">
 <td>
@@ -1039,6 +1063,79 @@ original units for a continuous trait, multiply <code>beta</code> and
 source publication.</p>
 </div>
 <div class="section level3">
+<h3 id="effect-meaning">What an effect describes<a class="anchor" aria-label="anchor" href="#effect-meaning"></a>
+</h3>
+<p>Most Analyses estimate the effect of one copy of ALT on the trait. A
+few estimate something else, and a few are in a unit of their own. They
+are in every answer that asks for them, labelled:</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Column</th>
+<th>What it says</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<code>effect_scale</code> is <code>"source_units"</code>
+</td>
+<td>
+<code>beta</code> is in the source’s own unit, because the trait’s
+standard deviation is not known. <code>effect_unit</code> names the
+unit</td>
+</tr>
+<tr class="even">
+<td>
+<code>effect_type</code> is <code>"interaction"</code>
+</td>
+<td>
+<code>beta</code> is how much the effect of ALT changes with
+<code>effect_exposure</code>, not the effect of ALT on the trait</td>
+</tr>
+<tr class="odd">
+<td>
+<code>effect_type</code> is
+<code>"main_effect_in_interaction_model"</code>
+</td>
+<td>
+<code>beta</code> is the effect of ALT where the exposure is zero,
+from a model that also holds the interaction</td>
+</tr>
+</tbody>
+</table>
+<p><code><a href="../reference/og_analyses.html">og_analyses()</a></code> also gives
+<code>effect_exposure_unit</code>, and <code>effect_derivation</code>:
+<code>"direct"</code>, or how the effects were made from other GWAS
+(<code>"mtag"</code>, <code>"genomic_sem"</code>).</p>
+<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">info</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_analyses.html">og_analyses</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OGS-00011:GCST90014240"</span>, <span class="st">"OGS-00011:GCST90029007"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">info</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"stored_effect_scale"</span>, <span class="st">"effect_type"</span>, <span class="st">"effect_exposure"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co"># illustrative</span></span>
+<span><span class="co">#&gt;                        id stored_effect_scale effect_type effect_exposure</span></span>
+<span><span class="co">#&gt; 1 OGS-00011:GCST90014240                  sd interaction             sex</span></span>
+<span><span class="co">#&gt; 2 OGS-00011:GCST90029007                  sd        &lt;NA&gt;            &lt;NA&gt;</span></span></code></pre></div>
+<p><code>NA</code> means that nobody has recorded it, not that the
+effect is additive.</p>
+<p><code>z</code> and <code>pval</code> can be compared across all of
+these, but <code>beta</code> only between Analyses with the same scale,
+unit and type. When an answer mixes them, opengwasr says so once, with a
+message of class <code>opengwasr_effects_differ</code> that counts the
+Analyses of each scale, unit and type. Its <code>counts</code> field
+holds the same table. No row is left out. To leave them out
+yourself:</p>
+<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">hits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_phewas.html">og_phewas</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"16:53767042:T:C"</span><span class="op">)</span></span>
+<span><span class="va">additive</span> <span class="op">&lt;-</span> <span class="va">hits</span><span class="op">[</span><span class="op">!</span><span class="va">hits</span><span class="op">$</span><span class="va">effect_type</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"interaction"</span>, <span class="st">"main_effect_in_interaction_model"</span><span class="op">)</span> <span class="op">&amp;</span></span>
+<span>                   <span class="op">!</span><span class="va">hits</span><span class="op">$</span><span class="va">effect_scale</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="st">"source_units"</span>, <span class="op">]</span></span></code></pre></div>
+<p>With <code>original_units = TRUE</code>, an Analysis in source units
+comes back as it is: its <code>beta</code> is already in the source’s
+unit, and <code>effect_scale</code> stays
+<code>"source_units"</code>.</p>
+</div>
+<div class="section level3">
 <h3 id="sample-size">Sample size<a class="anchor" aria-label="anchor" href="#sample-size"></a>
 </h3>
 <p><code><a href="../reference/og_analyses.html">og_analyses()</a></code> returns the API’s own metadata names
@@ -1050,7 +1147,7 @@ holds one, and otherwise the Analysis’s <code>sample_size</code>.
 <code>sample_size_kind</code> says what kind of count the Analysis’s is:
 <code>"total"</code>, <code>"case_control"</code> or
 <code>"variant_level"</code>.</p>
-<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OGS-00011:GCST003116"</span>, <span class="st">"OGS-00027:ENSG00000000419"</span><span class="op">)</span>,</span>
 <span>                  clump <span class="op">=</span> <span class="cn">FALSE</span>, limit <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="va">out</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">6</span><span class="op">:</span><span class="fl">8</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"n"</span>, <span class="st">"sample_size_kind"</span>, <span class="st">"ncase"</span>, <span class="st">"ncontrol"</span>, <span class="st">"effect_scale"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
@@ -1068,17 +1165,17 @@ its source reported (Observed), an Imputed Association for most variants
 the source didn’t report. opengwasr includes them by default, and labels
 each Association in <code>association_status</code>. Here are BMI’s
 1,000 strongest top hits looked up in CAD:</p>
-<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmi_top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_tophits.html">og_tophits</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"OGS-00011:GCST90029007"</span>, clump <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Warning in og_tophits(src, "OGS-00011:GCST90029007", clump = FALSE): OGS-00011:GCST90029007 has more than 1,000 top hits at p &lt;= 5e-08; only the strongest 1,000 were returned.</span></span>
 <span><span class="co">## <span style="color: #0000BB;">ℹ</span> Raise `limit` (at most 10,000) for more.</span></span></code></pre>
-<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">outcome</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">bmi_top</span><span class="op">$</span><span class="va">cpra</span>, <span class="st">"OGS-00011:GCST003116"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">outcome</span><span class="op">$</span><span class="va">association_status</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## </span></span>
 <span><span class="co">##  imputed observed </span></span>
 <span><span class="co">##      110      890</span></span></code></pre>
-<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb79"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">observed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="va">bmi_top</span><span class="op">$</span><span class="va">cpra</span>, <span class="st">"OGS-00011:GCST003116"</span>,</span>
 <span>                            observed_only <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">observed</span><span class="op">)</span></span></code></pre></div>
@@ -1104,7 +1201,7 @@ two are the same, 187,599, so both Sources give the numbers below.</li>
 </ul>
 <p>Both are <code>NA</code> on an Observed Association. opengwasr
 applies no filter on either; choose your own threshold:</p>
-<div class="sourceCode" id="cb79"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">imputed</span> <span class="op">&lt;-</span> <span class="va">outcome</span><span class="op">[</span><span class="va">outcome</span><span class="op">$</span><span class="va">association_status</span> <span class="op">==</span> <span class="st">"imputed"</span>, <span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">imputed</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cpra"</span>, <span class="st">"se"</span>, <span class="st">"n"</span>, <span class="st">"r2_pred"</span>, <span class="st">"effective_n"</span>, <span class="st">"association_status"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##                  cpra         se      n   r2_pred effective_n</span></span>
@@ -1115,7 +1212,7 @@ applies no filter on either; choose your own threshold:</p>
 <span><span class="co">## 21            imputed</span></span>
 <span><span class="co">## 50            imputed</span></span>
 <span><span class="co">## 53            imputed</span></span></code></pre>
-<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">well_predicted</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">outcome</span>, <span class="va">association_status</span> <span class="op">==</span> <span class="st">"observed"</span> <span class="op">|</span> <span class="va">r2_pred</span> <span class="op">&gt;=</span> <span class="fl">0.8</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -1138,14 +1235,14 @@ data frames (<code><a href="https://rdrr.io/r/base/cbind.html" class="external-l
 when the rows no longer match, and stops with class
 <code>opengwasr_no_provenance</code> if the operation dropped the
 attribute altogether.</p>
-<div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb84"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_provenance.html">og_provenance</a></span><span class="op">(</span><span class="va">top</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ── opengwasr provenance ─────────────────</span></span>
 <span><span class="co">## • Query: og_tophits(threshold = 5e-08, limit = 3, observed_only = FALSE, clump = FALSE, original_units = FALSE)</span></span>
 <span><span class="co">## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb</span></span>
 <span><span class="co">## • Jobs: 916a3f79</span></span>
 <span><span class="co">## • Rows: 3 returned (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-25 15:42:53 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-30 18:41:33 UTC</span></span></code></pre>
 <p>Record the Store Releases alongside your analysis. They identify
 exactly which data answered.</p>
 </div>
@@ -1325,7 +1422,7 @@ message), or you interrupted the wait (<a href="large-queries-and-jobs.html">Lar
 </table>
 <p>All of them also have class <code>opengwasr_error</code>. Catch one
 by its class:</p>
-<div class="sourceCode" id="cb84"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb86"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">info</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/og_analyses.html">og_analyses</a></span><span class="op">(</span><span class="va">src</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ukb-b-19953"</span>, <span class="st">"ieu-a-2"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  opengwasr_analysis_not_found <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="op">{</span></span>

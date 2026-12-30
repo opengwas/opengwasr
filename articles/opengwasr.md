@@ -37,6 +37,7 @@ a different answer.
 > | \#58, `og_api(ld = )` | `sources-api` |
 > | \#59, `og_local(ld = <LD Store>)` | `sources-local` |
 > | \#62, [`og_rho()`](https://opengwas.github.io/opengwasr/reference/og_rho.md) | `rho-matrix` |
+> | Effect labels, off until the Data API serves the columns | `effect-meaning`, `effect-meaning-filter` |
 > | Setup, always evaluated | `recordings`, `library`, `end-recordings` |
 >
 > \#62’s `rho-matrix` calls the API, and is recorded (below); the same
@@ -341,7 +342,10 @@ Analyses come back in the order you gave them, one per identifier. The
 metadata includes the trait (`analysis_label`, `trait_ontology_id`), the
 Assigned Ancestry, sample sizes (`sample_size`, `sample_size_kind`,
 `n_cases`, `n_controls`), how effects are scaled (`stored_effect_scale`,
-`original_sd`, `original_sd_method`), the publication and the licence.
+`original_sd`, `original_sd_method`), [what they
+describe](#effect-meaning) (`effect_unit`, `effect_type`,
+`effect_exposure`, `effect_exposure_unit`, `effect_derivation`), the
+publication and the licence.
 
 ### Legacy OpenGWAS identifiers
 
@@ -888,7 +892,9 @@ returns the same columns, in this order, on either Source:
 | `eaf` | The frequency of ALT |
 | `beta`, `se` | The effect of one copy of ALT, and its standard error |
 | `z`, `pval` | The z-score, for ALT, and the p-value |
-| `effect_scale` | The scale `beta` and `se` are on: `"sd"`, `"log_or"`, or `"original"` when you ask for `original_units = TRUE` |
+| `effect_scale` | The scale `beta` and `se` are on: `"sd"`, `"log_or"`, `"log_hazard"`, `"source_units"`, or `"original"` when you ask for `original_units = TRUE` |
+| `effect_unit` | For `"source_units"`, the unit, such as `"mmHg"`; `NA` on any other scale |
+| `effect_type`, `effect_exposure` | What `beta` describes: `"additive"`, `"interaction"` or `"main_effect_in_interaction_model"`, and the exposure of an interaction. `NA` is not known (see [What an effect describes](#effect-meaning)) |
 | `n`, `sample_size_kind`, `ncase`, `ncontrol` | Sample size, and what kind of count it is |
 | `r2_pred`, `effective_n` | For an Imputed Association, its r2_pred Score and Effective N; `NA` on every other Association (see [Imputed Associations](#imputed-associations)) |
 | `association_status` | The Association Status: `"observed"`, `"imputed"` or `"missing"` |
@@ -982,6 +988,53 @@ That error has class `opengwasr_original_units_unavailable`, a kind of
 effects (leave out `original_units`), and, if you need original units
 for a continuous trait, multiply `beta` and `se` by a phenotype SD you
 have from elsewhere, such as the source publication.
+
+### What an effect describes
+
+Most Analyses estimate the effect of one copy of ALT on the trait. A few
+estimate something else, and a few are in a unit of their own. They are
+in every answer that asks for them, labelled:
+
+| Column | What it says |
+|----|----|
+| `effect_scale` is `"source_units"` | `beta` is in the source’s own unit, because the trait’s standard deviation is not known. `effect_unit` names the unit |
+| `effect_type` is `"interaction"` | `beta` is how much the effect of ALT changes with `effect_exposure`, not the effect of ALT on the trait |
+| `effect_type` is `"main_effect_in_interaction_model"` | `beta` is the effect of ALT where the exposure is zero, from a model that also holds the interaction |
+
+[`og_analyses()`](https://opengwas.github.io/opengwasr/reference/og_analyses.md)
+also gives `effect_exposure_unit`, and `effect_derivation`: `"direct"`,
+or how the effects were made from other GWAS (`"mtag"`,
+`"genomic_sem"`).
+
+``` r
+
+info <- og_analyses(src, c("OGS-00011:GCST90014240", "OGS-00011:GCST90029007"))
+info[, c("id", "stored_effect_scale", "effect_type", "effect_exposure")]
+# illustrative
+#>                        id stored_effect_scale effect_type effect_exposure
+#> 1 OGS-00011:GCST90014240                  sd interaction             sex
+#> 2 OGS-00011:GCST90029007                  sd        <NA>            <NA>
+```
+
+`NA` means that nobody has recorded it, not that the effect is additive.
+
+`z` and `pval` can be compared across all of these, but `beta` only
+between Analyses with the same scale, unit and type. When an answer
+mixes them, opengwasr says so once, with a message of class
+`opengwasr_effects_differ` that counts the Analyses of each scale, unit
+and type. Its `counts` field holds the same table. No row is left out.
+To leave them out yourself:
+
+``` r
+
+hits <- og_phewas(src, "16:53767042:T:C")
+additive <- hits[!hits$effect_type %in% c("interaction", "main_effect_in_interaction_model") &
+                   !hits$effect_scale %in% "source_units", ]
+```
+
+With `original_units = TRUE`, an Analysis in source units comes back as
+it is: its `beta` is already in the source’s unit, and `effect_scale`
+stays `"source_units"`.
 
 ### Sample size
 
@@ -1113,7 +1166,7 @@ og_provenance(top)
     ## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb
     ## • Jobs: 916a3f79
     ## • Rows: 3 returned (truncated)
-    ## • Retrieved: 2026-12-25 15:42:53 UTC
+    ## • Retrieved: 2026-12-30 18:41:33 UTC
 
 Record the Store Releases alongside your analysis. They identify exactly
 which data answered.

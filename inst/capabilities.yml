@@ -146,7 +146,7 @@
   chunks: [local-source#local-python-hpc-shell, local-source#local-python-conda]
 
 - area: "Sources and credentials"
-  capability: "ogquery outside >=0.24,<0.25 refused before any read"
+  capability: "ogquery outside >=0.25,<0.26 refused before any read"
   source: "Local"
   planned: "#55"
   implemented: "yes"
@@ -493,8 +493,9 @@
   capability: "effect_unit, effect_type and effect_exposure on every Association row, and one message (opengwasr_effects_differ) when an answer mixes scales, units or effect types; no row is left out"
   source: "API + Local"
   planned: "after ogquery#92 (https://github.com/opengwas/ogquery/pull/92)"
-  implemented: "no"
-  note: "the vignette comes first; waits for the Data API's catalogue and ogquery to serve the label columns"
+  implemented: "yes"
+  note: "the labels come from the Analysis's metadata: the Data API's catalogue, or a Store Release's analyses.tsv. NA until the catalogue served and the Store Releases carry them. The vignette's chunks stay off until a recording has them"
+  tests: [test-effect-labels.R]
   chunks: [opengwasr#effect-meaning, opengwasr#effect-meaning-filter]
 
 - area: "Associations and identity"

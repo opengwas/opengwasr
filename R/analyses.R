@@ -41,6 +41,10 @@
 #' `original_sd_dispersion` double, as is each `ancestry_prop_<population>` (a proportion, from 0
 #' to 1); `eaf_scope`, `completed_against` and `eaf_orientation` text.
 #'
+#' `effect_unit`, `effect_type`, `effect_exposure`, `effect_exposure_unit` and `effect_derivation` say
+#' what the Analysis's effects describe (`vignette("opengwasr")`, "What an effect describes"), and are
+#' NA where nothing is recorded.
+#'
 #' `effect_consistency` is the build's check of each stored z against its source's p-value:
 #' `"passed"` or `"skipped"`. A skip says why in `effect_consistency_reason` (`"no_source_p_value"`,
 #' `"all_se_from_p_value"`, `"too_few_rows"` or `"joint_test_p_value"`; NA on a pass); a pass carries
@@ -417,16 +421,21 @@ release_analysis_columns <- c(
   n_loci_5e8 = "count", n_unclumped_5e8 = "count",
   effect_consistency = "text", effect_consistency_reason = "text",
   effect_consistency_median_abs_delta = "real", effect_consistency_median_delta = "real",
-  effect_consistency_n = "count"
+  effect_consistency_n = "count",
+  effect_unit = "text", effect_type = "text", effect_exposure = "text", effect_exposure_unit = "text",
+  effect_derivation = "text"
 )
 
-# The release-only columns the API's catalogue serves too (opengwasdb-stores#616), between
+# The release-only columns the API's catalogue serves too (opengwasdb-stores#616, and the effect
+# labels of its ADR 0047), between
 # `first_author` and `outcome_type` in its rows. A Local Source gives them the same place, and NA when
 # a Store Release's analyses.tsv lacks one, so the two Sources' columns agree in names and order. The
 # other release-only columns follow `release_id`, and `n_hits_5e8`, `n_hits_5e6` and `n_hits_5e4` are
 # a Local Source's alone (the API sends none).
 catalogue_release_columns <- c("completion_observed_maf_floor", "completion_n_below_floor_total",
-                               "observed_maf_floor", "n_loci_5e8", "n_unclumped_5e8")
+                               "observed_maf_floor", "n_loci_5e8", "n_unclumped_5e8",
+                               "effect_unit", "effect_type", "effect_exposure", "effect_exposure_unit",
+                               "effect_derivation")
 
 # The release-only columns named by a prefix, and their type: `ancestry_prop_<population>`, one per
 # reference population (analyses.py ANCESTRY_PROP_PREFIX; `Analysis.ancestry_prop`, "{population:

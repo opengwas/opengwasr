@@ -127,7 +127,8 @@ test_that("a local Analysis row has every API Source column in its order, then t
     "original_effect_scale", "original_sd", "original_sd_method", "maf_threshold", "info_score_threshold",
     "license", "publication_doi", "publication_pmid", "consortium", "first_author",
     "completion_observed_maf_floor", "completion_n_below_floor_total", "observed_maf_floor", "n_loci_5e8",
-    "n_unclumped_5e8", "outcome_type",
+    "n_unclumped_5e8", "effect_unit", "effect_type", "effect_exposure", "effect_exposure_unit",
+    "effect_derivation", "outcome_type",
     "trait_class", "ancestry_category", "label_from_source", "release_id",
     # analyses.tsv's columns the API Source doesn't return, in the file's order.
     "eaf_scope", "original_sd_dispersion", "completed_against", "completion_median_pearson_r",

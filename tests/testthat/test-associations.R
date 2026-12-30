@@ -10,7 +10,8 @@ other_snv <- "16:53767042:A:G"
 insertion <- "5:75701728:A:AAAAT"
 
 expected_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "chromosome", "position",
-                      "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "n",
+                      "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale",
+                      "effect_unit", "effect_type", "effect_exposure", "n",
                       "sample_size_kind", "ncase", "ncontrol", "r2_pred", "effective_n", "association_status",
                       "release_id")
 

@@ -1,0 +1,101 @@
+# What an effect describes: the label columns on every Association row and in og_analyses(), and the
+# one message when an answer mixes scales, units or effect types (vignette("opengwasr"), "What an
+# effect describes"). Labels are written into a copy of a bundled Store Release's analyses.tsv.
+
+labelled <- function(env = parent.frame()) {
+  release_with_analyses(function(table) {
+    table$effect_unit <- c("mmHg", "", "")
+    table$effect_type <- c("main_effect_in_interaction_model", "interaction", "")
+    table$effect_exposure <- c("sex", "sex", "")
+    table$effect_exposure_unit <- c("", "male or female", "")
+    table$effect_derivation <- c("", "", "mtag")
+    table$stored_effect_scale[table$analysis_id == "a"] <- "source_units"
+    table$original_sd_method[table$analysis_id == "a"] <- "unavailable"
+    table
+  }, env = env)
+}
+
+shape <- function(...) getFromNamespace("shape_associations", "opengwasr")(...)
+
+test_that("a Local Source gives an Analysis's effect labels, blank as NA", {
+  skip_if_no_local()
+  x <- og_analyses(og_local(labelled()), c("contract:a", "contract:b", "contract:c"))
+  expect_identical(x$stored_effect_scale, c("source_units", "sd", "sd"))
+  expect_identical(x$effect_unit, c("mmHg", NA, NA))
+  expect_identical(x$effect_type, c("main_effect_in_interaction_model", "interaction", NA))
+  expect_identical(x$effect_exposure, c("sex", "sex", NA))
+  expect_identical(x$effect_exposure_unit, c(NA, "male or female", NA))
+  expect_identical(x$effect_derivation, c(NA, NA, "mtag"))
+})
+
+test_that("every Association row carries its Analysis's labels, and a mixed answer says so once", {
+  skip_if_no_local()
+  src <- og_local(labelled())
+  said <- list()
+  x <- withCallingHandlers(
+    og_associations(src, "1:619020:A:G", c("contract:a", "contract:b", "contract:c")),
+    opengwasr_effects_differ = function(m) {
+      said <<- c(said, list(m))
+      rlang::cnd_muffle(m)
+    })
+  expect_length(said, 1)
+  at <- match(x$id, c("contract:a", "contract:b", "contract:c"))
+  expect_true(length(unique(at)) > 1)
+  expect_identical(x$effect_scale, c("source_units", "sd", "sd")[at])
+  expect_identical(x$effect_unit, c("mmHg", NA, NA)[at])
+  expect_identical(x$effect_type, c("main_effect_in_interaction_model", "interaction", NA)[at])
+  expect_identical(x$effect_exposure, c("sex", "sex", NA)[at])
+  expect_equal(sum(said[[1]]$counts$n_analyses), length(unique(x$id)))
+})
+
+test_that("original_units = TRUE leaves an Analysis in source units as it is", {
+  skip_if_no_local()
+  src <- og_local(labelled())
+  plain <- og_associations(src, "1:619020:A:G", "contract:a")
+  x <- og_associations(src, "1:619020:A:G", "contract:a", original_units = TRUE)
+  expect_identical(x$effect_scale, "source_units")
+  expect_identical(x$beta, plain$beta)
+  expect_identical(x$se, plain$se)
+})
+
+# `counts` and the triggers, on rows shaped from made-up metadata.
+rows_of <- function(ids) {
+  one <- rep(1, length(ids))
+  data.frame(store_id = rep("S", length(ids)), analysis_id = ids, z = one, se = one, beta = one, pval = one)
+}
+info_of <- function(ids, scale = "sd", unit = NA, type = NA, exposure = NA) {
+  data.frame(id = paste0("S:", ids), stored_effect_scale = scale, effect_unit = unit, effect_type = type,
+             effect_exposure = exposure)
+}
+
+test_that("the message counts the Analyses of each scale, unit and type, commonest first", {
+  ids <- c("a", "b", "c", "d")
+  info <- info_of(ids, c("source_units", "sd", "sd", "log_or"), c("mmHg", NA, NA, NA), c(NA, "interaction", "interaction", NA),
+                  c(NA, "sex", "smoking", NA))
+  # Two rows of one Analysis count once.
+  m <- expect_message(shape(rows_of(c("a", "a", "b", "c", "d")), info), class = "opengwasr_effects_differ")
+  expect_equal(m$counts, data.frame(
+    effect_scale = c("sd", "source_units", "log_or"), effect_unit = c(NA, "mmHg", NA),
+    effect_type = c("interaction", NA, NA), n_analyses = c(2L, 1L, 1L)))
+})
+
+test_that("each of scale, unit and type is a difference; an exposure alone, or no metadata, is not", {
+  two <- c("a", "b")
+  differs <- function(...) expect_message(shape(rows_of(two), info_of(two, ...)), class = "opengwasr_effects_differ")
+  same <- function(...) expect_no_message(shape(rows_of(two), info_of(two, ...)), class = "opengwasr_effects_differ")
+  differs(scale = c("sd", "log_or"))
+  differs(scale = "source_units", unit = c("mmHg", "kg"))
+  differs(type = c("interaction", "additive"))
+  # Not recorded isn't additive.
+  differs(type = c(NA, "additive"))
+  same()
+  same(type = "interaction", exposure = c("sex", "smoking"))
+  same(scale = c("sd", NA))
+  expect_no_message(shape(rows_of(character()), info_of(two, scale = c("sd", "log_or"))), class = "opengwasr_effects_differ")
+})
+
+test_that("a Source that sends no labels gives them as NA", {
+  info <- info_of("a")[c("id", "stored_effect_scale")]
+  x <- shape(rows_of("a"), info)
+  expect_identical(c(x$effect_unit, x$effect_type, x$effect_exposure), rep(NA_character_, 3))
+})

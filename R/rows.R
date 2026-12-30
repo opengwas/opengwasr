@@ -13,19 +13,22 @@
 # `n_controls`) and describe the Analysis-level count, not where a row's `n` came from.
 #
 # `original_units = TRUE` rescales `beta` and `se` of Analyses stored per SD by their `original_sd`
-# and sets `effect_scale` to "original" (`z` and `pval` don't change); log-odds Analyses pass through.
+# and sets `effect_scale` to "original" (`z` and `pval` don't change); log-odds Analyses pass through,
+# and so do those in source units, already in the source's.
 # It refuses every other Analysis stored per SD (see `check_original_units()`).
 #
-# `effect_scale` always comes from the Analysis's metadata (`stored_effect_scale`, "sd" or
-# "log_or"), never from a row; `id` is the Analysis's canonical id. `rsid` is NA for a variant with
+# `effect_scale` always comes from the Analysis's metadata (`stored_effect_scale`: "sd", "log_or",
+# "log_hazard" or "source_units"), never from a row, and so do `effect_unit`, `effect_type` and
+# `effect_exposure`, NA where the catalogue or Store Release says nothing. An answer that mixes them
+# is said to once (inform_effects_differ()); no row is left out for them. `id` is the Analysis's canonical id. `rsid` is NA for a variant with
 # no rsID (the API sends "."). The row fields that aren't columns of the row schema are left out
 # (`unshaped_fields`).
 
 # The columns every function that returns Associations leads with, in this order
 # (vignette: What the columns mean). Columns the API sends beyond these follow.
 association_columns <- c("id", "store_id", "analysis_id", "analysis_label", "cpra", "chromosome", "position",
-                         "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "n",
-                         "sample_size_kind", "ncase", "ncontrol", "r2_pred", "effective_n", "association_status",
+                         "ref", "alt", "rsid", "eaf", "beta", "se", "z", "pval", "effect_scale", "effect_unit",
+                         "effect_type", "effect_exposure", "n", "sample_size_kind", "ncase", "ncontrol", "r2_pred", "effective_n", "association_status",
                          "release_id")
 
 # The fields of the API's rows (and ogquery's) that the row schema leaves out: `log10_p` (`pval`
@@ -68,6 +71,7 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
     as(x)[at]
   }
   rows$effect_scale <- field("stored_effect_scale", as.character)
+  for (name in effect_label_columns) rows[[name]] <- field(name, as.character)
   rows$n <- if (is.null(rows$n)) field("sample_size", as.numeric) else ifelse(is.na(rows$n), field("sample_size", as.numeric), rows$n)
   rows$sample_size_kind <- field("sample_size_kind", as.character)
   rows$ncase <- field("n_cases", as.numeric)
@@ -82,7 +86,38 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
   first <- intersect(association_columns, names(rows))
   rows <- rows[, c(first, setdiff(names(rows), first)), drop = FALSE]
   rownames(rows) <- NULL
+  inform_effects_differ(rows)
   rows
+}
+
+# What `beta` means beyond its scale, on every Association row (vignette: What an effect describes).
+effect_label_columns <- c("effect_unit", "effect_type", "effect_exposure")
+
+# One message when an answer's Analyses don't all have the same scale, unit and effect type, so that
+# their `beta`s can't be compared. `counts` has a row for each combination, the commonest first, with
+# `n_analyses`. An unrecorded type (NA) is a type of its own: it isn't known to be additive. Analyses
+# whose exposures alone differ don't raise it. An Analysis with no metadata (`effect_scale` NA) says
+# nothing about its effects, so isn't counted.
+inform_effects_differ <- function(rows) {
+  by <- c("effect_scale", "effect_unit", "effect_type")
+  each <- rows[!duplicated(rows$id) & !is.na(rows$effect_scale), by, drop = FALSE]
+  kinds <- unique(each)
+  if (nrow(kinds) < 2) return(invisible())
+  of <- function(x) do.call(paste, c(x, sep = "\r"))
+  kinds$n_analyses <- tabulate(match(of(each), of(kinds)), nrow(kinds))
+  kinds <- kinds[order(-kinds$n_analyses, method = "radix"), , drop = FALSE]
+  rownames(kinds) <- NULL
+  scale <- ifelse(is.na(kinds$effect_unit), kinds$effect_scale, paste0(kinds$effect_scale, " (", kinds$effect_unit, ")"))
+  type <- ifelse(is.na(kinds$effect_type), "effect type not recorded", gsub("_", " ", kinds$effect_type, fixed = TRUE))
+  lines <- paste0(big_number(kinds$n_analyses), ifelse(kinds$n_analyses == 1, " Analysis: ", " Analyses: "), scale, ", ", type)
+  shown <- utils::head(lines, 6)
+  if (length(lines) > 6) shown <- c(shown, paste("and", length(lines) - 6, "more"))
+  rlang::inform(
+    c("These Analyses' effects aren't all of one kind, so compare `z` or `pval` between them, not `beta`.",
+      stats::setNames(shown, rep("*", length(shown))),
+      i = "See `effect_scale`, `effect_unit` and `effect_type`. No row is left out."),
+    class = "opengwasr_effects_differ", counts = kinds)
+  invisible()
 }
 
 # The numbers ogquery's `resolve_rows` writes as "." when there is none that the row schema keeps

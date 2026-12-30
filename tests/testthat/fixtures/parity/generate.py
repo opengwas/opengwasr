@@ -1,6 +1,6 @@
 """The parity fixtures' expected answers: what the real Data API would return for each golden Job.
 
-Run from the package root with a Python that has ogquery 0.24 or later 0.24, with its `genotype`
+Run from the package root with a Python that has ogquery 0.25 or later 0.25, with its `genotype`
 extra:
 
     python -I tests/testthat/fixtures/parity/generate.py
@@ -918,7 +918,8 @@ MANIFEST = ["analysis_label", "source_label", "source_analysis_id", "trait_ontol
             "sample_size", "n_cases", "n_controls", "stored_effect_scale", "original_effect_scale", "original_sd",
             "original_sd_method", "maf_threshold", "info_score_threshold", "license", "publication_doi",
             "publication_pmid", "consortium", "first_author", "completion_observed_maf_floor",
-            "completion_n_below_floor_total", "observed_maf_floor", "n_loci_5e8", "n_unclumped_5e8"]
+            "completion_n_below_floor_total", "observed_maf_floor", "n_loci_5e8", "n_unclumped_5e8",
+            "effect_unit", "effect_type", "effect_exposure", "effect_exposure_unit", "effect_derivation"]
 
 
 def typed(column_name: str, cell):

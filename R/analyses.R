@@ -292,6 +292,8 @@ type_analyses <- function(analyses) {
   as_type <- list(text = as.character, integer = as.integer, count = as.integer, real = as.double,
                   proportion = as.double)
   types <- c(analysis_columns, release_analysis_columns)
+  # The effect labels are always columns, NA where the catalogue served predates them.
+  for (name in setdiff(effect_analysis_columns, names(analyses))) analyses[[name]] <- rep(NA_character_, nrow(analyses))
   for (name in names(analyses)) {
     type <- if (name %in% names(types)) types[[name]] else release_column_type(name)
     if (!is.na(type)) analyses[[name]] <- as_type[[type]](analyses[[name]])
@@ -436,6 +438,9 @@ catalogue_release_columns <- c("completion_observed_maf_floor", "completion_n_be
                                "observed_maf_floor", "n_loci_5e8", "n_unclumped_5e8",
                                "effect_unit", "effect_type", "effect_exposure", "effect_exposure_unit",
                                "effect_derivation")
+
+# What an Analysis's effects describe (vignette: What an effect describes).
+effect_analysis_columns <- c("effect_unit", "effect_type", "effect_exposure", "effect_exposure_unit", "effect_derivation")
 
 # The release-only columns named by a prefix, and their type: `ancestry_prop_<population>`, one per
 # reference population (analyses.py ANCESTRY_PROP_PREFIX; `Analysis.ancestry_prop`, "{population:

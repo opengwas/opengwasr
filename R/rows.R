@@ -20,7 +20,7 @@
 # `effect_scale` always comes from the Analysis's metadata (`stored_effect_scale`: "sd", "log_or",
 # "log_hazard" or "source_units"), never from a row, and so do `effect_unit`, `effect_type` and
 # `effect_exposure`, NA where the catalogue or Store Release says nothing. An answer that mixes them
-# is said to once (inform_effects_differ()); no row is left out for them. `id` is the Analysis's canonical id. `rsid` is NA for a variant with
+# is said to once, when it is finished (inform_effects_differ()); no row is left out for them. `id` is the Analysis's canonical id. `rsid` is NA for a variant with
 # no rsID (the API sends "."). The row fields that aren't columns of the row schema are left out
 # (`unshaped_fields`).
 
@@ -86,7 +86,6 @@ shape_associations <- function(rows, analyses, original_units = FALSE, call = rl
   first <- intersect(association_columns, names(rows))
   rows <- rows[, c(first, setdiff(names(rows), first)), drop = FALSE]
   rownames(rows) <- NULL
-  inform_effects_differ(rows)
   rows
 }
 
@@ -97,7 +96,8 @@ effect_label_columns <- c("effect_unit", "effect_type", "effect_exposure")
 # their `beta`s can't be compared. `counts` has a row for each combination, the commonest first, with
 # `n_analyses`. An unrecorded type (NA) is a type of its own: it isn't known to be additive. Analyses
 # whose exposures alone differ don't raise it. An Analysis with no metadata (`effect_scale` NA) says
-# nothing about its effects, so isn't counted.
+# nothing about its effects, so isn't counted. Called on the finished answer, after clumping has
+# dropped rows, so it counts only the Analyses returned.
 inform_effects_differ <- function(rows) {
   by <- c("effect_scale", "effect_unit", "effect_type")
   each <- rows[!duplicated(rows$id) & !is.na(rows$effect_scale), by, drop = FALSE]
@@ -110,11 +110,9 @@ inform_effects_differ <- function(rows) {
   scale <- ifelse(is.na(kinds$effect_unit), kinds$effect_scale, paste0(kinds$effect_scale, " (", kinds$effect_unit, ")"))
   type <- ifelse(is.na(kinds$effect_type), "effect type not recorded", gsub("_", " ", kinds$effect_type, fixed = TRUE))
   lines <- paste0(big_number(kinds$n_analyses), ifelse(kinds$n_analyses == 1, " Analysis: ", " Analyses: "), scale, ", ", type)
-  shown <- utils::head(lines, 6)
-  if (length(lines) > 6) shown <- c(shown, paste("and", length(lines) - 6, "more"))
   rlang::inform(
     c("These Analyses' effects aren't all of one kind, so compare `z` or `pval` between them, not `beta`.",
-      stats::setNames(shown, rep("*", length(shown))),
+      stats::setNames(lines, rep("*", length(lines))),
       i = "See `effect_scale`, `effect_unit` and `effect_type`. No row is left out."),
     class = "opengwasr_effects_differ", counts = kinds)
   invisible()

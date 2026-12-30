@@ -2,6 +2,8 @@
 # one message when an answer mixes scales, units or effect types (vignette("opengwasr"), "What an
 # effect describes"). Labels are written into a copy of a bundled Store Release's analyses.tsv.
 
+real_scope <- getFromNamespace("query_scope", "opengwasr")
+
 labelled <- function(env = parent.frame()) {
   release_with_analyses(function(table) {
     table$effect_unit <- c("mmHg", "", "")
@@ -15,7 +17,11 @@ labelled <- function(env = parent.frame()) {
   }, env = env)
 }
 
-shape <- function(...) getFromNamespace("shape_associations", "opengwasr")(...)
+shape <- function(...) {
+  rows <- getFromNamespace("shape_associations", "opengwasr")(...)
+  getFromNamespace("inform_effects_differ", "opengwasr")(rows)
+  rows
+}
 
 test_that("a Local Source gives an Analysis's effect labels, blank as NA", {
   skip_if_no_local()
@@ -98,4 +104,35 @@ test_that("a Source that sends no labels gives them as NA", {
   info <- info_of("a")[c("id", "stored_effect_scale")]
   x <- shape(rows_of("a"), info)
   expect_identical(c(x$effect_unit, x$effect_type, x$effect_exposure), rep(NA_character_, 3))
+})
+
+test_that("the message names every kind it counts, however many", {
+  ids <- letters[1:8]
+  m <- expect_message(shape(rows_of(ids), info_of(ids, "source_units", paste0("unit", 1:8))), class = "opengwasr_effects_differ")
+  expect_equal(nrow(m$counts), 8)
+  for (unit in paste0("unit", 1:8)) expect_match(conditionMessage(m), paste0("(", unit, ")"), fixed = TRUE)
+})
+
+test_that("og_analyses() has the label columns from a catalogue that predates them, as NA text", {
+  labels <- c("effect_unit", "effect_type", "effect_exposure", "effect_exposure_unit", "effect_derivation")
+  old <- data.frame(store_id = "S", analysis_id = c("a", "b"), stored_effect_scale = "sd")
+  x <- finish_analyses(old, c("S:a", "S:b"))
+  for (name in labels) expect_identical(x[[name]], rep(NA_character_, 2), label = name)
+  expect_true(all(labels %in% names(finish_analyses(old[0, ], character()))))
+})
+
+test_that("Analyses whose rows clumping dropped are not counted", {
+  skip_if_no_local()
+  rows <- shape_associations(rows_of(c("a", "b")), info_of(c("a", "b"), c("sd", "log_or")))
+  expect_no_message(inform_effects_differ(rows[rows$id == "S:a", ]), class = "opengwasr_effects_differ")
+  # The engine says it after every contribution has finished with the rows.
+  src <- og_local(labelled())
+  kept <- "contract:b"
+  local_mocked_bindings(query_scope = function(...) {
+    scope <- real_scope(...)
+    scope$finish <- function(rows, ...) list(value = rows[rows$id == kept, , drop = FALSE])
+    scope
+  })
+  expect_no_message(x <- og_associations(src, "1:619020:A:G", c("contract:a", "contract:b")), class = "opengwasr_effects_differ")
+  expect_identical(unique(x$id), kept)
 })

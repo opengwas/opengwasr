@@ -119,6 +119,48 @@ test_that("og_analyses() has the label columns from a catalogue that predates th
   x <- finish_analyses(old, c("S:a", "S:b"))
   for (name in labels) expect_identical(x[[name]], rep(NA_character_, 2), label = name)
   expect_true(all(labels %in% names(finish_analyses(old[0, ], character()))))
+  # In the place a catalogue that has them gives them, so the columns' order never depends on it.
+  old$n_unclumped_5e8 <- 1L
+  old$outcome_type <- "continuous"
+  new <- cbind(old[1:4], effect_unit = c("mmHg", NA), effect_type = c("interaction", NA), effect_exposure = c("sex", NA),
+               effect_exposure_unit = NA, effect_derivation = NA, old["outcome_type"])
+  x <- finish_analyses(old, c("S:a", "S:b"))
+  y <- finish_analyses(new, c("S:a", "S:b"))
+  expect_identical(names(x), names(y))
+  expect_identical(y$effect_unit, c("mmHg", NA))
+  expect_identical(match("outcome_type", names(x)), match("effect_derivation", names(x)) + 1L)
+})
+
+test_that("both Sources give an Analysis's columns in one order, from a catalogue without the labels", {
+  skip_if_no_local()
+  fake <- local_fake_api(n_synthetic = 0, parity = "three")
+  api <- names(og_analyses(fake_source(fake), "contract:a"))
+  here <- names(og_analyses(local_source_of(), "contract:a"))
+  expect_true("effect_unit" %in% api)
+  both <- intersect(api, here)
+  expect_identical(intersect(here, api), both)
+  expect_identical(api[seq_len(match("outcome_type", api))], here[seq_len(match("outcome_type", here))])
+})
+
+test_that("a Variant Subset of mixed Analyses says so once, from either Source", {
+  skip_if_no_local()
+  fake <- local_fake_api(n_synthetic = 0, parity = "three")
+  mixed <- c("contract:a", "contract-hybrid:a")
+  real <- getFromNamespace("shape_associations", "opengwasr")
+  local_mocked_bindings(shape_associations = function(rows, analyses, ...) {
+    analyses$effect_type <- ifelse(analyses$id == "contract:a", "interaction", NA)
+    real(rows, analyses, ...)
+  })
+  for (src in list(local_source_of(), fake_source(fake))) {
+    said <- list()
+    withCallingHandlers(og_variant_subset(src, mixed, subset = "contract"),
+                        opengwasr_effects_differ = function(m) {
+                          said <<- c(said, list(m))
+                          rlang::cnd_muffle(m)
+                        })
+    expect_length(said, 1)
+    expect_identical(said[[1]]$counts$n_analyses, c(1L, 1L))
+  }
 })
 
 test_that("Analyses whose rows clumping dropped are not counted", {

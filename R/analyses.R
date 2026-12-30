@@ -292,8 +292,15 @@ type_analyses <- function(analyses) {
   as_type <- list(text = as.character, integer = as.integer, count = as.integer, real = as.double,
                   proportion = as.double)
   types <- c(analysis_columns, release_analysis_columns)
-  # The effect labels are always columns, NA where the catalogue served predates them.
-  for (name in setdiff(effect_analysis_columns, names(analyses))) analyses[[name]] <- rep(NA_character_, nrow(analyses))
+  # The effect labels are always columns, NA where the catalogue served predates them, in the place
+  # catalogue_release_columns gives them.
+  absent <- setdiff(effect_analysis_columns, names(analyses))
+  if (length(absent) > 0) {
+    first <- match("outcome_type", names(analyses), nomatch = ncol(analyses) + 1L) - 1L
+    columns <- append(names(analyses), absent, after = first)
+    for (name in absent) analyses[[name]] <- rep(NA_character_, nrow(analyses))
+    analyses <- analyses[columns]
+  }
   for (name in names(analyses)) {
     type <- if (name %in% names(types)) types[[name]] else release_column_type(name)
     if (!is.na(type)) analyses[[name]] <- as_type[[type]](analyses[[name]])

@@ -463,13 +463,15 @@ info[, c("id", "stored_effect_scale", "effect_type", "effect_exposure")]
 
 `NA` means that nobody has recorded it, not that the effect is additive.
 
-`z` and `pval` can be compared across all of these, but `beta` only between Analyses with the same scale, unit and type. When an answer mixes them, opengwasr says so once, with a message of class `opengwasr_effects_differ` that counts the Analyses of each scale, unit and type. Its `counts` field holds the same table. No row is left out. To leave them out yourself:
+`z` and `pval` can be compared across all of these, but `beta` only between Analyses with the same scale, unit and type. When an answer mixes them, opengwasr says so once, with a message of class `opengwasr_effects_differ` that counts the Analyses of each scale, unit and type. Its `counts` field holds the same table. No row is left out. To leave out the ones recorded as something other than an additive effect, or in their source's unit:
 
 ```{r effect-meaning-filter, eval = FALSE}
 hits <- og_phewas(src, "16:53767042:T:C")
-additive <- hits[!hits$effect_type %in% c("interaction", "main_effect_in_interaction_model") &
-                   !hits$effect_scale %in% "source_units", ]
+kept <- hits[!hits$effect_type %in% c("interaction", "main_effect_in_interaction_model") &
+               !hits$effect_scale %in% "source_units", ]
 ```
+
+This keeps the Analyses whose `effect_type` is `NA`, which is most of them.
 
 With `original_units = TRUE`, an Analysis in source units comes back as it is: its `beta` is already in the source's unit, and `effect_scale` stays `"source_units"`.
 

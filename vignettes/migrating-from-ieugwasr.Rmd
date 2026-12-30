@@ -198,7 +198,7 @@ nrow(observed)
 
 ### Continuous traits are per SD {#per-sd}
 
-ieugwasr returned effects on whatever scale each source published. opengwasr returns continuous traits **per SD** by default, so effects are comparable across Analyses, and says so in `effect_scale` on every Association. For natural units, pass `original_units = TRUE`. opengwasr rescales by the Analysis's recorded phenotype SD, and refuses when there isn't one.
+ieugwasr returned effects on whatever scale each source published. opengwasr returns continuous traits **per SD** by default, so effects are comparable across Analyses. `effect_scale` on every Association says which scale its `beta` is on: check it, because an Analysis whose SD nobody knows stays in its source's unit (`"source_units"`, with the unit in `effect_unit`). For natural units, pass `original_units = TRUE`. opengwasr rescales by the Analysis's recorded phenotype SD, and refuses when there isn't one.
 
 ```{r per-sd, eval = FALSE}
 og_associations(src, "rs1421085", "OGS-00011:GCST90624700",

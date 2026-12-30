@@ -365,18 +365,19 @@ test_api("og_tophits(): naming the recorded LD resource by its label or its ance
   by_ancestry <- cad_top(with_ld(src, "EUR"))
   # The recorded resource is Pan-UKB, so either way of naming it reads stored Clumps.
   # A live Store Release may record other LD resources for Y and MT, which Pan-UKB lacks: it is then not
-  # the whole recorded configuration, and the leads are computed in it, chosen as it was named. The API
-  # publishes one LD resource per ancestry (`/api/batches`, `carries$stored_clumps`), not those of Y and MT, so
-  # this can't say beforehand which holds; both calls must agree.
+  # the whole recorded configuration, and the leads are computed in it, chosen as it was named. A query with
+  # no `ld` reads the stored Clumps, and its report says what they record.
+  other_y_mt <- if (backend == "live") {
+    recorded <- names(unlist(og_provenance(cad_top(src))$clump_metadata[[1]]$stored))
+    stores <- og_ld_stores(src)
+    covers <- names(stores$t_far_by_chromosome[[match(panukb, stores$label)]])
+    (any(grepl("ld_stores_y.EUR.", recorded, fixed = TRUE)) && !"Y" %in% covers) ||
+      (any(grepl("ld_stores_mt.EUR.", recorded, fixed = TRUE)) && !"MT" %in% covers)
+  } else FALSE
   expect_equal(unique(c(by_name$clump_ld, by_ancestry$clump_ld)), panukb)
   how <- function(top) c(unique(top$clump_ld_choice), og_provenance(top)$clump$clumps)
-  if (backend == "fake" || "stored" %in% c(how(by_name), how(by_ancestry))) {
-    expect_equal(how(by_name), c("recorded", "stored"))
-    expect_equal(how(by_ancestry), c("recorded", "stored"))
-  } else {
-    expect_equal(how(by_name), c("user", "computed"))
-    expect_equal(how(by_ancestry), c("ancestry_default", "computed"))
-  }
+  expect_equal(how(by_name), if (other_y_mt) c("user", "computed") else c("recorded", "stored"))
+  expect_equal(how(by_ancestry), if (other_y_mt) c("ancestry_default", "computed") else c("recorded", "stored"))
   expect_equal(by_name$cpra, by_ancestry$cpra)
 })
 
@@ -854,8 +855,10 @@ test_api("a CPRA spelt otherwise is answered as the variant the API reads it as,
   expect_match(conditionMessage(w), gone, fixed = TRUE)
   # Each lead's own chromosome's r2, where the chromosomes' thresholds differ.
   mixed <- function(mt) suppressWarnings(og_clump(s, data.frame(id = cad, cpra = c(mt, snv), z = c(9, 8)), by_analysis = FALSE))
-  expect_identical(mixed("chrM:5005:t:c")$clump_r2, mixed("MT:5005:T:C")$clump_r2)
-  expect_false(anyNA(mixed("chrM:5005:t:c")$clump_r2))
+  as_chr_m <- mixed("chrM:73:a:g")
+  expect_identical(as_chr_m$cpra, c("chrM:73:a:g", snv))
+  expect_identical(as_chr_m$clump_r2, mixed("MT:73:A:G")$clump_r2)
+  expect_equal(length(unique(as_chr_m$clump_r2)), 2)
   # Collected later from a handle, too.
   expect_equal(og_job_result(s, og_submit(s, og_ld_reflookup, spelt)), og_ld_reflookup(s, spelt), ignore_attr = TRUE)
 })

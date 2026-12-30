@@ -1943,7 +1943,8 @@ fake_api <- function(world = fake_world()) {
     wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")
     # The chromosome as ogquery spells it (query_operations.py `canonical_position`, ogdb-api#221).
     positions <- vapply(as.character(unlist(body$positions)), function(p) {
-      sub(":A:C$", "", fake_identity(paste0(p, ":A:C"))$cpra %||% p)
+      cpra <- fake_identity(paste0(p, ":A:C"))$cpra
+      if (is.null(cpra)) p else sub(":A:C$", "", cpra)
     }, "", USE.NAMES = FALSE)
     rows <- Filter(function(v) paste0(v$chromosome, ":", v$position) %in% positions &&
                      paste0(v$store_id, "/", v$release_id) %in% wanted, world$variants)

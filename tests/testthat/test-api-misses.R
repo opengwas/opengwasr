@@ -280,6 +280,7 @@ test_api("the API reads a CPRA's chromosome, position and alleles as ogquery doe
   at <- og_variants_chrpos(src, "16:53767042", releases = "OGS-00011")
   expect_true("16:53767042:T:C" %in% at$cpra)
   expect_equal(og_variants_chrpos(src, "CHR16:53767042", releases = "OGS-00011"), at, ignore_attr = TRUE)
+  expect_equal(nrow(suppressWarnings(og_variants_chrpos(src, "16:53767042:A:C", releases = "OGS-00011"))), 0)
 })
 
 test_that("the fake's /api/variants/rsid takes rsIDs only, as the API does", {

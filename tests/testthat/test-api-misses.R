@@ -257,6 +257,37 @@ test_api("an identifier that names no variant is opengwasr_identity_malformed on
   expect_equal(refused(og_ld_matrix(eur, c("banana", "1:5:A:C"))), "banana")
 })
 
+test_api("the API reads a CPRA's chromosome, position and alleles as ogquery does", {
+  bmi <- "OGS-00011:GCST90029007"
+  eur <- og_api(inherit = src, ld = "EUR")
+  # Refused: a label no CPRA has, a position with a leading zero or of 0, equal alleles.
+  for (variant in c("XY:5:A:C", "01:5:A:C", "1:05:A:C", "1:0:A:C", "1:5:A:A", "1:5:A:*")) {
+    for (ask in list(function() og_associations(src, variant, bmi), function() og_ld_reflookup(eur, variant))) {
+      e <- expect_error(ask(), class = "opengwasr_identity_malformed", info = variant)
+      expect_equal(e$identifier, variant)
+    }
+  }
+  # Read: `chr` in any case, a chromosome's aliases, alleles in lower case.
+  for (variant in c("CHR1:5:a:c", "x:5:A:C", "23:5:A:C")) {
+    expect_equal(og_ld_reflookup(eur, variant)$cpra, variant)
+  }
+})
+
+test_that("the fake's /api/variants/rsid takes rsIDs only, as the API does", {
+  for (variant in c("1:5:A:C", "1:5:AG:GG", "banana", "RS123")) {
+    resp <- httr2::request(paste0(sub("/$", "", fake$url()), "/api/variants/rsid")) |>
+      httr2::req_auth_bearer_token(fake_key) |>
+      httr2::req_headers(`X-OGDB-User` = "test") |>
+      httr2::req_body_json(list(rsids = list(variant), releases = list(list(store_id = "OGS-00011", release_id = "x")))) |>
+      httr2::req_error(is_error = function(r) FALSE) |>
+      httr2::req_perform()
+    body <- httr2::resp_body_json(resp)
+    expect_equal(body$error, "identity_malformed", info = variant)
+    expect_equal(body$message, paste0("`rsids` '", variant, "' is not an rsID (rs and digits, such as rs123)"))
+    expect_null(body$trimmed)
+  }
+})
+
 test_api("a CPRA not in normal form is opengwasr_cpra_not_normal on the API Source, with the CPRA it would be", {
   bmi <- "OGS-00011:GCST90029007"
   given <- "16:53767041:CT:CC"

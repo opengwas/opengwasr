@@ -72,13 +72,18 @@ ld_query <- function(src, path, variants, spec) {
   })
 }
 
-# One Job's answer in the spelling of the CPRAs it was sent (`sent`). A Local Source's LD Store names
-# each variant by the CPRA ogquery reads it as (`chr1:619020:a:g` is `1:619020:A:G`), and reports
-# that CPRA for each variant sent, in order (`canonical`): the answer's variants (`cpra`, `lead`,
-# `query`, and the absent) are put back through that mapping, so every assembler matches them to the
-# variants given, never by comparing spellings. An API Source's Job reports none: it is as it came.
+# One Job's answer in the spelling of the CPRAs it was sent (`sent`). Both Sources name each variant by
+# the CPRA ogquery reads it as (`chr1:619020:a:g` is `1:619020:A:G`) and say which that is: a Local
+# Source for each variant sent, in order (`canonical`), the API for each one it spells otherwise
+# (`as_sent`, collect_job()). The answer's variants (`cpra`, `lead`, `query`, and the absent) are put
+# back through that mapping, so every assembler matches them to the variants given, never by comparing
+# spellings.
 ld_as_sent <- function(result, sent) {
   canonical <- result$canonical
+  if (is.null(canonical) && length(result$as_sent) > 0) {
+    spelt <- match(names(result$as_sent), sent)
+    canonical <- replace(sent, spelt[!is.na(spelt)], as.character(unlist(result$as_sent))[!is.na(spelt)])
+  }
   if (is.null(canonical) || identical(canonical, sent)) return(result)
   back <- function(x) {
     at <- match(x, canonical)

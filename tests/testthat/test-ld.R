@@ -364,11 +364,16 @@ test_api("og_tophits(): naming the recorded LD resource by its label or its ance
   by_name <- cad_top(with_ld(src, panukb))
   by_ancestry <- cad_top(with_ld(src, "EUR"))
   # The recorded resource is Pan-UKB, so either way of naming it reads stored Clumps.
-  # The live Store Release may record other LD resources for Y and MT, which Pan-UKB lacks: it is then not
-  # the whole recorded configuration, and the same leads are computed.
-  if (backend == "fake") {
-    expect_equal(unique(by_name$clump_ld_choice), "recorded")
-    expect_equal(unique(by_ancestry$clump_ld_choice), "recorded")
+  # A live Store Release may record other LD resources for Y and MT, which Pan-UKB lacks: it is then not
+  # the whole recorded configuration, and the leads are computed in it, chosen as it was named.
+  expect_equal(unique(c(by_name$clump_ld, by_ancestry$clump_ld)), panukb)
+  how <- function(top) c(unique(top$clump_ld_choice), og_provenance(top)$clump$clumps)
+  if (backend == "fake" || "stored" %in% c(how(by_name), how(by_ancestry))) {
+    expect_equal(how(by_name), c("recorded", "stored"))
+    expect_equal(how(by_ancestry), c("recorded", "stored"))
+  } else {
+    expect_equal(how(by_name), c("user", "computed"))
+    expect_equal(how(by_ancestry), c("ancestry_default", "computed"))
   }
   expect_equal(by_name$cpra, by_ancestry$cpra)
 })
@@ -823,4 +828,28 @@ test_that("og_ld_resource() refuses a non-Source", {
   expect_error(og_ld_resource(NULL), class = "opengwasr_source_required")
   expect_error(og_ld_resource("EUR"), class = "opengwasr_argument")
   expect_error(og_ld_resource(list(ld = "EUR")), class = "opengwasr_argument")
+})
+
+test_api("a CPRA spelt otherwise is answered as the variant the API reads it as, in all four verbs", {
+  # The API's submission says which canonical CPRA each such variant is (`variants_as_sent`, ogdb-api#318); the
+  # answer is matched to the variants given through that. test-local-ld-store.R asserts the same of a Local Source.
+  s <- with_ld(src, eur)
+  spelt <- c("chr16:53772541:a:g", snv)
+  expect_equal(og_ld_reflookup(s, spelt), transform(og_ld_reflookup(s, pair), cpra = spelt), ignore_attr = TRUE)
+  m <- og_ld_matrix(s, spelt)
+  expect_identical(dimnames(m), list(spelt, spelt))
+  expect_equal(unname(unclass(m)[1:2, 1:2]), unname(unclass(og_ld_matrix(s, pair))[1:2, 1:2]))
+  px <- og_ld_proxies(s, spelt[[1]], r2 = 0.5)
+  expect_identical(unique(px$query), spelt[[1]])
+  expect_equal(nrow(px), nrow(og_ld_proxies(s, pair[[1]], r2 = 0.5)))
+  ask <- function(v) og_clump(s, data.frame(id = cad, cpra = v, z = c(9, 8)))
+  expect_equal(ask(spelt)$clump_size, ask(pair)$clump_size)
+  expect_identical(ask(spelt)$cpra[[1]], spelt[[1]])
+  # One Store doesn't hold is absent in the spelling given.
+  gone <- "chr16:53772999:a:g"
+  expect_identical(og_ld_reflookup(s, c(gone, snv))$cpra, c(gone, snv))
+  w <- expect_warning(og_ld_matrix(s, c(gone, spelt)), "53772999")
+  expect_match(conditionMessage(w), gone, fixed = TRUE)
+  # Collected later from a handle, too.
+  expect_equal(og_job_result(s, og_submit(s, og_ld_reflookup, spelt)), og_ld_reflookup(s, spelt), ignore_attr = TRUE)
 })

@@ -62,7 +62,7 @@ local_endpoints <- list(
     wanted <- as.character(unlist(body$rsids))
     diagnostics <- local_diagnostics_keeper()
     answer <- local_variant_lookup(src, releases, call, function(facade, release) {
-      read <- local_read_variants(facade, wanted)
+      read <- local_read_variants(facade, wanted, call)
       diagnostics$keep(read$record, release$store_id)
       # A merged rsID is answered by the variants of its current rsID (an alias, R/misses.R): its rows
       # are kept, with that rsID, and the alias says which identifier they answer.

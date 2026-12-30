@@ -57,12 +57,15 @@
 #    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
 #    resolves it (the owner's comment of 12 December 2026 there asks the API to follow ogquery).
 #  * `n_basis`. The API and ogquery send it with every row (ogdb-api#316); opengwasr's row schema doesn't carry it
-#    (the owner's ruling of 21 December on #81), so it is dropped from the generated rows. `sample_size_scope` is
-#    left out of the og_analyses() comparison between the Sources below: the fake's catalogue rows have none.
+#    (the owner's ruling of 21 December on #81), so it is dropped from the generated rows.
 #  * What an identity error or a missing sample size says (#56, ogdb-api#311). Both Sources give the same classes
 #    and the same `identifier` and `trimmed` (asserted below), each with its own message. A missing sample size is a
 #    failed Job on the API, so it is `opengwasr_job_failed` too; its `ids` are the API's, bare Analysis ids, where a
 #    Local Source has `<store_id>:<analysis_id>` (the API doesn't say which GWAS Store refused).
+#  * An LD verb's CPRA that can't be read, or isn't in normal form. The API refuses it as it does everywhere
+#    (`opengwasr_identity`, with `identifier` and `trimmed`); a Local Source as `opengwasr_invalid_query`, since
+#    ogquery's LD operations raise one untyped error for every request they refuse (`ld/operations.py` `_cpras`).
+#    It is refused on both, before any LD is read; asserted below. It needs a typed error from ogquery.
 #  * Spelling of a miss's identifier. The Data API canonicalises a valid CPRA before it reads it
 #    (ogdb-api schemas.py `check_variant`: `chr1:799999:c:t` is `1:799999:C:T`) and names its miss so; a
 #    Local Source names it as ogquery was given it. opengwasr normalises nothing, so `og_misses()` has the
@@ -561,7 +564,7 @@ for (query in parity_queries) local({
     expect_identical(here$warnings, api$warnings)
     expect_identical(here$messages, api$messages)
     if (query$verb == "og_analyses") {
-      shared <- setdiff(names(api$value), c(catalogue_only, "sample_size_scope"))  # known difference: `sample_size_scope`
+      shared <- setdiff(names(api$value), catalogue_only)
       expect_identical(names(here$value)[seq_along(names(api$value))], names(api$value))
       # A double read from the catalogue's 17-digit text can land an ulp or two apart between the two
       # parsers (R's on macOS reads long literals differently, as in #78), so doubles are compared at a
@@ -600,6 +603,29 @@ test_that("both Sources refuse an identifier they can't read with the same class
     expect_s3_class(theirs, "opengwasr_identity")
     expect_identical(class(ours), class(theirs))
     for (field in c("identifier", "trimmed", "api_error")) expect_identical(ours[[field]], theirs[[field]])
+  }
+})
+
+test_that("both Sources refuse an rsID dbSNP doesn't spell with the same classes and fields", {
+  skip_if_no_local()
+  for (rsid in c("rs0000001", "rs0")) {
+    ours <- tryCatch(og_variants_rsid(local_source_of("dense"), rsid), error = identity)
+    theirs <- tryCatch(og_variants_rsid(fake_source(fake_three), rsid, releases = "contract"), error = identity)
+    expect_s3_class(theirs, "opengwasr_identity_malformed")
+    expect_identical(class(ours), class(theirs))
+    for (field in c("identifier", "api_error")) expect_identical(ours[[field]], theirs[[field]])
+  }
+})
+
+test_that("known difference: an LD verb's unreadable CPRA has no identity class on a Local Source", {
+  # test-api-misses.R asserts the API Source's classes for the same two kinds.
+  skip_if_no_local()
+  here <- og_local(ld = example_ld_store())
+  for (variant in c("banana", "1:619020:AG:GG")) {
+    ours <- tryCatch(og_ld_reflookup(here, variant), error = identity)
+    expect_s3_class(ours, "opengwasr_invalid_query")
+    expect_false(inherits(ours, "opengwasr_identity"))
+    expect_match(conditionMessage(ours), variant, fixed = TRUE)
   }
 })
 

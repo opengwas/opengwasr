@@ -1727,16 +1727,16 @@ local_read_associations <- function(facade, read, args, call = rlang::caller_env
     # range query's chromosome), and MissingSampleSize the `analysis_ids` lacking a usable N, bare
     # within the release; they are named here as the other Analyses are, `<store_id>:<analysis_id>`.
     ogquery.cpra_query.NotNormalCpra = function(e) {
-      og_abort(conditionMessage(e), class = c("opengwasr_cpra_not_normal", "opengwasr_identity"),
-               identifier = as.character(e$identifier), trimmed = as.character(e$trimmed), call = call)
+      og_abort(conditionMessage(e), class = api_error_class("cpra_not_normal", 400L),
+               api_error = "cpra_not_normal", identifier = as.character(e$identifier), trimmed = as.character(e$trimmed), call = call)
     },
     ogquery.identity.UnsupportedChromosome = function(e) {
-      og_abort(conditionMessage(e), class = c("opengwasr_identity_malformed", "opengwasr_identity"),
-               chromosome = as.character(e$chromosome), !!!local_identifier(e), call = call)
+      og_abort(conditionMessage(e), class = api_error_class("identity_malformed", 400L),
+               api_error = "identity_malformed", chromosome = as.character(e$chromosome), !!!local_identifier(e), call = call)
     },
     ogquery.identity.MalformedIdentity = function(e) {
-      og_abort(conditionMessage(e), class = c("opengwasr_identity_malformed", "opengwasr_identity"),
-               !!!local_identifier(e), call = call)
+      og_abort(conditionMessage(e), class = api_error_class("identity_malformed", 400L),
+               api_error = "identity_malformed", !!!local_identifier(e), call = call)
     },
     ogquery.identity.VariantNormalisationError = function(e) {
       og_abort(conditionMessage(e), class = api_error_class("invalid_query", 400L),
@@ -1744,8 +1744,8 @@ local_read_associations <- function(facade, read, args, call = rlang::caller_env
     },
     ogquery.associations.record.MissingSampleSize = function(e) {
       ids <- as.character(unlist(e$analysis_ids))
-      og_abort(conditionMessage(e), class = "opengwasr_sample_size_missing",
-               ids = if (length(ids) && !is.null(store_id)) paste0(store_id, ":", ids) else ids, call = call)
+      og_abort(conditionMessage(e), class = api_error_class("sample_size_missing", NA_integer_),
+               api_error = "sample_size_missing", ids = if (length(ids) && !is.null(store_id)) paste0(store_id, ":", ids) else ids, call = call)
     }
   )
 }

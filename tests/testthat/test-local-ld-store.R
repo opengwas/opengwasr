@@ -483,8 +483,7 @@ test_that("a missing score is sent as None, and refused before anything is read"
   skip_if_no_local()
   hits <- data.frame(id = bmi, cpra = c("1:619020:A:G", "1:621022:G:A"), z = c(9, NA))
   # ogquery's `validate` refuses None (a NaN would pass it and be refused later, as `invalid`). The
-  # API refuses the JSON null in its body model instead, as invalid_request (ogdb-api#318;
-  # test-ld.R): a known difference.
+  # API refuses the JSON null with the same class and a message of its own (ogdb-api#318; test-ld.R).
   e <- expect_error(og_clump(ld_only(), hits), class = "opengwasr_invalid_query")
   expect_identical(conditionMessage(e), "scores: a list of numbers, one per variant")
 })

@@ -109,7 +109,7 @@ test_api("rsIDs and CPRAs mix; an rsID's every CPRA is asked for; unresolvable r
   # (What was asked is read from the fake's record of the bodies; a live run has no such record.)
   if (backend == "fake") {
     asked <- unlist(utils::tail(fake_bodies("/api/associations"), 1)[[1]]$body$variants)
-    expect_setequal(asked, c(other_snv, snv, insertion, "5:75701728:AAAAT:AAAATAAAT"))
+    expect_setequal(asked, c(other_snv, snv, insertion, "5:75701728:A:AAAATAAAT"))
     expect_false(any(grepl("^rs", asked)))
     expect_false(any(duplicated(asked)))
   }
@@ -141,8 +141,8 @@ test_api("an rsID resolves to every CPRA it names, with the lookup's rows", {
     # Only the fake's rs1421085 names a second CPRA.
     expect_setequal(got$map$cpra[got$map$rsid == "rs1421085"], c(other_snv, snv))
     expect_equal(got$unresolved, "rs999999999")
-    expect_setequal(got$map$cpra[got$map$rsid == "rs34159589"], c(insertion, "5:75701728:AAAAT:AAAATAAAT"))
-    expect_equal(got$lookup$alt[got$lookup$cpra == "5:75701728:AAAAT:AAAATAAAT"], "AAAATAAAT")
+    expect_setequal(got$map$cpra[got$map$rsid == "rs34159589"], c(insertion, "5:75701728:A:AAAATAAAT"))
+    expect_equal(got$lookup$alt[got$lookup$cpra == "5:75701728:A:AAAATAAAT"], "AAAATAAAT")
   }
   # The whole variant rows, for og_variants_rsid().
   expect_true(all(c("cpra", "chromosome", "position", "ref", "alt", "rsid",

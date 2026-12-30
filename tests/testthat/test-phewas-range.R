@@ -258,7 +258,7 @@ test_api("og_variants_rsid() returns every CPRA an rsID names, one row each", {
   expect_true(all(c("rs1421085", "rs6567160") %in% v$rsid))
   expect_false("rs9999999" %in% v$rsid)
   if (backend == "fake") {
-    expect_setequal(v$cpra, c("5:75701728:A:AAAAT", "5:75701728:AAAAT:AAAATAAAT", other_snv, snv, "18:60161902:T:C"))
+    expect_setequal(v$cpra, c("5:75701728:A:AAAAT", "5:75701728:A:AAAATAAAT", other_snv, snv, "18:60161902:T:C"))
     expect_equal(nrow(v), 5)
     expect_setequal(v$rsid, c("rs34159589", "rs1421085", "rs6567160"))
   }
@@ -271,7 +271,7 @@ test_api("og_variants_chrpos() returns every CPRA at a position", {
   expect_true(all(paste0(v$chromosome, ":", v$position) %in% c("16:53767042", "5:75701728")))
   if (backend == "fake") {
     expect_equal(nrow(v), 4)
-    expect_setequal(v$cpra, c("5:75701728:A:AAAAT", "5:75701728:AAAAT:AAAATAAAT", other_snv, snv))
+    expect_setequal(v$cpra, c("5:75701728:A:AAAAT", "5:75701728:A:AAAATAAAT", other_snv, snv))
   }
   expect_equal(unique(v$store_id), "OGS-00011")
   expect_error(og_variants_chrpos(src, 5), class = "opengwasr_argument")

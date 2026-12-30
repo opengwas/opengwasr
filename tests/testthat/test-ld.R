@@ -364,8 +364,12 @@ test_api("og_tophits(): naming the recorded LD resource by its label or its ance
   by_name <- cad_top(with_ld(src, panukb))
   by_ancestry <- cad_top(with_ld(src, "EUR"))
   # The recorded resource is Pan-UKB, so either way of naming it reads stored Clumps.
-  expect_equal(unique(by_name$clump_ld_choice), "recorded")
-  expect_equal(unique(by_ancestry$clump_ld_choice), "recorded")
+  # The live Store Release may record other LD resources for Y and MT, which Pan-UKB lacks: it is then not
+  # the whole recorded configuration, and the same leads are computed.
+  if (backend == "fake") {
+    expect_equal(unique(by_name$clump_ld_choice), "recorded")
+    expect_equal(unique(by_ancestry$clump_ld_choice), "recorded")
+  }
   expect_equal(by_name$cpra, by_ancestry$cpra)
 })
 
@@ -609,10 +613,11 @@ test_that("Inf, -Inf and NaN are sent as main sent them, and the API refuses r2 
   expect_identical(sent[c("r2", "kb")], list(r2 = "Inf", kb = "Inf"))
 })
 
-test_that("a missing score is sent as JSON null, which the API's body model refuses (ogdb-api#318)", {
+test_that("a missing score is sent as JSON null, which the API refuses as invalid_query (ogdb-api#318)", {
   e <- expect_error(og_clump(with_ld(fake_source(fake), eur_id), data.frame(id = cad, cpra = pair, z = c(5, NA)),
                              by_analysis = FALSE),
-                    class = "opengwasr_invalid_request")
+                    class = "opengwasr_invalid_query")
+  expect_identical(conditionMessage(e), "scores.1: Input should be a valid number")
   sent <- ld_bodies("/api/ld/clump")
   expect_identical(sent[[length(sent)]]$scores, list(5L, NULL))
 })

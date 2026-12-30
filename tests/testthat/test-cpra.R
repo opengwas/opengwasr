@@ -136,8 +136,8 @@ test_that("the API's missing-value refusal is passed on (ogdb-api accepts no nul
     e <- expect_error(api_cpra(x), class = "opengwasr_invalid_request")
     expect_identical(e$api_message, unname(messages[[column]]))
   }
-  # A missing position is refused here, before any request: the API's ogquery 0.16 has no
-  # `position_missing` (ogdb-api#316), as the Byte Genome path has with ogquery 0.20.
+  # A missing position is refused here, before any request: the API takes no null position,
+  # where the Byte Genome path answers `position_missing`.
   x <- align_table()[1, ]
   x$pos <- NA
   expect_error(api_cpra(x), class = "opengwasr_argument")

@@ -39,6 +39,39 @@
       }
     }
   },
+  "identity_malformed": {
+    "status": 400,
+    "source": "ogdb-api @ 791a2fd, a test server",
+    "body": {
+      "error": "identity_malformed",
+      "message": "`variants` variant 'banana' is neither an rsID (rs123) nor a CPRA (chromosome:position:REF:ALT on GRCh38)",
+      "errors": [
+        {
+          "field": "variants",
+          "rule": "variant 'banana' is neither an rsID (rs123) nor a CPRA (chromosome:position:REF:ALT on GRCh38)",
+          "type": "value_error"
+        }
+      ],
+      "identifier": "banana"
+    }
+  },
+  "cpra_not_normal": {
+    "status": 400,
+    "source": "ogdb-api @ 791a2fd, a test server",
+    "body": {
+      "error": "cpra_not_normal",
+      "message": "`variants` variant '16:53767041:CT:CC' is not a normal CPRA: its alleles share bases; the normal form is '16:53767042:T:C'",
+      "errors": [
+        {
+          "field": "variants",
+          "rule": "variant '16:53767041:CT:CC' is not a normal CPRA: its alleles share bases; the normal form is '16:53767042:T:C'",
+          "type": "value_error"
+        }
+      ],
+      "identifier": "16:53767041:CT:CC",
+      "trimmed": "16:53767042:T:C"
+    }
+  },
   "analysis_not_found": {
     "status": 404,
     "source": "dev Data API",

@@ -26,7 +26,7 @@ This vignette follows one journey: set up Python, open your Store Releases, run 
 > | #63, `og_variant_subset()` | `local-variant-subset`, `local-subset-parity` |
 > | Setup, always evaluated | `setup`, `library` |
 >
-> #56's `local-misses` needs ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 set the pin, `>=0.25,<0.26`. It is on, with real output. #56's API chunks (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and `swapped-miss`) stay off until #66 records them against a Data API (the Variant Misses and aliases are built: the API Source reads them from the Job's metadata, ogdb-api#251, done); `identity-errors` also waits for ogdb-api#311.
+> #56's `local-misses` needs ogquery 0.16, which gives every CPRA that names no row a reason (`position_absent`, `cpra_absent`); #55 set the pin, `>=0.25,<0.26`. It is on, with real output. #56's API chunks (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and `swapped-miss`) are recorded in their own vignettes, all but `swapped-miss` (the Variant Misses and aliases are built: the API Source reads them from the Job's metadata, ogdb-api#251, done).
 >
 > The PLINK chunks read the bundled PLINK Reference, `inst/plink/ref`, matched by rsID. #55 regenerated it (`inst/plink/make-reference.R`) with the top-hit rsIDs of the contract Store Releases, such as `rs10020`, `rs10070` and `rs10213`, each with ALT as its first allele.
 >
@@ -251,7 +251,7 @@ og_status(local)
 
 ### Imputed Associations {#local-imputed}
 
-`dense_completed` is a Reference-Completed Store Release, so its Imputed Associations carry an r2_pred Score and an Effective N, as on the API Source ([Imputed Associations](opengwasr.html#imputed-associations)). The completion's reference N for `contract:a` is 10,000, so `effective_n` is 10,000 times `r2_pred`. (`effective_n` is `r2_pred` times the completion's reference N, which ogquery 0.19 gives a Local Source. Until the Data API moves to ogquery 0.19 (ogdb-api#316), the API Source still uses the Analysis's sample size times `r2_pred`, so the two Sources can differ for an Analysis whose reference N is not its sample size.) This window holds 11 Associations of `contract:a`: 3 are Imputed, with a score in both columns, and the 8 Observed ones have `NA` in both:
+`dense_completed` is a Reference-Completed Store Release, so its Imputed Associations carry an r2_pred Score and an Effective N, as on the API Source ([Imputed Associations](opengwasr.html#imputed-associations)). The completion's reference N for `contract:a` is 10,000, so `effective_n` is 10,000 times `r2_pred`. This window holds 11 Associations of `contract:a`: 3 are Imputed, with a score in both columns, and the 8 Observed ones have `NA` in both:
 
 ```{r local-r2-pred, eval = local_ready}
 near <- og_range(local, "contract:a", chromosome = "1", start = 630000, end = 637000)

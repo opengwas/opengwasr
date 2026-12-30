@@ -235,6 +235,47 @@ test_that("expanded-only Jobs never flag truncation", {
   expect_null(attr(og_misses(a), "truncated"))
 })
 
-test_that("the Data API refuses an rsID with a leading zero, as ogdb-api's RsidBody does", {
-  expect_error(og_variants_rsid(plain, "rs0000001", releases = "OGS-00011"), class = "opengwasr_invalid_query")
+# Identity errors and a missing sample size (ogdb-api#311) ------------------------------------------
+
+fake <- plain_fake  # test_api()'s fake
+
+test_api("an identifier that names no variant is opengwasr_identity_malformed on the API Source, on every verb", {
+  bmi <- "OGS-00011:GCST90029007"
+  eur <- og_api(inherit = src, ld = "EUR")
+  refused <- function(call) {
+    e <- expect_error(call, class = "opengwasr_identity_malformed")
+    expect_s3_class(e, "opengwasr_identity")
+    expect_identical(e$api_error, "identity_malformed")
+    expect_null(e$trimmed)
+    e$identifier
+  }
+  expect_equal(refused(og_associations(src, "banana", bmi)), "banana")
+  expect_equal(refused(og_associations(src, "99:5:A:C", bmi)), "99:5:A:C")
+  expect_equal(refused(og_associations(src, "1:5:A:N", bmi)), "1:5:A:N")
+  expect_equal(refused(og_phewas(src, "banana", releases = "OGS-00011")), "banana")
+  expect_equal(refused(og_variants_rsid(src, "rs0000001", releases = "OGS-00011")), "rs0000001")
+  expect_equal(refused(og_ld_matrix(eur, c("banana", "1:5:A:C"))), "banana")
+})
+
+test_api("a CPRA not in normal form is opengwasr_cpra_not_normal on the API Source, with the CPRA it would be", {
+  bmi <- "OGS-00011:GCST90029007"
+  given <- "16:53767041:CT:CC"
+  for (ask in list(function() og_associations(src, given, bmi),
+                   function() og_phewas(src, given, releases = "OGS-00011"),
+                   function() og_ld_matrix(og_api(inherit = src, ld = "EUR"), c(given, "1:5:A:C")))) {
+    e <- expect_error(ask(), class = "opengwasr_cpra_not_normal")
+    expect_s3_class(e, "opengwasr_identity")
+    expect_equal(e$identifier, given)
+    expect_equal(e$trimmed, "16:53767042:T:C")
+  }
+})
+
+test_that("a Job stopped for a missing sample size is opengwasr_sample_size_missing, naming the Analyses", {
+  fake_set(plain_fake, "job", "failed_sample_size", "normal")
+  e <- expect_error(og_associations(plain, "16:53767042:T:C", cad), class = "opengwasr_sample_size_missing")
+  expect_s3_class(e, "opengwasr_job_failed")
+  expect_false(inherits(e, "opengwasr_identity"))
+  expect_equal(e$ids, "GCST003116")
+  expect_equal(e$analyses_total, 1L)
+  expect_false(e$retryable)
 })

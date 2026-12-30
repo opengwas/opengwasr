@@ -349,6 +349,51 @@ fake_worker_refusal <- function() {
                         list(resources = list(facts))))
 }
 
+# A Job the reader stopped for want of a reference N, as ogdb-api 791a2fd reports it (operations.py
+# `failure_detail`, #311): `analyses` holds bare Analysis ids, as ogquery names them within a release.
+fake_sample_size_failure <- function() {
+  message <- paste0("1 Analysis(es) with imputed associations record no positive reference N (completion_reference_n where the ",
+                    "release records that column, else sample_size), or one whose effective_n at a returned row's score is ",
+                    "past a float64, so their effective_n cannot be stated (analysis_index (analysis_id): 7 (GCST003116)); a ",
+                    "Reference-Completed Store never completes such an Analysis")
+  list(error = message, error_detail = list(error = "sample_size_missing", message = message,
+                                            analyses = list("GCST003116"), analyses_total = 1L))
+}
+
+# The first of `values` that names no variant, or is a CPRA not in normal form, as ogdb-api 791a2fd
+# refuses it (schemas.py `check_variant` and `check_rsids`, #311): its `code`, `identifier` and, for
+# a CPRA, `trimmed`; NULL when every one is well formed.
+fake_identity_problem <- function(values, rsids = TRUE) {
+  for (value in unlist(values)) {
+    if (rsids && grepl("^rs[0-9]+$", value)) {
+      if (grepl("^rs0", value)) return(list(code = "identity_malformed", identifier = value, rsid = TRUE))
+      next
+    }
+    parts <- regmatches(value, regexec("^(?:chr)?([0-9]{1,2}|X|Y|MT):([0-9]+):([ACGTacgt]+):([ACGTacgt]+)$", value, perl = TRUE))[[1]]
+    if (length(parts) == 0 || !parts[[2]] %in% c(1:22, "X", "Y", "MT")) {
+      return(list(code = "identity_malformed", identifier = value, rsid = FALSE))
+    }
+    ref <- toupper(parts[[4]])
+    alt <- toupper(parts[[5]])
+    position <- as.integer(parts[[3]])
+    last <- function(x) substring(x, nchar(x))
+    while (min(nchar(ref), nchar(alt)) > 1 && last(ref) == last(alt)) {
+      ref <- substr(ref, 1, nchar(ref) - 1)
+      alt <- substr(alt, 1, nchar(alt) - 1)
+    }
+    while (min(nchar(ref), nchar(alt)) > 1 && substr(ref, 1, 1) == substr(alt, 1, 1)) {
+      ref <- substring(ref, 2)
+      alt <- substring(alt, 2)
+      position <- position + 1L
+    }
+    trimmed <- paste(parts[[2]], position, ref, alt, sep = ":")
+    if (nchar(ref) + nchar(alt) < nchar(parts[[4]]) + nchar(parts[[5]])) {
+      return(list(code = "cpra_not_normal", identifier = value, trimmed = trimmed))
+    }
+  }
+  NULL
+}
+
 # The LD Resource Registry as ogdb-api b1cd167 lists it (`GET /api/ld/stores`, ld_registry.py
 # `LDStoreInfo.as_dict`): the served rows of opengwasdb-stores' ld-resources.tsv, OGL-00001 to
 # OGL-00006, in that order, with each chromosome's t_far as ogquery 0.16's `t_far_of()` reads it from
@@ -678,7 +723,7 @@ fake_variants <- function() {
     list(alt = parts[[4]], chromosome = parts[[1]], cpra = cpra, position = as.integer(parts[[2]]),
          ref = parts[[3]], release_id = "OGS-00011-completed", rsid = rsid, store_id = "OGS-00011")
   }
-  list(variant("5:75701728:A:AAAAT", "rs34159589"), variant("5:75701728:AAAAT:AAAATAAAT", "rs34159589"),
+  list(variant("5:75701728:A:AAAAT", "rs34159589"), variant("5:75701728:A:AAAATAAAT", "rs34159589"),
        variant("16:53767042:A:G", "rs1421085"), variant("16:53767042:T:C", "rs1421085"),
        variant("18:60161902:T:C", "rs6567160"))
 }
@@ -869,6 +914,32 @@ fake_api <- function(world = fake_world()) {
     # What the fake found wrong, for whoever debugs a test; never in the body.
     if (length(problems) > 0) res$set_header("X-Fake-Problems", paste(problems, collapse = "; "))
     res$set_status(error$status)$send_json(edit(error$body), auto_unbox = TRUE, null = "null", digits = NA)
+  }
+  # Refuse the first identifier of `values` the API can't read, sent in the body's `field` (a query's:
+  # the message names the field and `errors` repeats it) or, for an LD verb, in `variants` (`detail`
+  # repeats the body). FALSE when there is none.
+  identity_refused <- function(req, res, values, field, ld = FALSE) {
+    found <- fake_identity_problem(values, rsids = !ld)
+    if (is.null(found)) return(FALSE)
+    shown <- paste0("'", found$identifier, "'")
+    spelling <- "CPRA (chromosome:position:REF:ALT on GRCh38)"
+    rule <- if (found$code == "cpra_not_normal") {
+      paste0(if (!ld) "variant ", shown, " is not a normal CPRA: ", if (!ld) "its alleles share bases; ",
+             "the normal form is '", found$trimmed, "'")
+    } else if (found$rsid) {
+      paste0(shown, " is not an rsID: dbSNP spells one rs and a number with no leading zero, and rs0 names nothing")
+    } else if (ld) paste0(shown, " is not a ", spelling)
+    else paste0("variant ", shown, " is neither an rsID (rs123) nor a ", spelling)
+    named <- c(list(identifier = found$identifier), if (!is.null(found$trimmed)) list(trimmed = found$trimmed))
+    fail(req, res, found$code, edit = function(b) {
+      if (ld) {
+        body <- c(list(error = found$code, message = rule), named)
+        return(c(body, list(detail = body)))
+      }
+      c(list(error = found$code, message = paste0("`", field, "` ", rule),
+             errors = list(list(field = field, rule = rule, type = "value_error"))), named)
+    })
+    TRUE
   }
   authorised <- function(req, res) {
     token <- sub("^Bearer ", "", req$get_header("Authorization") %||% "")
@@ -1115,7 +1186,7 @@ fake_api <- function(world = fake_world()) {
     scenario <- job$scenario
     waiting <- identical(scenario, "queued_running")
     status <- if (isTRUE(job$cancelled)) "cancelled" else if (waiting && n <= 2) "queued" else if (waiting && n == 3) "running" else switch(scenario,
-      never = "running", failed_request = , failed_temporary = , failed_leak = , failed_ld_refusal = "failed",
+      never = "running", failed_request = , failed_temporary = , failed_leak = , failed_ld_refusal = , failed_sample_size = "failed",
       cancelled = "cancelled", expired = "expired", bad_status = paste("weird", job$token), "succeeded")
     body <- list(job_id = job$id, status = status, endpoint = job$endpoint,
                  release_id = job$release_id, attempts = 1L,
@@ -1127,6 +1198,7 @@ fake_api <- function(world = fake_world()) {
       body$error_kind <- switch(scenario, failed_temporary = "temporary",
                                 failed_leak = paste("request", job$token), "request")
       if (identical(scenario, "failed_ld_refusal")) body[c("error", "error_detail")] <- fake_worker_refusal()
+      if (identical(scenario, "failed_sample_size")) body[c("error", "error_detail")] <- fake_sample_size_failure()
     }
     if (status == "succeeded" && !identical(scenario, "no_result")) {
       rows <- length(job$rows) + if (identical(scenario, "short_rows")) 1L else 0L
@@ -1486,6 +1558,7 @@ fake_api <- function(world = fake_world()) {
     world <- req$app$locals$world
     body <- req$json %||% list()
     received(req, "/api/associations", body)
+    if (identity_refused(req, res, body$variants, "variants")) return()
     if (parity_job(req, res, "/api/associations", body)) return()
     problems <- body_problems(req, body, "/api/associations")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
@@ -1514,9 +1587,7 @@ fake_api <- function(world = fake_world()) {
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
     wanted <- vapply(body$releases, function(r) paste0(r$store_id, "/", r$release_id), "")
     # `RsidBody` (schemas.py `check_rsids`, `_dbsnp_rsid`): rs and a number with no leading zero.
-    if (any(!grepl("^rs[1-9][0-9]*$", unlist(body$rsids)))) {
-      return(fail(req, res, "invalid_query", problems = "not an rsID"))
-    }
+    if (identity_refused(req, res, body$rsids, "rsids")) return()
     # A merged rsID is answered by its current rsID's variants, whose rows name the current rsID.
     asked <- unlist(body$rsids)
     asked <- c(asked, unlist(world$merged[intersect(asked, names(world$merged))]))
@@ -1648,8 +1719,16 @@ fake_api <- function(world = fake_world()) {
     if (!is.null(body$alids) && is.null(body$variants)) {
       return(fail(req, res, "invalid_query", edit = function(b) { b$message <- b$detail$message <- fake_alids_renamed; b }))
     }
+    # A missing score (ld_models.py: ogdb-api#318): the body's own message, as invalid_query.
+    missing_score <- which(vapply(body$scores, is.null, NA))
+    if (length(missing_score) > 0) {
+      return(fail(req, res, "invalid_query", edit = function(b) {
+        list(error = "invalid_query", message = paste0("scores.", missing_score[[1]] - 1L, ": Input should be a valid number"))
+      }))
+    }
     problems <- body_problems(req, body, endpoint)
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))
+    if (identity_refused(req, res, body$variants, "variants", ld = TRUE)) return()
     cpras <- unlist(body$variants)
     limit <- c(`/api/ld/matrix` = 500L, `/api/ld/proxies` = 1000L, `/api/ld/reflookup` = 10000L)[endpoint]
     if (!is.na(limit) && length(cpras) > limit && !isTRUE(req$app$locals$world$mode$lift_limits)) {
@@ -1754,6 +1833,7 @@ fake_api <- function(world = fake_world()) {
     world <- req$app$locals$world
     body <- req$json %||% list()
     received(req, "/api/phewas", body)
+    if (identity_refused(req, res, body$variant, "variant")) return()
     if (parity_job(req, res, "/api/phewas", body)) return()
     problems <- body_problems(req, body, "/api/phewas")
     if (length(problems) > 0) return(fail(req, res, "invalid_request", problems = problems))

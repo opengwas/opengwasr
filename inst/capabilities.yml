@@ -490,6 +490,14 @@
   chunks: [local-source#local-r2-pred, local-source#local-switch-columns]
 
 - area: "Associations and identity"
+  capability: "effect_unit, effect_type and effect_exposure on every Association row, and one message (opengwasr_effects_differ) when an answer mixes scales, units or effect types; no row is left out"
+  source: "API + Local"
+  planned: "after ogquery#92 (https://github.com/opengwas/ogquery/pull/92)"
+  implemented: "no"
+  note: "the vignette comes first; waits for the Data API's catalogue and ogquery to serve the label columns"
+  chunks: [opengwasr#effect-meaning, opengwasr#effect-meaning-filter]
+
+- area: "Associations and identity"
   capability: "original_units = TRUE rescales per-SD continuous Analyses; refused otherwise (opengwasr_original_units_unavailable)"
   source: "API"
   planned: "epic #1 (existing)"

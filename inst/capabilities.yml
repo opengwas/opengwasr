@@ -443,8 +443,8 @@
   source: "API"
   planned: "#56"
   implemented: "yes"
-  tests: [test-api-misses.R:242, test-api-misses.R:260, test-api-misses.R:273]
-  note: "from the API's own codes (ogdb-api#311, merged 30 Dec 2026; an API before it sends invalid_request). On opengwasr_sample_size_missing, which is a failed Job, `e$ids` are bare Analysis ids: the API doesn't name their GWAS Store"
+  tests: [test-api-misses.R:242, test-api-misses.R:301, test-api-misses.R:314]
+  note: "from the API's own codes (ogdb-api#311, merged 30 Dec 2026; an API before it sends invalid_request). On opengwasr_sample_size_missing, which is a failed Job, `e$ids` are <store_id>:<analysis_id> (ogdb-api#325), with `e$store_id` and `e$release_id`; bare, without those two, from an API before it or a failure kept from one"
   chunks: [opengwasr#identity-errors]
 
 - area: "Associations and identity"

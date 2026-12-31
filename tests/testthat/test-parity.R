@@ -56,8 +56,9 @@
 #    (the owner's ruling of 21 December on #81), so it is dropped from the generated rows.
 #  * What an identity error or a missing sample size says (#56, ogdb-api#311). Both Sources give the same classes
 #    and the same `identifier` and `trimmed` (asserted below), each with its own message. A missing sample size is a
-#    failed Job on the API, so it is `opengwasr_job_failed` too; its `ids` are the API's, bare Analysis ids, where a
-#    Local Source has `<store_id>:<analysis_id>` (the API doesn't say which GWAS Store refused).
+#    failed Job on the API, so it is `opengwasr_job_failed` too, and names the Store Release that refused
+#    (ogdb-api#325): `ids` are `<store_id>:<analysis_id>` on both, but bare from an API, or a failure it
+#    kept, from before that.
 #  * An LD verb's CPRA that can't be read, or isn't in normal form. The API refuses it as it does everywhere
 #    (`opengwasr_identity`, with `identifier` and `trimmed`); a Local Source as `opengwasr_invalid_query`, since
 #    ogquery's LD operations raise one untyped error for every request they refuse (`ld/operations.py` `_cpras`).

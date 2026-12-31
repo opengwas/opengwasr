@@ -242,8 +242,17 @@ api_body_abort <- function(src, body, status, call, fields = NULL, class = NULL,
     own$indexed_subsets <- if (length(quoted)) gsub("^'|'$", "", quoted) else character()
   }
   # A failed Job's `sample_size_missing` (ogdb-api#311) names the Analyses in `analyses`: they are
-  # `ids` too, the field a Local Source's condition has.
-  if (identical(code, "sample_size_missing")) own$ids <- as.character(unlist(own$analyses))
+  # `ids` too, the field a Local Source's condition has, and named as it names them,
+  # `<store_id>:<analysis_id>`. Before ogdb-api#325 the API didn't say which Store Release refused:
+  # the ids are then bare.
+  if (identical(code, "sample_size_missing")) {
+    own$ids <- as.character(unlist(own$analyses))
+    one <- function(x) is.character(x) && length(x) == 1 && nzchar(x)
+    if (one(own$store_id) && one(own$release_id)) {
+      if (length(own$ids) > 0) own$ids <- paste0(own$store_id, ":", own$ids)
+      bullets <- c(bullets, i = paste0("Refused by Store Release `", release_names(own$store_id, own$release_id), "`."))
+    }
+  }
   if ("opengwasr_busy" %in% classes) own$retry_after <- busy()
   if (identical(code, "ld_ancestry_unserved")) {
     bullets <- c(bullets, i = paste0("Give the Source an LD resource, such as `og_api(inherit = src, ld = \"EUR\")`; ",

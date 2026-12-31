@@ -316,7 +316,25 @@ test_that("a Job stopped for a missing sample size is opengwasr_sample_size_miss
   e <- expect_error(og_associations(plain, "16:53767042:T:C", cad), class = "opengwasr_sample_size_missing")
   expect_s3_class(e, "opengwasr_job_failed")
   expect_false(inherits(e, "opengwasr_identity"))
-  expect_equal(e$ids, "GCST003116")
+  expect_equal(e$ids, cad)
+  # The release that refused, wherever it comes in the Job.
+  asked <- c("OGS-00009:ukb-b-19953", cad)
+  both <- expect_error(og_associations(plain, "16:53767042:T:C", asked), class = "opengwasr_sample_size_missing")
+  expect_equal(both$ids, cad)
+  expect_equal(both$store_id, "OGS-00011")
+  # `ids` are what was asked for, so leaving them out answers the rest.
+  expect_no_error(suppressWarnings(og_associations(plain, "16:53767042:T:C", setdiff(asked, both$ids))))  # a Variant Miss
+  expect_equal(e$analyses, list("GCST003116"))
+  expect_equal(paste0(e$store_id, "/", e$release_id), "OGS-00011/OGS-00011-completed")
+  expect_match(conditionMessage(e), "Refused by Store Release `OGS-00011/OGS-00011-completed`.", fixed = TRUE)
   expect_equal(e$analyses_total, 1L)
   expect_false(e$retryable)
+})
+
+test_that("an API that doesn't name the Store Release (before ogdb-api#325) gives the bare Analysis ids", {
+  fake_set(plain_fake, "job", "failed_sample_size_unnamed", "normal")
+  e <- expect_error(og_associations(plain, "16:53767042:T:C", cad), class = "opengwasr_sample_size_missing")
+  expect_equal(e$ids, "GCST003116")
+  expect_null(e$store_id)
+  expect_no_match(conditionMessage(e), "Refused by")
 })

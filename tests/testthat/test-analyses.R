@@ -163,7 +163,7 @@ test_api("a Store Release can be pinned, in either form", {
 
 test_api("without `releases`, each GWAS Store answers from its sole served Store Release", {
   info <- og_analyses(src, c(cad, "OGS-00009:ukb-b-19953"))
-  expect_equal(info$release_id, c(sub(".*/", "", served("OGS-00011/OGS-00011-completed")), "OGS-00009-completed"))
+  expect_equal(info$release_id, c(sub(".*/", "", served("OGS-00011/OGS-00011-completed")), sub(".*/", "", served("OGS-00009/OGS-00009-completed"))))
 })
 
 test_api("several Releases can be pinned at once", {

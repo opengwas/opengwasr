@@ -18,7 +18,7 @@ cpra_columns <- c("cpra", "ref", "alt", "effect_is_alt", "status")
 #' @param chr,pos,a1,a2 The names of the columns holding the chromosome, the 1-based GRCh38
 #'   position (whole numbers; with a Byte Genome (`genome`), `NA` keeps its row, with status
 #'   `position_missing`; through the API, the default, a table with an `NA` position is refused,
-#'   class `opengwasr_argument`, until ogdb-api#316), the effect
+#'   class `opengwasr_argument`), the effect
 #'   allele and the other allele.
 #' @param ref The name of a column holding the allele your table declares to be REF (`NA` or `""`
 #'   for rows that declare none), or `NULL`. An indel's alleles alone don't say which is REF, so name
@@ -56,7 +56,7 @@ og_cpra <- function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = 
              class = "opengwasr_argument", call = call)
   }
   if (is.null(genome)) {
-    # The API's ogquery has no `position_missing` yet (ogdb-api#316): a missing position is refused
+    # The API takes no null position (ogdb-api 791a2fd: `pos must be an integer`): a missing one is refused
     # here, before any request. Only the Byte Genome path keeps its row.
     if (anyNA(positions)) {
       og_abort(c(paste0("`", pos, "` must hold whole numbers, with none missing, to align through the API."),

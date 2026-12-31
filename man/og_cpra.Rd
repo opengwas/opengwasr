@@ -20,7 +20,7 @@ og_cpra(
 \item{chr, pos, a1, a2}{The names of the columns holding the chromosome, the 1-based GRCh38
 position (whole numbers; with a Byte Genome (\code{genome}), \code{NA} keeps its row, with status
 \code{position_missing}; through the API, the default, a table with an \code{NA} position is refused,
-class \code{opengwasr_argument}, until ogdb-api#316), the effect
+class \code{opengwasr_argument}), the effect
 allele and the other allele.}
 
 \item{ref}{The name of a column holding the allele your table declares to be REF (\code{NA} or \code{""}

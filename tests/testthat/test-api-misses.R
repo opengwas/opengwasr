@@ -235,6 +235,88 @@ test_that("expanded-only Jobs never flag truncation", {
   expect_null(attr(og_misses(a), "truncated"))
 })
 
-test_that("the Data API refuses an rsID with a leading zero, as ogdb-api's RsidBody does", {
-  expect_error(og_variants_rsid(plain, "rs0000001", releases = "OGS-00011"), class = "opengwasr_invalid_query")
+# Identity errors and a missing sample size (ogdb-api#311) ------------------------------------------
+
+fake <- plain_fake  # test_api()'s fake
+
+test_api("an identifier that names no variant is opengwasr_identity_malformed on the API Source, on every verb", {
+  bmi <- "OGS-00011:GCST90029007"
+  eur <- og_api(inherit = src, ld = "EUR")
+  refused <- function(call) {
+    e <- expect_error(call, class = "opengwasr_identity_malformed")
+    expect_s3_class(e, "opengwasr_identity")
+    expect_identical(e$api_error, "identity_malformed")
+    expect_null(e$trimmed)
+    e$identifier
+  }
+  expect_equal(refused(og_associations(src, "banana", bmi)), "banana")
+  expect_equal(refused(og_associations(src, "99:5:A:C", bmi)), "99:5:A:C")
+  expect_equal(refused(og_associations(src, "1:5:A:N", bmi)), "1:5:A:N")
+  expect_equal(refused(og_phewas(src, "banana", releases = "OGS-00011")), "banana")
+  expect_equal(refused(og_variants_rsid(src, "rs0000001", releases = "OGS-00011")), "rs0000001")
+  expect_equal(refused(og_ld_matrix(eur, c("banana", "1:5:A:C"))), "banana")
+})
+
+test_api("the API reads a CPRA's chromosome, position and alleles as ogquery does", {
+  bmi <- "OGS-00011:GCST90029007"
+  eur <- og_api(inherit = src, ld = "EUR")
+  # Refused: a label no CPRA has, a position with a leading zero or of 0, equal alleles.
+  for (variant in c("XY:5:A:C", "01:5:A:C", "1:05:A:C", "1:0:A:C", "1:5:A:A", "1:5:A:*")) {
+    for (ask in list(function() og_associations(src, variant, bmi), function() og_ld_reflookup(eur, variant))) {
+      e <- expect_error(ask(), class = "opengwasr_identity_malformed", info = variant)
+      expect_equal(e$identifier, variant)
+    }
+  }
+  # Read: `chr` in any case, a chromosome's aliases, alleles in lower case.
+  for (variant in c("CHR1:5:a:c", "x:5:A:C", "23:5:A:C")) {
+    expect_equal(og_ld_reflookup(eur, variant)$cpra, variant)
+  }
+  # A held Association is found however its CPRA is spelt.
+  for (spelt in c("CHR16:53767042:t:c", "16:53767042:T:C ")) {
+    expect_equal(og_associations(src, spelt, bmi)$cpra, "16:53767042:T:C")
+    expect_equal(og_phewas(src, spelt, releases = "OGS-00011")$id, og_phewas(src, "16:53767042:T:C", releases = "OGS-00011")$id)
+  }
+  # A position's chromosome is read by the same aliases (ogdb-api#221).
+  at <- og_variants_chrpos(src, "16:53767042", releases = "OGS-00011")
+  expect_true("16:53767042:T:C" %in% at$cpra)
+  expect_equal(og_variants_chrpos(src, "CHR16:53767042", releases = "OGS-00011"), at, ignore_attr = TRUE)
+  expect_equal(nrow(suppressWarnings(og_variants_chrpos(src, "16:53767042:A:C", releases = "OGS-00011"))), 0)
+})
+
+test_that("the fake's /api/variants/rsid takes rsIDs only, as the API does", {
+  for (variant in c("1:5:A:C", "1:5:AG:GG", "banana", "RS123")) {
+    resp <- httr2::request(paste0(sub("/$", "", fake$url()), "/api/variants/rsid")) |>
+      httr2::req_auth_bearer_token(fake_key) |>
+      httr2::req_headers(`X-OGDB-User` = "test") |>
+      httr2::req_body_json(list(rsids = list(variant), releases = list(list(store_id = "OGS-00011", release_id = "x")))) |>
+      httr2::req_error(is_error = function(r) FALSE) |>
+      httr2::req_perform()
+    body <- httr2::resp_body_json(resp)
+    expect_equal(body$error, "identity_malformed", info = variant)
+    expect_equal(body$message, paste0("`rsids` '", variant, "' is not an rsID (rs and digits, such as rs123)"))
+    expect_null(body$trimmed)
+  }
+})
+
+test_api("a CPRA not in normal form is opengwasr_cpra_not_normal on the API Source, with the CPRA it would be", {
+  bmi <- "OGS-00011:GCST90029007"
+  given <- "16:53767041:CT:CC"
+  for (ask in list(function() og_associations(src, given, bmi),
+                   function() og_phewas(src, given, releases = "OGS-00011"),
+                   function() og_ld_matrix(og_api(inherit = src, ld = "EUR"), c(given, "1:5:A:C")))) {
+    e <- expect_error(ask(), class = "opengwasr_cpra_not_normal")
+    expect_s3_class(e, "opengwasr_identity")
+    expect_equal(e$identifier, given)
+    expect_equal(e$trimmed, "16:53767042:T:C")
+  }
+})
+
+test_that("a Job stopped for a missing sample size is opengwasr_sample_size_missing, naming the Analyses", {
+  fake_set(plain_fake, "job", "failed_sample_size", "normal")
+  e <- expect_error(og_associations(plain, "16:53767042:T:C", cad), class = "opengwasr_sample_size_missing")
+  expect_s3_class(e, "opengwasr_job_failed")
+  expect_false(inherits(e, "opengwasr_identity"))
+  expect_equal(e$ids, "GCST003116")
+  expect_equal(e$analyses_total, 1L)
+  expect_false(e$retryable)
 })

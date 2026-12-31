@@ -270,8 +270,8 @@ def take(record, keep):
 
 def resolve(release: Release, record) -> list[dict]:
     """resolve.py `resolve_rows`: ogquery's own rows, every field, a missing rsID or EAF "."."""
-    # `n_basis` (ogquery 0.19's column after `n`) is left out: the Data API doesn't send it (ogdb-api#316),
-    # and opengwasr's row schema doesn't carry it (the owner's ruling of 21 December on #81).
+    # `n_basis` (ogquery 0.19's column after `n`) is left out: the Data API sends it (ogdb-api#316),
+    # but opengwasr's row schema doesn't carry it (the owner's ruling of 21 December on #81).
     return [{k: v for k, v in dict(row).items() if k != "n_basis"}
             for row in release.query.resolve(record, include_variant_info=True)]
 

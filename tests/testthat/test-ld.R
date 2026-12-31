@@ -364,8 +364,20 @@ test_api("og_tophits(): naming the recorded LD resource by its label or its ance
   by_name <- cad_top(with_ld(src, panukb))
   by_ancestry <- cad_top(with_ld(src, "EUR"))
   # The recorded resource is Pan-UKB, so either way of naming it reads stored Clumps.
-  expect_equal(unique(by_name$clump_ld_choice), "recorded")
-  expect_equal(unique(by_ancestry$clump_ld_choice), "recorded")
+  # A live Store Release may record other LD resources for Y and MT, which Pan-UKB lacks: it is then not
+  # the whole recorded configuration, and the leads are computed in it, chosen as it was named. A query with
+  # no `ld` reads the stored Clumps, and its report says what they record.
+  other_y_mt <- if (backend == "live") {
+    recorded <- names(unlist(og_provenance(cad_top(src))$clump_metadata[[1]]$stored))
+    stores <- og_ld_stores(src)
+    covers <- names(stores$t_far_by_chromosome[[match(panukb, stores$label)]])
+    (any(grepl("ld_stores_y.EUR.", recorded, fixed = TRUE)) && !"Y" %in% covers) ||
+      (any(grepl("ld_stores_mt.EUR.", recorded, fixed = TRUE)) && !"MT" %in% covers)
+  } else FALSE
+  expect_equal(unique(c(by_name$clump_ld, by_ancestry$clump_ld)), panukb)
+  how <- function(top) c(unique(top$clump_ld_choice), og_provenance(top)$clump$clumps)
+  expect_equal(how(by_name), if (other_y_mt) c("user", "computed") else c("recorded", "stored"))
+  expect_equal(how(by_ancestry), if (other_y_mt) c("ancestry_default", "computed") else c("recorded", "stored"))
   expect_equal(by_name$cpra, by_ancestry$cpra)
 })
 
@@ -609,10 +621,11 @@ test_that("Inf, -Inf and NaN are sent as main sent them, and the API refuses r2 
   expect_identical(sent[c("r2", "kb")], list(r2 = "Inf", kb = "Inf"))
 })
 
-test_that("a missing score is sent as JSON null, which the API's body model refuses (ogdb-api#318)", {
+test_that("a missing score is sent as JSON null, which the API refuses as invalid_query (ogdb-api#318)", {
   e <- expect_error(og_clump(with_ld(fake_source(fake), eur_id), data.frame(id = cad, cpra = pair, z = c(5, NA)),
                              by_analysis = FALSE),
-                    class = "opengwasr_invalid_request")
+                    class = "opengwasr_invalid_query")
+  expect_identical(conditionMessage(e), "scores.1: Input should be a valid number")
   sent <- ld_bodies("/api/ld/clump")
   expect_identical(sent[[length(sent)]]$scores, list(5L, NULL))
 })
@@ -818,4 +831,34 @@ test_that("og_ld_resource() refuses a non-Source", {
   expect_error(og_ld_resource(NULL), class = "opengwasr_source_required")
   expect_error(og_ld_resource("EUR"), class = "opengwasr_argument")
   expect_error(og_ld_resource(list(ld = "EUR")), class = "opengwasr_argument")
+})
+
+test_api("a CPRA spelt otherwise is answered as the variant the API reads it as, in all four verbs", {
+  # The API's submission says which canonical CPRA each such variant is (`variants_as_sent`, ogdb-api#318); the
+  # answer is matched to the variants given through that. test-local-ld-store.R asserts the same of a Local Source.
+  s <- with_ld(src, eur)
+  spelt <- c("chr16:53772541:a:g", snv)
+  expect_equal(og_ld_reflookup(s, spelt), transform(og_ld_reflookup(s, pair), cpra = spelt), ignore_attr = TRUE)
+  m <- og_ld_matrix(s, spelt)
+  expect_identical(dimnames(m), list(spelt, spelt))
+  expect_equal(unname(unclass(m)[1:2, 1:2]), unname(unclass(og_ld_matrix(s, pair))[1:2, 1:2]))
+  px <- og_ld_proxies(s, spelt[[1]], r2 = 0.5)
+  expect_identical(unique(px$query), spelt[[1]])
+  expect_equal(nrow(px), nrow(og_ld_proxies(s, pair[[1]], r2 = 0.5)))
+  ask <- function(v) og_clump(s, data.frame(id = cad, cpra = v, z = c(9, 8)))
+  expect_equal(ask(spelt)$clump_size, ask(pair)$clump_size)
+  expect_identical(ask(spelt)$cpra[[1]], spelt[[1]])
+  # One Store doesn't hold is absent in the spelling given.
+  gone <- "chr16:53772999:a:g"
+  expect_identical(og_ld_reflookup(s, c(gone, snv))$cpra, c(gone, snv))
+  w <- expect_warning(og_ld_matrix(s, c(gone, spelt)), "53772999")
+  expect_match(conditionMessage(w), gone, fixed = TRUE)
+  # Each lead's own chromosome's r2, where the chromosomes' thresholds differ.
+  mixed <- function(mt) suppressWarnings(og_clump(s, data.frame(id = cad, cpra = c(mt, snv), z = c(9, 8)), by_analysis = FALSE))
+  as_chr_m <- mixed("chrM:73:a:g")
+  expect_identical(as_chr_m$cpra, c("chrM:73:a:g", snv))
+  expect_identical(as_chr_m$clump_r2, mixed("MT:73:A:G")$clump_r2)
+  expect_equal(length(unique(as_chr_m$clump_r2)), 2)
+  # Collected later from a handle, too.
+  expect_equal(og_job_result(s, og_submit(s, og_ld_reflookup, spelt)), og_ld_reflookup(s, spelt), ignore_attr = TRUE)
 })

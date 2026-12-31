@@ -317,6 +317,9 @@ collect_job <- function(src, job, deadline, call) {
     rows = rows,
     # What the Data API says of the identifiers (`misses`, `aliases`: R/misses.R), as a Local Source's own.
     diagnostics = api_diagnostics(metadata),
+    # An LD Job's: the canonical CPRA of each variant sent in another spelling (ld_as_sent()). Only the
+    # submission's answer says it, as two spellings of one query share a Job.
+    as_sent = job$variants_as_sent,
     job = list(
       job_id = job$job_id,
       existing = isTRUE(job$existing),

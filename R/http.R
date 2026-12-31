@@ -162,6 +162,9 @@ api_error_parents <- list(
   # The same user choice as an ancestry the client can't match: choose the Source's LD resource.
   ld_ancestry_unserved = c("opengwasr_ld_unmatched", "opengwasr_refusal"),
   rho_unavailable = "opengwasr_refusal",
+  # An identifier the API can't read (ogdb-api#311), as a Local Source refuses it.
+  identity_malformed = "opengwasr_identity",
+  cpra_not_normal = "opengwasr_identity",
   indexed_subset_unavailable = "opengwasr_refusal",
   user_queue_full = "opengwasr_busy",
   queue_wait_too_long = "opengwasr_busy",
@@ -238,6 +241,9 @@ api_body_abort <- function(src, body, status, call, fields = NULL, class = NULL,
     quoted <- regmatches(held, gregexpr("'[A-Za-z0-9_.-]+'", held))[[1]]
     own$indexed_subsets <- if (length(quoted)) gsub("^'|'$", "", quoted) else character()
   }
+  # A failed Job's `sample_size_missing` (ogdb-api#311) names the Analyses in `analyses`: they are
+  # `ids` too, the field a Local Source's condition has.
+  if (identical(code, "sample_size_missing")) own$ids <- as.character(unlist(own$analyses))
   if ("opengwasr_busy" %in% classes) own$retry_after <- busy()
   if (identical(code, "ld_ancestry_unserved")) {
     bullets <- c(bullets, i = paste0("Give the Source an LD resource, such as `og_api(inherit = src, ld = \"EUR\")`; ",

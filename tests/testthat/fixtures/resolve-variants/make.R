@@ -2,6 +2,8 @@
 # 210893d), for the inputs below, on the fake API Source (parity world "three") and on a Local
 # Source over the bundled example Store Releases. Run from the package root on that commit:
 #   R_LIBS=... RETICULATE_PYTHON=... Rscript tests/testthat/fixtures/resolve-variants/make.R
+# The fake's second CPRA of rs34159589 has since been renamed in it, `5:75701728:AAAAT:AAAATAAAT` to its normal form's
+# spelling, `5:75701728:A:AAAATAAAT` (ref `A`): the API refuses a CPRA not in normal form (#56). Nothing else changed.
 # The Jobs' own fields (ids, times) aren't stable, so `jobs` is kept as its length.
 suppressMessages({ pkgload::load_all(quiet = TRUE); library(testthat) })
 source("tests/testthat/helper-fake-api.R"); source("tests/testthat/helper-local.R")

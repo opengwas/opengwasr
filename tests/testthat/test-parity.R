@@ -43,9 +43,6 @@
 #    then, CLUMPS_WRITTEN_KB), and the generator reads the bundle unchanged. A contract-bundle release written at
 #    10,000 kb would give one. test-local-stored-clumps.R covers it on a Local Source with a copy whose recorded
 #    window is edited to 10,000 kb, and test-stored-clumps.R on the API Source with the fake's.
-#  * A stricter threshold with the recorded window given (tophits-stored-clumps-strict-kb): ogquery.clumped, which the
-#    Local Source and the generator call, reads the stored leads; ogdb-api b1cd167, on ogquery 0.16, defers to LD
-#    and fails without it. ogquery owns these semantics now, so the golden follows it; ogdb-api#320 adopts it.
 #  * Clumping on the fly in an ancestry's default LD resource (no `ld` on the API Source): the generator models
 #    only a named LD Store, the one a Local Source carries, so tophits-on-the-fly-settings and
 #    tophits-uncovered-analysis use the `ld` source set; test-stored-clumps.R covers the API's choice.
@@ -55,32 +52,16 @@
 #    carry). The class
 #    (opengwasr_ld_ancestry_unserved) and `analyses` agree; test-local-stored-clumps.R asserts the Local Source's,
 #    test-stored-clumps.R the API Source's.
-#  * A top-hits threshold looser than every stored tier, on a Ragged Store Release. ogdb-api (at
-#    the generator's commit) refuses it, as for any release; ogquery 0.19, which the Local Source
-#    and the generator read, scans the Ragged release. tophits-ragged-scan follows ogquery; ogdb-api#221
-#    resolves it (the owner's comment of 12 December 2026 there asks the API to follow ogquery).
-#  * Sample sizes (#81, ogdb-api#316). The fake follows ogdb-api b1cd167 on ogquery 0.16; the Local Source and the
-#    generated answers (regenerated on 0.19, bundle 9) follow ogquery 0.19 (ogquery#66), so the real API and a Local
-#    Source differ until ogdb-api#316 moves the API to 0.19: (1) an imputed row's `effective_n` is r2_pred times the
-#    completion's `completion_reference_n`, where 0.16 used the Analysis's sample_size (on real OGS-00011
-#    GCST90624455 at 6:32574861:T:C, 397151.57 on 0.16, 5682.09 on 0.19); (2) `n` is the stored per-variant N where
-#    the release keeps one (bundle 9 Analysis b: 9100, 9200, 9800 against its sample_size 10000); (3) an
-#    Analysis's `sample_size_scope` is stated by the release and null from the 0.16 API, so it is left out of the
-#    og_analyses() comparison between the Sources below; (4) ogquery's `n_basis` is dropped from the generated rows
-#    (the row schema doesn't carry it: the owner's ruling of 21 December on #81). The Sources are compared on the
-#    generated answers, which are ogquery 0.19's, so (1) and (2) show nowhere as a failure; test-local-associations.R
-#    pins them as literals.
-#  * Float32 edge and Hybrid Ragged N (#81, ogdb-api#316; neither has a golden query: the fake serves ogquery
-#    0.19's answers). (a) At a top-hits threshold at the float32 edge, ogquery 0.16 keeps an Association that 0.19
-#    drops (`contract:b`, `1:619020:A:G`, threshold 1.2441921024124357e-15). (b) ogquery 0.16 refuses bundle 9's
-#    Hybrid releases (a Ragged Overflow's N beside `int8_residual` SE); 0.19 reads them. Until the Data API moves
-#    to 0.19, the real API differs from a Local Source in both.
-#  * Identity errors and a missing sample size (#56, ogdb-api#311). A Local Source refuses a spelling ogquery
-#    calls malformed or not normal with its own class (`opengwasr_identity_malformed`,
-#    `opengwasr_cpra_not_normal`) and a missing sample size with `opengwasr_sample_size_missing`; the API sends
-#    every identity refusal as a generic `400 invalid_query`, and a missing sample size as null, not refused.
-#    ogdb-api#311 asks for distinct codes. Left out: no golden query asks one; test-local-misses.R covers them on
-#    a Local Source.
+#  * `n_basis`. The API and ogquery send it with every row (ogdb-api#316); opengwasr's row schema doesn't carry it
+#    (the owner's ruling of 21 December on #81), so it is dropped from the generated rows.
+#  * What an identity error or a missing sample size says (#56, ogdb-api#311). Both Sources give the same classes
+#    and the same `identifier` and `trimmed` (asserted below), each with its own message. A missing sample size is a
+#    failed Job on the API, so it is `opengwasr_job_failed` too; its `ids` are the API's, bare Analysis ids, where a
+#    Local Source has `<store_id>:<analysis_id>` (the API doesn't say which GWAS Store refused).
+#  * An LD verb's CPRA that can't be read, or isn't in normal form. The API refuses it as it does everywhere
+#    (`opengwasr_identity`, with `identifier` and `trimmed`); a Local Source as `opengwasr_invalid_query`, since
+#    ogquery's LD operations raise one untyped error for every request they refuse (`ld/operations.py` `_cpras`).
+#    It is refused on both, before any LD is read; asserted below. It needs a typed error from ogquery.
 #  * Spelling of a miss's identifier. The Data API canonicalises a valid CPRA before it reads it
 #    (ogdb-api schemas.py `check_variant`: `chr1:799999:c:t` is `1:799999:C:T`) and names its miss so; a
 #    Local Source names it as ogquery was given it. opengwasr normalises nothing, so `og_misses()` has the
@@ -98,11 +79,6 @@
 #    and none is planned: a Ragged Store Release is published with its index, so only a damaged
 #    copy lacks it. Left out: the example releases have theirs; test-local-associations.R covers the
 #    local refusal.
-#  * Chromosome spelling in og_variants_chrpos(). A Local Source spells a chromosome as ogquery's
-#    `identity.normalise_chromosome()` does: `chr` dropped in any case, aliases such as `23` for X.
-#    ogdb-api#221 drops only a lowercase `chr` (query_operations.py `removeprefix("chr")`), so
-#    `CHR1:619020` or `23:99830` names no variant there. Left out: variants-chrpos-prefix asks only
-#    lowercase `chr`, where the two agree; test-local-lookups.R covers the rest on a Local Source.
 #  * og_analyses(). The catalogue's own columns (status, listed, trait_class, ancestry_category,
 #    label_from_source) are NA on a Local Source (#32's ruling): compared only on the shared
 #    columns, and those five asserted NA. The five columns opengwasdb-stores#616 added
@@ -116,11 +92,9 @@
 #    values. Use `og_statistics()` to fill the API answer. The two are left out of this comparison;
 #    the helper's own test below compares its answer with the Local Source: beta exactly, pval to
 #    a relative 1e-12.
-#  * A missing clump score (ogdb-api#318). og_clump() sends a missing |z| as null on the API Source
-#    and None on a Local Source, so both refuse it before any read, but with different classes: the
-#    API's body model (`scores: list[float]`) refuses null as `400 invalid_request` ("Malformed
-#    request"), and ogquery's `validate` refuses None as `invalid_query`. Left out of the golden
-#    set; test-ld.R and test-local-ld-store.R pin each.
+#  * What a missing clump score says (ogdb-api#318). og_clump() sends a missing |z| as null on the API
+#    Source and None on a Local Source, and both refuse it before any read as `invalid_query`, each with
+#    its own message. Left out of the golden set; test-ld.R and test-local-ld-store.R pin each.
 #  * HTTP. A refusal from the API Source carries what came over HTTP: `status`, `api_message` and
 #    `api_body`. A Local Source has no HTTP, so carries none of them, and carries the reason for a
 #    malformed request in `reason`, which the API gives only as "Malformed request". Permanent: the
@@ -581,7 +555,7 @@ for (query in parity_queries) local({
     expect_identical(here$warnings, api$warnings)
     expect_identical(here$messages, api$messages)
     if (query$verb == "og_analyses") {
-      shared <- setdiff(names(api$value), c(catalogue_only, "sample_size_scope"))  # known difference, ogdb-api#316
+      shared <- setdiff(names(api$value), catalogue_only)
       expect_identical(names(here$value)[seq_along(names(api$value))], names(api$value))
       # A double read from the catalogue's 17-digit text can land an ulp or two apart between the two
       # parsers (R's on macOS reads long literals differently, as in #78), so doubles are compared at a
@@ -609,6 +583,43 @@ for (query in parity_queries) local({
 
 # The optional helper closes the subset's one known difference: beta exactly, pval to a relative
 # 1e-12 (with an absolute floor of 1e-320 in the subnormal range), as in test-statistics.R.
+test_that("both Sources refuse an identifier they can't read with the same classes and fields", {
+  skip_if_no_local()
+  api <- fake_source(fake_three)
+  here <- local_source_of("dense")
+  asks <- list(function(src, v) og_associations(src, v, "contract:a"), function(src, v) og_phewas(src, v, releases = "contract"))
+  for (ask in asks) for (variant in c("banana", "99:5:A:C", "1:5:A:N", "1:619020:AT:AC")) {
+    ours <- tryCatch(ask(here, variant), error = identity)
+    theirs <- tryCatch(ask(api, variant), error = identity)
+    expect_s3_class(theirs, "opengwasr_identity")
+    expect_identical(class(ours), class(theirs))
+    for (field in c("identifier", "trimmed", "api_error")) expect_identical(ours[[field]], theirs[[field]])
+  }
+})
+
+test_that("og_variants_rsid() refuses all but an rsID dbSNP spells on both Sources, with the same classes and fields", {
+  skip_if_no_local()
+  for (rsid in list("rs0000001", "rs0", "1:619020:A:G", "1:619020:AT:AC", c("rs10020", "1:619020:A:G"))) {
+    ours <- tryCatch(og_variants_rsid(local_source_of("dense"), rsid), error = identity)
+    theirs <- tryCatch(og_variants_rsid(fake_source(fake_three), rsid, releases = "contract"), error = identity)
+    expect_s3_class(theirs, "opengwasr_identity_malformed")
+    expect_identical(class(ours), class(theirs))
+    for (field in c("identifier", "api_error")) expect_identical(ours[[field]], theirs[[field]])
+  }
+})
+
+test_that("known difference: an LD verb's unreadable CPRA has no identity class on a Local Source", {
+  # test-api-misses.R asserts the API Source's classes for the same two kinds.
+  skip_if_no_local()
+  here <- og_local(ld = example_ld_store())
+  for (variant in c("banana", "1:619020:AG:GG")) {
+    ours <- tryCatch(og_ld_reflookup(here, variant), error = identity)
+    expect_s3_class(ours, "opengwasr_invalid_query")
+    expect_false(inherits(ours, "opengwasr_identity"))
+    expect_match(conditionMessage(ours), variant, fixed = TRUE)
+  }
+})
+
 test_that("og_statistics() gives the Local Source's beta exactly and pval to a relative 1e-12", {
   skip_if_no_local()
   query <- parity_queries[["variant-subset-dense"]]

@@ -130,8 +130,7 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
     body = function(cpras, store, rows, cpra) {
       score <- unname(tapply(score[rows], cpra[rows], max)[cpras])
       # A missing score is null (None on a Local Source), never "NA" or NaN: refused before any
-      # read on either Source, as invalid_request by the API's body model and invalid_query by
-      # ogquery's `validate` (ogdb-api#318).
+      # read on either Source, as invalid_query (ogdb-api#318).
       scores <- as.list(score)
       scores[is.na(score)] <- list(NULL)
       c(list(scores = scores), given_settings(r2, kb))
@@ -148,13 +147,15 @@ og_clump.og_api_source <- function(src, data, r2 = NULL, kb = NULL, by_analysis 
       row_kb <- rep(NA_real_, nrow(data))
       for (k in seq_along(ctx$sets)) {
         set <- ctx$sets[[k]]
-        leads <- table(result_rows(set$results)$lead)
+        answered <- result_rows(set$results)
+        leads <- table(answered$lead)
         mine <- set$rows[cpra[set$rows] %in% names(leads) & active[set$rows]]
         used <- clump_used(set_metadata(set))
         keep[mine] <- TRUE
         size[mine] <- as.integer(leads[cpra[mine]])
         set_of[mine] <- k
-        row_r2[mine] <- used_r2(used, cpra_parts(cpra[mine])$chromosome)
+        # The chromosome as the answer names it, as `r2_by_chromosome` does (`chrM` is `MT`).
+        row_r2[mine] <- used_r2(used, answered$chromosome[match(cpra[mine], answered$cpra)])
         row_kb[mine] <- used$kb
       }
       sets <- ctx$sets[set_of[keep]]

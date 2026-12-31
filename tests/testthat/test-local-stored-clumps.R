@@ -154,7 +154,7 @@ test_that("a stricter threshold reads the stored Clumps' tier, and `limit` caps 
   expect_true(all(abs(top$z) >= 6.46))
   # The recorded window, given, with a stricter threshold, is still the stored Clumps' answer:
   # ogquery's three stored leads at 1e-10 (`ogquery.clumped.answer(query, ["a"], threshold=1e-10,
-  # kb=8000)`). ogdb-api b1cd167, on ogquery 0.16, defers to LD here; ogdb-api#320 adopts ogquery's.
+  # kb=8000)`). ogdb-api answers as ogquery does (ogdb-api#320).
   w <- expect_warning(top <- og_tophits(dense(), "contract:a", threshold = 1e-10, kb = 8000), class = "opengwasr_clump_absent")
   expect_identical(w$counts, data.frame(id = "contract:a", absent = 1, ambiguous = 0))
   expect_identical(top$cpra, c("1:619020:A:G", "MT:5005:T:C", "X:96827:C:T"))

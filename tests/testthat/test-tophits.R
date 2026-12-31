@@ -428,6 +428,8 @@ test_that("an Analysis stored per SD is rescaled only when its trait is known to
 
 test_api("a binary Analysis stored per SD is refused live", {
   skip_if(backend == "fake")
+  skip_if(!identical(og_analyses(src, "OGS-00009:ukb-b-13745")$stored_effect_scale, "sd"),
+          "the live Store Release no longer stores this binary Analysis per SD")
   e <- expect_error(
     top_hits(src, "OGS-00009:ukb-b-13745", limit = 5, releases = served(ukb_rel), original_units = TRUE),
     class = "opengwasr_original_units_unavailable"

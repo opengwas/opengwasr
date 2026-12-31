@@ -395,7 +395,7 @@ test_that("ogquery's n_basis is not an Association column", {
 
 # ogquery 0.19 (ogquery#66): an imputed row's effective_n is r2_pred times the completion's
 # `completion_reference_n`, not the Analysis's sample_size, and its `n` is the stored per-variant N where
-# the release keeps one. ogquery 0.16 (and the Data API on it, ogdb-api#316) used sample_size.
+# the release keeps one. ogquery 0.16 (and the Data API before ogdb-api#316) used sample_size.
 # ogquery 0.19, dense_completed, Analysis b (sample_size 10000, completion_reference_n 9800),
 # `range_phewas("1", 630000, 637000)` then `resolve(include_variant_info = True)`, imputed rows. Literals.
 test_that("an Imputed Association's effective_n is r2_pred times the completion's reference N", {

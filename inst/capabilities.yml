@@ -110,7 +110,7 @@
   source: "API"
   planned: "#58"
   implemented: "yes"
-  tests: [test-ld.R:644, test-ld.R:680, test-ld-registry.R:153]
+  tests: [test-ld.R:649, test-ld.R:685, test-ld-registry.R:153]
   chunks: [ld#ld-resource-override, ld#unassigned-ld]
 
 - area: "Sources and credentials"
@@ -184,7 +184,7 @@
   planned: "#59"
   implemented: "yes"
   note: "opened with ogquery's LD reader, its limits ogquery.ld.operations.describe()'s (ogquery 0.22, ogquery#80); a store describe() refuses (not keyed by CPRA, no Partner Rows) is refused as opengwasr_argument, arg ld"
-  tests: [test-local-ld-store.R:20, test-local-ld-store.R:492, test-local-ld-store.R:533]
+  tests: [test-local-ld-store.R:20, test-local-ld-store.R:491, test-local-ld-store.R:532]
   chunks: [opengwasr#sources-local, local-source#local-ld-store, local-source#local-ld-only]
 
 - area: "Sources and credentials"
@@ -201,7 +201,7 @@
   source: "Local"
   planned: "#59 (replaced the interim `ld_store =` / `geno_store =` refusals with `ld =`)"
   implemented: "yes"
-  tests: [test-local-ld.R:19, test-local-ld-store.R:492]
+  tests: [test-local-ld.R:19, test-local-ld-store.R:491]
   vignette: absent
 
 - area: "Sources and credentials"
@@ -217,7 +217,7 @@
   source: "Local"
   planned: "#59"
   implemented: "yes"
-  tests: [test-local-ld-store.R:507, test-local-ld.R:262]
+  tests: [test-local-ld-store.R:506, test-local-ld.R:262]
   chunks: [local-source#local-ld-inherit]
 
 - area: "Sources and credentials"
@@ -258,7 +258,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  tests: [test-local-lookups.R:13, test-local-lookups.R:116, test-local-lookups.R:149, test-parity.R:339]
+  tests: [test-local-lookups.R:13, test-local-lookups.R:116, test-local-lookups.R:149, test-parity.R:322]
   vignette: prose
 
 - area: "Catalogue and metadata"
@@ -274,7 +274,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  tests: [test-local-lookups.R:140, test-parity.R:339]
+  tests: [test-local-lookups.R:140, test-parity.R:322]
   chunks: [local-source#local-names]
 
 - area: "Catalogue and metadata"
@@ -306,7 +306,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  tests: [test-local-lookups.R:277, test-local-lookups.R:291, test-parity.R:339]
+  tests: [test-local-lookups.R:277, test-local-lookups.R:291, test-parity.R:322]
   chunks: [local-source#local-pin]
 
 - area: "Catalogue and metadata"
@@ -314,7 +314,7 @@
   source: "API"
   planned: "#57"
   implemented: "yes"
-  tests: [test-analyses.R:37, test-parity.R:453, test-contract.R:21]
+  tests: [test-analyses.R:37, test-parity.R:436, test-contract.R:21]
   chunks: [opengwasr#browsing-the-catalogue]
   note: "The API sends no n_hits_5e8, n_hits_5e6 or n_hits_5e4: a Local Source's alone (known difference)."
 
@@ -331,7 +331,7 @@
   source: "Local"
   planned: "#32 ruling (existing)"
   implemented: "yes"
-  tests: [test-parity.R:339, test-local-lookups.R:116]
+  tests: [test-parity.R:322, test-local-lookups.R:116]
   vignette: absent
 
 - area: "Associations and identity"
@@ -339,7 +339,7 @@
   source: "API"
   planned: "#55"
   implemented: "yes"
-  tests: [test-associations.R:28, test-parity.R:339]
+  tests: [test-associations.R:28, test-parity.R:322]
   chunks: [opengwasr#associations, migrating-from-ieugwasr#alt-effects, migrating-from-ieugwasr#cpra-vs-rsid]
 
 - area: "Associations and identity"
@@ -347,7 +347,7 @@
   source: "Local"
   planned: "#55"
   implemented: "yes"
-  tests: [test-local-associations.R:24, test-local-associations.R:61, test-parity.R:339]
+  tests: [test-local-associations.R:24, test-local-associations.R:61, test-parity.R:322]
   chunks: [local-source#local-associations, local-source#local-switch]
 
 - area: "Associations and identity"
@@ -387,7 +387,7 @@
   source: "API"
   planned: "#55"
   implemented: "yes"
-  tests: [test-associations.R:81, test-parity.R:339]
+  tests: [test-associations.R:81, test-parity.R:322]
   chunks: [opengwasr#associations]
 
 - area: "Associations and identity"
@@ -395,7 +395,7 @@
   source: "Local"
   planned: "#55"
   implemented: "yes"
-  tests: [test-parity.R:339]
+  tests: [test-parity.R:322]
   chunks: [local-source#local-associations]
 
 - area: "Associations and identity"
@@ -427,7 +427,7 @@
   source: "Local"
   planned: "#56"
   implemented: "yes"
-  tests: [test-local-misses.R:10-160, test-parity.R:339]
+  tests: [test-local-misses.R:10-160, test-parity.R:322]
   chunks: [local-source#local-misses, own-data#cpra-join]
 
 - area: "Associations and identity"
@@ -442,8 +442,9 @@
   capability: "Identity errors as classed errors (opengwasr_identity_malformed, opengwasr_cpra_not_normal, opengwasr_sample_size_missing)"
   source: "API"
   planned: "#56"
-  implemented: "partial"
-  note: "refused as the API's generic invalid_query; distinct codes and missing sample size wait ogdb-api#311"
+  implemented: "yes"
+  tests: [test-api-misses.R:242, test-api-misses.R:260, test-api-misses.R:273]
+  note: "from the API's own codes (ogdb-api#311, merged 30 Dec 2026; an API before it sends invalid_request). On opengwasr_sample_size_missing, which is a failed Job, `e$ids` are bare Analysis ids: the API doesn't name their GWAS Store"
   chunks: [opengwasr#identity-errors]
 
 - area: "Associations and identity"
@@ -460,7 +461,7 @@
   source: "API"
   planned: "epic #1 (existing)"
   implemented: "yes"
-  tests: [test-associations.R:28, test-tophits.R:105, test-parity.R:339]
+  tests: [test-associations.R:28, test-tophits.R:105, test-parity.R:322]
   chunks: [opengwasr#imputed-associations, migrating-from-ieugwasr#no-proxies]
 
 - area: "Associations and identity"
@@ -476,8 +477,8 @@
   source: "API"
   planned: "#57"
   implemented: "yes"
-  note: "the real API, on ogquery 0.16, states effective_n from the Analysis's sample_size; ogquery 0.19 uses the completion's completion_reference_n (a Local Source gives that; the API follows at ogdb-api#316). On the dev Data API (ogdb-api a2eedc11, ogquery 0.16.0, 25 Dec) the API Source multiplies r2_pred by the Analysis's sample size and a Local Source by the completion's reference N; they agree where the two are equal, as for the recorded CAD rows (opengwasr#imputed-associations). Also differing until then: at a threshold at the float32 edge 0.16 keeps an Association 0.19 drops (contract:b 1:619020:A:G, 1.2441921024124357e-15), and 0.16 refuses bundle 9's Hybrid releases that 0.19 reads"
-  tests: [test-associations.R:49-52, test-tophits.R:316, test-parity.R:339]
+  note: "r2_pred times the completion's completion_reference_n, on both Sources, from ogdb-api#316 (merged 30 Dec 2026). Checked against a test server of ogdb-api 791a2fd: OGS-00011:GCST90624455 at 6:32574861:T:C gives 5682.09. A Data API deployed before it multiplies by the Analysis's sample size instead"
+  tests: [test-associations.R:49-52, test-tophits.R:316, test-parity.R:322]
   chunks: [opengwasr#r2-pred]
 
 - area: "Associations and identity"
@@ -528,7 +529,7 @@
   planned: "epic #2 (existing)"
   implemented: "yes"
   note: "n is the stored per-variant N where the release keeps one (ogquery 0.19). Decided by the owner, 21 December (#81): ogquery's n_basis is not an Association column on either Source for now"
-  tests: [test-parity.R:339]
+  tests: [test-parity.R:322]
   chunks: [local-source#local-switch-columns]
 
 - area: "Associations and identity"
@@ -552,8 +553,8 @@
   source: "API + Local"
   planned: "epic #2 (existing); #55; LD #59; stored Clumps #61"
   implemented: "yes"
-  note: "the LD verbs' 14 golden queries (#59) answer through ogquery.ld.operations, as ogdb-api would; the clumped top hits (#61) through ogquery.clumped (ogquery 0.23, ogquery#84), stored or with the LD Store, which ogdb-api calls and whose parity table holds it to ogdb-api b1cd167. tophits-stored-clumps-strict-kb follows ogquery.clumped (stored leads at a stricter threshold with the recorded kb), where ogdb-api b1cd167 defers to LD until ogdb-api#320. No golden query for a release recorded at 10,000 kb: every bundled release records 8,000 kb (test-local-stored-clumps.R covers it on an edited copy)"
-  tests: [test-parity.R:460, test-parity.R:477, test-parity.R:519, test-parity.R:535, test-parity.R:555, test-parity.R:647]
+  note: "the LD verbs' 14 golden queries (#59) answer through ogquery.ld.operations, as ogdb-api would; the clumped top hits (#61) through ogquery.clumped (ogquery 0.23, ogquery#84), stored or with the LD Store, which ogdb-api calls and whose parity table holds it to ogdb-api b1cd167. No golden query for a release recorded at 10,000 kb: every bundled release records 8,000 kb (test-local-stored-clumps.R covers it on an edited copy)"
+  tests: [test-parity.R:443, test-parity.R:460, test-parity.R:502, test-parity.R:518, test-parity.R:538, test-parity.R:644]
   chunks: [local-source#local-rho-parity, local-source#local-subset-parity]
 
 - area: "Associations and identity"
@@ -578,7 +579,7 @@
   source: "Local"
   planned: "epic #2 (existing); #55"
   implemented: "yes"
-  tests: [test-local-associations.R:117, test-parity.R:339]
+  tests: [test-local-associations.R:117, test-parity.R:322]
   chunks: [local-source#local-switch, local-source#local-tophits]
 
 - area: "Top hits and clumping"
@@ -586,7 +587,7 @@
   source: "API"
   planned: "epic #1 (existing)"
   implemented: "yes"
-  tests: [test-tophits.R:19, test-api.R:380, test-split.R:71, test-split.R:99, test-parity.R:339]
+  tests: [test-tophits.R:19, test-api.R:380, test-split.R:71, test-split.R:99, test-parity.R:322]
   chunks: [opengwasr#tophits-threshold]
 
 - area: "Top hits and clumping"
@@ -602,7 +603,7 @@
   source: "API"
   planned: "#58"
   implemented: "yes"
-  tests: [test-ld.R:302, test-ld.R:354, test-ld.R:481, test-ld.R:687, test-ld-registry.R:184]
+  tests: [test-ld.R:302, test-ld.R:354, test-ld.R:485, test-ld.R:692, test-ld-registry.R:184]
   chunks: [ld#clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -626,8 +627,8 @@
   source: "API"
   planned: "#61"
   implemented: "yes"
-  note: "the vignette chunks stay off until ogdb-api#320: on the served OGS-00011 (25 Dec) the API's per-Analysis clump metadata names the stored Clumps' LD resource by its registry label (clump_ld panukb-EUR-X-k15-cpra), where ogquery.clumped gives the name the Store Release records (Pan-UKB-EUR); opengwasr reports what each gives. Leads, counts and r2 agree"
-  tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:75, test-stored-clumps.R:85, test-parity.R:383]
+  note: "the vignette chunks stay off until #66 records them against a Data API with ogdb-api#320 (merged 30 Dec 2026), which names the stored Clumps' LD resource as the Store Release records it (Pan-UKB-EUR), as a Local Source does"
+  tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:75, test-stored-clumps.R:85, test-parity.R:366]
   chunks: [ld#default-clumping, ld#stored-clumps, ld#clumping-provenance, migrating-from-ieugwasr#workflow, migrating-from-ieugwasr#clumping-defaults]
 
 - area: "Top hits and clumping"
@@ -635,7 +636,7 @@
   source: "Local"
   planned: "#61"
   implemented: "yes"
-  tests: [test-local-stored-clumps.R:32, test-local-stored-clumps.R:66, test-local-stored-clumps.R:135, test-local-stored-clumps.R:150, test-parity.R:555]
+  tests: [test-local-stored-clumps.R:32, test-local-stored-clumps.R:66, test-local-stored-clumps.R:135, test-local-stored-clumps.R:150, test-parity.R:538]
   chunks: [local-source#local-stored-clumps]
 
 - area: "Top hits and clumping"
@@ -677,7 +678,7 @@
   source: "Local"
   planned: "#59, #61"
   implemented: "yes"
-  tests: [test-local-stored-clumps.R:95, test-local-stored-clumps.R:116, test-local-ld-store.R:526, test-parity.R:555]
+  tests: [test-local-stored-clumps.R:95, test-local-stored-clumps.R:116, test-local-ld-store.R:525, test-parity.R:538]
   chunks: [local-source#local-clump-on-the-fly]
 
 - area: "Top hits and clumping"
@@ -686,7 +687,7 @@
   planned: "#60, #61"
   implemented: "yes"
   note: "ogquery.clumped plans and reads it, as for an LD Store (#61); the golden query geno-tophits-on-the-fly agrees with the API Source"
-  tests: [test-local-genotype-store.R:141, test-parity.R:547]
+  tests: [test-local-genotype-store.R:141, test-parity.R:530]
   vignette: prose
 
 - area: "Top hits and clumping"
@@ -710,7 +711,7 @@
   source: "API + Local"
   planned: "#58; stored vs computed #61"
   implemented: "yes"
-  tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:118, test-parity.R:504, test-local-stored-clumps.R:32, test-local-stored-clumps.R:170, test-parity.R:519, test-parity.R:555]
+  tests: [test-stored-clumps.R:13, test-stored-clumps.R:48, test-stored-clumps.R:118, test-parity.R:487, test-local-stored-clumps.R:32, test-local-stored-clumps.R:170, test-parity.R:502, test-parity.R:538]
   chunks: [ld#clumping-provenance, ld#stored-clumps]
 
 - area: "Top hits and clumping"
@@ -790,7 +791,7 @@
   source: "API"
   planned: "#62"
   implemented: "yes"
-  tests: [test-rho.R:30-85, test-parity.R:339]
+  tests: [test-rho.R:30-85, test-parity.R:322]
   chunks: [opengwasr#rho-matrix, local-source#local-rho-parity]
 
 - area: "Rho and Indexed Variant Subsets"
@@ -822,7 +823,7 @@
   source: "API"
   planned: "#63"
   implemented: "yes"
-  tests: [test-variant-subset.R:60, test-variant-subset.R:75, test-variant-subset.R:92, test-variant-subset.R:147, test-parity.R:429]
+  tests: [test-variant-subset.R:60, test-variant-subset.R:75, test-variant-subset.R:92, test-variant-subset.R:147, test-parity.R:412]
   chunks: [large-queries-and-jobs#variant-subsets, local-source#local-subset-parity]
 
 - area: "Rho and Indexed Variant Subsets"
@@ -830,7 +831,7 @@
   source: "Any data frame"
   planned: "#63 (owner decision 19 Dec)"
   implemented: "yes"
-  tests: [test-statistics.R:12, test-statistics.R:30, test-statistics.R:40, test-statistics.R:48, test-parity.R:429]
+  tests: [test-statistics.R:12, test-statistics.R:30, test-statistics.R:40, test-statistics.R:48, test-parity.R:412]
   chunks: [large-queries-and-jobs#variant-subset-statistics, local-source#local-subset-parity]
 
 - area: "LD"
@@ -880,7 +881,7 @@
   planned: "#59"
   implemented: "yes"
   note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases; the matrix is sized on the variants held, so absent ones cost nothing"
-  tests: [test-local-ld-store.R:40, test-local-ld-store.R:411, test-local-ld-store.R:442, test-parity.R:527]
+  tests: [test-local-ld-store.R:40, test-local-ld-store.R:411, test-local-ld-store.R:442, test-parity.R:510]
   chunks: [local-source#local-ld-verbs, local-source#local-ld-only, local-source#local-ld-inherit]
 
 - area: "LD"
@@ -889,7 +890,7 @@
   planned: "#60"
   implemented: "yes"
   note: "answered by ogquery.ld.operations, as for an LD Store, LD computed from the genotypes; with and without Store Releases; MT included"
-  tests: [test-local-genotype-store.R:47, test-parity.R:547]
+  tests: [test-local-genotype-store.R:47, test-parity.R:530]
   chunks: [local-source#local-genotype-verbs]
 
 - area: "LD"
@@ -914,7 +915,7 @@
   planned: "#59"
   implemented: "yes"
   note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases; r2 left out is the proxies default, 0.8, as on the API Source, not t_far"
-  tests: [test-local-ld-store.R:68, test-local-ld-store.R:463, test-parity.R:527]
+  tests: [test-local-ld-store.R:68, test-local-ld-store.R:463, test-parity.R:510]
   chunks: [local-source#local-ld-verbs]
 
 - area: "LD"
@@ -923,7 +924,7 @@
   planned: "#60"
   implemented: "yes"
   note: "answered by ogquery.ld.operations, as for an LD Store, LD computed from the genotypes; with and without Store Releases; MT included"
-  tests: [test-local-genotype-store.R:47, test-parity.R:547]
+  tests: [test-local-genotype-store.R:47, test-parity.R:530]
   chunks: [local-source#local-genotype-verbs]
 
 - area: "LD"
@@ -931,7 +932,7 @@
   source: "API"
   planned: "#58"
   implemented: "yes"
-  tests: [test-ld.R:558, test-ld.R:577, test-ld.R:614]
+  tests: [test-ld.R:562, test-ld.R:581, test-ld.R:618]
   chunks: [ld#ld-reflookup]
 
 - area: "LD"
@@ -948,7 +949,7 @@
   planned: "#59"
   implemented: "yes"
   note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases"
-  tests: [test-local-ld-store.R:89, test-parity.R:527]
+  tests: [test-local-ld-store.R:89, test-parity.R:510]
   chunks: [local-source#local-ld-verbs]
 
 - area: "LD"
@@ -957,7 +958,7 @@
   planned: "#60"
   implemented: "yes"
   note: "answered by ogquery.ld.operations, as for an LD Store, LD computed from the genotypes; with and without Store Releases; MT included"
-  tests: [test-local-genotype-store.R:47, test-parity.R:547]
+  tests: [test-local-genotype-store.R:47, test-parity.R:530]
   chunks: [local-source#local-genotype-verbs]
 
 - area: "LD"
@@ -965,7 +966,7 @@
   source: "API"
   planned: "#58; #72 (setting sources)"
   implemented: "yes"
-  tests: [test-ld.R:378, test-ld.R:406, test-ld.R:443, test-ld.R:461, test-ld.R:499, test-stored-clumps.R:118]
+  tests: [test-ld.R:382, test-ld.R:410, test-ld.R:447, test-ld.R:465, test-ld.R:503, test-stored-clumps.R:118]
   chunks: [ld#og-clump, ld#ld-store-matching, ld#unassigned, ld#refusals]
 
 - area: "LD"
@@ -999,8 +1000,8 @@
   source: "Local"
   planned: "#59"
   implemented: "yes"
-  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases. Each LD verb on a Local Source is one request (no API Job caps), and its answer is matched to the variants given through the CPRA ogquery reads each as. Known difference: a missing score is null on the API and None locally, refused as invalid_request by the API's body model and as invalid_query by ogquery (ogdb-api#318)"
-  tests: [test-local-ld-store.R:99, test-local-ld-store.R:226, test-local-ld-store.R:262, test-local-ld-store.R:473, test-local-ld-store.R:482, test-ld.R:612, test-parity.R:527]
+  note: "answered by ogquery.ld.operations (ogquery 0.22, ogquery#80), the Data API's own rules; with and without Store Releases. Each LD verb on a Local Source is one request (no API Job caps), and its answer is matched to the variants given through the CPRA ogquery reads each as. A missing score is refused as invalid_query on both Sources, each with its own message (ogdb-api#318)"
+  tests: [test-local-ld-store.R:99, test-local-ld-store.R:226, test-local-ld-store.R:262, test-local-ld-store.R:473, test-local-ld-store.R:482, test-ld.R:612, test-parity.R:510]
   chunks: [local-source#local-ld-verbs, local-source#local-ld-limits]
 
 - area: "LD"
@@ -1009,7 +1010,7 @@
   planned: "#60"
   implemented: "yes"
   note: "one request, r2 left out (None): ogquery gives each chromosome its own t_far (ogquery#60); nothing split by chromosome in R. clump_r2 is each lead's chromosome's, provenance r2_by_chromosome"
-  tests: [test-local-genotype-store.R:77, test-parity.R:547]
+  tests: [test-local-genotype-store.R:77, test-parity.R:530]
   chunks: [local-source#local-genotype-store]
 
 - area: "LD"
@@ -1066,7 +1067,7 @@
   planned: "#59"
   implemented: "yes"
   note: "every ogquery RefusalReason is opengwasr_ld_refusal with reason and the store's facts (chromosome_not_held and par_variant_on_y included, as the API sends them); validate's InputError is opengwasr_invalid_query; a refusal while answering is also opengwasr_job_failed. Mapped once, local_ld_refuse()"
-  tests: [test-local-ld-store.R:128, test-local-ld-store.R:162, test-local-ld-store.R:172, test-local-ld-store.R:197, test-parity.R:527]
+  tests: [test-local-ld-store.R:128, test-local-ld-store.R:162, test-local-ld-store.R:172, test-local-ld-store.R:197, test-parity.R:510]
   chunks: [local-source#local-ld-limits]
 
 - area: "LD limits"
@@ -1084,7 +1085,7 @@
   planned: "#60"
   implemented: "yes"
   note: "an r2 below one chromosome's t_far is ogquery's refusal, opengwasr_ld_refusal with that chromosome and its own t_far (local_ld_refuse()); golden query geno-clump-below-mt-t-far agrees with the API Source"
-  tests: [test-local-genotype-store.R:111, test-parity.R:547]
+  tests: [test-local-genotype-store.R:111, test-parity.R:530]
   chunks: [local-source#local-genotype-limits]
 
 - area: "Your own data"
@@ -1132,7 +1133,7 @@
   source: "API + Offline"
   planned: "#64"
   implemented: "partial"
-  note: "offline (ogquery 0.20; #84) the row is kept with status position_missing and no CPRA, as missing chr/a1/a2 are (test-cpra.R:208). Through the API a missing position is refused before any request, opengwasr_argument (test-cpra.R:143, :150), because the API runs ogquery 0.16, which has no position_missing (ogdb-api#316); a missing chr/a1/a2 still fails the whole API call, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312)"
+  note: "offline (ogquery 0.20; #84) the row is kept with status position_missing and no CPRA, as missing chr/a1/a2 are (test-cpra.R:208). Through the API a missing position is refused before any request, opengwasr_argument (test-cpra.R:143, :150), because the API still refuses a null position (`rows[0].pos must be an integer`), though its ogquery has position_missing; a missing chr/a1/a2 still fails the whole API call, opengwasr_invalid_request (test-cpra.R:129; ogdb-api#312)"
   vignette: prose
 
 - area: "Your own data"
@@ -1253,7 +1254,7 @@
   source: "Local"
   planned: "epic #2 (existing)"
   implemented: "yes"
-  tests: [test-local-associations.R:102, test-parity.R:339, test-tophits.R:486]
+  tests: [test-local-associations.R:102, test-parity.R:322, test-tophits.R:486]
   chunks: [local-source#local-tophits]
 
 - area: "Provenance"
@@ -1301,7 +1302,7 @@
   source: "API + Local"
   planned: "epic #1 (existing)"
   implemented: "yes"
-  tests: [test-plink.R:384, test-local-source.R:710, test-ld.R:759]
+  tests: [test-plink.R:384, test-local-source.R:710, test-ld.R:764]
   chunks: [opengwasr#errors]
 
 - area: "Verification and downstream"

@@ -1219,6 +1219,9 @@ fake_api <- function(world = fake_world()) {
   job_status_body <- function(job, mode) {
     n <- job$polls
     scenario <- job$scenario
+    # The Analysis refused for a missing sample size is OGS-00011's: a Job that reads no release of it succeeds.
+    refusing <- Filter(function(r) identical(r$store_id, "OGS-00011"), job$releases)
+    if (identical(scenario, "failed_sample_size") && length(refusing) == 0) scenario <- "normal"
     waiting <- identical(scenario, "queued_running")
     status <- if (isTRUE(job$cancelled)) "cancelled" else if (waiting && n <= 2) "queued" else if (waiting && n == 3) "running" else switch(scenario,
       never = "running", failed_request = , failed_temporary = , failed_leak = , failed_ld_refusal = , failed_sample_size = ,
@@ -1234,11 +1237,7 @@ fake_api <- function(world = fake_world()) {
       body$error_kind <- switch(scenario, failed_temporary = "temporary",
                                 failed_leak = paste("request", job$token), "request")
       if (identical(scenario, "failed_ld_refusal")) body[c("error", "error_detail")] <- fake_worker_refusal()
-      if (identical(scenario, "failed_sample_size")) {
-        # The refused Analysis is OGS-00011's, wherever its release comes in the Job.
-        holds <- vapply(job$releases, function(r) identical(r$store_id, "OGS-00011"), NA)
-        body[c("error", "error_detail")] <- fake_sample_size_failure(job$releases[holds][[1]])
-      }
+      if (identical(scenario, "failed_sample_size")) body[c("error", "error_detail")] <- fake_sample_size_failure(refusing[[1]])
       if (identical(scenario, "failed_sample_size_unnamed")) body[c("error", "error_detail")] <- fake_sample_size_failure()
     }
     if (status == "succeeded" && !identical(scenario, "no_result")) {

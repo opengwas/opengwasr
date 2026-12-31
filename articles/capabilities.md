@@ -95,7 +95,7 @@ only, 11 not shown.
 | Variant Misses (5 reasons) kept out of rows; one counted warning (opengwasr_variant_misses); og_misses() -\> identifier, reason, store_id, release_id | API | \#56 | yes | partly run |
 | Variant Misses and og_misses() | Local | \#56 | yes | runs † |
 | og_misses() on a changed data frame warns stale and returns NULL | API + Local | \#56 | yes | runs |
-| Identity errors as classed errors (opengwasr_identity_malformed, opengwasr_cpra_not_normal, opengwasr_sample_size_missing) | API | \#56 | yes: from the API’s own codes (ogdb-api#311, merged 30 Dec 2026; an API before it sends invalid_request). On opengwasr_sample_size_missing, which is a failed Job, `e\$ids` are bare Analysis ids: the API doesn’t name their GWAS Store | runs |
+| Identity errors as classed errors (opengwasr_identity_malformed, opengwasr_cpra_not_normal, opengwasr_sample_size_missing) | API | \#56 | yes: from the API’s own codes (ogdb-api#311, merged 30 Dec 2026; an API before it sends invalid_request). On opengwasr_sample_size_missing, which is a failed Job, `e\$ids` are \<store_id\>:\<analysis_id\> (ogdb-api#325), with `e\$store_id` and `e\$release_id`; bare, without those two, from an API before it or a failure kept from one | runs |
 | Identity errors as classed errors | Local | \#56 | yes: the conditions carry what ogquery 0.20 names: `e\$identifier` on identity errors, `e\$ids` (as \<store_id\>:\<analysis_id\>) on opengwasr_sample_size_missing | runs |
 | observed_only = TRUE drops Imputed Associations | API | epic \#1 (existing) | yes | partly run |
 | observed_only = TRUE | Local | epic \#2 (existing) | yes | not shown |

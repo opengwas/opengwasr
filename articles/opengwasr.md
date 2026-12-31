@@ -742,10 +742,13 @@ Error in `og_associations()`:
 ```
 
 That error has class `opengwasr_sample_size_missing`, with the Analyses
-in `e$ids`: `<store_id>:<analysis_id>` on a Local Source, and the bare
-`analysis_id` on the API Source, where the read is a Job that failed
-(class `opengwasr_job_failed` too). You shouldn’t meet it: opengwasdb
-never completes such an Analysis.
+in `e$ids`, as `<store_id>:<analysis_id>`. On the API Source the read is
+a Job that failed (class `opengwasr_job_failed` too), and the message,
+`e$store_id` and `e$release_id` name the Store Release that refused,
+when the API gives it. An older API, or a failure kept from one,
+doesn’t: there is then no `e$store_id`, and `e$ids` are bare
+`analysis_id`s. You shouldn’t meet it: opengwasdb never completes such
+an Analysis.
 
 ## PheWAS, regions and variant lookups
 
@@ -1180,7 +1183,7 @@ og_provenance(top)
     ## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb
     ## • Jobs: 916a3f79
     ## • Rows: 3 returned (truncated)
-    ## • Retrieved: 2026-12-31 08:02:57 UTC
+    ## • Retrieved: 2026-12-31 09:37:19 UTC
 
 Record the Store Releases alongside your analysis. They identify exactly
 which data answered.

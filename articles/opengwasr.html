@@ -771,11 +771,15 @@ Report the Store Release to OpenGWAS, and pass
 Error in `og_associations()`:
 ! 1 Analysis(es) with imputed associations record no positive reference N (completion_reference_n where the release records that column, else sample_size), or one whose effective_n at a returned row's score is past a float64, so their effective_n cannot be stated (analysis_index (analysis_id): 7 (GCST003116)); a Reference-Completed Store never completes such an Analysis</code></pre>
 <p>That error has class <code>opengwasr_sample_size_missing</code>, with
-the Analyses in <code>e$ids</code>:
-<code>&lt;store_id&gt;:&lt;analysis_id&gt;</code> on a Local Source, and
-the bare <code>analysis_id</code> on the API Source, where the read is a
-Job that failed (class <code>opengwasr_job_failed</code> too). You
-shouldn’t meet it: opengwasdb never completes such an Analysis.</p>
+the Analyses in <code>e$ids</code>, as
+<code>&lt;store_id&gt;:&lt;analysis_id&gt;</code>. On the API Source the
+read is a Job that failed (class <code>opengwasr_job_failed</code> too),
+and the message, <code>e$store_id</code> and <code>e$release_id</code>
+name the Store Release that refused, when the API gives it. An older
+API, or a failure kept from one, doesn’t: there is then no
+<code>e$store_id</code>, and <code>e$ids</code> are bare
+<code>analysis_id</code>s. You shouldn’t meet it: opengwasdb never
+completes such an Analysis.</p>
 </div>
 </div>
 <div class="section level2">
@@ -1247,7 +1251,7 @@ attribute altogether.</p>
 <span><span class="co">## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb</span></span>
 <span><span class="co">## • Jobs: 916a3f79</span></span>
 <span><span class="co">## • Rows: 3 returned (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-31 08:02:57 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-31 09:37:19 UTC</span></span></code></pre>
 <p>Record the Store Releases alongside your analysis. They identify
 exactly which data answered.</p>
 </div>

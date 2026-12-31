@@ -628,8 +628,10 @@ opengwasr_sample_size_missing)</td>
 <td align="left">yes: from the API’s own codes (ogdb-api#311, merged 30
 Dec 2026; an API before it sends invalid_request). On
 opengwasr_sample_size_missing, which is a failed Job,
-<code>e\$ids</code> are bare Analysis ids: the API doesn’t name their
-GWAS Store</td>
+<code>e\$ids</code> are &lt;store_id&gt;:&lt;analysis_id&gt;
+(ogdb-api#325), with <code>e\$store_id</code> and
+<code>e\$release_id</code>; bare, without those two, from an API before
+it or a failure kept from one</td>
 <td align="left">runs</td>
 </tr>
 <tr class="odd">

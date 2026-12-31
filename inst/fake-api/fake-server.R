@@ -349,15 +349,17 @@ fake_worker_refusal <- function() {
                         list(resources = list(facts))))
 }
 
-# A Job the reader stopped for want of a reference N, as ogdb-api 791a2fd reports it (operations.py
-# `failure_detail`, #311): `analyses` holds bare Analysis ids, as ogquery names them within a release.
-fake_sample_size_failure <- function() {
+# A Job the reader stopped for want of a reference N, as ogdb-api 7468e82 reports it (operations.py
+# `failure_detail`, #311, #325): `analyses` holds bare Analysis ids, as ogquery names them within a release, and
+# `store_id` and `release_id` name that `release`. With none, as an API before #325 reports it.
+fake_sample_size_failure <- function(release = NULL) {
   message <- paste0("1 Analysis(es) with imputed associations record no positive reference N (completion_reference_n where the ",
                     "release records that column, else sample_size), or one whose effective_n at a returned row's score is ",
                     "past a float64, so their effective_n cannot be stated (analysis_index (analysis_id): 7 (GCST003116)); a ",
                     "Reference-Completed Store never completes such an Analysis")
-  list(error = message, error_detail = list(error = "sample_size_missing", message = message,
-                                            analyses = list("GCST003116"), analyses_total = 1L))
+  list(error = message, error_detail = c(list(error = "sample_size_missing", message = message),
+                                         release[c("store_id", "release_id")],
+                                         list(analyses = list("GCST003116"), analyses_total = 1L)))
 }
 
 # One identifier as ogquery 0.24 reads it (cpra_query.py `is_rsid`, `rsid_number` and `parse_cpra`;
@@ -1219,7 +1221,8 @@ fake_api <- function(world = fake_world()) {
     scenario <- job$scenario
     waiting <- identical(scenario, "queued_running")
     status <- if (isTRUE(job$cancelled)) "cancelled" else if (waiting && n <= 2) "queued" else if (waiting && n == 3) "running" else switch(scenario,
-      never = "running", failed_request = , failed_temporary = , failed_leak = , failed_ld_refusal = , failed_sample_size = "failed",
+      never = "running", failed_request = , failed_temporary = , failed_leak = , failed_ld_refusal = , failed_sample_size = ,
+      failed_sample_size_unnamed = "failed",
       cancelled = "cancelled", expired = "expired", bad_status = paste("weird", job$token), "succeeded")
     body <- list(job_id = job$id, status = status, endpoint = job$endpoint,
                  release_id = job$release_id, attempts = 1L,
@@ -1231,7 +1234,8 @@ fake_api <- function(world = fake_world()) {
       body$error_kind <- switch(scenario, failed_temporary = "temporary",
                                 failed_leak = paste("request", job$token), "request")
       if (identical(scenario, "failed_ld_refusal")) body[c("error", "error_detail")] <- fake_worker_refusal()
-      if (identical(scenario, "failed_sample_size")) body[c("error", "error_detail")] <- fake_sample_size_failure()
+      if (identical(scenario, "failed_sample_size")) body[c("error", "error_detail")] <- fake_sample_size_failure(job$releases[[1]])
+      if (identical(scenario, "failed_sample_size_unnamed")) body[c("error", "error_detail")] <- fake_sample_size_failure()
     }
     if (status == "succeeded" && !identical(scenario, "no_result")) {
       rows <- length(job$rows) + if (identical(scenario, "short_rows")) 1L else 0L

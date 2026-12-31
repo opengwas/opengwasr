@@ -317,6 +317,11 @@ test_that("a Job stopped for a missing sample size is opengwasr_sample_size_miss
   expect_s3_class(e, "opengwasr_job_failed")
   expect_false(inherits(e, "opengwasr_identity"))
   expect_equal(e$ids, cad)
+  # The release that refused, wherever it comes in the Job.
+  both <- expect_error(og_associations(plain, "16:53767042:T:C", c("OGS-00009:ukb-b-19953", cad)),
+                       class = "opengwasr_sample_size_missing")
+  expect_equal(both$ids, cad)
+  expect_equal(both$store_id, "OGS-00011")
   expect_equal(e$analyses, list("GCST003116"))
   expect_equal(paste0(e$store_id, "/", e$release_id), "OGS-00011/OGS-00011-completed")
   expect_match(conditionMessage(e), "Refused by Store Release `OGS-00011/OGS-00011-completed`.", fixed = TRUE)

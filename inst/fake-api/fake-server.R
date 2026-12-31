@@ -1234,7 +1234,11 @@ fake_api <- function(world = fake_world()) {
       body$error_kind <- switch(scenario, failed_temporary = "temporary",
                                 failed_leak = paste("request", job$token), "request")
       if (identical(scenario, "failed_ld_refusal")) body[c("error", "error_detail")] <- fake_worker_refusal()
-      if (identical(scenario, "failed_sample_size")) body[c("error", "error_detail")] <- fake_sample_size_failure(job$releases[[1]])
+      if (identical(scenario, "failed_sample_size")) {
+        # The refused Analysis is OGS-00011's, wherever its release comes in the Job.
+        holds <- vapply(job$releases, function(r) identical(r$store_id, "OGS-00011"), NA)
+        body[c("error", "error_detail")] <- fake_sample_size_failure(job$releases[holds][[1]])
+      }
       if (identical(scenario, "failed_sample_size_unnamed")) body[c("error", "error_detail")] <- fake_sample_size_failure()
     }
     if (status == "succeeded" && !identical(scenario, "no_result")) {

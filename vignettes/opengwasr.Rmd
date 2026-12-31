@@ -330,7 +330,7 @@ Error in `og_associations()`:
 ! 1 Analysis(es) with imputed associations record no positive reference N (completion_reference_n where the release records that column, else sample_size), or one whose effective_n at a returned row's score is past a float64, so their effective_n cannot be stated (analysis_index (analysis_id): 7 (GCST003116)); a Reference-Completed Store never completes such an Analysis
 ```
 
-That error has class `opengwasr_sample_size_missing`, with the Analyses in `e$ids`, as `<store_id>:<analysis_id>`. On the API Source the read is a Job that failed (class `opengwasr_job_failed` too), and the message names the Store Release that refused. You shouldn't meet it: opengwasdb never completes such an Analysis.
+That error has class `opengwasr_sample_size_missing`, with the Analyses in `e$ids`, as `<store_id>:<analysis_id>`. On the API Source the read is a Job that failed (class `opengwasr_job_failed` too), and the message names the Store Release that refused. An API from before 31 December 2026, or a failure it kept from then, doesn't name the release: `e$ids` are then bare `analysis_id`s. You shouldn't meet it: opengwasdb never completes such an Analysis.
 
 ## PheWAS, regions and variant lookups {#phewas-regions-variants}
 

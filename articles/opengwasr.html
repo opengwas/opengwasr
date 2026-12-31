@@ -191,20 +191,16 @@ asks for <code>rs17817021</code>, which dbSNP merged into
 <code>rs1421085</code>: the served OGS-00011 records the merge
 (<code>variant_rsid_alias_merged.npy</code>), and both Sources answer it
 through <code>rs1421085</code> with the same alias report.
-<code>identity-errors</code> waits on more: the API sends every identity
-refusal as a generic <code>400 invalid_query</code>, and a missing
-sample size as null, until ogdb-api#311 gives them codes; its API
-handling is unchanged.</p>
+<code>identity-errors</code> is on too (ogdb-api#311).</p>
 <p><strong>#57.</strong> <code>browsing-the-catalogue</code>,
 <code>imputed-associations</code> and <code>r2-pred</code> are on,
-recorded against OGS-00011’s Reference-Completed Store Release.
-Effective N differs between the Sources until ogdb-api#316: the API
-Source multiplies <code>r2_pred</code> by the Analysis’s sample size
-(ogquery 0.16), and a Local Source by the completion’s reference N
-(<code>completion_reference_n</code>, ogquery 0.19 and later). They
-agree wherever the two Ns are equal, as for CAD
-(<code>OGS-00011:GCST003116</code>, 187,599): the 110 Imputed rows
-recorded here are the same on both Sources.</p>
+recorded against OGS-00011’s Reference-Completed Store Release. Both
+Sources state Effective N from the completion’s reference N
+(<code>completion_reference_n</code>), the API Source since
+ogdb-api#316. The recordings are from before it, when the API used the
+Analysis’s sample size; for CAD (<code>OGS-00011:GCST003116</code>,
+187,599) the two are equal, so the 110 Imputed rows recorded here are
+the same either way.</p>
 <p><strong>Recorded (#66, #57).</strong> The API chunks were recorded on
 25 December 2026 against the development Data API (ogdb-api
 <code>a2eedc11</code>, catalogue <code>75455395a8881fb0</code>, ogquery
@@ -212,13 +208,11 @@ recorded here are the same on both Sources.</p>
 Store OGS-00011 as the Reference-Completed Store Release
 <code>536bf512-6b62-4ff9-9378-3e32cdb613eb</code> (Store Release ids are
 now UUIDs, and <code>pinning-releases</code> pins this one). Every built
-API chunk evaluates, with real output, except one.
-<code>identity-errors</code> stays off until ogdb-api#311: the API
-refuses <code>16:53767041:CT:CC</code> with HTTP 400 and the generic
-code <code>invalid_request</code> (class
-<code>opengwasr_invalid_request</code>), not
-<code>opengwasr_cpra_not_normal</code>. <code>rho-matrix</code> reads
-OGS-00033, whose Rho Matrix covers 193 Analyses.</p>
+API chunk evaluates, with real output. <code>identity-errors</code>
+alone was recorded later, on 30 December 2026, against a test server of
+ogdb-api <code>791a2fd</code> (ogdb-api#311), as the development Data
+API didn’t yet run it. <code>rho-matrix</code> reads OGS-00033, whose
+Rho Matrix covers 193 Analyses.</p>
 <p><em>Developer note:</em> The API responses in this vignette are
 recorded against the development Data API, directly, with a developer
 key (see <code>vignettes/recordings.R</code>). The Gateway is now live
@@ -756,10 +750,8 @@ whose alleles share bases the normal form trims. The error names the
 CPRA it would be:</p>
 <div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/og_associations.html">og_associations</a></span><span class="op">(</span><span class="va">src</span>, <span class="st">"16:53767041:CT:CC"</span>, <span class="st">"OGS-00011:GCST003116"</span><span class="op">)</span></span></code></pre></div>
-<pre class="text"><code># illustrative
-Error in `og_associations()`:
-! "16:53767041:CT:CC" is not a normal CPRA: its alleles share bases that the normal form trims, which would name "16:53767042:T:C".
-ℹ Bring your own variants to CPRA with `og_cpra()`.</code></pre>
+<pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `og_associations()`:</span></span></span>
+<span><span class="co">## <span style="color: #BBBB00;">!</span> `variants` variant '16:53767041:CT:CC' is not a normal CPRA: its alleles share bases; the normal form is '16:53767042:T:C'</span></span></code></pre>
 <p>The classes are <code>opengwasr_identity_malformed</code> (not a CPRA
 or an rsID, or an unsupported chromosome) and
 <code>opengwasr_cpra_not_normal</code> (with the CPRA it would be in
@@ -772,15 +764,18 @@ Every Imputed Association’s <code>effective_n</code> is its
 <code>completion_reference_n</code> the Store Release records), so a
 Store Release with Imputed Associations for an Analysis that has no
 reference N ogquery can state is damaged. The read stops rather than
-give <code>effective_n</code> as <code>NA</code>, naming the
-Analyses:</p>
+give <code>effective_n</code> as <code>NA</code>, naming the Analyses.
+Report the Store Release to OpenGWAS, and pass
+<code>observed_only = TRUE</code> meanwhile:</p>
 <pre class="text"><code># illustrative
 Error in `og_associations()`:
-! OGS-00011:GCST003116 has Imputed Associations but records no sample size, so their `effective_n` can't be given.
-ℹ The Store Release OGS-00011/example-damaged-release is damaged: report it to OpenGWAS, and pass `observed_only = TRUE` meanwhile.</code></pre>
+! 1 Analysis(es) with imputed associations record no positive reference N (completion_reference_n where the release records that column, else sample_size), or one whose effective_n at a returned row's score is past a float64, so their effective_n cannot be stated (analysis_index (analysis_id): 7 (GCST003116)); a Reference-Completed Store never completes such an Analysis</code></pre>
 <p>That error has class <code>opengwasr_sample_size_missing</code>, with
-the Analyses in <code>e$ids</code>. You shouldn’t meet it: opengwasdb
-never completes such an Analysis.</p>
+the Analyses in <code>e$ids</code>:
+<code>&lt;store_id&gt;:&lt;analysis_id&gt;</code> on a Local Source, and
+the bare <code>analysis_id</code> on the API Source, where the read is a
+Job that failed (class <code>opengwasr_job_failed</code> too). You
+shouldn’t meet it: opengwasdb never completes such an Analysis.</p>
 </div>
 </div>
 <div class="section level2">
@@ -1206,11 +1201,8 @@ imputation quality. Nothing is withheld for a low one.</li>
 sample size its standard error corresponds to, <code>r2_pred</code>
 times the completion’s reference N (the
 <code>completion_reference_n</code> its Store Release records), not the
-Analysis’s sample size. It is not a count of participants. Until the
-Data API moves to ogquery 0.19 (ogdb-api#316), the API Source still
-gives the Analysis’s sample size times <code>r2_pred</code>, as ogquery
-0.16 did; a Local Source gives the completion’s reference N. For CAD the
-two are the same, 187,599, so both Sources give the numbers below.</li>
+Analysis’s sample size. It is not a count of participants. For CAD the
+reference N is 187,599.</li>
 </ul>
 <p>Both are <code>NA</code> on an Observed Association. opengwasr
 applies no filter on either; choose your own threshold:</p>
@@ -1255,7 +1247,7 @@ attribute altogether.</p>
 <span><span class="co">## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb</span></span>
 <span><span class="co">## • Jobs: 916a3f79</span></span>
 <span><span class="co">## • Rows: 3 returned (truncated)</span></span>
-<span><span class="co">## • Retrieved: 2026-12-30 22:12:27 UTC</span></span></code></pre>
+<span><span class="co">## • Retrieved: 2026-12-31 08:02:57 UTC</span></span></code></pre>
 <p>Record the Store Releases alongside your analysis. They identify
 exactly which data answered.</p>
 </div>

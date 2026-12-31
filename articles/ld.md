@@ -58,16 +58,16 @@ and the sign of r is for ALT.
 > four PLINK chunks where PLINK is found. Four stay `eval = FALSE`:
 >
 > - `default-clumping`, `stored-clumps` and `clumping-provenance`, until
->   ogdb-api#320: the API’s per-Analysis clump metadata gives the stored
->   Clumps’ LD resource by its registry label, where `ogquery.clumped`
->   gives the name the Store Release records, and opengwasr reports what
->   each gives. On the served OGS-00011 the API Source’s `clump_ld` is
->   `panukb-EUR-X-k15-cpra` and a Local Source’s `Pan-UKB-EUR`; the
->   leads, counts and `r2` agree (43 leads of `OGS-00011:GCST003116`’s
->   2,294 top hits, 23 absent, on both Sources). Their prose still
->   describes Clumps recorded with `hgdp1kgp-v2-EUR`, and OGS-00013’s at
->   10,000 kb (the served Store Releases record `Pan-UKB-EUR` and 8,000
->   kb); it is rewritten when they turn on.
+>   they are recorded against a Data API with ogdb-api#320 (merged on 30
+>   December 2026), which gives the stored Clumps’ LD resource the name
+>   the Store Release records, `Pan-UKB-EUR`, as a Local Source does.
+>   The Data API recorded here gave its registry label,
+>   `panukb-EUR-X-k15-cpra`; the leads, counts and `r2` agree (43 leads
+>   of `OGS-00011:GCST003116`’s 2,294 top hits, 23 absent, on both
+>   Sources). Their prose still describes Clumps recorded with
+>   `hgdp1kgp-v2-EUR`, and OGS-00013’s at 10,000 kb (the served Store
+>   Releases record `Pan-UKB-EUR` and 8,000 kb); it is rewritten when
+>   they turn on.
 > - `clump-pins-overlap`: the API serves one Store Release of each GWAS
 >   Store, so no two pinned Store Releases hold one Analysis.
 >
@@ -634,16 +634,16 @@ is `panukb-EUR-X-k15-cpra`. `clump_ld_choice` is `"recorded"`, and
 Stored Clumps answer a request only when all three of these hold. These
 are the Store Reader’s rules, the same on either Source:
 
-1.  **The threshold leaves the 5e-8 top hits whole.** `threshold` is
-    `5e-8`, or tighter and cuts none of the Analysis’s 5e-8 top hits. A
-    tighter threshold that cuts some is clumped on the fly; so is a
-    looser one.
+1.  **The threshold is `5e-8` or tighter.** A tighter threshold keeps
+    the stored index variants that pass it. A looser one is clumped on
+    the fly.
 2.  **`r2` and `kb` are left out, or equal the recorded ones.** The
     recorded `r2` is the LD resource’s Far Threshold on each chromosome,
     so an `r2` you give must equal it on every chromosome. The recorded
     window, `kb`, is 8,000, or 10,000 for a Store Release clumped before
-    the window changed; left out, `kb` is the recorded window whether
-    the Clumps are read or computed.
+    the window changed; left out, `kb` is the recorded window for a
+    `threshold` of `5e-8` or tighter, whether the Clumps are read or
+    computed, and 8,000 for a looser one.
 3.  **The LD resource is the recorded one.** On the API Source with no
     `ld`, the recorded Clumps are read. On a Local Source with no LD
     resource, too. A Source with an LD resource matches only if it is

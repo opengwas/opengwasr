@@ -31,8 +31,8 @@ og_cpra(
   The names of the columns holding the chromosome, the 1-based GRCh38
   position (whole numbers; with a Byte Genome (`genome`), `NA` keeps its
   row, with status `position_missing`; through the API, the default, a
-  table with an `NA` position is refused, class `opengwasr_argument`,
-  until ogdb-api#316), the effect allele and the other allele.
+  table with an `NA` position is refused, class `opengwasr_argument`),
+  the effect allele and the other allele.
 
 - ref:
 

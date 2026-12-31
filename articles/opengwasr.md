@@ -59,20 +59,17 @@ a different answer.
 > `rsid-alias` asks for `rs17817021`, which dbSNP merged into
 > `rs1421085`: the served OGS-00011 records the merge
 > (`variant_rsid_alias_merged.npy`), and both Sources answer it through
-> `rs1421085` with the same alias report. `identity-errors` waits on
-> more: the API sends every identity refusal as a generic
-> `400 invalid_query`, and a missing sample size as null, until
-> ogdb-api#311 gives them codes; its API handling is unchanged.
+> `rs1421085` with the same alias report. `identity-errors` is on too
+> (ogdb-api#311).
 >
 > **\#57.** `browsing-the-catalogue`, `imputed-associations` and
 > `r2-pred` are on, recorded against OGS-00011’s Reference-Completed
-> Store Release. Effective N differs between the Sources until
-> ogdb-api#316: the API Source multiplies `r2_pred` by the Analysis’s
-> sample size (ogquery 0.16), and a Local Source by the completion’s
-> reference N (`completion_reference_n`, ogquery 0.19 and later). They
-> agree wherever the two Ns are equal, as for CAD
-> (`OGS-00011:GCST003116`, 187,599): the 110 Imputed rows recorded here
-> are the same on both Sources.
+> Store Release. Both Sources state Effective N from the completion’s
+> reference N (`completion_reference_n`), the API Source since
+> ogdb-api#316. The recordings are from before it, when the API used the
+> Analysis’s sample size; for CAD (`OGS-00011:GCST003116`, 187,599) the
+> two are equal, so the 110 Imputed rows recorded here are the same
+> either way.
 >
 > **Recorded (#66, \#57).** The API chunks were recorded on 25 December
 > 2026 against the development Data API (ogdb-api `a2eedc11`, catalogue
@@ -80,11 +77,11 @@ a different answer.
 > them). It serves GWAS Store OGS-00011 as the Reference-Completed Store
 > Release `536bf512-6b62-4ff9-9378-3e32cdb613eb` (Store Release ids are
 > now UUIDs, and `pinning-releases` pins this one). Every built API
-> chunk evaluates, with real output, except one. `identity-errors` stays
-> off until ogdb-api#311: the API refuses `16:53767041:CT:CC` with HTTP
-> 400 and the generic code `invalid_request` (class
-> `opengwasr_invalid_request`), not `opengwasr_cpra_not_normal`.
-> `rho-matrix` reads OGS-00033, whose Rho Matrix covers 193 Analyses.
+> chunk evaluates, with real output. `identity-errors` alone was
+> recorded later, on 30 December 2026, against a test server of ogdb-api
+> `791a2fd` (ogdb-api#311), as the development Data API didn’t yet run
+> it. `rho-matrix` reads OGS-00033, whose Rho Matrix covers 193
+> Analyses.
 >
 > *Developer note:* The API responses in this vignette are recorded
 > against the development Data API, directly, with a developer key (see
@@ -721,12 +718,8 @@ CPRA it would be:
 og_associations(src, "16:53767041:CT:CC", "OGS-00011:GCST003116")
 ```
 
-``` text
-# illustrative
-Error in `og_associations()`:
-! "16:53767041:CT:CC" is not a normal CPRA: its alleles share bases that the normal form trims, which would name "16:53767042:T:C".
-ℹ Bring your own variants to CPRA with `og_cpra()`.
-```
+    ## Error in `og_associations()`:
+    ## ! `variants` variant '16:53767041:CT:CC' is not a normal CPRA: its alleles share bases; the normal form is '16:53767042:T:C'
 
 The classes are `opengwasr_identity_malformed` (not a CPRA or an rsID,
 or an unsupported chromosome) and `opengwasr_cpra_not_normal` (with the
@@ -739,18 +732,20 @@ Imputed Association’s `effective_n` is its `r2_pred` times the
 completion’s reference N (the `completion_reference_n` the Store Release
 records), so a Store Release with Imputed Associations for an Analysis
 that has no reference N ogquery can state is damaged. The read stops
-rather than give `effective_n` as `NA`, naming the Analyses:
+rather than give `effective_n` as `NA`, naming the Analyses. Report the
+Store Release to OpenGWAS, and pass `observed_only = TRUE` meanwhile:
 
 ``` text
 # illustrative
 Error in `og_associations()`:
-! OGS-00011:GCST003116 has Imputed Associations but records no sample size, so their `effective_n` can't be given.
-ℹ The Store Release OGS-00011/example-damaged-release is damaged: report it to OpenGWAS, and pass `observed_only = TRUE` meanwhile.
+! 1 Analysis(es) with imputed associations record no positive reference N (completion_reference_n where the release records that column, else sample_size), or one whose effective_n at a returned row's score is past a float64, so their effective_n cannot be stated (analysis_index (analysis_id): 7 (GCST003116)); a Reference-Completed Store never completes such an Analysis
 ```
 
 That error has class `opengwasr_sample_size_missing`, with the Analyses
-in `e$ids`. You shouldn’t meet it: opengwasdb never completes such an
-Analysis.
+in `e$ids`: `<store_id>:<analysis_id>` on a Local Source, and the bare
+`analysis_id` on the API Source, where the read is a Job that failed
+(class `opengwasr_job_failed` too). You shouldn’t meet it: opengwasdb
+never completes such an Analysis.
 
 ## PheWAS, regions and variant lookups
 
@@ -1127,11 +1122,8 @@ Every Imputed Association carries two more numbers:
 - `effective_n`, its **Effective N**: the sample size its standard error
   corresponds to, `r2_pred` times the completion’s reference N (the
   `completion_reference_n` its Store Release records), not the
-  Analysis’s sample size. It is not a count of participants. Until the
-  Data API moves to ogquery 0.19 (ogdb-api#316), the API Source still
-  gives the Analysis’s sample size times `r2_pred`, as ogquery 0.16 did;
-  a Local Source gives the completion’s reference N. For CAD the two are
-  the same, 187,599, so both Sources give the numbers below.
+  Analysis’s sample size. It is not a count of participants. For CAD the
+  reference N is 187,599.
 
 Both are `NA` on an Observed Association. opengwasr applies no filter on
 either; choose your own threshold:
@@ -1188,7 +1180,7 @@ og_provenance(top)
     ## • Store Releases: OGS-00011/536bf512-6b62-4ff9-9378-3e32cdb613eb
     ## • Jobs: 916a3f79
     ## • Rows: 3 returned (truncated)
-    ## • Retrieved: 2026-12-30 22:12:27 UTC
+    ## • Retrieved: 2026-12-31 08:02:57 UTC
 
 Record the Store Releases alongside your analysis. They identify exactly
 which data answered.

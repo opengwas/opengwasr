@@ -46,10 +46,9 @@ the Source LD of its own.
 > names no row a reason (`position_absent`, `cpra_absent`); \#55 set the
 > pin, `>=0.25,<0.26`. It is on, with real output. \#56’s API chunks
 > (`variant-misses`, `og-misses`, `rsid-alias`, `identity-errors` and
-> `swapped-miss`) stay off until \#66 records them against a Data API
-> (the Variant Misses and aliases are built: the API Source reads them
-> from the Job’s metadata, ogdb-api#251, done); `identity-errors` also
-> waits for ogdb-api#311.
+> `swapped-miss`) are recorded in their own vignettes, all but
+> `swapped-miss` (the Variant Misses and aliases are built: the API
+> Source reads them from the Job’s metadata, ogdb-api#251, done).
 >
 > The PLINK chunks read the bundled PLINK Reference, `inst/plink/ref`,
 > matched by rsID. \#55 regenerated it (`inst/plink/make-reference.R`)
@@ -394,7 +393,7 @@ og_provenance(top)
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 5 returned (truncated)
-    ## • Retrieved: 2026-12-30 22:12:15 UTC
+    ## • Retrieved: 2026-12-31 08:02:40 UTC
 
 A local result’s provenance names the Store Releases read, and no Jobs:
 a Local Source answers at once.
@@ -557,13 +556,9 @@ Associations carry an r2_pred Score and an Effective N, as on the API
 Source ([Imputed
 Associations](https://opengwas.github.io/opengwasr/articles/opengwasr.html#imputed-associations)).
 The completion’s reference N for `contract:a` is 10,000, so
-`effective_n` is 10,000 times `r2_pred`. (`effective_n` is `r2_pred`
-times the completion’s reference N, which ogquery 0.19 gives a Local
-Source. Until the Data API moves to ogquery 0.19 (ogdb-api#316), the API
-Source still uses the Analysis’s sample size times `r2_pred`, so the two
-Sources can differ for an Analysis whose reference N is not its sample
-size.) This window holds 11 Associations of `contract:a`: 3 are Imputed,
-with a score in both columns, and the 8 Observed ones have `NA` in both:
+`effective_n` is 10,000 times `r2_pred`. This window holds 11
+Associations of `contract:a`: 3 are Imputed, with a score in both
+columns, and the 8 Observed ones have `NA` in both:
 
 ``` r
 
@@ -1297,7 +1292,7 @@ og_rho(local, store = "contract")
     ## • Store Releases: contract/dense_completed
     ## • Jobs: none
     ## • Rows: 3 returned
-    ## • Retrieved: 2026-12-30 22:12:17 UTC
+    ## • Retrieved: 2026-12-31 08:02:43 UTC
 
 [`og_provenance()`](https://opengwas.github.io/opengwasr/reference/og_provenance.md)
 of the matrix gives the Store Release it came from,
